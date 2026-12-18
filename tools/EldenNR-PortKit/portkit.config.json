@@ -1,0 +1,13 @@
+{
+  "portRead": "tools/EldenNR-PortKit/PortRead/bin/Release/net8.0/PortRead.exe",
+  "games": {
+    "er": {
+      "defs": "tools/WitchyBND-3.0.1.0/Assets/Paramdex/ER/Defs",
+      "meta": "tools/WitchyBND-3.0.1.0/Assets/Paramdex/ER/Meta"
+    },
+    "nr": {
+      "defs": "tools/WitchyBND-3.0.1.0/Assets/Paramdex/NR/Defs",
+      "meta": "tools/WitchyBND-3.0.1.0/Assets/Paramdex/NR/Meta"
+    }
+  }
+}

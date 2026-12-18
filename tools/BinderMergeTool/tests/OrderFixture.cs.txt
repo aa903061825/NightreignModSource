@@ -1,0 +1,38 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Security.Cryptography;
+using SoulsFormats;
+using System.Buffers.Binary;
+
+if(args[0]=="create-aliased") {
+    var bytes=Enumerable.Range(0,128).Select(i=>(byte)i).ToArray();
+    var b=new BND4();
+    b.Files.Add(new BinderFile(Binder.FileFlags.Flag1,1,"a.bin",bytes));
+    b.Files.Add(new BinderFile(Binder.FileFlags.Flag1,2,"b.bin",bytes.Skip(32).Take(64).ToArray()));
+    b.Files.Add(new BinderFile(Binder.FileFlags.Flag1,3,"change.bin",new byte[]{9,8,7}));
+    b.Write(args[1]);
+    long offset;
+    using(var r=new BND4Reader(args[1])) offset=r.Files[0].DataOffset;
+    var raw=File.ReadAllBytes(args[1]);
+    if(BinaryPrimitives.ReadInt64LittleEndian(raw.AsSpan(0x20))!=0x24) throw new Exception("Wrong fixture header layout");
+    BinaryPrimitives.WriteUInt32LittleEndian(raw.AsSpan(0x40+0x24+24),checked((uint)(offset+32)));
+    File.WriteAllBytes(args[1],raw);
+} else if(args[0]=="assert-aliased") {
+    using var r=new BND4Reader(args[1]);
+    var a=r.Files[0];var b=r.Files[1];
+    bool overlaps=Math.Max(a.DataOffset,b.DataOffset)<Math.Min(a.DataOffset+a.CompressedSize,b.DataOffset+b.CompressedSize);
+    if(overlaps!=bool.Parse(args[2])) throw new Exception("Unexpected member range overlap");
+    if(overlaps && b.DataOffset-a.DataOffset!=32) throw new Exception("Relative alias moved");
+} else if(args[0]=="create") {
+    var b=new BND4();
+    b.Files.Add(new BinderFile(Binder.FileFlags.Flag1,10,"z.bin",new byte[]{1,2}));
+    b.Files.Add(new BinderFile(Binder.FileFlags.Flag1,10,"a.bin",new byte[]{3,4}));
+    b.Files.Add(new BinderFile(Binder.FileFlags.Flag1,11,"last.bin",new byte[]{5,6}));
+    b.Write(args[1]);
+} else if(args[0]=="inspect") {
+    var b=BND4.Read(args[1]);
+    var members=b.Files.Select(f=>new { f.ID,f.Name,Flags=(int)f.Flags,Compression=f.CompressionInfo?.Type.ToString(),Length=f.Bytes.Length,Sha256=Convert.ToHexString(SHA256.HashData(f.Bytes))}).ToArray();
+    File.WriteAllText(args[2],JsonSerializer.Serialize(members));
+} else throw new ArgumentException("create <binder> | inspect <binder> <json>");

@@ -1,0 +1,268 @@
+diff --git a/HKLib.CLI/Program.cs b/HKLib.CLI/Program.cs
+index dbbbf2f..0b6c5c8 100644
+--- a/HKLib.CLI/Program.cs
++++ b/HKLib.CLI/Program.cs
+@@ -1,5 +1,6 @@
+-﻿using HKLib.Serialization.hk2018.Binary;
++using HKLib.Serialization.hk2018.Binary;
+ using HKLib.Serialization.hk2018.Xml;
++using HKLib.Reflection.hk2018;
+ 
+ namespace HKLib.CLI;
+ 
+@@ -12,14 +13,62 @@ public static class Program
+             Console.WriteLine(
+                 "This application converts between binary hkx tagfiles and xml tagfiles. Drag and drop a file onto the exe to use.");
+             Console.WriteLine("Press any key to exit...");
+-            Console.ReadKey();
++            if (!Console.IsInputRedirected) Console.ReadKey();
+             return;
+         }
+ 
+-        HavokBinarySerializer binarySerializer = new();
++        string? registryPath = args
++            .FirstOrDefault(argument => argument.StartsWith("--registry=", StringComparison.OrdinalIgnoreCase))
++            ?["--registry=".Length..];
++        HavokTypeRegistry registry = registryPath is null
++            ? HavokTypeRegistry.Instance
++            : HavokTypeRegistry.Load(registryPath);
++        HavokBinarySerializer binarySerializer = new(registry);
+         HavokXmlSerializer xmlSerializer = new();
+ 
+-        string path = args.First(x => !x.EndsWith(".compendium"));
++        string path = args.First(x =>
++            !x.EndsWith(".compendium", StringComparison.OrdinalIgnoreCase)
++            && !x.StartsWith("--", StringComparison.Ordinal));
++        if (args.Contains("--embedded-types", StringComparer.OrdinalIgnoreCase))
++        {
++            if (!path.EndsWith(".hkx", StringComparison.OrdinalIgnoreCase)
++                || args.Any(x => x.EndsWith(".compendium", StringComparison.OrdinalIgnoreCase)))
++                throw new ArgumentException("--embedded-types accepts standalone HKX input only.");
++            HavokTypeRegistry referenceRegistry = registry;
++            registry = binarySerializer.ReadEmbeddedTypeRegistry(path);
++            binarySerializer = new HavokBinarySerializer(registry);
++            // Embedded TYPE tables may omit property metadata required by the
++            // XML writer. Use canonical XML type metadata only after proving
++            // that it represents every source field in the same named order.
++            foreach (HavokType sourceType in registry.Types)
++            {
++                HavokType referenceType = referenceRegistry.GetType(sourceType.Identity)
++                    ?? throw new InvalidDataException("No canonical XML representation for " + sourceType.Identity);
++                string[] sourceFields = sourceType.Fields.Select(f => f.Name + ":" + f.Type.Identity).ToArray();
++                string[] referenceFields = referenceType.Fields.Select(f => f.Name + ":" + f.Type.Identity).ToArray();
++                if (!sourceFields.SequenceEqual(referenceFields, StringComparer.Ordinal))
++                    throw new InvalidDataException("Source fields differ from canonical XML representation: " + sourceType.Identity);
++            }
++            xmlSerializer = new HavokXmlSerializer(referenceRegistry);
++            string? typeReport = args.FirstOrDefault(x => x.StartsWith("--type-report=", StringComparison.OrdinalIgnoreCase))?["--type-report=".Length..];
++            if (typeReport is not null)
++            {
++                if (Path.GetFullPath(typeReport).Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) || Path.GetFullPath(typeReport).Equals(Path.ChangeExtension(Path.GetFullPath(path), ".xml"), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Type report overlaps the input or XML output.");
++                var report = new {
++                    Source = Path.GetFullPath(path),
++                    SourceSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))),
++                    Mode = "EMBEDDED_LAYOUT_AND_HASH",
++                    Types = registry.Types.Select(t => new {
++                        t.Identity, t.Size, t.Alignment, t.Version, t.Hash,
++                        ReferenceHash = referenceRegistry.GetType(t.Identity)?.Hash,
++                        ReferenceSize = referenceRegistry.GetType(t.Identity)?.Size,
++                        Fields = t.Fields.Select(f => new { f.Name, f.Offset, Type = f.Type.Identity })
++                    })
++                };
++                File.WriteAllText(typeReport, System.Text.Json.JsonSerializer.Serialize(report,
++                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
++            }
++        }
+         if (path.EndsWith(".xml"))
+         {
+             string outputPath = path[..^3] + "hkx";
+@@ -35,10 +84,11 @@ public static class Program
+             }
+             catch (Exception e)
+             {
++                if (args.Contains("--embedded-types", StringComparer.OrdinalIgnoreCase)) { Environment.ExitCode = 1; if (File.Exists(outputPath)) File.Delete(outputPath); }
+                 Console.WriteLine("File Conversion failed.");
+                 Console.WriteLine(e);
+                 Console.WriteLine("Press any key to exit...");
+-                Console.ReadKey();
++                if (!Console.IsInputRedirected) Console.ReadKey();
+             }
+ #endif
+         }
+@@ -64,14 +114,15 @@ public static class Program
+                 Console.WriteLine(
+                     $"The file \"{path}\" contains a compendium reference. Drag and drop the associated compendium reference onto the exe along with the file to convert it.");
+                 Console.WriteLine("Press any key to exit...");
+-                Console.ReadKey();
++                if (!Console.IsInputRedirected) Console.ReadKey();
+             }
+             catch (Exception e)
+             {
++                if (args.Contains("--embedded-types", StringComparer.OrdinalIgnoreCase)) { Environment.ExitCode = 1; if (File.Exists(outputPath)) File.Delete(outputPath); }
+                 Console.WriteLine("File Conversion failed.");
+                 Console.WriteLine(e);
+                 Console.WriteLine("Press any key to exit...");
+-                Console.ReadKey();
++                if (!Console.IsInputRedirected) Console.ReadKey();
+             }
+ #endif
+         }
+@@ -79,7 +130,7 @@ public static class Program
+         {
+             Console.WriteLine("Unsupported file format. Please supply an xml or hkx file.");
+             Console.WriteLine("Press any key to exit...");
+-            Console.ReadKey();
++            if (!Console.IsInputRedirected) Console.ReadKey();
+         }
+     }
+ 
+@@ -92,4 +143,4 @@ public static class Program
+         if (!File.Exists(path)) return;
+         File.Move(path, path + ".bak", true);
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/HKLib.Reflection/hk2018/Autogen/CustomManualSelectorGeneratorData.cs b/HKLib.Reflection/hk2018/Autogen/CustomManualSelectorGeneratorData.cs
+index 52e6689..a943349 100644
+--- a/HKLib.Reflection/hk2018/Autogen/CustomManualSelectorGeneratorData.cs
++++ b/HKLib.Reflection/hk2018/Autogen/CustomManualSelectorGeneratorData.cs
+@@ -180,6 +180,13 @@ internal class CustomManualSelectorGeneratorData : HavokData<CustomManualSelecto
+                 }
+                 return false;
+             }
++            case "m_isBasePoseAnim":
++            case "isBasePoseAnim":
++            {
++                if (instance.m_isBasePoseAnim is not TGet castValue) return false;
++                value = castValue;
++                return true;
++            }
+             default:
+             return false;
+         }
+@@ -358,9 +365,17 @@ internal class CustomManualSelectorGeneratorData : HavokData<CustomManualSelecto
+                 }
+                 return false;
+             }
++            case "m_isBasePoseAnim":
++            case "isBasePoseAnim":
++            {
++                if (value is not bool castValue) return false;
++                instance.m_isBasePoseAnim = castValue;
++                return true;
++            }
+             default:
+             return false;
+         }
+     }
+ 
+ }
++
+diff --git a/HKLib.Serialization/hk2018/Binary/HavokBinarySerializer.cs b/HKLib.Serialization/hk2018/Binary/HavokBinarySerializer.cs
+index f0e1f80..d8b875e 100644
+--- a/HKLib.Serialization/hk2018/Binary/HavokBinarySerializer.cs
++++ b/HKLib.Serialization/hk2018/Binary/HavokBinarySerializer.cs
+@@ -1,10 +1,10 @@
+-﻿using HKLib.hk2018;
++using HKLib.hk2018;
+ using HKLib.Reflection.hk2018;
+ using HKLib.Serialization.hk2018.Binary.Util;
+ 
+ namespace HKLib.Serialization.hk2018.Binary;
+ 
+-public class HavokBinarySerializer : HavokSerializer
++public partial class HavokBinarySerializer : HavokSerializer
+ {
+     private HavokCompendium? _compendium;
+ 
+diff --git a/HKLib/hk2018/Autogen/CustomManualSelectorGenerator.cs b/HKLib/hk2018/Autogen/CustomManualSelectorGenerator.cs
+index 6d1d1a3..f33ce9a 100644
+--- a/HKLib/hk2018/Autogen/CustomManualSelectorGenerator.cs
++++ b/HKLib/hk2018/Autogen/CustomManualSelectorGenerator.cs
+@@ -26,6 +26,8 @@ public class CustomManualSelectorGenerator : hkbGenerator, hkbVerifiable
+ 
+     public CustomManualSelectorGenerator.RideSync m_rideSync;
+ 
++    public bool m_isBasePoseAnim;
++
+ 
+     public enum ChangeTypeOfSelectedIndexAfterActivate : int
+     {
+@@ -68,3 +70,4 @@ public class CustomManualSelectorGenerator : hkbGenerator, hkbVerifiable
+ 
+ }
+ 
++
+diff --git a/HKLib.Serialization/hk2018/Binary/HavokBinarySerializer.EmbeddedTypes.cs b/HKLib.Serialization/hk2018/Binary/HavokBinarySerializer.EmbeddedTypes.cs
+new file mode 100644
+index 0000000..0d0b9b8
+--- /dev/null
++++ b/HKLib.Serialization/hk2018/Binary/HavokBinarySerializer.EmbeddedTypes.cs
+@@ -0,0 +1,66 @@
++using HKLib.Reflection.hk2018;
++using HKLib.Serialization.hk2018.Binary.Util;
++
++namespace HKLib.Serialization.hk2018.Binary;
++
++public partial class HavokBinarySerializer
++{
++    /// <summary>
++    /// Reads a standalone tagfile's own TYPE layout and declared hashes.
++    /// This is an explicit source-format mode, not a hash-check bypass: the
++    /// subsequent object reader uses the embedded field offsets and types.
++    /// Compendium-only files remain unsupported by this operation.
++    /// </summary>
++    public HavokTypeRegistry ReadEmbeddedTypeRegistry(string path)
++    {
++        using FileStream stream = File.OpenRead(path);
++        var reader = new HavokBinaryReader(stream);
++        reader.EnterSection("TAG0");
++        bool found = false;
++        while (reader.Position < reader.GetSectionEnd())
++        {
++            string section = reader.GetSectionId();
++            if (section == "TYPE") { found = true; break; }
++            if (section is "TCRF" or "TCID")
++                throw new InvalidDataException("Embedded-type mode requires a standalone TYPE table, not a compendium reference.");
++            reader.EnterSection(section);
++            reader.SkipSection();
++        }
++        if (!found) throw new InvalidDataException("No standalone TYPE section was found.");
++        reader.EnterSection("TYPE");
++        ReadTPTR(reader);
++        var strings = ReadTSTR(reader);
++        var builders = ReadTNA1(reader, strings);
++        var fields = ReadFSTR(reader);
++        ReadTBDY(reader, builders, fields);
++        if (reader.GetSectionId() != "THSH")
++            throw new InvalidDataException("Embedded-type mode requires explicit top-level type hashes.");
++        reader.EnterSection("THSH");
++        int count = checked((int)reader.ReadHavokVarUInt());
++        if (count < 1 || count >= builders.Count)
++            throw new InvalidDataException("Invalid embedded hash count.");
++        var seen = new HashSet<int>();
++        for (int i = 0; i < count; i++)
++        {
++            int index = checked((int)reader.ReadHavokVarUInt());
++            if (index <= 0 || index >= builders.Count || !seen.Add(index))
++                throw new InvalidDataException("Invalid or repeated embedded hash type index.");
++            builders[index].WithHash(reader.ReadUInt32());
++        }
++        reader.ExitSection();
++        ReadTPAD(reader);
++        reader.ExitSection();
++        reader.SkipSection();
++        reader.Close();
++        var types = builders.Skip(1).Select(builder => builder.Build()).ToArray();
++        foreach (var type in types)
++        {
++            if (type.Size < 0 || type.Alignment < 0)
++                throw new InvalidDataException("Invalid embedded type size or alignment.");
++            foreach (var field in type.Fields)
++                if (field.Offset < 0 || field.Offset > type.Size)
++                    throw new InvalidDataException("Embedded field offset is outside its type: " + type.Identity);
++        }
++        return new HavokTypeRegistry(types);
++    }
++}

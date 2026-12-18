@@ -1,0 +1,4408 @@
+{
+  "native": {
+    "designFamilies": [
+      {
+        "familyId": "NF-outpost-growth",
+        "attackClass": "机制类；不占攻击名额",
+        "balanceAxes": [],
+        "proposedEffect": "每层攻击力＋2%；第n层为1＋0.02n，最多＋60%。罪人、封印监牢一次两层。",
+        "proposedName": "击败任意据点强敌时，永久提升攻击力"
+      },
+      {
+        "familyId": "NF-outpost-health-growth",
+        "attackClass": "机制类；不占攻击名额",
+        "balanceAxes": [],
+        "proposedEffect": "每层血量上限×1.05，八类剩余伤害×0.95；沿7060301–7060310十层。",
+        "proposedName": "击败大教堂／锻造村的强敌后，永久提升血量上限与减伤率"
+      },
+      {
+        "familyId": "NF-outpost-resource-growth",
+        "attackClass": "机制类；不占攻击名额",
+        "balanceAxes": [],
+        "proposedEffect": "每层专注值上限×1.18、获得卢恩量×1.055、道具发现力＋16；解开机关时原生事件同时推进三条十层链。",
+        "proposedName": "解开魔法师塔／寺院的机关后，永久提升专注值上限、获得卢恩量与道具发现力"
+      },
+      {
+        "familyId": "NF-outpost-stamina-growth",
+        "attackClass": "机制类；不占攻击名额",
+        "balanceAxes": [],
+        "proposedEffect": "每层精力上限×1.075；强韧度字段toughnessDamageCutRate＝0.9。",
+        "proposedName": "击败要塞／遗迹的强敌后，永久提升精力上限与强韧度"
+      },
+      {
+        "familyId": "NF-outpost-status-growth",
+        "attackClass": "机制类；不占攻击名额",
+        "balanceAxes": [],
+        "proposedEffect": "每层感应＋4，七类异常抗性各＋30。",
+        "proposedName": "击败大型营地／沼泽的强敌后，永久提升感应与异常抗性"
+      },
+      {
+        "familyId": "NF-6030600",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "guard_ultimate"
+        ],
+        "proposedEffect": "保留防御成功累积绝招；原生基础/＋1只是源档位，不让多个旧ID重复记录同次防御。",
+        "proposedName": "防御成功时，能累积绝招量表"
+      },
+      {
+        "familyId": "NF-6090000",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "kill_ultimate"
+        ],
+        "proposedEffect": "保留击杀累积绝招；品质成长使用事件预算，不按弹片/助攻副事件重复累计。",
+        "proposedName": "打倒敌人时，能累积绝招量表"
+      },
+      {
+        "familyId": "NF-6160000",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "counter_heal"
+        ],
+        "proposedEffect": "保留突刺反击成功后的回血，恢复量按反击事件而非多段命中重复发放。",
+        "proposedName": "突刺反击成功时，能恢复血量"
+      },
+      {
+        "familyId": "NF-7012200",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "low_hp_team_regen"
+        ],
+        "proposedEffect": "保留低血时自己与周围我方缓慢恢复；保持低血条件，高阶优先强化恢复能力而非把条件放宽成永久团奶。",
+        "proposedName": "血量偏低时，包含周围我方人物缓慢恢复血量"
+      },
+      {
+        "familyId": "NF-7030700",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "guard_aggro"
+        ],
+        "proposedEffect": "保留防御时提高被敌人攻击倾向；文案明确是保护队友的吸引注意效果，不额外附带受伤惩罚。",
+        "proposedName": "防御时，变得容易被敌人攻击"
+      },
+      {
+        "familyId": "NF-7035700",
+        "attackClass": "附魔·预算待定",
+        "balanceAxes": [
+          "swap_random_enchant"
+        ],
+        "proposedEffect": "保留切换武器随机附加属性攻击；不得反复切换叠多份附魔，原有附魔覆盖关系需明确。",
+        "proposedName": "切换武器时，能附加随机的属性攻击力"
+      },
+      {
+        "familyId": "NF-7050100",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "item_share"
+        ],
+        "proposedEffect": "保留道具效果共享，沿用原生支持道具范围；新加的额外回血不是自动可共享的道具固有效果。",
+        "proposedName": "道具效用能扩及我方人物"
+      },
+      {
+        "familyId": "NF-7120000",
+        "attackClass": "附魔·预算待定",
+        "balanceAxes": [
+          "starting_enchant"
+        ],
+        "proposedEffect": "归为出击武器附魔家族，属性/异常为单选参数；保留附魔在普通遗物中，和出击战技/法术的天赋归属区分。",
+        "proposedName": "出击时的武器，附加〈属性攻击／异常状态〉"
+      },
+      {
+        "familyId": "NF-7260700",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "frost_stealth"
+        ],
+        "proposedEffect": "保留周围发生冻伤后隐藏身影；品质提高有效隐蔽窗口，不改成永久隐身。",
+        "proposedName": "周围人物陷入异常状态冻伤时，能隐藏自己的身影"
+      },
+      {
+        "familyId": "NF-7260900",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "rot_hp_regen"
+        ],
+        "proposedEffect": "保留周围发生腐败后持续回血；按一次状态触发的恢复窗口计，不因重复检测每帧叠加。",
+        "proposedName": "周围陷入腐败时，持续恢复血量"
+      },
+      {
+        "familyId": "NF-8450000",
+        "attackClass": "附加攻击·需计预算",
+        "balanceAxes": [
+          "sprint_lava"
+        ],
+        "proposedEffect": "保留急速冲刺喷出熔岩；以持续移动产生的地面攻击计预算，伤害、生成频率和持续时间不同时任意增长。",
+        "proposedName": "急速冲刺时，喷出熔岩"
+      },
+      {
+        "familyId": "NF-8610300",
+        "attackClass": "附加攻击·需计预算",
+        "balanceAxes": [
+          "charged_extra_attack"
+        ],
+        "proposedEffect": "归为蓄力命中追加攻击家族，火/魔力/雷/圣作为效果类型；一次只产生所选类型，所有附加伤害计入功能输出预算。",
+        "proposedName": "蓄力攻击命中时，追加〈属性〉攻击"
+      },
+      {
+        "familyId": "NF-8620000",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "on_damage_fp"
+        ],
+        "proposedEffect": "保留受伤时恢复专注值；不新增自伤，恢复以有效受伤事件和资源预算计。",
+        "proposedName": "受到损伤时，恢复专注值"
+      },
+      {
+        "familyId": "NF-8630100",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "kill_fp"
+        ],
+        "proposedEffect": "保留击杀恢复专注值；同一敌人的击杀奖励只结算一次。",
+        "proposedName": "打倒敌人时，恢复专注值"
+      },
+      {
+        "familyId": "NF-8630200",
+        "attackClass": "附加攻击·需计预算",
+        "balanceAxes": [
+          "multi_kill_extra_effect"
+        ],
+        "proposedEffect": "归为连续击杀后的追加效果家族，保留源效果类型差异；同次达成只释放所选效果，不把所有原生弹幕合成一次齐射。",
+        "proposedName": "打倒多名敌人时，产生〈追加效果〉"
+      },
+      {
+        "familyId": "NF-8690000",
+        "attackClass": "附加攻击·需计预算",
+        "balanceAxes": [
+          "status_reactive_effect"
+        ],
+        "proposedEffect": "归为陷入异常后的反应效果家族，状态/追加效果为参数；不附送主动自我异常，不同时释放所有源效果。",
+        "proposedName": "陷入异常状态时，产生〈追加效果〉"
+      },
+      {
+        "familyId": "NF-attack-negation",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "conditional_attack_negation"
+        ],
+        "proposedEffect": "保留减伤率降低时让攻击偶尔失效；词条自身不主动降低减伤，高阶改进需单独核概率/触发频率。",
+        "proposedName": "减伤率降低时，偶尔会让敌人攻击失效"
+      },
+      {
+        "familyId": "NF-backstab-stealth",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "backstab_stealth"
+        ],
+        "proposedEffect": "从背后完成致命一击后获得短时隐蔽和消声，保留背刺路线，不变成所有致命后的永久隐身。",
+        "proposedName": "背后致命一击后隐藏身影并消除脚步声"
+      },
+      {
+        "familyId": "NF-combo-fp",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "combo_fp"
+        ],
+        "proposedEffect": "沿原生加权连击阈值32，一次恢复最大专注值5/5.5/6/6.5/7%；家族共享4秒间隔。删除r16高品质额外减耗，不把一个回能功能膨胀为第二条减耗。",
+        "proposedName": "连续攻击时，恢复专注值"
+      },
+      {
+        "familyId": "NF-critical-cycle",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "critical_ultimate",
+          "critical_runes"
+        ],
+        "proposedEffect": "一次完整致命操作发量表与少量卢恩；原生基础/＋1绝招只选一个入口。高阶提高量与适度放宽公共CD，不添加攻击倍增。",
+        "proposedName": "致命收益：绝招与卢恩"
+      },
+      {
+        "familyId": "NF-damage-trigger-rot-enchant",
+        "attackClass": "附魔与异常攻击",
+        "balanceAxes": [
+          "damage_trigger_rot_enchant"
+        ],
+        "proposedEffect": "受到敌方有效伤害后，武器短暂获得对敌人的腐败附加；不向自身附加腐败，也不因持续伤害每跳重复叠加。",
+        "proposedName": "受伤后短暂附加腐败效果"
+      },
+      {
+        "familyId": "NF-fp-rest-madness",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "rest_fp",
+          "madness_event_fp"
+        ],
+        "proposedEffect": "I–VI在5秒中合计恢复最大专注值5/8/12/18/24%。开始有效恢复时进入45秒公共CD。静坐分支离座立刻中断剩余恢复且不返CD；发狂分支开启后按固定5秒执行，死亡结束。已有窗口不被第二入口续长或加速。",
+        "proposedName": "静坐或发狂时恢复专注值"
+      },
+      {
+        "familyId": "NF-guard-heal",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "guard_heal"
+        ],
+        "proposedEffect": "保留防御成功回血；以原生有效防御事件为单位，连续弹片/多段攻击需有明确去重口径。",
+        "proposedName": "防御成功时，恢复血量"
+      },
+      {
+        "familyId": "NF-halberd-charge-whirlwind",
+        "attackClass": "附加攻击",
+        "balanceAxes": [
+          "halberd_charged_whirlwind"
+        ],
+        "proposedEffect": "以戟蓄力攻击触发一次旋风，移除角色绑定仍保留武器与动作条件。",
+        "proposedName": "以戟蓄力攻击时引发旋风"
+      },
+      {
+        "familyId": "NF-hit-fp",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "hit_fp"
+        ],
+        "proposedEffect": "将武器类型限定回FP行归为一个命中回FP家族，以有效命中提供稳定小额回复；与连击达标的大额回复区分，并共同核算总FP收入。",
+        "proposedName": "攻击命中时，恢复专注值"
+      },
+      {
+        "familyId": "NF-hit-hp",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "hit_hp"
+        ],
+        "proposedEffect": "将武器类型限定回血行归为一个命中回血家族，保留原生通用命中入口作为新池基线；各武器命中频率差异纳入恢复预算，不把所有旧行同时叠上。",
+        "proposedName": "攻击命中时，恢复血量"
+      },
+      {
+        "familyId": "NF-hit-stamina",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "hit_stamina"
+        ],
+        "proposedEffect": "每个主动攻击事务首次有效命中恢复2/3/4/5/6点精力；0.5秒共享间隔。不保留r16新增的追击额外回复。",
+        "proposedName": "攻击命中时，能恢复精力"
+      },
+      {
+        "familyId": "NF-item-support",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "bolus_heal",
+          "flask_ally_heal",
+          "flask_heal_field"
+        ],
+        "proposedEffect": "保留原生自身生命瓶恢复。成功使用生命圣杯瓶时，额外即时援护本人及附近队友；III起在饮用地点留下固定回血区域，V增加离区余效。新增即时/苔药/区域/余效不属于圣杯瓶本体治疗，不继承圣杯瓶恢复量词条；其他通用治疗修正必须先计算，再按最终实际恢复扣预算。",
+        "proposedName": "圣杯瓶援护进阶"
+      },
+      {
+        "familyId": "NF-kill-heal-team",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "kill_self_team_heal"
+        ],
+        "proposedEffect": "击杀同一敌人时发出一次恢复，惠及自己与周围我方；不分别运行“仅自己”和“仅队友”旧入口形成两次团队恢复。",
+        "proposedName": "打倒敌人时恢复自己与周围我方人物的血量"
+      },
+      {
+        "familyId": "NF-low-threat",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "enemy_target_preference"
+        ],
+        "proposedEffect": "保留原生较少被敌人攻击的机制，作为普通功能待验证候选；本轮不自动放大仇恨/目标选择参数。",
+        "proposedName": "敌人比较不会攻击自己"
+      },
+      {
+        "familyId": "NF-passive-fp",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "passive_fp_regen"
+        ],
+        "proposedEffect": "保留持续恢复专注值；采用有限恢复预算，不能把敌人HP成长直接等比例复制到回FP速度。",
+        "proposedName": "持续恢复专注值"
+      },
+      {
+        "familyId": "NF-passive-hp",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "passive_hp_regen"
+        ],
+        "proposedEffect": "保留持续恢复血量；按每秒总量与实际有效时间成长，和最大HP/减伤共同核算。",
+        "proposedName": "持续恢复血量"
+      },
+      {
+        "familyId": "NF-regain",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "regain"
+        ],
+        "proposedEffect": "沿用原生可夺回生命池、衰减与失效规则，只改regainRate效率。1.25是效率参数，不是25%最大生命治疗；首版不延长窗口，不建立新的伤害账本。",
+        "proposedName": "受到损伤后攻击夺回血：进阶"
+      },
+      {
+        "familyId": "NF-skill-charge",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "skill_extra_charge"
+        ],
+        "proposedEffect": "角色技艺容量增加一次；来自遗物、天赋和同类迁移来源的额外容量总计最多＋1。不开放I–IV，不添加储备恢复加速。",
+        "proposedName": "技艺的使用次数＋１"
+      },
+      {
+        "familyId": "NF-timed-glintblades",
+        "attackClass": "附加攻击",
+        "balanceAxes": [
+          "periodic_glintblades"
+        ],
+        "proposedEffect": "定时形成辉剑；多支/大量两条作为同一家族的品质或载荷版本，不同时生成两套独立计时器。",
+        "proposedName": "一定时间间隔内形成辉剑"
+      },
+      {
+        "familyId": "NF-ultimate-skill-reset",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "ultimate_skill_reset"
+        ],
+        "proposedEffect": "每次成功绝招只恢复一个缺失的技艺机会，不能超过角色容量；删除r16高品质后续加速。IV／V／VI使用同一机制，不强造新一档。",
+        "proposedName": "发动绝招后能再次使用技艺"
+      },
+      {
+        "familyId": "NF-ultimate-team-heal",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "ultimate_team_heal"
+        ],
+        "proposedEffect": "以通用绝招事件触发周围我方的持续恢复，保留支援用途；释放次数与持续恢复预算一并计。",
+        "proposedName": "发动绝招时缓慢恢复周围我方人物血量"
+      },
+      {
+        "familyId": "NF-walking-attack",
+        "attackClass": "附加攻击",
+        "balanceAxes": [
+          "walking_extra_attack"
+        ],
+        "proposedEffect": "火焰柱、咒魂、红落雷作为同一家族的效果类型；一件只指定其中一种，保留慢步移动触发。",
+        "proposedName": "慢步移动时产生追加攻击"
+      },
+      {
+        "familyId": "NF-weapon-find-bias",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "weapon_find_bias"
+        ],
+        "proposedEffect": "从九个大类中选择一个获取偏向。整类共享一个偏向预算，组内按合法物品的基权重分配。",
+        "proposedName": "通过潜在能力，更容易找到〈武器大类〉"
+      },
+      {
+        "familyId": "NF-10001",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "受到攻击时，能提升攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "受到攻击时，能提升攻击力"
+      },
+      {
+        "familyId": "NF-10002",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "切换武器时，能提升物理攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "切换武器时，能提升物理攻击力"
+      },
+      {
+        "familyId": "NF-6001400",
+        "attackClass": "常驻攻击",
+        "balanceAxes": [
+          "constant_attack_pct"
+        ],
+        "proposedEffect": "保留物理攻击轴，按新常驻攻击表配置；同类加算、异类乘算的预算整体核算。",
+        "proposedName": "提升物理攻击力"
+      },
+      {
+        "familyId": "NF-6001500",
+        "attackClass": "常驻攻击",
+        "balanceAxes": [
+          "constant_attack_pct"
+        ],
+        "proposedEffect": "单属性攻击与已有全属性攻击行并入属性攻击家族；不保留魔力/火/雷/圣四个可额外叠乘的同义池。",
+        "proposedName": "提升属性攻击力"
+      },
+      {
+        "familyId": "NF-6002600",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "damage_reduction_elements_pct"
+        ],
+        "proposedEffect": "魔力/火/雷/圣减伤合为属性减伤；原生Sp7611100仅覆盖四种非物理属性，不冒充全伤害减免。",
+        "proposedName": "提升属性减伤率"
+      },
+      {
+        "familyId": "NF-6003000",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "ailment_resist_points"
+        ],
+        "proposedEffect": "各异常抵抗行并为全异常抗性家族，单位为抗性点数，不写成“异常伤害减免百分比”。",
+        "proposedName": "提升对异常状态的抵抗力"
+      },
+      {
+        "familyId": "NF-6030900",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "涂抹油脂类道具时，能额外提升物理攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "涂抹油脂类道具时，能额外提升物理攻击力"
+      },
+      {
+        "familyId": "NF-6035100",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "critical_stamina_recovery"
+        ],
+        "proposedEffect": "保留致命后精力恢复速度；它是数值副收益，与致命绝招/卢恩功能的资源轴不同。",
+        "proposedName": "使出致命一击时，能提升精力的恢复速度"
+      },
+      {
+        "familyId": "NF-6040100",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "强化防御反击；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "强化防御反击"
+      },
+      {
+        "familyId": "NF-6040300",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "提高道具的攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "提高道具的攻击力"
+      },
+      {
+        "familyId": "NF-6260000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "对陷入异常状态的敌人，能强化攻击；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "对陷入异常状态的敌人，能强化攻击"
+      },
+      {
+        "familyId": "NF-6600000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "周围陷入异常状态时，提升攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "周围陷入异常状态时，提升攻击力"
+      },
+      {
+        "familyId": "NF-6610400",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "max_hp_pct"
+        ],
+        "proposedEffect": "不附带三盾门槛的最大HP数值家族；品质与聚合按r16数值表。",
+        "proposedName": "提升血量上限"
+      },
+      {
+        "familyId": "NF-6610500",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "max_fp_pct"
+        ],
+        "proposedEffect": "不附带三法器门槛的最大FP数值家族；品质与聚合按r16数值表。",
+        "proposedName": "提升专注值上限"
+      },
+      {
+        "familyId": "NF-6610600",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "max_stamina_pct"
+        ],
+        "proposedEffect": "保留最大精力百分比，不混同耐力属性点或精力恢复速度。",
+        "proposedName": "提升精力上限"
+      },
+      {
+        "familyId": "NF-6610700",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "fp_cost_all_pct",
+          "fp_cost_category_pct"
+        ],
+        "proposedEffect": "法术、战技及通用减耗归到FP消耗家族，范围用字段记录；同次花费只应用一次同家族规则。",
+        "proposedName": "减少专注值消耗"
+      },
+      {
+        "familyId": "NF-6611001",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "damage_reduction_physical_pct"
+        ],
+        "proposedEffect": "保留物理减伤，和非物理属性减伤分清覆盖；不能把物理专精表直接当全伤害减免。",
+        "proposedName": "提升物理减伤率"
+      },
+      {
+        "familyId": "NF-6611200",
+        "attackClass": "常驻攻击",
+        "balanceAxes": [
+          "constant_attack_pct"
+        ],
+        "proposedEffect": "魔法与祷告统一为法术攻击家族；两者在各自输出上生效，不用两个旧ID重复增益同一伤害。",
+        "proposedName": "强化魔法与祷告"
+      },
+      {
+        "familyId": "NF-6611400",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "flask_hp_heal_pct"
+        ],
+        "proposedEffect": "保留圣杯瓶回复量，和使用圣杯瓶产生援护的功能分别计预算，不能同一提升重复计费。",
+        "proposedName": "提升圣杯瓶恢复量"
+      },
+      {
+        "familyId": "NF-7000800",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "skill_cooldown_pct"
+        ],
+        "proposedEffect": "保留技艺冷却数值轴，结合具体技艺基础冷却验证；不以品质把冷却直接压成零。",
+        "proposedName": "缩短技艺的冷却时间"
+      },
+      {
+        "familyId": "NF-7001000",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "poise_damage_reduction_pct"
+        ],
+        "proposedEffect": "原生是受到的强韧削减倍率0.95/0.90/0.85，不是固定强韧点数+5/+10/+15。",
+        "proposedName": "强韧度"
+      },
+      {
+        "familyId": "NF-7006000",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "stance_damage"
+        ],
+        "proposedEffect": "双手共持/各持的失衡能力归同一家族，保持动作分支；不是HP伤害倍率。",
+        "proposedName": "提升双手共持、双手各持时，造成失去平衡的能力"
+      },
+      {
+        "familyId": "NF-7006400",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "spell_duration_pct"
+        ],
+        "proposedEffect": "保留法术辅助效果时长；按实际允许延长的效果白名单，不让任何特殊状态无限续期。",
+        "proposedName": "延长魔法、祷告的有效时间"
+      },
+      {
+        "familyId": "NF-7006600",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "提升近战攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "提升近战攻击力"
+      },
+      {
+        "familyId": "NF-7006700",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "提升战技攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "提升战技攻击力"
+      },
+      {
+        "familyId": "NF-7012300",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "low_hp_defense"
+        ],
+        "proposedEffect": "保留低血防护，与满血防护保持不同触发；不能把两条合成全时高减伤。",
+        "proposedName": "血量偏低时，提升减伤率"
+      },
+      {
+        "familyId": "NF-7035800",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "附加属性攻击力时，能提升属性攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "附加属性攻击力时，能提升属性攻击力"
+      },
+      {
+        "familyId": "NF-7037600",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "连续攻击时，提升攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "连续攻击时，提升攻击力"
+      },
+      {
+        "familyId": "NF-7037700",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "出现异常状态量表时，能缓慢提升攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "出现异常状态量表时，能缓慢提升攻击力"
+      },
+      {
+        "familyId": "NF-7040000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "强化轻攻击的第一记攻击；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "强化轻攻击的第一记攻击"
+      },
+      {
+        "familyId": "NF-7040200",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "强化致命一击；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "强化致命一击"
+      },
+      {
+        "familyId": "NF-7043000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "强化咆哮与吐息；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "强化咆哮与吐息"
+      },
+      {
+        "familyId": "NF-7080000",
+        "attackClass": "常驻攻击",
+        "balanceAxes": [
+          "constant_attack_pct"
+        ],
+        "proposedEffect": "六个攻击大类各自合计装备实例，所选大类Σ≥3后给予本条一份攻击增益；与直接武器攻击词条分开。",
+        "proposedName": "装备三件以上〈武器大类〉时，提升攻击力"
+      },
+      {
+        "familyId": "NF-7150000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack",
+          "current_hp_guard_counter"
+        ],
+        "proposedEffect": "防御反击成功时，能依照自己目前的血量提升伤害；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "防御反击成功时，能依照自己目前的血量提升伤害"
+      },
+      {
+        "familyId": "NF-7330000",
+        "attackClass": "常驻攻击",
+        "balanceAxes": [
+          "constant_attack_pct"
+        ],
+        "proposedEffect": "首版六个攻击大类：刀剑、斧槌与连枷、长柄重兵、拳爪、软鞭、弓弩；匹配该大类的攻击只结算本条一份增益，无三件要求。",
+        "proposedName": "提升〈武器大类〉的攻击力"
+      },
+      {
+        "familyId": "NF-8140000",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "guard_break_pct"
+        ],
+        "proposedEffect": "提升瓦解防御的能力，作用于对方防御精力损伤，不当作HP伤害增幅；首版品质值见r16数值轴。",
+        "proposedName": "提升瓦解防御的能力"
+      },
+      {
+        "familyId": "NF-8220000",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "guard_stamina_cost_pct"
+        ],
+        "proposedEffect": "提升防御强度，按防御精力消耗相关数值处理，不当作承受HP伤害的减伤率；首版品质值见r16数值轴。",
+        "proposedName": "提升防御强度"
+      },
+      {
+        "familyId": "NF-8300000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "提升双手共持、双手各持时的攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "提升双手共持、双手各持时的攻击力"
+      },
+      {
+        "familyId": "NF-8320000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "强化连续攻击的最后攻击；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "强化连续攻击的最后攻击"
+      },
+      {
+        "familyId": "NF-8320100",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "强化蓄力攻击；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "强化蓄力攻击"
+      },
+      {
+        "familyId": "NF-8320300",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "强化跳跃攻击；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "强化跳跃攻击"
+      },
+      {
+        "familyId": "NF-8320400",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "charged_hit_damage_reduction"
+        ],
+        "proposedEffect": "保留蓄力命中后防护窗口，适合承担蓄力承诺；不随升级变成无条件常驻减伤。",
+        "proposedName": "蓄力攻击命中时，提升减伤率"
+      },
+      {
+        "familyId": "NF-8330200",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "强化魔法与祷告的蓄力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "强化魔法与祷告的蓄力"
+      },
+      {
+        "familyId": "NF-8330400",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "cast_speed"
+        ],
+        "proposedEffect": "保留施法咏唱速度轴，实际动作帧数与上限需要验证，不把参数百分点当作总输出同幅增长。",
+        "proposedName": "缩短魔法、祷告的咏唱时间"
+      },
+      {
+        "familyId": "NF-8330900",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "casting_damage_reduction"
+        ],
+        "proposedEffect": "保留咏唱时防护，不扩大到所有时间；有效覆盖率与不同法术动作相关。",
+        "proposedName": "咏唱魔法、祷告时，提升减伤率"
+      },
+      {
+        "familyId": "NF-8340000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "强化射击；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "强化射击"
+      },
+      {
+        "familyId": "NF-8340100",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack",
+          "ranged_distance_falloff"
+        ],
+        "proposedEffect": "降低射击时，伤害随距离递减的影响；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "降低射击时，伤害随距离递减的影响"
+      },
+      {
+        "familyId": "NF-8610700",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "combo_one_hit_defense"
+        ],
+        "proposedEffect": "保留连击后仅一次防护的消耗式窗口，不改成可无限维持的连续减伤层。",
+        "proposedName": "连续攻击时，仅限一次提升减伤率"
+      },
+      {
+        "familyId": "NF-8620100",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "on_damage_defense"
+        ],
+        "proposedEffect": "保留受伤后防护作为另一种触发，与击飞防护不强并；普通栏只有8次不能代表在所有模式无价值。",
+        "proposedName": "受到损伤时，提升减伤率"
+      },
+      {
+        "familyId": "NF-8652000",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "guard_defense_and_poise"
+        ],
+        "proposedEffect": "防御后的减伤/强韧分支归为防御防护家族；两个防护轴共同计价，不把每个原生行都满额叠上。",
+        "proposedName": "防御成功时，提升减伤率与强韧度"
+      },
+      {
+        "familyId": "NF-8660000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "血量偏低时，提升攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "血量偏低时，提升攻击力"
+      },
+      {
+        "familyId": "NF-8670000",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "血量全满时，提升攻击力；每个原生分支仍使用自己的原值与判定。",
+        "proposedName": "血量全满时，提升攻击力"
+      },
+      {
+        "familyId": "NF-8670100",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "full_hp_defense"
+        ],
+        "proposedEffect": "保留满血减伤，用于抵挡首次有效伤害；需核对该次伤害结算顺序，不额外承诺触发后的常驻覆盖。",
+        "proposedName": "血量全满时，提升减伤率"
+      },
+      {
+        "familyId": "NF-attribute-caster",
+        "attackClass": "属性点；不占常驻攻击名额",
+        "balanceAxes": [
+          "intelligence_points",
+          "faith_points"
+        ],
+        "proposedEffect": "智力+2/3/4/6/8/10；信仰+2/3/4/6/8/10（I–VI）。同属性固定点先合计，按游戏上限99截断；再按实际属性曲线/补正结算。两分量仍占一个数值家族。",
+        "proposedName": "提升智力与信仰"
+      },
+      {
+        "familyId": "NF-attribute-defense",
+        "attackClass": "属性点；不占常驻攻击名额",
+        "balanceAxes": [
+          "vigor_points",
+          "endurance_points"
+        ],
+        "proposedEffect": "生命力+4/6/8/10/12/16；耐力+2/3/4/5/6/7（I–VI）。同属性固定点先合计，按游戏上限99截断；再按实际属性曲线/补正结算。两分量仍占一个数值家族。",
+        "proposedName": "提升生命力与耐力"
+      },
+      {
+        "familyId": "NF-attribute-melee",
+        "attackClass": "属性点；不占常驻攻击名额",
+        "balanceAxes": [
+          "strength_points",
+          "dexterity_points"
+        ],
+        "proposedEffect": "力气+2/3/4/6/8/10；灵巧+2/3/4/6/8/10（I–VI）。同属性固定点先合计，按游戏上限99截断；再按实际属性曲线/补正结算。两分量仍占一个数值家族。",
+        "proposedName": "提升力气与灵巧"
+      },
+      {
+        "familyId": "NF-attribute-resource",
+        "attackClass": "属性点；不占常驻攻击名额",
+        "balanceAxes": [
+          "mind_points",
+          "arcane_points"
+        ],
+        "proposedEffect": "集中力+3/4/5/6/7/8；感应+1/2/3/4/5/6（I–VI）。同属性固定点先合计，按游戏上限99截断；再按实际属性曲线/补正结算。两分量仍占一个数值家族。",
+        "proposedName": "提升集中力与感应"
+      },
+      {
+        "familyId": "NF-economy",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "rune_gain_and_discount"
+        ],
+        "proposedEffect": "将获得卢恩增加与局内商店折扣合为经济数值家族；一条词条改善本局购买力，两项效果共用经济预算。",
+        "proposedName": "增加获得的卢恩并减少商店购物所需卢恩"
+      },
+      {
+        "familyId": "NF-finisher-attack",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "保留连击末段命中触发与原生攻击倍率；适配动作定义后通用化，Ⅱ起。",
+        "proposedName": "连击最后攻击命中时提升攻击力"
+      },
+      {
+        "familyId": "NF-knockback-defense",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "knockback_defense"
+        ],
+        "proposedEffect": "保留受伤且被弹飞的防护身份，撤回泛化为任意受伤的旧LC-06草案；低总体排名不能抹掉无赖等角色的集中使用。",
+        "proposedName": "受到损伤并被弹飞时，能提升强韧度与减伤率"
+      },
+      {
+        "familyId": "NF-self-prayer-attack",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "辅助祷告作用于自身时触发原生物理增攻；不扩大成任意施法触发，Ⅱ起。",
+        "proposedName": "使用祷告辅助自己后提升物理攻击力"
+      },
+      {
+        "familyId": "NF-sprint-roll-attack",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "沿现包8320600同时识别冲刺与翻滚动作，使用其原生1.2伤害倍率；不另开一个翻滚独立乘区。",
+        "proposedName": "强化冲刺、翻滚攻击"
+      },
+      {
+        "familyId": "NF-team-stamina",
+        "attackClass": "非攻击",
+        "balanceAxes": [],
+        "proposedEffect": "使用精力恢复速度加值，不把原生raw4写成4%。I起自己获得同等加值；III/IV/V离开有效队友光环后分别保留1/2/3秒余效。自身覆盖从I就是新增连接要求，不能假称原生已有。",
+        "proposedName": "周围我方精力恢复：进阶"
+      },
+      {
+        "familyId": "NF-ultimate-attack",
+        "attackClass": "条件攻击",
+        "balanceAxes": [
+          "native_conditional_attack"
+        ],
+        "proposedEffect": "解除角色来源限制后仍使用原生绝招增攻倍率；Ⅱ起、占条件攻击预算。",
+        "proposedName": "发动绝招时提升攻击力"
+      },
+      {
+        "familyId": "NF-ultimate-charge-rate",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "ultimate_passive_rate_pct"
+        ],
+        "proposedEffect": "归一绝招量表累积数值家族，区分自然累积与行动累积字段，按同一预算配置品质。",
+        "proposedName": "提升绝招量表的累积"
+      },
+      {
+        "familyId": "NF-ultimate-max-hp",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "ultimate_max_hp"
+        ],
+        "proposedEffect": "通用绝招事件暂时提升最大HP；结束时血量换算不得造成额外惩罚或无穷恢复。",
+        "proposedName": "发动绝招时提升血量上限"
+      },
+      {
+        "familyId": "TALENT-11002",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【追踪者】发动能力时，能累积绝招量表"
+      },
+      {
+        "familyId": "TALENT-16002",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【复仇者】发动绝招时，能以自己的血量为代价完全恢复周围我方人物的血量"
+      },
+      {
+        "familyId": "TALENT-17002",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【隐士】发动绝招时自己陷入异常状态出血，提升攻击力"
+      },
+      {
+        "familyId": "TALENT-19001",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【学者】使用技艺时，提升目标我方人物的攻击力"
+      },
+      {
+        "familyId": "TALENT-6500000",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【追踪者】技艺会附加引发异常状态出血的效果"
+      },
+      {
+        "familyId": "TALENT-6500100",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【守护者】发动技艺时，能提升周围我方人物的减伤率"
+      },
+      {
+        "familyId": "TALENT-6500200",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【铁之眼】技艺会附加引发异常状态中毒的效果对上陷入中毒的敌人，能给予大伤害"
+      },
+      {
+        "familyId": "TALENT-6500300",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【女爵】发动技艺时，能进入短暂无敌状态"
+      },
+      {
+        "familyId": "TALENT-6500400",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【无赖】技艺命中敌人时，能降低对方的攻击力"
+      },
+      {
+        "familyId": "TALENT-6500500",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【复仇者】发动能力时，能提升专注值上限"
+      },
+      {
+        "familyId": "TALENT-6500600",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【隐士】收集属性痕时，能提升该属性的减伤率"
+      },
+      {
+        "familyId": "TALENT-6500700",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【执行者】发动能力时，能缓慢恢复血量"
+      },
+      {
+        "familyId": "TALENT-6500800",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【学者】对自己使用技艺时，能减少消耗的专注值"
+      },
+      {
+        "familyId": "TALENT-6621000",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "出击时，持有〈道具〉"
+      },
+      {
+        "familyId": "TALENT-6640000",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "角色能力值交换"
+      },
+      {
+        "familyId": "TALENT-7010500",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【追踪者】发动绝招时，能燃起火焰、蔓延周围"
+      },
+      {
+        "familyId": "TALENT-7010700",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【女爵】短剑连击的最后攻击命中时，能对着周围的敌人，再次上演最近做过的行动"
+      },
+      {
+        "familyId": "TALENT-7011000",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【守护者】延长技艺的有效时间"
+      },
+      {
+        "familyId": "TALENT-7011200",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【复仇者】发动绝招时，能引发灵火爆炸"
+      },
+      {
+        "familyId": "TALENT-7011700",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【执行者】在绝招发动期间，能以咆哮恢复血量"
+      },
+      {
+        "familyId": "TALENT-7020000",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【追踪者】发动技艺时，轻攻击能使出缠绕火焰的追加攻击（仅限大剑）"
+      },
+      {
+        "familyId": "TALENT-7031200",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【复仇者】发动绝招时，能强化家人与我方人物"
+      },
+      {
+        "familyId": "TALENT-7031300",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【无赖】在技艺发动期间，受到攻击时能提升攻击力与精力上限"
+      },
+      {
+        "familyId": "TALENT-7032700",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【女爵】在绝招发动期间，打倒敌人时能提升攻击力"
+      },
+      {
+        "familyId": "TALENT-7032800",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【隐士】收集属性痕时，能触发“魔法之境”"
+      },
+      {
+        "familyId": "TALENT-7033400",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【守护者】在能力发动期间，防御成功时能形成冲击波"
+      },
+      {
+        "familyId": "TALENT-7034400",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【执行者】提升技艺发动期间的攻击力但攻击时会降低减伤率"
+      },
+      {
+        "familyId": "TALENT-7034500",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【执行者】在技艺发动期间妖刀进入解放状态时，能恢复血量"
+      },
+      {
+        "familyId": "TALENT-7034600",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【铁之眼】蓄力发动绝招时，附加异常状态中毒"
+      },
+      {
+        "familyId": "TALENT-7034700",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【铁之眼】发动绝招后，强化突刺反击"
+      },
+      {
+        "familyId": "TALENT-7036200",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【学者】减缓技艺进行率的下降幅度"
+      },
+      {
+        "familyId": "TALENT-7036400",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【学者】对上已用绝招连结的敌人，持续给予伤害"
+      },
+      {
+        "familyId": "TALENT-7036500",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【学者】每次使用技艺增加样本，能获得卢恩"
+      },
+      {
+        "familyId": "TALENT-7037300",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【送葬者】发动绝招时，恢复触碰到的我方人物的血量"
+      },
+      {
+        "familyId": "TALENT-7122700",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "出击时，更换武器战技"
+      },
+      {
+        "familyId": "TALENT-7220000",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【复仇者】与家人并肩战斗期间，能强化自身"
+      },
+      {
+        "familyId": "TALENT-7280000",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【铁之眼】延长弱点显露的时间"
+      },
+      {
+        "familyId": "TALENT-7290000",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【女爵】提升技艺造成的伤害"
+      },
+      {
+        "familyId": "TALENT-7310000",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "【无赖】延长绝招的有效时间"
+      },
+      {
+        "familyId": "TALENT-7360600",
+        "attackClass": "不适用",
+        "balanceAxes": [],
+        "proposedEffect": "在对应角色/出击配置天赋中保留原有能力，普通池不重复投放。",
+        "proposedName": "出击时，更换魔法或祷告"
+      },
+      {
+        "familyId": "TALENT-exploration-intel",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "exploration_information",
+          "item_discovery"
+        ],
+        "proposedEffect": "在通用探索天赋中结合“显示地图上隐藏宝藏的位置”与“提升观察力”，不作为普通遗物的两个独立候选。",
+        "proposedName": "隐藏宝藏位置与观察力"
+      },
+      {
+        "familyId": "NF-three-shields-hp",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "native_three_shields_vigor_points"
+        ],
+        "proposedEffect": "有效装备栏内盾类独立武器实例合计至少3件时，生命力+10/12/15/18/21/24（I–VI）；低于3件移除。并入同属性固定点后按游戏上限99截断，再计算资源，不是资源百分比。",
+        "proposedName": "装备三面以上盾时，提升血量上限"
+      },
+      {
+        "familyId": "NF-three-catalysts-fp",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "native_three_catalysts_mind_points"
+        ],
+        "proposedEffect": "有效装备栏内法器类独立武器实例合计至少3件时，集中力+10/12/14/16/18/20（I–VI）；低于3件移除。并入同属性固定点后按游戏上限99截断，再计算资源，不是资源百分比。",
+        "proposedName": "装备三件以上法器时，提升专注值上限"
+      },
+      {
+        "familyId": "NQ-forge-road",
+        "proposedEffect": "只保留原项目30／60／120三里程碑与三种石头；不开放III/IV，不把V阈值改成20／40／80。",
+        "proposedName": "任务：锻造之路"
+      },
+      {
+        "familyId": "NF-fate-spellsword",
+        "proposedEffect": "每方向最多保留一个8秒凭证。施放或攻击实际释放时绑定并消耗对应凭证，即使落空也已使用。该主动动作的合法直接伤害统一获得本品质加成；不能把每颗子弹独立加层。同类连续动作不刷新对向凭证。",
+        "proposedName": "命运：剑与法"
+      },
+      {
+        "familyId": "NF-fate-guard-charge",
+        "proposedEffect": "第一层启动固定8秒窗口；第二层只能在原窗口内补到2层，不刷新时长。下一主动武器攻击释放时消耗全部层数：完整蓄力武器动作获得每层10／12.5／15%伤害，普通攻击或未蓄满攻击则无奖励并清空。",
+        "proposedName": "命运：守势破阵"
+      },
+      {
+        "familyId": "NF-fate-ailment-resonance",
+        "proposedEffect": "完成后生成一张8秒凭证，锁定该敌人。下一主动武器攻击或伤害法术释放即消费，只有它对被标记敌人的直接伤害获得＋35／45／60%。命中另一目标不能转移收益；落空或目标死亡均失去机会。",
+        "proposedName": "命运：异常共鸣"
+      },
+      {
+        "familyId": "NF-damage-reduction-all",
+        "attackClass": "非攻击",
+        "balanceAxes": [
+          "damage_reduction_all_pct"
+        ],
+        "proposedEffect": "I–V固定降低所受各类伤害3/4/5/6/7%，按剩余伤害倍率与其他减伤相乘。",
+        "proposedName": "全伤害防护"
+      }
+    ]
+  },
+  "balance": {
+    "numericalRows": [
+      {
+        "axisId": "constant_attack_pct",
+        "quality": "I",
+        "value": 6,
+        "name": "常驻攻击"
+      },
+      {
+        "axisId": "constant_attack_pct",
+        "quality": "II",
+        "value": 9,
+        "name": "常驻攻击"
+      },
+      {
+        "axisId": "constant_attack_pct",
+        "quality": "III",
+        "value": 12,
+        "name": "常驻攻击"
+      },
+      {
+        "axisId": "constant_attack_pct",
+        "quality": "IV",
+        "value": 16,
+        "name": "常驻攻击"
+      },
+      {
+        "axisId": "constant_attack_pct",
+        "quality": "V",
+        "value": 22,
+        "name": "常驻攻击"
+      },
+      {
+        "axisId": "constant_attack_pct",
+        "quality": "VI",
+        "value": 30,
+        "name": "常驻攻击"
+      },
+      {
+        "axisId": "max_hp_pct",
+        "quality": "I",
+        "value": 9,
+        "name": "最大生命"
+      },
+      {
+        "axisId": "max_hp_pct",
+        "quality": "II",
+        "value": 13,
+        "name": "最大生命"
+      },
+      {
+        "axisId": "max_hp_pct",
+        "quality": "III",
+        "value": 17,
+        "name": "最大生命"
+      },
+      {
+        "axisId": "max_hp_pct",
+        "quality": "IV",
+        "value": 22,
+        "name": "最大生命"
+      },
+      {
+        "axisId": "max_hp_pct",
+        "quality": "V",
+        "value": 28,
+        "name": "最大生命"
+      },
+      {
+        "axisId": "max_hp_pct",
+        "quality": "VI",
+        "value": 36,
+        "name": "最大生命"
+      },
+      {
+        "axisId": "damage_reduction_all_pct",
+        "quality": "I",
+        "value": 6,
+        "name": "通用减伤"
+      },
+      {
+        "axisId": "damage_reduction_all_pct",
+        "quality": "II",
+        "value": 8,
+        "name": "通用减伤"
+      },
+      {
+        "axisId": "damage_reduction_all_pct",
+        "quality": "III",
+        "value": 9,
+        "name": "通用减伤"
+      },
+      {
+        "axisId": "damage_reduction_all_pct",
+        "quality": "IV",
+        "value": 10,
+        "name": "通用减伤"
+      },
+      {
+        "axisId": "damage_reduction_all_pct",
+        "quality": "V",
+        "value": 12,
+        "name": "通用减伤"
+      },
+      {
+        "axisId": "damage_reduction_all_pct",
+        "quality": "VI",
+        "value": 13,
+        "name": "通用减伤"
+      },
+      {
+        "axisId": "damage_reduction_physical_pct",
+        "quality": "I",
+        "value": 10,
+        "name": "物理减伤"
+      },
+      {
+        "axisId": "damage_reduction_physical_pct",
+        "quality": "II",
+        "value": 12,
+        "name": "物理减伤"
+      },
+      {
+        "axisId": "damage_reduction_physical_pct",
+        "quality": "III",
+        "value": 14,
+        "name": "物理减伤"
+      },
+      {
+        "axisId": "damage_reduction_physical_pct",
+        "quality": "IV",
+        "value": 16,
+        "name": "物理减伤"
+      },
+      {
+        "axisId": "damage_reduction_physical_pct",
+        "quality": "V",
+        "value": 18,
+        "name": "物理减伤"
+      },
+      {
+        "axisId": "damage_reduction_physical_pct",
+        "quality": "VI",
+        "value": 20,
+        "name": "物理减伤"
+      },
+      {
+        "axisId": "damage_reduction_elements_pct",
+        "quality": "I",
+        "value": 10,
+        "name": "四属性减伤"
+      },
+      {
+        "axisId": "damage_reduction_elements_pct",
+        "quality": "II",
+        "value": 12,
+        "name": "四属性减伤"
+      },
+      {
+        "axisId": "damage_reduction_elements_pct",
+        "quality": "III",
+        "value": 14,
+        "name": "四属性减伤"
+      },
+      {
+        "axisId": "damage_reduction_elements_pct",
+        "quality": "IV",
+        "value": 16,
+        "name": "四属性减伤"
+      },
+      {
+        "axisId": "damage_reduction_elements_pct",
+        "quality": "V",
+        "value": 18,
+        "name": "四属性减伤"
+      },
+      {
+        "axisId": "damage_reduction_elements_pct",
+        "quality": "VI",
+        "value": 20,
+        "name": "四属性减伤"
+      },
+      {
+        "axisId": "max_fp_pct",
+        "quality": "I",
+        "value": 15,
+        "name": "最大专注值"
+      },
+      {
+        "axisId": "max_fp_pct",
+        "quality": "II",
+        "value": 17,
+        "name": "最大专注值"
+      },
+      {
+        "axisId": "max_fp_pct",
+        "quality": "III",
+        "value": 19,
+        "name": "最大专注值"
+      },
+      {
+        "axisId": "max_fp_pct",
+        "quality": "IV",
+        "value": 21,
+        "name": "最大专注值"
+      },
+      {
+        "axisId": "max_fp_pct",
+        "quality": "V",
+        "value": 24,
+        "name": "最大专注值"
+      },
+      {
+        "axisId": "max_fp_pct",
+        "quality": "VI",
+        "value": 28,
+        "name": "最大专注值"
+      },
+      {
+        "axisId": "max_stamina_pct",
+        "quality": "I",
+        "value": 12,
+        "name": "最大精力"
+      },
+      {
+        "axisId": "max_stamina_pct",
+        "quality": "II",
+        "value": 13,
+        "name": "最大精力"
+      },
+      {
+        "axisId": "max_stamina_pct",
+        "quality": "III",
+        "value": 14,
+        "name": "最大精力"
+      },
+      {
+        "axisId": "max_stamina_pct",
+        "quality": "IV",
+        "value": 16,
+        "name": "最大精力"
+      },
+      {
+        "axisId": "max_stamina_pct",
+        "quality": "V",
+        "value": 18,
+        "name": "最大精力"
+      },
+      {
+        "axisId": "max_stamina_pct",
+        "quality": "VI",
+        "value": 21,
+        "name": "最大精力"
+      },
+      {
+        "axisId": "flask_hp_heal_pct",
+        "quality": "I",
+        "value": 10,
+        "name": "圣杯瓶生命恢复量"
+      },
+      {
+        "axisId": "flask_hp_heal_pct",
+        "quality": "II",
+        "value": 12,
+        "name": "圣杯瓶生命恢复量"
+      },
+      {
+        "axisId": "flask_hp_heal_pct",
+        "quality": "III",
+        "value": 14,
+        "name": "圣杯瓶生命恢复量"
+      },
+      {
+        "axisId": "flask_hp_heal_pct",
+        "quality": "IV",
+        "value": 16,
+        "name": "圣杯瓶生命恢复量"
+      },
+      {
+        "axisId": "flask_hp_heal_pct",
+        "quality": "V",
+        "value": 18,
+        "name": "圣杯瓶生命恢复量"
+      },
+      {
+        "axisId": "flask_hp_heal_pct",
+        "quality": "VI",
+        "value": 20,
+        "name": "圣杯瓶生命恢复量"
+      },
+      {
+        "axisId": "fp_cost_all_pct",
+        "quality": "I",
+        "value": 8,
+        "name": "通用专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_all_pct",
+        "quality": "II",
+        "value": 9,
+        "name": "通用专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_all_pct",
+        "quality": "III",
+        "value": 10,
+        "name": "通用专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_all_pct",
+        "quality": "IV",
+        "value": 11,
+        "name": "通用专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_all_pct",
+        "quality": "V",
+        "value": 12,
+        "name": "通用专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_all_pct",
+        "quality": "VI",
+        "value": 14,
+        "name": "通用专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_category_pct",
+        "quality": "I",
+        "value": 12,
+        "name": "指定类别专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_category_pct",
+        "quality": "II",
+        "value": 12.5,
+        "name": "指定类别专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_category_pct",
+        "quality": "III",
+        "value": 13,
+        "name": "指定类别专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_category_pct",
+        "quality": "IV",
+        "value": 14,
+        "name": "指定类别专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_category_pct",
+        "quality": "V",
+        "value": 15,
+        "name": "指定类别专注值减耗"
+      },
+      {
+        "axisId": "fp_cost_category_pct",
+        "quality": "VI",
+        "value": 17,
+        "name": "指定类别专注值减耗"
+      },
+      {
+        "axisId": "guard_stamina_cost_pct",
+        "quality": "I",
+        "value": 10,
+        "name": "防御精力消耗降低"
+      },
+      {
+        "axisId": "guard_stamina_cost_pct",
+        "quality": "II",
+        "value": 11,
+        "name": "防御精力消耗降低"
+      },
+      {
+        "axisId": "guard_stamina_cost_pct",
+        "quality": "III",
+        "value": 12,
+        "name": "防御精力消耗降低"
+      },
+      {
+        "axisId": "guard_stamina_cost_pct",
+        "quality": "IV",
+        "value": 13.5,
+        "name": "防御精力消耗降低"
+      },
+      {
+        "axisId": "guard_stamina_cost_pct",
+        "quality": "V",
+        "value": 15,
+        "name": "防御精力消耗降低"
+      },
+      {
+        "axisId": "guard_stamina_cost_pct",
+        "quality": "VI",
+        "value": 17,
+        "name": "防御精力消耗降低"
+      },
+      {
+        "axisId": "ailment_resist_points",
+        "quality": "I",
+        "value": 75,
+        "name": "单异常抗性"
+      },
+      {
+        "axisId": "ailment_resist_points",
+        "quality": "II",
+        "value": 90,
+        "name": "单异常抗性"
+      },
+      {
+        "axisId": "ailment_resist_points",
+        "quality": "III",
+        "value": 110,
+        "name": "单异常抗性"
+      },
+      {
+        "axisId": "ailment_resist_points",
+        "quality": "IV",
+        "value": 130,
+        "name": "单异常抗性"
+      },
+      {
+        "axisId": "ailment_resist_points",
+        "quality": "V",
+        "value": 150,
+        "name": "单异常抗性"
+      },
+      {
+        "axisId": "ailment_resist_points",
+        "quality": "VI",
+        "value": 175,
+        "name": "单异常抗性"
+      },
+      {
+        "axisId": "skill_cooldown_pct",
+        "quality": "I",
+        "value": 5,
+        "name": "技艺冷却缩短"
+      },
+      {
+        "axisId": "skill_cooldown_pct",
+        "quality": "II",
+        "value": 6,
+        "name": "技艺冷却缩短"
+      },
+      {
+        "axisId": "skill_cooldown_pct",
+        "quality": "III",
+        "value": 7.5,
+        "name": "技艺冷却缩短"
+      },
+      {
+        "axisId": "skill_cooldown_pct",
+        "quality": "IV",
+        "value": 9,
+        "name": "技艺冷却缩短"
+      },
+      {
+        "axisId": "skill_cooldown_pct",
+        "quality": "V",
+        "value": 10,
+        "name": "技艺冷却缩短"
+      },
+      {
+        "axisId": "skill_cooldown_pct",
+        "quality": "VI",
+        "value": 12,
+        "name": "技艺冷却缩短"
+      },
+      {
+        "axisId": "ultimate_passive_rate_pct",
+        "quality": "I",
+        "value": 5,
+        "name": "自然绝招累积速度"
+      },
+      {
+        "axisId": "ultimate_passive_rate_pct",
+        "quality": "II",
+        "value": 6.5,
+        "name": "自然绝招累积速度"
+      },
+      {
+        "axisId": "ultimate_passive_rate_pct",
+        "quality": "III",
+        "value": 8,
+        "name": "自然绝招累积速度"
+      },
+      {
+        "axisId": "ultimate_passive_rate_pct",
+        "quality": "IV",
+        "value": 10,
+        "name": "自然绝招累积速度"
+      },
+      {
+        "axisId": "ultimate_passive_rate_pct",
+        "quality": "V",
+        "value": 12,
+        "name": "自然绝招累积速度"
+      },
+      {
+        "axisId": "ultimate_passive_rate_pct",
+        "quality": "VI",
+        "value": 14,
+        "name": "自然绝招累积速度"
+      },
+      {
+        "axisId": "guard_break_pct",
+        "quality": "I",
+        "value": 30,
+        "name": "瓦解防御能力"
+      },
+      {
+        "axisId": "guard_break_pct",
+        "quality": "II",
+        "value": 32,
+        "name": "瓦解防御能力"
+      },
+      {
+        "axisId": "guard_break_pct",
+        "quality": "III",
+        "value": 34,
+        "name": "瓦解防御能力"
+      },
+      {
+        "axisId": "guard_break_pct",
+        "quality": "IV",
+        "value": 36,
+        "name": "瓦解防御能力"
+      },
+      {
+        "axisId": "guard_break_pct",
+        "quality": "V",
+        "value": 40,
+        "name": "瓦解防御能力"
+      },
+      {
+        "axisId": "guard_break_pct",
+        "quality": "VI",
+        "value": 44,
+        "name": "瓦解防御能力"
+      },
+      {
+        "axisId": "spell_duration_pct",
+        "quality": "I",
+        "value": 50,
+        "name": "魔法祷告有效时间"
+      },
+      {
+        "axisId": "spell_duration_pct",
+        "quality": "II",
+        "value": 52.5,
+        "name": "魔法祷告有效时间"
+      },
+      {
+        "axisId": "spell_duration_pct",
+        "quality": "III",
+        "value": 55,
+        "name": "魔法祷告有效时间"
+      },
+      {
+        "axisId": "spell_duration_pct",
+        "quality": "IV",
+        "value": 57.5,
+        "name": "魔法祷告有效时间"
+      },
+      {
+        "axisId": "spell_duration_pct",
+        "quality": "V",
+        "value": 60,
+        "name": "魔法祷告有效时间"
+      },
+      {
+        "axisId": "spell_duration_pct",
+        "quality": "VI",
+        "value": 65,
+        "name": "魔法祷告有效时间"
+      },
+      {
+        "axisId": "poise_damage_reduction_pct",
+        "quality": "I",
+        "value": 5,
+        "name": "受击强韧损耗减轻"
+      },
+      {
+        "axisId": "poise_damage_reduction_pct",
+        "quality": "II",
+        "value": 7.5,
+        "name": "受击强韧损耗减轻"
+      },
+      {
+        "axisId": "poise_damage_reduction_pct",
+        "quality": "III",
+        "value": 10,
+        "name": "受击强韧损耗减轻"
+      },
+      {
+        "axisId": "poise_damage_reduction_pct",
+        "quality": "IV",
+        "value": 12.5,
+        "name": "受击强韧损耗减轻"
+      },
+      {
+        "axisId": "poise_damage_reduction_pct",
+        "quality": "V",
+        "value": 15,
+        "name": "受击强韧损耗减轻"
+      },
+      {
+        "axisId": "poise_damage_reduction_pct",
+        "quality": "VI",
+        "value": 17.5,
+        "name": "受击强韧损耗减轻"
+      },
+      {
+        "axisId": "vigor_points",
+        "quality": "I",
+        "value": 4,
+        "name": "生命力"
+      },
+      {
+        "axisId": "vigor_points",
+        "quality": "II",
+        "value": 6,
+        "name": "生命力"
+      },
+      {
+        "axisId": "vigor_points",
+        "quality": "III",
+        "value": 8,
+        "name": "生命力"
+      },
+      {
+        "axisId": "vigor_points",
+        "quality": "IV",
+        "value": 10,
+        "name": "生命力"
+      },
+      {
+        "axisId": "vigor_points",
+        "quality": "V",
+        "value": 12,
+        "name": "生命力"
+      },
+      {
+        "axisId": "vigor_points",
+        "quality": "VI",
+        "value": 16,
+        "name": "生命力"
+      },
+      {
+        "axisId": "mind_points",
+        "quality": "I",
+        "value": 3,
+        "name": "集中力"
+      },
+      {
+        "axisId": "mind_points",
+        "quality": "II",
+        "value": 4,
+        "name": "集中力"
+      },
+      {
+        "axisId": "mind_points",
+        "quality": "III",
+        "value": 5,
+        "name": "集中力"
+      },
+      {
+        "axisId": "mind_points",
+        "quality": "IV",
+        "value": 6,
+        "name": "集中力"
+      },
+      {
+        "axisId": "mind_points",
+        "quality": "V",
+        "value": 7,
+        "name": "集中力"
+      },
+      {
+        "axisId": "mind_points",
+        "quality": "VI",
+        "value": 8,
+        "name": "集中力"
+      },
+      {
+        "axisId": "endurance_points",
+        "quality": "I",
+        "value": 2,
+        "name": "耐力"
+      },
+      {
+        "axisId": "endurance_points",
+        "quality": "II",
+        "value": 3,
+        "name": "耐力"
+      },
+      {
+        "axisId": "endurance_points",
+        "quality": "III",
+        "value": 4,
+        "name": "耐力"
+      },
+      {
+        "axisId": "endurance_points",
+        "quality": "IV",
+        "value": 5,
+        "name": "耐力"
+      },
+      {
+        "axisId": "endurance_points",
+        "quality": "V",
+        "value": 6,
+        "name": "耐力"
+      },
+      {
+        "axisId": "endurance_points",
+        "quality": "VI",
+        "value": 7,
+        "name": "耐力"
+      },
+      {
+        "axisId": "strength_points",
+        "quality": "I",
+        "value": 2,
+        "name": "力气"
+      },
+      {
+        "axisId": "strength_points",
+        "quality": "II",
+        "value": 3,
+        "name": "力气"
+      },
+      {
+        "axisId": "strength_points",
+        "quality": "III",
+        "value": 4,
+        "name": "力气"
+      },
+      {
+        "axisId": "strength_points",
+        "quality": "IV",
+        "value": 6,
+        "name": "力气"
+      },
+      {
+        "axisId": "strength_points",
+        "quality": "V",
+        "value": 8,
+        "name": "力气"
+      },
+      {
+        "axisId": "strength_points",
+        "quality": "VI",
+        "value": 10,
+        "name": "力气"
+      },
+      {
+        "axisId": "dexterity_points",
+        "quality": "I",
+        "value": 2,
+        "name": "灵巧"
+      },
+      {
+        "axisId": "dexterity_points",
+        "quality": "II",
+        "value": 3,
+        "name": "灵巧"
+      },
+      {
+        "axisId": "dexterity_points",
+        "quality": "III",
+        "value": 4,
+        "name": "灵巧"
+      },
+      {
+        "axisId": "dexterity_points",
+        "quality": "IV",
+        "value": 6,
+        "name": "灵巧"
+      },
+      {
+        "axisId": "dexterity_points",
+        "quality": "V",
+        "value": 8,
+        "name": "灵巧"
+      },
+      {
+        "axisId": "dexterity_points",
+        "quality": "VI",
+        "value": 10,
+        "name": "灵巧"
+      },
+      {
+        "axisId": "intelligence_points",
+        "quality": "I",
+        "value": 2,
+        "name": "智力"
+      },
+      {
+        "axisId": "intelligence_points",
+        "quality": "II",
+        "value": 3,
+        "name": "智力"
+      },
+      {
+        "axisId": "intelligence_points",
+        "quality": "III",
+        "value": 4,
+        "name": "智力"
+      },
+      {
+        "axisId": "intelligence_points",
+        "quality": "IV",
+        "value": 6,
+        "name": "智力"
+      },
+      {
+        "axisId": "intelligence_points",
+        "quality": "V",
+        "value": 8,
+        "name": "智力"
+      },
+      {
+        "axisId": "intelligence_points",
+        "quality": "VI",
+        "value": 10,
+        "name": "智力"
+      },
+      {
+        "axisId": "faith_points",
+        "quality": "I",
+        "value": 2,
+        "name": "信仰"
+      },
+      {
+        "axisId": "faith_points",
+        "quality": "II",
+        "value": 3,
+        "name": "信仰"
+      },
+      {
+        "axisId": "faith_points",
+        "quality": "III",
+        "value": 4,
+        "name": "信仰"
+      },
+      {
+        "axisId": "faith_points",
+        "quality": "IV",
+        "value": 6,
+        "name": "信仰"
+      },
+      {
+        "axisId": "faith_points",
+        "quality": "V",
+        "value": 8,
+        "name": "信仰"
+      },
+      {
+        "axisId": "faith_points",
+        "quality": "VI",
+        "value": 10,
+        "name": "信仰"
+      },
+      {
+        "axisId": "arcane_points",
+        "quality": "I",
+        "value": 1,
+        "name": "感应"
+      },
+      {
+        "axisId": "arcane_points",
+        "quality": "II",
+        "value": 2,
+        "name": "感应"
+      },
+      {
+        "axisId": "arcane_points",
+        "quality": "III",
+        "value": 3,
+        "name": "感应"
+      },
+      {
+        "axisId": "arcane_points",
+        "quality": "IV",
+        "value": 4,
+        "name": "感应"
+      },
+      {
+        "axisId": "arcane_points",
+        "quality": "V",
+        "value": 5,
+        "name": "感应"
+      },
+      {
+        "axisId": "arcane_points",
+        "quality": "VI",
+        "value": 6,
+        "name": "感应"
+      }
+    ]
+  },
+  "family_index": [
+    {
+      "familyId": "NF-outpost-growth",
+      "name": "击败任意据点强敌时，永久提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-outpost-health-growth",
+      "name": "击败大教堂／锻造村的强敌后，永久提升血量上限与减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-outpost-resource-growth",
+      "name": "解开魔法师塔／寺院的机关后，永久提升专注值上限、获得卢恩量与道具发现力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-outpost-stamina-growth",
+      "name": "击败要塞／遗迹的强敌后，永久提升精力上限与强韧度",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-outpost-status-growth",
+      "name": "击败大型营地／沼泽的强敌后，永久提升感应与异常抗性",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-6030600",
+      "name": "防御成功时，能累积绝招量表",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-6090000",
+      "name": "打倒敌人时，能累积绝招量表",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-6160000",
+      "name": "突刺反击成功时，能恢复血量",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-7012200",
+      "name": "血量偏低时，包含周围我方人物缓慢恢复血量",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-7030700",
+      "name": "防御时，变得容易被敌人攻击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-7035700",
+      "name": "切换武器时，能附加随机的属性攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-7050100",
+      "name": "道具效用能扩及我方人物",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-7120000",
+      "name": "出击时的武器，附加〈属性攻击／异常状态〉",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-7260700",
+      "name": "周围人物陷入异常状态冻伤时，能隐藏自己的身影",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-7260900",
+      "name": "周围陷入腐败时，持续恢复血量",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-8450000",
+      "name": "急速冲刺时，喷出熔岩",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-8610300",
+      "name": "蓄力攻击命中时，追加〈属性〉攻击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-8620000",
+      "name": "受到损伤时，恢复专注值",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-8630100",
+      "name": "打倒敌人时，恢复专注值",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-8630200",
+      "name": "打倒多名敌人时，产生〈追加效果〉",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-8690000",
+      "name": "陷入异常状态时，产生〈追加效果〉",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-attack-negation",
+      "name": "减伤率降低时，偶尔会让敌人攻击失效",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-backstab-stealth",
+      "name": "背后致命一击后隐藏身影并消除脚步声",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-combo-fp",
+      "name": "连续攻击时，恢复专注值",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-critical-cycle",
+      "name": "致命收益：绝招与卢恩",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-damage-trigger-rot-enchant",
+      "name": "受伤后短暂附加腐败效果",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-fp-rest-madness",
+      "name": "静坐或发狂时恢复专注值",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-guard-heal",
+      "name": "防御成功时，恢复血量",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-halberd-charge-whirlwind",
+      "name": "以戟蓄力攻击时引发旋风",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-hit-fp",
+      "name": "攻击命中时，恢复专注值",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-hit-hp",
+      "name": "攻击命中时，恢复血量",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-hit-stamina",
+      "name": "攻击命中时，能恢复精力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-item-support",
+      "name": "圣杯瓶援护进阶",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-kill-heal-team",
+      "name": "打倒敌人时恢复自己与周围我方人物的血量",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-low-threat",
+      "name": "敌人比较不会攻击自己",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-passive-fp",
+      "name": "持续恢复专注值",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-passive-hp",
+      "name": "持续恢复血量",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-regain",
+      "name": "受到损伤后攻击夺回血：进阶",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-skill-charge",
+      "name": "技艺的使用次数＋１",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-timed-glintblades",
+      "name": "一定时间间隔内形成辉剑",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-ultimate-skill-reset",
+      "name": "发动绝招后能再次使用技艺",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-ultimate-team-heal",
+      "name": "发动绝招时缓慢恢复周围我方人物血量",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-walking-attack",
+      "name": "慢步移动时产生追加攻击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-weapon-find-bias",
+      "name": "通过潜在能力，更容易找到〈武器大类〉",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-10001",
+      "name": "受到攻击时，能提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-10002",
+      "name": "切换武器时，能提升物理攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6001400",
+      "name": "提升物理攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6001500",
+      "name": "提升属性攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6002600",
+      "name": "提升属性减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6003000",
+      "name": "提升对异常状态的抵抗力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6030900",
+      "name": "涂抹油脂类道具时，能额外提升物理攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6035100",
+      "name": "使出致命一击时，能提升精力的恢复速度",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6040100",
+      "name": "强化防御反击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6040300",
+      "name": "提高道具的攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6260000",
+      "name": "对陷入异常状态的敌人，能强化攻击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6600000",
+      "name": "周围陷入异常状态时，提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6610400",
+      "name": "提升血量上限",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6610500",
+      "name": "提升专注值上限",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6610600",
+      "name": "提升精力上限",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6610700",
+      "name": "减少专注值消耗",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6611001",
+      "name": "提升物理减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6611200",
+      "name": "强化魔法与祷告",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-6611400",
+      "name": "提升圣杯瓶恢复量",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7000800",
+      "name": "缩短技艺的冷却时间",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7001000",
+      "name": "强韧度",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7006000",
+      "name": "提升双手共持、双手各持时，造成失去平衡的能力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7006400",
+      "name": "延长魔法、祷告的有效时间",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7006600",
+      "name": "提升近战攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7006700",
+      "name": "提升战技攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7012300",
+      "name": "血量偏低时，提升减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7035800",
+      "name": "附加属性攻击力时，能提升属性攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7037600",
+      "name": "连续攻击时，提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7037700",
+      "name": "出现异常状态量表时，能缓慢提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7040000",
+      "name": "强化轻攻击的第一记攻击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7040200",
+      "name": "强化致命一击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7043000",
+      "name": "强化咆哮与吐息",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7080000",
+      "name": "装备三件以上〈武器大类〉时，提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7150000",
+      "name": "防御反击成功时，能依照自己目前的血量提升伤害",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-7330000",
+      "name": "提升〈武器大类〉的攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8140000",
+      "name": "提升瓦解防御的能力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8220000",
+      "name": "提升防御强度",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8300000",
+      "name": "提升双手共持、双手各持时的攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8320000",
+      "name": "强化连续攻击的最后攻击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8320100",
+      "name": "强化蓄力攻击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8320300",
+      "name": "强化跳跃攻击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8320400",
+      "name": "蓄力攻击命中时，提升减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8330200",
+      "name": "强化魔法与祷告的蓄力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8330400",
+      "name": "缩短魔法、祷告的咏唱时间",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8330900",
+      "name": "咏唱魔法、祷告时，提升减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8340000",
+      "name": "强化射击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8340100",
+      "name": "降低射击时，伤害随距离递减的影响",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8610700",
+      "name": "连续攻击时，仅限一次提升减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8620100",
+      "name": "受到损伤时，提升减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8652000",
+      "name": "防御成功时，提升减伤率与强韧度",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8660000",
+      "name": "血量偏低时，提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8670000",
+      "name": "血量全满时，提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-8670100",
+      "name": "血量全满时，提升减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-attribute-caster",
+      "name": "提升智力与信仰",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-attribute-defense",
+      "name": "提升生命力与耐力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-attribute-melee",
+      "name": "提升力气与灵巧",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-attribute-resource",
+      "name": "提升集中力与感应",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-economy",
+      "name": "增加获得的卢恩并减少商店购物所需卢恩",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-finisher-attack",
+      "name": "连击最后攻击命中时提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-knockback-defense",
+      "name": "受到损伤并被弹飞时，能提升强韧度与减伤率",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-self-prayer-attack",
+      "name": "使用祷告辅助自己后提升物理攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-sprint-roll-attack",
+      "name": "强化冲刺、翻滚攻击",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-team-stamina",
+      "name": "周围我方精力恢复：进阶",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-ultimate-attack",
+      "name": "发动绝招时提升攻击力",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-ultimate-charge-rate",
+      "name": "提升绝招量表的累积",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-ultimate-max-hp",
+      "name": "发动绝招时提升血量上限",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "TALENT-11002",
+      "name": "【追踪者】发动能力时，能累积绝招量表",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-16002",
+      "name": "【复仇者】发动绝招时，能以自己的血量为代价完全恢复周围我方人物的血量",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-17002",
+      "name": "【隐士】发动绝招时自己陷入异常状态出血，提升攻击力",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-19001",
+      "name": "【学者】使用技艺时，提升目标我方人物的攻击力",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6500000",
+      "name": "【追踪者】技艺会附加引发异常状态出血的效果",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6500100",
+      "name": "【守护者】发动技艺时，能提升周围我方人物的减伤率",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6500200",
+      "name": "【铁之眼】技艺会附加引发异常状态中毒的效果对上陷入中毒的敌人，能给予大伤害",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6500300",
+      "name": "【女爵】发动技艺时，能进入短暂无敌状态",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6500400",
+      "name": "【无赖】技艺命中敌人时，能降低对方的攻击力",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6500500",
+      "name": "【复仇者】发动能力时，能提升专注值上限",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6500600",
+      "name": "【隐士】收集属性痕时，能提升该属性的减伤率",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6500700",
+      "name": "【执行者】发动能力时，能缓慢恢复血量",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6500800",
+      "name": "【学者】对自己使用技艺时，能减少消耗的专注值",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6621000",
+      "name": "出击时，持有〈道具〉",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-6640000",
+      "name": "角色能力值交换",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7010500",
+      "name": "【追踪者】发动绝招时，能燃起火焰、蔓延周围",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7010700",
+      "name": "【女爵】短剑连击的最后攻击命中时，能对着周围的敌人，再次上演最近做过的行动",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7011000",
+      "name": "【守护者】延长技艺的有效时间",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7011200",
+      "name": "【复仇者】发动绝招时，能引发灵火爆炸",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7011700",
+      "name": "【执行者】在绝招发动期间，能以咆哮恢复血量",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7020000",
+      "name": "【追踪者】发动技艺时，轻攻击能使出缠绕火焰的追加攻击（仅限大剑）",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7031200",
+      "name": "【复仇者】发动绝招时，能强化家人与我方人物",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7031300",
+      "name": "【无赖】在技艺发动期间，受到攻击时能提升攻击力与精力上限",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7032700",
+      "name": "【女爵】在绝招发动期间，打倒敌人时能提升攻击力",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7032800",
+      "name": "【隐士】收集属性痕时，能触发“魔法之境”",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7033400",
+      "name": "【守护者】在能力发动期间，防御成功时能形成冲击波",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7034400",
+      "name": "【执行者】提升技艺发动期间的攻击力但攻击时会降低减伤率",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7034500",
+      "name": "【执行者】在技艺发动期间妖刀进入解放状态时，能恢复血量",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7034600",
+      "name": "【铁之眼】蓄力发动绝招时，附加异常状态中毒",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7034700",
+      "name": "【铁之眼】发动绝招后，强化突刺反击",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7036200",
+      "name": "【学者】减缓技艺进行率的下降幅度",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7036400",
+      "name": "【学者】对上已用绝招连结的敌人，持续给予伤害",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7036500",
+      "name": "【学者】每次使用技艺增加样本，能获得卢恩",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7037300",
+      "name": "【送葬者】发动绝招时，恢复触碰到的我方人物的血量",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7122700",
+      "name": "出击时，更换武器战技",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7220000",
+      "name": "【复仇者】与家人并肩战斗期间，能强化自身",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7280000",
+      "name": "【铁之眼】延长弱点显露的时间",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7290000",
+      "name": "【女爵】提升技艺造成的伤害",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7310000",
+      "name": "【无赖】延长绝招的有效时间",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-7360600",
+      "name": "出击时，更换魔法或祷告",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "TALENT-exploration-intel",
+      "name": "隐藏宝藏位置与观察力",
+      "poolEligibility": {
+        "category": "talent",
+        "qualities": [],
+        "slot": "outside"
+      }
+    },
+    {
+      "familyId": "NF-three-shields-hp",
+      "name": "装备三面以上盾时，提升血量上限",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NF-three-catalysts-fp",
+      "name": "装备三件以上法器时，提升专注值上限",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    },
+    {
+      "familyId": "NQ-forge-road",
+      "name": "任务：锻造之路",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          5,
+          6
+        ],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-fate-spellsword",
+      "name": "命运：剑与法",
+      "poolEligibility": {
+        "category": "reserve_not_in_ordinary_pool",
+        "qualities": [],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-fate-guard-charge",
+      "name": "命运：守势破阵",
+      "poolEligibility": {
+        "category": "reserve_not_in_ordinary_pool",
+        "qualities": [],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-fate-ailment-resonance",
+      "name": "命运：异常共鸣",
+      "poolEligibility": {
+        "category": "reserve_not_in_ordinary_pool",
+        "qualities": [],
+        "slot": "function"
+      }
+    },
+    {
+      "familyId": "NF-damage-reduction-all",
+      "name": "全伤害防护",
+      "poolEligibility": {
+        "category": "ordinary_design_pool",
+        "qualities": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "slot": "numeric"
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "nativeTextArchive": "data0",
+  "nativeTextPaths": [
+    "/msg/engus/item_dlc01.msgbnd.dcx",
+    "/msg/zhocn/item_dlc01.msgbnd.dcx"
+  ],
+  "nativeRoot": "inputs/nr",
+  "overlay": "inputs/overlay",
+  "packageId": "local",
+  "nativeDefinitionDirectory": "tools/Smithbox-2.2.4/win-x64/Assets/PARAM/NR/Defs"
+}

@@ -1,0 +1,94 @@
+{
+  "candidates": [
+    {
+      "functional_family": "NF-item-support",
+      "playerText": "使用圣杯瓶与苔药时获得额外援护。\n高阶饮用圣杯瓶后留下回血区域。",
+      "id": "NF14-01"
+    },
+    {
+      "functional_family": "NF-combo-fp",
+      "playerText": "连续攻击达标时恢复专注值。品质只提高回能量。",
+      "id": "NF14-02"
+    },
+    {
+      "functional_family": "NF-regain",
+      "playerText": "受到损伤后，攻击可夺回部分血量。\n高阶提高夺回效率。",
+      "id": "NF14-03"
+    },
+    {
+      "functional_family": "NF-hit-stamina",
+      "playerText": "主动武器攻击命中时恢复精力。",
+      "id": "NF14-04"
+    },
+    {
+      "functional_family": "NF-team-stamina",
+      "playerText": "提升自己与周围队友的精力恢复速度。\n高阶离开队友光环后，仍可短暂保留余效。",
+      "id": "NF14-05"
+    },
+    {
+      "functional_family": "NF-skill-charge",
+      "playerText": "V品质起开放。角色技艺的可储备使用次数增加一次。VI沿用，额外容量总上限仍为＋1。",
+      "id": "NF14-06"
+    },
+    {
+      "functional_family": "NF-ultimate-skill-reset",
+      "playerText": "成功发动绝招后，恢复一次缺失的技艺使用机会。",
+      "id": "NF14-07"
+    },
+    {
+      "functional_family": "NF-critical-cycle",
+      "playerText": "完成致命一击时，累积绝招量表并获得卢恩。\n高阶提高同次结算的收益。",
+      "id": "NF14-10"
+    },
+    {
+      "functional_family": "NF-fp-rest-madness",
+      "playerText": "盘腿坐或自己陷入发狂后，可恢复专注值。\n两种方式共用一次恢复机会。",
+      "id": "NF16-M01"
+    },
+    {
+      "functional_family": "NQ-forge-road",
+      "playerText": "V品质起开放。队伍本局击败30／60／120个合格敌人，依次获得锻造石[1]、锻造石[2]、古龙岩锻造石各1个。VI沿用相同奖励。",
+      "id": "NQ14-01"
+    },
+    {
+      "functional_family": "NF-fate-spellsword",
+      "playerText": "武器命中后，8秒内下一次伤害法术增强；伤害法术命中后，8秒内下一次武器攻击增强。III／IV／V分别＋15／20／25%。",
+      "id": "NF17-01"
+    },
+    {
+      "functional_family": "NF-fate-guard-charge",
+      "playerText": "成功防御可蓄势，最多2层。8秒内释放下一次完整蓄力武器攻击时，消耗蓄势提高该次伤害；III／IV／V每层＋10／12.5／15%。",
+      "id": "NF17-02"
+    },
+    {
+      "functional_family": "NF-fate-ailment-resonance",
+      "playerText": "本人对同一敌人真正触发两种不同异常后，8秒内下一主动攻击或伤害法术对该敌人的伤害提高35／45／60%。",
+      "id": "NF17-03"
+    },
+    {
+      "functional_family": "NF-outpost-growth",
+      "playerText": "击败任意据点强敌时，永久提升攻击力",
+      "id": "NQ20-A"
+    },
+    {
+      "functional_family": "NF-outpost-health-growth",
+      "playerText": "击败大教堂／锻造村的强敌后，永久提升血量上限与减伤率",
+      "id": "NQ20-B"
+    },
+    {
+      "functional_family": "NF-outpost-resource-growth",
+      "playerText": "解开魔法师塔／寺院的机关后，永久提升专注值上限、获得卢恩量与道具发现力",
+      "id": "NQ20-C"
+    },
+    {
+      "functional_family": "NF-outpost-status-growth",
+      "playerText": "击败大型营地／沼泽的强敌后，永久提升感应与异常抗性",
+      "id": "NQ20-D"
+    },
+    {
+      "functional_family": "NF-outpost-stamina-growth",
+      "playerText": "击败要塞／遗迹的强敌后，永久提升精力上限与强韧度",
+      "id": "NQ20-E"
+    }
+  ]
+}

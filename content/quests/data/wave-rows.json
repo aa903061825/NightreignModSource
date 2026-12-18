@@ -1,0 +1,1301 @@
+{
+  "rows": [
+    {
+      "table": "EquipParamCustomWeapon",
+      "rowId": 89762350,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 30000000,
+      "donorOccurrence": 0,
+      "afterName": "嘉豪之路 初始小圆盾（固定小圆盾格挡）",
+      "fields": [
+        {
+          "field": "swordArtsTableId",
+          "before": 1973650309,
+          "after": 303
+        }
+      ]
+    },
+    {
+      "table": "ItemLotParam_enemy",
+      "rowId": 89762400,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 89762360,
+      "donorOccurrence": 0,
+      "afterName": "嘉豪之路 初始小圆盾发放",
+      "fields": [
+        {
+          "field": "lotItemId01",
+          "before": 76140000,
+          "after": 89762350
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 76140048,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "initVellocity",
+          "before": 3,
+          "after": 2
+        },
+        {
+          "field": "minVellocity",
+          "before": 3,
+          "after": 2
+        },
+        {
+          "field": "accelInRange",
+          "before": 2,
+          "after": 0.8
+        },
+        {
+          "field": "accelOutRange",
+          "before": 2,
+          "after": 0.8
+        },
+        {
+          "field": "maxVellocity",
+          "before": 7,
+          "after": 4.2
+        },
+        {
+          "field": "life",
+          "before": 8,
+          "after": 10
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 76140112,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 76140032,
+      "donorOccurrence": 0,
+      "afterName": "豪的黑夜 弹反想象流弹信号（HKS->Core）",
+      "fields": [
+        {
+          "field": "effectEndurance",
+          "before": 0.5,
+          "after": 0.8
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89762400,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 8972433,
+      "donorOccurrence": 0,
+      "afterName": "诺克斯仪式匕首 常驻被动标记（弹反回绝招）",
+      "fields": [
+        {
+          "field": "isDisableNetSync",
+          "before": 1,
+          "after": 0
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89762401,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 1262620,
+      "donorOccurrence": 0,
+      "afterName": "诺克斯仪式匕首 弹反成功回复绝招 5%",
+      "fields": [
+        {
+          "field": "ultimateArtGauge",
+          "before": 3,
+          "after": 5
+        }
+      ]
+    },
+    {
+      "table": "AttachEffectParam",
+      "rowId": 97735032,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "isPersistentEffect",
+          "before": 0,
+          "after": 1
+        },
+        {
+          "field": "passiveSpEffectId_1",
+          "before": -1,
+          "after": 89762400
+        },
+        {
+          "field": "passiveSpEffectId_2",
+          "before": -1,
+          "after": 97730028
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1220000,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1220100,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1220200,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1220500,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1220600,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1220700,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1220800,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1220900,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1221000,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1221100,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1221400,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1221600,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1221700,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1221800,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "EquipParamWeapon",
+      "rowId": 1222000,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "residentSpEffectId",
+          "before": 97730028,
+          "after": -1
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89762403,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 7040200,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 常驻致命一击威力提升 +18%",
+      "fields": []
+    },
+    {
+      "table": "AtkParam_Pc",
+      "rowId": 89762401,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003007,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 致命一击衍生王者十字攻击（60%）",
+      "fields": [
+        {
+          "field": "atkThun",
+          "before": 120,
+          "after": 72
+        },
+        {
+          "field": "atkStam",
+          "before": 60,
+          "after": 36
+        },
+        {
+          "field": "atkSuperArmor",
+          "before": 4,
+          "after": 2
+        },
+        {
+          "field": "spEffectId0",
+          "before": -1,
+          "after": 12003023
+        },
+        {
+          "field": "ultimateChargeCorrection",
+          "before": 100,
+          "after": 40
+        },
+        {
+          "field": "reviveDamageCorrection",
+          "before": 50,
+          "after": 30
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762410,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003000,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字左臂起点",
+      "fields": [
+        {
+          "field": "HitBulletID",
+          "before": 12003001,
+          "after": 89762411
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762411,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003001,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字左臂轨迹",
+      "fields": [
+        {
+          "field": "intervalCreateBulletId",
+          "before": 12003002,
+          "after": 89762412
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762412,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003002,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字左臂落地",
+      "fields": [
+        {
+          "field": "HitBulletID",
+          "before": 12003003,
+          "after": 89762413
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762413,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003003,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字左臂预告",
+      "fields": [
+        {
+          "field": "HitBulletID",
+          "before": 12003004,
+          "after": 89762414
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762414,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003004,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字左臂雷爆",
+      "fields": [
+        {
+          "field": "atkId_Bullet",
+          "before": 12003007,
+          "after": 89762401
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762415,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003005,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字右臂起点",
+      "fields": [
+        {
+          "field": "HitBulletID",
+          "before": 12003006,
+          "after": 89762416
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762416,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003006,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字右臂轨迹",
+      "fields": [
+        {
+          "field": "intervalCreateBulletId",
+          "before": 12003007,
+          "after": 89762417
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762417,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003007,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字右臂落地",
+      "fields": [
+        {
+          "field": "HitBulletID",
+          "before": 12003008,
+          "after": 89762418
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762418,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003008,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字右臂预告",
+      "fields": [
+        {
+          "field": "HitBulletID",
+          "before": 12003009,
+          "after": 89762419
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762419,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 12003009,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字右臂雷爆",
+      "fields": [
+        {
+          "field": "atkId_Bullet",
+          "before": 12003007,
+          "after": 89762401
+        }
+      ]
+    },
+    {
+      "table": "BehaviorParam_PC",
+      "rowId": 89762401,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 76140001,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字左臂行为",
+      "fields": [
+        {
+          "field": "refId",
+          "before": 76140000,
+          "after": 89762410
+        }
+      ]
+    },
+    {
+      "table": "BehaviorParam_PC",
+      "rowId": 89762402,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 76140001,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 衍生王者十字右臂行为",
+      "fields": [
+        {
+          "field": "refId",
+          "before": 76140000,
+          "after": 89762415
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89762404,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 76140016,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 致命一击衍生王者十字左臂触发器",
+      "fields": [
+        {
+          "field": "behaviorId",
+          "before": 76140001,
+          "after": 89762401
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89762405,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 76140016,
+      "donorOccurrence": 0,
+      "afterName": "阿史米之刃 致命一击衍生王者十字右臂触发器",
+      "fields": [
+        {
+          "field": "behaviorId",
+          "before": 76140001,
+          "after": 89762402
+        }
+      ]
+    },
+    {
+      "table": "AttachEffectParam",
+      "rowId": 12003014,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "isPersistentEffect",
+          "before": 0,
+          "after": 1
+        },
+        {
+          "field": "passiveSpEffectId_1",
+          "before": -1,
+          "after": 89762403
+        }
+      ]
+    },
+    {
+      "table": "AtkParam_Pc",
+      "rowId": 99646000,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "throwFlag",
+          "before": 0,
+          "after": 2
+        }
+      ]
+    },
+    {
+      "table": "AtkParam_Pc",
+      "rowId": 99646001,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "throwFlag",
+          "before": 0,
+          "after": 2
+        }
+      ]
+    },
+    {
+      "table": "AtkParam_Pc",
+      "rowId": 87800000,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "throwFlag",
+          "before": 0,
+          "after": 2
+        }
+      ]
+    },
+    {
+      "table": "AtkParam_Pc",
+      "rowId": 87800001,
+      "occurrence": 0,
+      "operation": "modified",
+      "fields": [
+        {
+          "field": "throwFlag",
+          "before": 0,
+          "after": 2
+        }
+      ]
+    },
+    {
+      "table": "AtkParam_Pc",
+      "rowId": 89762402,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 99646000,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 平砍斩击光波（视为致命一击）",
+      "fields": [
+        {
+          "field": "atkMag",
+          "before": 160,
+          "after": 75
+        },
+        {
+          "field": "atkPhysCorrection",
+          "before": 54,
+          "after": 25
+        },
+        {
+          "field": "atkMagCorrection",
+          "before": 54,
+          "after": 25
+        },
+        {
+          "field": "atkFireCorrection",
+          "before": 54,
+          "after": 25
+        },
+        {
+          "field": "atkThunCorrection",
+          "before": 54,
+          "after": 25
+        },
+        {
+          "field": "atkDarkCorrection",
+          "before": 54,
+          "after": 25
+        },
+        {
+          "field": "spEffectAtkPowerCorrectRate_byPoint",
+          "before": 54,
+          "after": 25
+        },
+        {
+          "field": "atkSuperArmor",
+          "before": 8,
+          "after": 3
+        },
+        {
+          "field": "dmgLevel",
+          "before": 3,
+          "after": 2
+        },
+        {
+          "field": "dmgLevel_vsPlayer",
+          "before": 4,
+          "after": 2
+        },
+        {
+          "field": "throwFlag",
+          "before": 0,
+          "after": 2
+        },
+        {
+          "field": "ultimateChargeCorrection",
+          "before": 50,
+          "after": 25
+        },
+        {
+          "field": "reviveDamageCorrection",
+          "before": 50,
+          "after": 25
+        }
+      ]
+    },
+    {
+      "table": "AtkParam_Pc",
+      "rowId": 89762403,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 99646001,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 突刺剑气（视为致命一击）",
+      "fields": [
+        {
+          "field": "atkMag",
+          "before": 120,
+          "after": 65
+        },
+        {
+          "field": "atkPhysCorrection",
+          "before": 40,
+          "after": 22
+        },
+        {
+          "field": "atkMagCorrection",
+          "before": 40,
+          "after": 22
+        },
+        {
+          "field": "atkFireCorrection",
+          "before": 40,
+          "after": 22
+        },
+        {
+          "field": "atkThunCorrection",
+          "before": 40,
+          "after": 22
+        },
+        {
+          "field": "atkDarkCorrection",
+          "before": 40,
+          "after": 22
+        },
+        {
+          "field": "spEffectAtkPowerCorrectRate_byPoint",
+          "before": 40,
+          "after": 22
+        },
+        {
+          "field": "atkStam",
+          "before": 54,
+          "after": 28
+        },
+        {
+          "field": "atkSuperArmor",
+          "before": 6,
+          "after": 3
+        },
+        {
+          "field": "dmgLevel",
+          "before": 3,
+          "after": 2
+        },
+        {
+          "field": "dmgLevel_vsPlayer",
+          "before": 4,
+          "after": 2
+        },
+        {
+          "field": "throwFlag",
+          "before": 0,
+          "after": 2
+        },
+        {
+          "field": "ultimateChargeCorrection",
+          "before": 50,
+          "after": 25
+        },
+        {
+          "field": "reviveDamageCorrection",
+          "before": 50,
+          "after": 25
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762420,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 99646013,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 平砍光波（随挥砍方向）",
+      "fields": [
+        {
+          "field": "atkId_Bullet",
+          "before": 1,
+          "after": 89762402
+        },
+        {
+          "field": "sfxId_Bullet",
+          "before": 675856,
+          "after": 99875852
+        },
+        {
+          "field": "life",
+          "before": 1.5,
+          "after": 0.4
+        },
+        {
+          "field": "dist",
+          "before": 2,
+          "after": 999
+        },
+        {
+          "field": "hitRadius",
+          "before": 0.2,
+          "after": 1.2
+        },
+        {
+          "field": "hitRadiusMax",
+          "before": 0.2,
+          "after": 2
+        },
+        {
+          "field": "spreadTime",
+          "before": 0,
+          "after": 0.2
+        },
+        {
+          "field": "dmgHitRecordLifeTime",
+          "before": 0.5,
+          "after": 1
+        },
+        {
+          "field": "spEffectId0",
+          "before": 0,
+          "after": 99645300
+        },
+        {
+          "field": "isPenetrateObj",
+          "before": 0,
+          "after": 1
+        },
+        {
+          "field": "isPenetrateMap",
+          "before": 0,
+          "after": 1
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762424,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 9790000,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 刀尖探针（无判定）",
+      "fields": [
+        {
+          "field": "atkId_Bullet",
+          "before": -1,
+          "after": 1
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762423,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 99646006,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 突刺剑气尾迹判定",
+      "fields": [
+        {
+          "field": "atkId_Bullet",
+          "before": 99646001,
+          "after": 89762403
+        }
+      ]
+    },
+    {
+      "table": "Bullet",
+      "rowId": 89762422,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 99646001,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 突刺剑气主弹",
+      "fields": [
+        {
+          "field": "atkId_Bullet",
+          "before": 99646001,
+          "after": 89762403
+        },
+        {
+          "field": "intervalCreateBulletId",
+          "before": 99646006,
+          "after": 89762423
+        }
+      ]
+    },
+    {
+      "table": "BehaviorParam_PC",
+      "rowId": 900000761,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 900000702,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 刀尖探针行为",
+      "fields": [
+        {
+          "field": "behaviorJudgeId",
+          "before": 702,
+          "after": 761
+        },
+        {
+          "field": "refId",
+          "before": 9790000,
+          "after": 89762424
+        }
+      ]
+    },
+    {
+      "table": "BehaviorParam_PC",
+      "rowId": 900000762,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 900000702,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 平砍光波行为",
+      "fields": [
+        {
+          "field": "behaviorJudgeId",
+          "before": 702,
+          "after": 762
+        },
+        {
+          "field": "refId",
+          "before": 9790000,
+          "after": 89762420
+        }
+      ]
+    },
+    {
+      "table": "BehaviorParam_PC",
+      "rowId": 900000763,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 900000702,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 突刺剑气行为",
+      "fields": [
+        {
+          "field": "behaviorJudgeId",
+          "before": 702,
+          "after": 763
+        },
+        {
+          "field": "refId",
+          "before": 9790000,
+          "after": 89762422
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89762406,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 8972161,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 光波标记",
+      "fields": [
+        {
+          "field": "effectEndurance",
+          "before": 2,
+          "after": 0.3
+        },
+        {
+          "field": "stateInfo",
+          "before": 2389,
+          "after": 2411
+        },
+        {
+          "field": "isDisableNetSync",
+          "before": 0,
+          "after": 1
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89762408,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 8972161,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 剑气标记",
+      "fields": [
+        {
+          "field": "effectEndurance",
+          "before": 2,
+          "after": 0.3
+        },
+        {
+          "field": "stateInfo",
+          "before": 2389,
+          "after": 2412
+        },
+        {
+          "field": "isDisableNetSync",
+          "before": 0,
+          "after": 1
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 76140120,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 76140032,
+      "donorOccurrence": 0,
+      "afterName": "嘉豪之路 空中绝招信号（HKS->Core）",
+      "fields": [
+        {
+          "field": "effectEndurance",
+          "before": 0.5,
+          "after": 0.8
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89762416,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 1262657,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 蓄力附魔门控标记（右手）",
+      "fields": [
+        {
+          "field": "stateInfo",
+          "before": 31293,
+          "after": 2413
+        }
+      ]
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89762424,
+      "occurrence": 0,
+      "operation": "added",
+      "donorRowId": 1262657,
+      "donorOccurrence": 0,
+      "afterName": "黑月大剑 蓄力附魔门控标记（左手）",
+      "fields": [
+        {
+          "field": "stateInfo",
+          "before": 31293,
+          "after": 2414
+        }
+      ]
+    }
+  ],
+  "fmg": [
+    {
+      "lang": "zhocn",
+      "langTag": "zhoCN",
+      "physicalPath": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "entries": [
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 97735032,
+          "append": "\n弹反成功时，累积绝招量表"
+        },
+        {
+          "memberId": 52,
+          "memberName": "PermanentBuffInfo",
+          "id": 97735032,
+          "append": "\n弹反成功时，累积绝招量表"
+        },
+        {
+          "memberId": 53,
+          "memberName": "PermanentBuffCaption",
+          "id": 97735032,
+          "append": "\n弹反成功时，累积绝招量表"
+        },
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 12003014,
+          "removeFinalPeriod": true,
+          "append": "\n提升致命一击的威力；使出致命一击时，引发王者十字"
+        },
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 99646000,
+          "replaceTail": "斩击时发射光波，突刺时发射剑气，这些攻击视为致命一击"
+        },
+        {
+          "memberId": 52,
+          "memberName": "PermanentBuffInfo",
+          "id": 8972453,
+          "replace": "救援、弹反、空中施放绝招以累积豪意值，完成任务以获得武器"
+        }
+      ]
+    },
+    {
+      "lang": "engus",
+      "langTag": "engUS",
+      "physicalPath": "msg/engus/item_dlc01.msgbnd.dcx",
+      "entries": [
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 97735032,
+          "append": "\nSuccessful parries build Ultimate Art gauge."
+        },
+        {
+          "memberId": 52,
+          "memberName": "PermanentBuffInfo",
+          "id": 97735032,
+          "append": "\nSuccessful parries build Ultimate Art gauge."
+        },
+        {
+          "memberId": 53,
+          "memberName": "PermanentBuffCaption",
+          "id": 97735032,
+          "append": "\nSuccessful parries build Ultimate Art gauge."
+        },
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 12003014,
+          "append": "\nBoosts critical hit damage; critical hits unleash King's Cross."
+        },
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 99646000,
+          "replace": "Hits lower the enemy's magic damage negation.\nSlashes release waves of light and thrusts fire beams of sword energy; these attacks count as critical hits."
+        },
+        {
+          "memberId": 52,
+          "memberName": "PermanentBuffInfo",
+          "id": 8972453,
+          "replace": "Rescue allies, parry and use Ultimate Arts in midair to build Bravado; complete the quest to obtain weapons"
+        }
+      ]
+    },
+    {
+      "lang": "zhotw",
+      "langTag": "zhoTW",
+      "physicalPath": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "entries": [
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 97735032,
+          "append": "\n彈反成功時，累積絕招量表"
+        },
+        {
+          "memberId": 52,
+          "memberName": "PermanentBuffInfo",
+          "id": 97735032,
+          "append": "\n彈反成功時，累積絕招量表"
+        },
+        {
+          "memberId": 53,
+          "memberName": "PermanentBuffCaption",
+          "id": 97735032,
+          "append": "\n彈反成功時，累積絕招量表"
+        },
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 12003014,
+          "removeFinalPeriod": true,
+          "append": "\n提升致命一擊的威力；使出致命一擊時，引發王者十字"
+        },
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 99646000,
+          "replaceTail": "斬擊時發射光波，突刺時發射劍氣，這些攻擊視為致命一擊"
+        },
+        {
+          "memberId": 52,
+          "memberName": "PermanentBuffInfo",
+          "id": 8972453,
+          "replace": "救援、彈反、空中施放絕招以累積豪意值，完成任務以獲得武器"
+        }
+      ]
+    },
+    {
+      "lang": "jpnjp",
+      "langTag": "jpnJP",
+      "physicalPath": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "entries": [
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 97735032,
+          "append": "\nパリィ成功時、アーツゲージを蓄積する"
+        },
+        {
+          "memberId": 52,
+          "memberName": "PermanentBuffInfo",
+          "id": 97735032,
+          "append": "\nパリィ成功時、アーツゲージを蓄積する"
+        },
+        {
+          "memberId": 53,
+          "memberName": "PermanentBuffCaption",
+          "id": 97735032,
+          "append": "\nパリィ成功時、アーツゲージを蓄積する"
+        },
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 12003014,
+          "removeFinalPeriod": true,
+          "append": "\n致命の一撃の威力を高め、致命の一撃を与えた時、王の十字を発生させる"
+        },
+        {
+          "memberId": 50,
+          "memberName": "AttachEffectInfo",
+          "id": 99646000,
+          "replaceTail": "斬撃時に光波を、刺突時に剣気を放ち、これらの攻撃は致命の一撃として扱われる"
+        },
+        {
+          "memberId": 52,
+          "memberName": "PermanentBuffInfo",
+          "id": 8972453,
+          "replace": "味方の救助・パリィ・空中でのアーツ発動で豪気を溜め、クエストを達成して武器を入手する"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1740 @@
+{
+  "patches": [
+    {
+      "param": "Bullet",
+      "rowId": 209802010,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 210
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803010,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 210
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802011,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 210
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803011,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 210
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800012,
+      "field": "homingAngle",
+      "expected": 174,
+      "value": 256
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801012,
+      "field": "homingAngle",
+      "expected": 174,
+      "value": 256
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802012,
+      "field": "homingAngle",
+      "expected": 284,
+      "value": 408
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803012,
+      "field": "homingAngle",
+      "expected": 284,
+      "value": 408
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800013,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 137
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801013,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 137
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802013,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 245
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803013,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 245
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800014,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 137
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801014,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 137
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802014,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 245
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803014,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 245
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800015,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 133
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800015,
+      "field": "shootAngle",
+      "expected": 25,
+      "value": 30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801015,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 133
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801015,
+      "field": "shootAngle",
+      "expected": -25,
+      "value": -30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802015,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 241
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802015,
+      "field": "shootAngle",
+      "expected": 50,
+      "value": 55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803015,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 241
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803015,
+      "field": "shootAngle",
+      "expected": -50,
+      "value": -55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800016,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 133
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800016,
+      "field": "shootAngle",
+      "expected": 25,
+      "value": 30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801016,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 133
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801016,
+      "field": "shootAngle",
+      "expected": -25,
+      "value": -30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802016,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 241
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802016,
+      "field": "shootAngle",
+      "expected": 50,
+      "value": 55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803016,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 241
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803016,
+      "field": "shootAngle",
+      "expected": -50,
+      "value": -55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800037,
+      "field": "homingAngle",
+      "expected": 171,
+      "value": 214
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801037,
+      "field": "homingAngle",
+      "expected": 171,
+      "value": 214
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802037,
+      "field": "homingAngle",
+      "expected": 281,
+      "value": 375
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803037,
+      "field": "homingAngle",
+      "expected": 281,
+      "value": 375
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800038,
+      "field": "homingAngle",
+      "expected": 171,
+      "value": 214
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801038,
+      "field": "homingAngle",
+      "expected": 171,
+      "value": 214
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802038,
+      "field": "homingAngle",
+      "expected": 281,
+      "value": 375
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803038,
+      "field": "homingAngle",
+      "expected": 281,
+      "value": 375
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802051,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803051,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802052,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803052,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802053,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803053,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802054,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803054,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802055,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803055,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802056,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803056,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802057,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803057,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802058,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803058,
+      "field": "homingAngle",
+      "expected": 360,
+      "value": 428
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802059,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803059,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802060,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803060,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802061,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803061,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802062,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803062,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802063,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803063,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802064,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803064,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802065,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803065,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802066,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803066,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 480
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800076,
+      "field": "homingAngle",
+      "expected": 20,
+      "value": 334
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800076,
+      "field": "shootAngle",
+      "expected": 25,
+      "value": 30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800076,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801076,
+      "field": "homingAngle",
+      "expected": 20,
+      "value": 334
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801076,
+      "field": "shootAngle",
+      "expected": -25,
+      "value": -30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801076,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802076,
+      "field": "homingAngle",
+      "expected": 20,
+      "value": 548
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802076,
+      "field": "shootAngle",
+      "expected": 50,
+      "value": 55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802076,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803076,
+      "field": "homingAngle",
+      "expected": 20,
+      "value": 548
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803076,
+      "field": "shootAngle",
+      "expected": -50,
+      "value": -55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803076,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800077,
+      "field": "homingAngle",
+      "expected": 20,
+      "value": 382
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800077,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801077,
+      "field": "homingAngle",
+      "expected": 20,
+      "value": 382
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801077,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802077,
+      "field": "homingAngle",
+      "expected": 20,
+      "value": 626
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802077,
+      "field": "shootAngle",
+      "expected": 60,
+      "value": 55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802077,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803077,
+      "field": "homingAngle",
+      "expected": 20,
+      "value": 626
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803077,
+      "field": "shootAngle",
+      "expected": -60,
+      "value": -55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803077,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802080,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 210
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803080,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 210
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802081,
+      "field": "homingAngle",
+      "expected": 313,
+      "value": 317
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803081,
+      "field": "homingAngle",
+      "expected": 313,
+      "value": 317
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800091,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 172
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801091,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 172
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802091,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 310
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803091,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 310
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800092,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 144
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801092,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 144
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802092,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 259
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803092,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 259
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800093,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 172
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801093,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 172
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802093,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 310
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803093,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 310
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800095,
+      "field": "homingAngle",
+      "expected": 199,
+      "value": 256
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801095,
+      "field": "homingAngle",
+      "expected": 199,
+      "value": 256
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802095,
+      "field": "homingAngle",
+      "expected": 326,
+      "value": 408
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803095,
+      "field": "homingAngle",
+      "expected": 326,
+      "value": 408
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800096,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 137
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801096,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 137
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802096,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 245
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803096,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 245
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800097,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 127
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801097,
+      "field": "homingAngle",
+      "expected": 119,
+      "value": 127
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802097,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 235
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803097,
+      "field": "homingAngle",
+      "expected": 196,
+      "value": 235
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802121,
+      "field": "homingAngle",
+      "expected": 90,
+      "value": 106
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803121,
+      "field": "homingAngle",
+      "expected": 90,
+      "value": 106
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800144,
+      "field": "homingAngle",
+      "expected": 15,
+      "value": 99
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800144,
+      "field": "shootAngle",
+      "expected": 25,
+      "value": 30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800144,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801144,
+      "field": "homingAngle",
+      "expected": 15,
+      "value": 99
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801144,
+      "field": "shootAngle",
+      "expected": -25,
+      "value": -30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801144,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802144,
+      "field": "homingAngle",
+      "expected": 15,
+      "value": 177
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802144,
+      "field": "shootAngle",
+      "expected": 50,
+      "value": 55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802144,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803144,
+      "field": "homingAngle",
+      "expected": 15,
+      "value": 177
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803144,
+      "field": "shootAngle",
+      "expected": -50,
+      "value": -55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803144,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800145,
+      "field": "homingAngle",
+      "expected": 30,
+      "value": 125
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800145,
+      "field": "shootAngle",
+      "expected": 25,
+      "value": 30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800145,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801145,
+      "field": "homingAngle",
+      "expected": 30,
+      "value": 125
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801145,
+      "field": "shootAngle",
+      "expected": -25,
+      "value": -30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801145,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802145,
+      "field": "homingAngle",
+      "expected": 30,
+      "value": 227
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802145,
+      "field": "shootAngle",
+      "expected": 50,
+      "value": 55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802145,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803145,
+      "field": "homingAngle",
+      "expected": 30,
+      "value": 227
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803145,
+      "field": "shootAngle",
+      "expected": -50,
+      "value": -55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803145,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800152,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 90
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800152,
+      "field": "shootAngle",
+      "expected": 25,
+      "value": 30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800152,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801152,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 90
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801152,
+      "field": "shootAngle",
+      "expected": -25,
+      "value": -30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801152,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802152,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 145
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802152,
+      "field": "shootAngle",
+      "expected": 50,
+      "value": 55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802152,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803152,
+      "field": "homingAngle",
+      "expected": 25,
+      "value": 145
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803152,
+      "field": "shootAngle",
+      "expected": -50,
+      "value": -55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803152,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800153,
+      "field": "homingAngle",
+      "expected": 35,
+      "value": 110
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800153,
+      "field": "shootAngle",
+      "expected": 25,
+      "value": 30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800153,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801153,
+      "field": "homingAngle",
+      "expected": 35,
+      "value": 110
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801153,
+      "field": "shootAngle",
+      "expected": -25,
+      "value": -30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801153,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802153,
+      "field": "homingAngle",
+      "expected": 35,
+      "value": 197
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802153,
+      "field": "shootAngle",
+      "expected": 50,
+      "value": 55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802153,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803153,
+      "field": "homingAngle",
+      "expected": 35,
+      "value": 197
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803153,
+      "field": "shootAngle",
+      "expected": -50,
+      "value": -55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803153,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800166,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 172
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801166,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 172
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802166,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 310
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803166,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 310
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800187,
+      "field": "homingAngle",
+      "expected": 239,
+      "value": 300
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801187,
+      "field": "homingAngle",
+      "expected": 239,
+      "value": 300
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802187,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 529
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803187,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 529
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800188,
+      "field": "homingAngle",
+      "expected": 286,
+      "value": 358
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801188,
+      "field": "homingAngle",
+      "expected": 286,
+      "value": 358
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802188,
+      "field": "homingAngle",
+      "expected": 469,
+      "value": 632
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803188,
+      "field": "homingAngle",
+      "expected": 469,
+      "value": 632
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800191,
+      "field": "homingAngle",
+      "expected": 239,
+      "value": 292
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801191,
+      "field": "homingAngle",
+      "expected": 239,
+      "value": 292
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802191,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 521
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803191,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 521
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800192,
+      "field": "homingAngle",
+      "expected": 239,
+      "value": 292
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801192,
+      "field": "homingAngle",
+      "expected": 239,
+      "value": 292
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802192,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 521
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803192,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 521
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800193,
+      "field": "homingAngle",
+      "expected": 239,
+      "value": 292
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801193,
+      "field": "homingAngle",
+      "expected": 239,
+      "value": 292
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802193,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 521
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803193,
+      "field": "homingAngle",
+      "expected": 391,
+      "value": 521
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800235,
+      "field": "homingAngle",
+      "expected": 191,
+      "value": 234
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801235,
+      "field": "homingAngle",
+      "expected": 191,
+      "value": 234
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802235,
+      "field": "homingAngle",
+      "expected": 313,
+      "value": 397
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803235,
+      "field": "homingAngle",
+      "expected": 313,
+      "value": 397
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800244,
+      "field": "homingAngle",
+      "expected": 286,
+      "value": 358
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801244,
+      "field": "homingAngle",
+      "expected": 286,
+      "value": 358
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802244,
+      "field": "homingAngle",
+      "expected": 469,
+      "value": 632
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803244,
+      "field": "homingAngle",
+      "expected": 469,
+      "value": 632
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800245,
+      "field": "homingAngle",
+      "expected": 334,
+      "value": 410
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801245,
+      "field": "homingAngle",
+      "expected": 334,
+      "value": 410
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802245,
+      "field": "homingAngle",
+      "expected": 548,
+      "value": 720
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803245,
+      "field": "homingAngle",
+      "expected": 548,
+      "value": 720
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800285,
+      "field": "homingAngle",
+      "expected": 60,
+      "value": 239
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800285,
+      "field": "shootAngle",
+      "expected": 35,
+      "value": 30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800285,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801285,
+      "field": "homingAngle",
+      "expected": 60,
+      "value": 239
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801285,
+      "field": "shootAngle",
+      "expected": -35,
+      "value": -30
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801285,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802285,
+      "field": "homingAngle",
+      "expected": 60,
+      "value": 391
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802285,
+      "field": "shootAngle",
+      "expected": 70,
+      "value": 55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802285,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803285,
+      "field": "homingAngle",
+      "expected": 60,
+      "value": 391
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803285,
+      "field": "shootAngle",
+      "expected": -70,
+      "value": -55
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803285,
+      "field": "isEnableAutoHoming",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800291,
+      "field": "homingAngle",
+      "expected": 286,
+      "value": 329
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801291,
+      "field": "homingAngle",
+      "expected": 286,
+      "value": 329
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802291,
+      "field": "homingAngle",
+      "expected": 469,
+      "value": 606
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803291,
+      "field": "homingAngle",
+      "expected": 469,
+      "value": 606
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800327,
+      "field": "homingAngle",
+      "expected": 215,
+      "value": 310
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801327,
+      "field": "homingAngle",
+      "expected": 215,
+      "value": 310
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802327,
+      "field": "homingAngle",
+      "expected": 352,
+      "value": 523
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803327,
+      "field": "homingAngle",
+      "expected": 352,
+      "value": 523
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800328,
+      "field": "homingAngle",
+      "expected": 263,
+      "value": 387
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801328,
+      "field": "homingAngle",
+      "expected": 263,
+      "value": 387
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802328,
+      "field": "homingAngle",
+      "expected": 430,
+      "value": 646
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803328,
+      "field": "homingAngle",
+      "expected": 430,
+      "value": 646
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800330,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 182
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801330,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 182
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802330,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 319
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803330,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 319
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800331,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 182
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801331,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 182
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802331,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 319
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803331,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 319
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800332,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 182
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801332,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 182
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802332,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 319
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803332,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 319
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209800333,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 182
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209801333,
+      "field": "homingAngle",
+      "expected": 143,
+      "value": 182
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209802333,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 319
+    },
+    {
+      "param": "Bullet",
+      "rowId": 209803333,
+      "field": "homingAngle",
+      "expected": 235,
+      "value": 319
+    }
+  ]
+}

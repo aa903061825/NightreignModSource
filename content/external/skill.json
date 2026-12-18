@@ -1,0 +1,54 @@
+{
+  "task": "xian-setsuna",
+  "base": "./base",
+  "source": {
+    "adapter": "relink",
+    "character": "pl1400",
+    "weapon": "wp1400"
+  },
+  "moves": [
+    {
+      "name": "xian",
+      "label": "纤月 3~6 蝶",
+      "chain": [
+        "3466_6",
+        "3467",
+        "3468_0"
+      ],
+      "travel": 0.7,
+      "tae": 614,
+      "anims": [
+        40060,
+        40065
+      ],
+      "hkx": 614040060,
+      "hits": [
+        0.183,
+        0.55,
+        1.55
+      ]
+    },
+    {
+      "name": "setsuna",
+      "label": "刹那 Lv3",
+      "chain": [
+        "3480_0",
+        "3482_0",
+        "3484_0",
+        "348c_3"
+      ],
+      "travel": 1.0,
+      "tae": 614,
+      "anims": [
+        40070,
+        40075
+      ],
+      "hkx": 614040079,
+      "cancel": 4.0667,
+      "hits": [
+        2.033,
+        3.417
+      ]
+    }
+  ]
+}

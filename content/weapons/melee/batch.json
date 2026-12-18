@@ -1,0 +1,185 @@
+{
+  "prefix": "NRDlcMeleeE",
+  "pool": 17600000,
+  "title": "ERR 近战 E 批 5 把",
+  "artActionMax": 40080,
+  "privateCounts": {
+    "AtkParam_Pc": 1200,
+    "SpEffectParam": 300,
+    "Bullet": 150,
+    "SpEffectVfxParam": 80
+  },
+  "routeVariableCandidates": [
+    "IndexRideJumpHeight",
+    "IndexRideGesture",
+    "RideHandChangeStartIndex",
+    "RideMagicIndex",
+    "DebugBackMoveTurnSpeed",
+    "DebugDashTurnSpeed"
+  ],
+  "weapons": [
+    {
+      "source": 8090000,
+      "name": "阿扎什之怒",
+      "donor": 8010000,
+      "rarity": 2,
+      "iconSource": {
+        "root": "./inputs/err",
+        "id": 45142
+      },
+      "intrinsic": {
+        "name": "红狮灼焰",
+        "info": "攻击命中时附加灼烧"
+      },
+      "artCaption": "与拉塔恩将军并肩作战的阿扎什所使用的战技。朝前方跳跃，一边旋身燃火一边以武器敲击。能为武器附加火焰。红狮子的火焰能烧掉任何残留的腐败。",
+      "artInfo": "朝前方跳跃，一边旋身燃火一边以武器敲击，能为武器附加火焰"
+    },
+    {
+      "source": 8120000,
+      "name": "腐骨大弯刀",
+      "donor": 8010000,
+      "rarity": 2,
+      "iconSource": {
+        "root": "./inputs/err",
+        "id": 45671
+      },
+      "artInfo": "双手紧握巨剑，反复下劈猛砸敌人，接着使出重攻击，能跃至半空使出毁灭性的猛击",
+      "scaling": [
+        65,
+        27,
+        0,
+        0,
+        48
+      ]
+    },
+    {
+      "source": 15500000,
+      "target": 15520000,
+      "name": "死骑士长柄斧",
+      "donor": 15140000,
+      "rarity": 2,
+      "intrinsic": {
+        "name": "死骑士",
+        "info": "提升精力恢复速度"
+      },
+      "artInfo": "压低身形将自身化为雷电朝前方快速移动，发动后使出重攻击，能使出缠绕雷电的跳跃斩",
+      "actionCopies": {
+        "40020": 40000,
+        "40025": 40005
+      },
+      "extraEvents": [
+        {
+          "actions": [
+            40000,
+            40020
+          ],
+          "type": 67,
+          "match": {
+            "offset": 0,
+            "value": 430
+          },
+          "set": {
+            "0": 102050
+          },
+          "start": 0.0,
+          "end": 0.367,
+          "reason": "冲刺起步取消锁定朝向（LockonFixedAngleCancel），方向键决定冲刺方向"
+        },
+        {
+          "actions": [
+            40000,
+            40020
+          ],
+          "type": 224,
+          "match": {
+            "offset": 0,
+            "float": 720.0
+          },
+          "setFloat": {
+            "0": 1800.0
+          },
+          "start": 0.2,
+          "end": 0.367,
+          "reason": "冲刺起步转向，原 0.133-0.2 只能转约 30 度"
+        },
+        {
+          "actions": [
+            40000,
+            40020
+          ],
+          "type": 66,
+          "match": {
+            "offset": 0,
+            "value": 100050
+          },
+          "set": {
+            "0": 100051
+          },
+          "start": 0.967,
+          "end": 1.433,
+          "reason": "按住战技连发窗口：冲刺命中结束后到重攻击派生窗口结束（100050 先判，重攻击仍出跳跃斩）"
+        }
+      ],
+      "artChain": {
+        "window": 100051
+      }
+    },
+    {
+      "source": 21050000,
+      "name": "诺克斯流体拳套",
+      "donor": 21120000,
+      "rarity": 2,
+      "iconSource": {
+        "root": "./inputs/err",
+        "id": 45092
+      },
+      "intrinsic": {
+        "name": "银色露滴",
+        "info": "攻击命中时恢复自身精力，削减敌人精力"
+      }
+    },
+    {
+      "source": 21540000,
+      "name": "魔像拳头",
+      "donor": 21120000,
+      "rarity": 2,
+      "intrinsic": {
+        "name": "魔像重拳",
+        "info": "使出重攻击时，能从正面击出整个拳头"
+      },
+      "caption": "犹如崩裂岩块的巨大拳头。\n锻造遗迹魔像们的部分身体。\n\n表面刻有流纹文字。"
+    }
+  ],
+  "privateSpEffects": [],
+  "dropSpEffects": {
+    "20001940": "魔像拳头：ERR 给投掷消隐／回收效果 20001918 追加的 HKS 专用状态链（stateInfo 1020/1021/1023），ER 原版与 NR 均无此状态链，同流纹大槌／流纹斧处理",
+    "20001941": "魔像拳头：ERR 给左手投掷消隐／回收效果 20001933 追加的 HKS 专用状态链（stateInfo 1020/1021/1023），ER 原版与 NR 均无此状态链，同流纹大槌／流纹斧处理",
+    "20001943": "魔像拳头：ERR 投掷消隐／回收 HKS 专用状态链节点（stateInfo 1020/1021/1023），ER 原版与 NR 均无此状态链，同流纹大槌／流纹斧处理"
+  },
+  "round": 5,
+  "atkOverrides": {
+    "600000210": {
+      "atkPhysCorrection": 80,
+      "atkMagCorrection": 80,
+      "atkFireCorrection": 80,
+      "atkThunCorrection": 80,
+      "atkDarkCorrection": 80,
+      "atkPhys": 0,
+      "atkMag": 0,
+      "atkFire": 0,
+      "atkThun": 0,
+      "atkDark": 0,
+      "isAddBaseAtk": 0
+    }
+  },
+  "ailmentMap": {
+    "107498": 107510,
+    "105498": 105510
+  },
+  "ailmentMapReason": {
+    "107498": "腐骨大弯刀 ERR 冻伤 49 起步，克隆的 ERR 阶梯只建前两档，NR 强化 300/301 落到 +2/+3 空行 → NR 冻伤阶梯 107510（45/51/56/62）；v1 实测用的就是这个",
+    "105498": "腐骨大弯刀 ERR 睡眠 49 起步，同上 → NR 睡眠阶梯 105510（45/51/56/62）"
+  },
+  "base": "base",
+  "sourceRoot": "inputs/err"
+}

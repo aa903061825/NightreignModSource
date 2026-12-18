@@ -1,0 +1,26 @@
+{
+  "input": "before/regulation.bin",
+  "patches": [
+    {
+      "param": "ChaosMatchingMutationEnemyTableParam",
+      "rowId": 46512000,
+      "field": "unk_00",
+      "expected": 376,
+      "value": 68472
+    },
+    {
+      "param": "ChaosMatchingMutationEnemyTableParam",
+      "rowId": 46513000,
+      "field": "unk_00",
+      "expected": 376,
+      "value": 68472
+    },
+    {
+      "param": "NpcParam",
+      "rowId": 47700020,
+      "field": "rewardItemLot_2",
+      "expected": -1,
+      "value": 6200000
+    }
+  ]
+}

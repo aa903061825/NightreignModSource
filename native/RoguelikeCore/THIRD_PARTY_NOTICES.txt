@@ -1,0 +1,8 @@
+本项目原创玩法及联动接口采用 MIT。
+深渊旗标、道具与奖励接口见 source/Abyss* 和 source/abyss_*。
+部分代码与图标改编自『漫步深渊』，经原作者授权。具体改编内容和经许可重写的
+塔之镇 Belurat Tower Settlement（Nexus 979）逻辑见 ../Abyss/THIRD_PARTY_NOTICES.txt。
+本目录不包含原作者资源或 FatePrelude 二进制。
+
+source/SeamlessCompatibility.h 与相关布局、测试代码用于可选的无缝联机兼容。
+无缝联机及 nrsc.dll 属于其原作者，不在本模块内分发。

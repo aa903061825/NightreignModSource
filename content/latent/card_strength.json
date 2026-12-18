@@ -1,0 +1,809 @@
+{
+  "patches": [
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972000,
+      "field": "addWillpowerStatus",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972000,
+      "field": "addMagicStatus",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972000,
+      "field": "addFaithStatus",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972000,
+      "field": "addLuckStatus",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972001,
+      "field": "addWillpowerStatus",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972001,
+      "field": "addMagicStatus",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972001,
+      "field": "addFaithStatus",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972001,
+      "field": "addLuckStatus",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972002,
+      "field": "addWillpowerStatus",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972002,
+      "field": "addMagicStatus",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972002,
+      "field": "addFaithStatus",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972002,
+      "field": "addLuckStatus",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972010,
+      "field": "addLifeForceStatus",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972010,
+      "field": "addEndureStatus",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972010,
+      "field": "addStrengthStatus",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972010,
+      "field": "addDexterityStatus",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972011,
+      "field": "addLifeForceStatus",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972011,
+      "field": "addEndureStatus",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972011,
+      "field": "addStrengthStatus",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972011,
+      "field": "addDexterityStatus",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972012,
+      "field": "addLifeForceStatus",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972012,
+      "field": "addEndureStatus",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972012,
+      "field": "addStrengthStatus",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972012,
+      "field": "addDexterityStatus",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972196,
+      "field": "poisonInflictRate",
+      "expected": 1.07,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972196,
+      "field": "diseaseInflictRate",
+      "expected": 1.07,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972196,
+      "field": "bloodInflictRate",
+      "expected": 1.07,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972196,
+      "field": "curseInflictRate",
+      "expected": 1.07,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972196,
+      "field": "frostInflictRate",
+      "expected": 1.07,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972196,
+      "field": "sleepInflictRate",
+      "expected": 1.07,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972196,
+      "field": "madnessInflictRate",
+      "expected": 1.07,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972197,
+      "field": "physicsAttackRate",
+      "expected": 1.11,
+      "value": 1.12
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972197,
+      "field": "magicAttackRate",
+      "expected": 1.11,
+      "value": 1.12
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972197,
+      "field": "fireAttackRate",
+      "expected": 1.11,
+      "value": 1.12
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972197,
+      "field": "thunderAttackRate",
+      "expected": 1.11,
+      "value": 1.12
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972197,
+      "field": "darkAttackRate",
+      "expected": 1.11,
+      "value": 1.12
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973050,
+      "field": "ultimateArtGauge",
+      "expected": 2,
+      "value": 3.0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973051,
+      "field": "ultimateArtGauge",
+      "expected": 0.66,
+      "value": 0.99
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973052,
+      "field": "changeHpPoint",
+      "expected": -30,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973052,
+      "field": "changeMpPoint",
+      "expected": -8,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973052,
+      "field": "changeStaminaPoint",
+      "expected": -20,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973052,
+      "field": "changeHpRate",
+      "expected": 0,
+      "value": -10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973052,
+      "field": "changeMpRate",
+      "expected": 0,
+      "value": -10
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973052,
+      "field": "changeStaminaRate",
+      "expected": 0,
+      "value": -25
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973053,
+      "field": "changeHpPoint",
+      "expected": -60,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973053,
+      "field": "changeMpPoint",
+      "expected": -16,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973053,
+      "field": "changeStaminaPoint",
+      "expected": -40,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973053,
+      "field": "changeHpRate",
+      "expected": 0,
+      "value": -20
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973053,
+      "field": "changeMpRate",
+      "expected": 0,
+      "value": -20
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973053,
+      "field": "changeStaminaRate",
+      "expected": 0,
+      "value": -50
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973054,
+      "field": "changeHpPoint",
+      "expected": -120,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973054,
+      "field": "changeMpPoint",
+      "expected": -32,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973054,
+      "field": "changeStaminaPoint",
+      "expected": -80,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973054,
+      "field": "changeHpRate",
+      "expected": 0,
+      "value": -40
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973054,
+      "field": "changeMpRate",
+      "expected": 0,
+      "value": -40
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973054,
+      "field": "changeStaminaRate",
+      "expected": 0,
+      "value": -100
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973055,
+      "field": "changeHpPoint",
+      "expected": -240,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973055,
+      "field": "changeMpPoint",
+      "expected": -64,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973055,
+      "field": "changeStaminaPoint",
+      "expected": -160,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973055,
+      "field": "changeHpRate",
+      "expected": 0,
+      "value": -80
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973055,
+      "field": "changeMpRate",
+      "expected": 0,
+      "value": -80
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973055,
+      "field": "changeStaminaRate",
+      "expected": 0,
+      "value": -200
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973056,
+      "field": "changeHpPoint",
+      "expected": -480,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973056,
+      "field": "changeMpPoint",
+      "expected": -128,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973056,
+      "field": "changeStaminaPoint",
+      "expected": -320,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973056,
+      "field": "changeHpRate",
+      "expected": 0,
+      "value": -160
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973056,
+      "field": "changeMpRate",
+      "expected": 0,
+      "value": -160
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973056,
+      "field": "changeStaminaRate",
+      "expected": 0,
+      "value": -400
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972000,
+      "field": "numericValue",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972001,
+      "field": "numericValue",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972002,
+      "field": "numericValue",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972010,
+      "field": "numericValue",
+      "expected": 3,
+      "value": 5
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972011,
+      "field": "numericValue",
+      "expected": 6,
+      "value": 10
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972012,
+      "field": "numericValue",
+      "expected": 9,
+      "value": 15
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972196,
+      "field": "numericValue",
+      "expected": 7,
+      "value": 8
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972197,
+      "field": "numericValue",
+      "expected": 11,
+      "value": 12
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972198,
+      "field": "numericValue",
+      "expected": 2,
+      "value": 3
+    }
+  ],
+  "messages": [
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972000,
+      "text": "集中力、智力、信仰与感应各提升5点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972001,
+      "text": "集中力、智力、信仰与感应累计提升10点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972002,
+      "text": "集中力、智力、信仰与感应累计提升15点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972010,
+      "text": "生命力、耐力、力气与灵巧各提升5点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972011,
+      "text": "生命力、耐力、力气与灵巧累计提升10点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972012,
+      "text": "生命力、耐力、力气与灵巧累计提升15点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972000,
+      "text": "Mind, Intelligence, Faith, and Arcane +5 each.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972001,
+      "text": "Mind, Intelligence, Faith, and Arcane +10 each in total.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972002,
+      "text": "Mind, Intelligence, Faith, and Arcane +15 each in total.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972010,
+      "text": "Vigor, Endurance, Strength, and Dexterity +5 each.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972011,
+      "text": "Vigor, Endurance, Strength, and Dexterity +10 each in total.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972012,
+      "text": "Vigor, Endurance, Strength, and Dexterity +15 each in total.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972000,
+      "text": "集中力、智力、信仰與感應各提升5點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972001,
+      "text": "集中力、智力、信仰與感應累計提升10點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972002,
+      "text": "集中力、智力、信仰與感應累計提升15點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972010,
+      "text": "生命力、耐力、力氣與靈巧各提升5點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972011,
+      "text": "生命力、耐力、力氣與靈巧累計提升10點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972012,
+      "text": "生命力、耐力、力氣與靈巧累計提升15點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972000,
+      "text": "精神力、知力、信仰、神秘がそれぞれ5上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972001,
+      "text": "精神力、知力、信仰、神秘が累計10上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972002,
+      "text": "精神力、知力、信仰、神秘が累計15上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972010,
+      "text": "生命力、持久力、筋力、技量がそれぞれ5上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972011,
+      "text": "生命力、持久力、筋力、技量が累計10上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972012,
+      "text": "生命力、持久力、筋力、技量が累計15上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    }
+  ]
+}

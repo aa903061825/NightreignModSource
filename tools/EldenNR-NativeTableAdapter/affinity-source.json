@@ -1,0 +1,21 @@
+{
+  "schema": "EldenNR.AffinitySourceAuthority.v1",
+  "files": {
+    "source": {
+      "path": "authority/3f17bdd6817b187632311850390cd18d1dd2656fdb90abf30cb1e1d9ccbb0eb7.dll",
+      "sha256": "3f17bdd6817b187632311850390cd18d1dd2656fdb90abf30cb1e1d9ccbb0eb7"
+    },
+    "priorReport": {
+      "path": "authority/8034cec25b3cd8b7f233d2b7bd28a0ce1a3a36e15296f7c5e304742c73ecaf7c.json",
+      "sha256": "8034cec25b3cd8b7f233d2b7bd28a0ce1a3a36e15296f7c5e304742c73ecaf7c"
+    },
+    "priorSource": {
+      "path": "authority/7e9205ec86efaa4ae4d07c9fc8d62e4c9699b4f642681903a6dc04df82704512.dll",
+      "sha256": "7e9205ec86efaa4ae4d07c9fc8d62e4c9699b4f642681903a6dc04df82704512"
+    },
+    "parentModule": {
+      "path": "authority/7aaa083ba38233773185b9064f3ab2435cd0274e1d9bc1b26cc9f7c85c0c6c00.dll",
+      "sha256": "7aaa083ba38233773185b9064f3ab2435cd0274e1d9bc1b26cc9f7c85c0c6c00"
+    }
+  }
+}

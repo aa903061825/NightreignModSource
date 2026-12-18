@@ -1,0 +1,36 @@
+{
+  "messages": [
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972454,
+      "text": "从射手大师、升级！大饼超进化！、多重咏唱中选择一个任务，根据时间提高初始进度",
+      "members": [
+        52
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972454,
+      "text": "Choose one quest: Master Archer, Upgrade! Pancake Evolution!, or Multicast. Starting progress increases with time",
+      "members": [
+        52
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972454,
+      "text": "從射手大師、升級！大餅超進化！、多重詠唱中選擇一個任務，根據時間提高初始進度",
+      "members": [
+        52
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972454,
+      "text": "射手の達人、レベルアップ！パンケーキ超進化！、多重詠唱からクエストを一つ選ぶ。時間に応じて初期進行度が上がる",
+      "members": [
+        52
+      ]
+    }
+  ]
+}

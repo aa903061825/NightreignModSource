@@ -1,0 +1,28 @@
+{
+  "pool": [
+    {
+      "pool": 4200600,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 5,
+      "nextOccurrence": 27,
+      "match": {
+        "itemId": 8976200,
+        "onlyForClass": 0,
+        "eventFlagId": 19530067,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 5,
+      "nextOccurrence": 24,
+      "match": {
+        "itemId": 8976200,
+        "onlyForClass": 0,
+        "eventFlagId": 19530067,
+        "chanceWeight": 100
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "input": "before/regulation.bin",
+  "patches": [
+    {
+      "param": "AtkParam_Pc",
+      "rowId": 1263505,
+      "field": "selfTarget",
+      "expected": 1,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 1263627,
+      "field": "stateInfo",
+      "expected": 275,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 1263627,
+      "field": "behaviorId",
+      "expected": 1263520,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 1263630,
+      "field": "stateInfo",
+      "expected": 275,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 1263630,
+      "field": "behaviorId",
+      "expected": 1263524,
+      "value": -1
+    }
+  ]
+}

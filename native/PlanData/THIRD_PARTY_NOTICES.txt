@@ -1,0 +1,4 @@
+方案码、编号工具和 WebAssembly 适配代码由本项目制作，采用 MIT。
+wasm/relicRules.mjs 取自本项目方案编辑器的遗物候选规则，只供本地测试。
+编译时使用相邻 Abyss 的天赋与遗物规则，来源见 ../Abyss/THIRD_PARTY_NOTICES.txt。
+Zig、Node.js 和 Python 均为外部构建工具，未随附其发行文件。

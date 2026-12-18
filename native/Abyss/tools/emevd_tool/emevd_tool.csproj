@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable><PlatformTarget>x64</PlatformTarget><EnableDefaultCompileItems>false</EnableDefaultCompileItems><RestoreIgnoreFailedSources>true</RestoreIgnoreFailedSources><NuGetAudit>false</NuGetAudit></PropertyGroup>
+  <ItemGroup><Compile Include="Program.cs"/><Compile Include="Abyss.cs"/><Compile Include="AbyssPhase2.cs"/><Reference Include="SoulsFormats"><HintPath>$(SoulsFormatsDll)</HintPath></Reference></ItemGroup>
+  <Target Name="CheckDependency" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(SoulsFormatsDll)')" Text="Set -p:SoulsFormatsDll to your local SoulsFormats.dll path." />
+  </Target>
+</Project>

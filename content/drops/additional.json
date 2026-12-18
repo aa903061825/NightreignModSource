@@ -1,0 +1,508 @@
+{
+  "pool": [
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 44,
+      "nextOccurrence": 31,
+      "match": {
+        "itemId": 8972160,
+        "onlyForClass": 0,
+        "eventFlagId": 19530081,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 45,
+      "nextOccurrence": 32,
+      "match": {
+        "itemId": 8972191,
+        "onlyForClass": 0,
+        "eventFlagId": 19530091,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 46,
+      "nextOccurrence": 33,
+      "match": {
+        "itemId": 8972192,
+        "onlyForClass": 0,
+        "eventFlagId": 19530092,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 47,
+      "nextOccurrence": 34,
+      "match": {
+        "itemId": 8972193,
+        "onlyForClass": 0,
+        "eventFlagId": 19530093,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 48,
+      "nextOccurrence": 35,
+      "match": {
+        "itemId": 8972194,
+        "onlyForClass": 0,
+        "eventFlagId": 19530094,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 49,
+      "nextOccurrence": 36,
+      "match": {
+        "itemId": 8972195,
+        "onlyForClass": 0,
+        "eventFlagId": 19530095,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 50,
+      "nextOccurrence": 37,
+      "match": {
+        "itemId": 8972199,
+        "onlyForClass": 0,
+        "eventFlagId": 0,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 51,
+      "nextOccurrence": 38,
+      "match": {
+        "itemId": 8972230,
+        "onlyForClass": 0,
+        "eventFlagId": 19530084,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 52,
+      "nextOccurrence": 39,
+      "match": {
+        "itemId": 8972241,
+        "onlyForClass": 0,
+        "eventFlagId": 19530170,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 53,
+      "nextOccurrence": 40,
+      "match": {
+        "itemId": 8972244,
+        "onlyForClass": 7,
+        "eventFlagId": 19530173,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 54,
+      "nextOccurrence": 41,
+      "match": {
+        "itemId": 8972245,
+        "onlyForClass": 7,
+        "eventFlagId": 19530174,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 55,
+      "nextOccurrence": 42,
+      "match": {
+        "itemId": 8972301,
+        "onlyForClass": 0,
+        "eventFlagId": 0,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 56,
+      "nextOccurrence": 43,
+      "match": {
+        "itemId": 8972311,
+        "onlyForClass": 0,
+        "eventFlagId": 0,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4200220,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 57,
+      "nextOccurrence": 44,
+      "match": {
+        "itemId": 8972454,
+        "onlyForClass": 0,
+        "eventFlagId": 19530085,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 44,
+      "nextOccurrence": 43,
+      "match": {
+        "itemId": 8972160,
+        "onlyForClass": 0,
+        "eventFlagId": 19530081,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 45,
+      "nextOccurrence": 44,
+      "match": {
+        "itemId": 8972191,
+        "onlyForClass": 0,
+        "eventFlagId": 19530091,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 46,
+      "nextOccurrence": 45,
+      "match": {
+        "itemId": 8972192,
+        "onlyForClass": 0,
+        "eventFlagId": 19530092,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 47,
+      "nextOccurrence": 46,
+      "match": {
+        "itemId": 8972193,
+        "onlyForClass": 0,
+        "eventFlagId": 19530093,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 48,
+      "nextOccurrence": 47,
+      "match": {
+        "itemId": 8972194,
+        "onlyForClass": 0,
+        "eventFlagId": 19530094,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 49,
+      "nextOccurrence": 48,
+      "match": {
+        "itemId": 8972195,
+        "onlyForClass": 0,
+        "eventFlagId": 19530095,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 50,
+      "nextOccurrence": 49,
+      "match": {
+        "itemId": 8972199,
+        "onlyForClass": 0,
+        "eventFlagId": 0,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 51,
+      "nextOccurrence": 50,
+      "match": {
+        "itemId": 8972230,
+        "onlyForClass": 0,
+        "eventFlagId": 19530084,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 52,
+      "nextOccurrence": 51,
+      "match": {
+        "itemId": 8972241,
+        "onlyForClass": 0,
+        "eventFlagId": 19530170,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 53,
+      "nextOccurrence": 52,
+      "match": {
+        "itemId": 8972244,
+        "onlyForClass": 7,
+        "eventFlagId": 19530173,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 54,
+      "nextOccurrence": 53,
+      "match": {
+        "itemId": 8972245,
+        "onlyForClass": 7,
+        "eventFlagId": 19530174,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 55,
+      "nextOccurrence": 54,
+      "match": {
+        "itemId": 8972301,
+        "onlyForClass": 0,
+        "eventFlagId": 0,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 4299030,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 56,
+      "nextOccurrence": 55,
+      "match": {
+        "itemId": 8972311,
+        "onlyForClass": 0,
+        "eventFlagId": 0,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511001,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 30,
+      "nextOccurrence": 72,
+      "match": {
+        "itemId": 8976210,
+        "onlyForClass": 0,
+        "eventFlagId": 19530049,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511001,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 31,
+      "nextOccurrence": 73,
+      "match": {
+        "itemId": 8979010,
+        "onlyForClass": 0,
+        "eventFlagId": 19539901,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511001,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 42,
+      "nextOccurrence": 74,
+      "match": {
+        "itemId": 9778630,
+        "onlyForClass": 0,
+        "eventFlagId": 19008831,
+        "chanceWeight": 50
+      }
+    },
+    {
+      "pool": 4200300,
+      "sourcePool": 4200200,
+      "sourceOccurrence": 24,
+      "nextOccurrence": 56,
+      "match": {
+        "itemId": 8972060,
+        "onlyForClass": 0,
+        "eventFlagId": 19009453,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 4,
+      "nextOccurrence": 13,
+      "match": {
+        "itemId": 8976020,
+        "onlyForClass": 0,
+        "eventFlagId": 19530063,
+        "chanceWeight": 40
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 10,
+      "nextOccurrence": 14,
+      "match": {
+        "itemId": 8979000,
+        "onlyForClass": 0,
+        "eventFlagId": 19539900,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 11,
+      "nextOccurrence": 15,
+      "match": {
+        "itemId": 8979020,
+        "onlyForClass": 0,
+        "eventFlagId": 19539902,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 12,
+      "nextOccurrence": 16,
+      "match": {
+        "itemId": 8979030,
+        "onlyForClass": 1,
+        "eventFlagId": 19539903,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 14,
+      "nextOccurrence": 17,
+      "match": {
+        "itemId": 8979030,
+        "onlyForClass": 2,
+        "eventFlagId": 19539903,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 15,
+      "nextOccurrence": 18,
+      "match": {
+        "itemId": 8979030,
+        "onlyForClass": 3,
+        "eventFlagId": 19539903,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 16,
+      "nextOccurrence": 19,
+      "match": {
+        "itemId": 8979030,
+        "onlyForClass": 4,
+        "eventFlagId": 19539903,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 17,
+      "nextOccurrence": 20,
+      "match": {
+        "itemId": 8979030,
+        "onlyForClass": 5,
+        "eventFlagId": 19539903,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 18,
+      "nextOccurrence": 21,
+      "match": {
+        "itemId": 8979030,
+        "onlyForClass": 8,
+        "eventFlagId": 19530076,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 19,
+      "nextOccurrence": 22,
+      "match": {
+        "itemId": 8979030,
+        "onlyForClass": 9,
+        "eventFlagId": 19539903,
+        "chanceWeight": 100
+      }
+    },
+    {
+      "pool": 16511002,
+      "sourcePool": 4200600,
+      "sourceOccurrence": 20,
+      "nextOccurrence": 23,
+      "match": {
+        "itemId": 8979030,
+        "onlyForClass": 10,
+        "eventFlagId": 19539903,
+        "chanceWeight": 100
+      }
+    }
+  ]
+}

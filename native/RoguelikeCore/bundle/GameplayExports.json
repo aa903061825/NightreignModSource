@@ -1,0 +1,13 @@
+{
+  "requiredGameplayExports": [
+    "EldenNR_AbyssFlagsV1",
+    "EldenNR_AbyssRewardHealthV1",
+    "EldenNR_AbyssRewardV1",
+    "EldenNR_AbyssRunContextV1",
+    "EldenNR_AbyssSeedV1",
+    "EldenNR_AbyssTalismanV1",
+    "EldenNR_AilmentVicinityReceivedV1",
+    "EldenNR_FateEnemyAilmentAppliedV1",
+    "EldenNR_ResolveDirectHitV1"
+  ]
+}

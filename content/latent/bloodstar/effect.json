@@ -1,0 +1,927 @@
+{
+  "operations": [
+    {
+      "type": "importRow",
+      "sourceParam": "SpEffectVfxParam",
+      "targetParam": "SpEffectVfxParam",
+      "sourceRowId": 0,
+      "targetRowId": 8973280,
+      "targetRowName": "[Blood Star Oath] Palm R",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "midstSfxId": 9795142,
+        "midstDmyId": 1,
+        "playCategory": 0,
+        "playPriority": 0
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "SpEffectVfxParam",
+      "targetParam": "SpEffectVfxParam",
+      "sourceRowId": 0,
+      "targetRowId": 8973281,
+      "targetRowName": "[Blood Star Oath] Palm L",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "midstSfxId": 9795142,
+        "midstDmyId": 2,
+        "playCategory": 0,
+        "playPriority": 0
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "SpEffectParam",
+      "targetParam": "SpEffectParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402501,
+      "targetRowName": "[Gold Ability] Blood Star Oath+1",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "spEffectTextId_1": 9402501
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "EquipParamGoods",
+      "targetParam": "EquipParamGoods",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402501,
+      "targetRowName": "[Gold Ability] Blood Star Oath+1",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "vagrantItemLotId": 9402501
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "PermanentBuffParam",
+      "targetParam": "PermanentBuffParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402501,
+      "targetRowName": "[Gold Ability] Blood Star Oath+1",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "spEffectId": 9402501
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "AttachEffectParam",
+      "targetParam": "AttachEffectParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402501,
+      "targetRowName": "[Gold Ability] Blood Star Oath+1",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "passiveSpEffectId_1": 9402501,
+        "attachTextId": 9402501
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "SpEffectParam",
+      "targetParam": "SpEffectParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402502,
+      "targetRowName": "[Gold Ability] Blood Star Oath+2",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "spEffectTextId_1": 9402502
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "EquipParamGoods",
+      "targetParam": "EquipParamGoods",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402502,
+      "targetRowName": "[Gold Ability] Blood Star Oath+2",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "vagrantItemLotId": 9402502
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "PermanentBuffParam",
+      "targetParam": "PermanentBuffParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402502,
+      "targetRowName": "[Gold Ability] Blood Star Oath+2",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "spEffectId": 9402502
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "AttachEffectParam",
+      "targetParam": "AttachEffectParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402502,
+      "targetRowName": "[Gold Ability] Blood Star Oath+2",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "passiveSpEffectId_1": 9402502,
+        "attachTextId": 9402502
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "SpEffectParam",
+      "targetParam": "SpEffectParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402503,
+      "targetRowName": "[Gold Ability] Blood Star Oath+3",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "spEffectTextId_1": 9402503
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "EquipParamGoods",
+      "targetParam": "EquipParamGoods",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402503,
+      "targetRowName": "[Gold Ability] Blood Star Oath+3",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "vagrantItemLotId": 9402503
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "PermanentBuffParam",
+      "targetParam": "PermanentBuffParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402503,
+      "targetRowName": "[Gold Ability] Blood Star Oath+3",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "spEffectId": 9402503
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "AttachEffectParam",
+      "targetParam": "AttachEffectParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402503,
+      "targetRowName": "[Gold Ability] Blood Star Oath+3",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "passiveSpEffectId_1": 9402503,
+        "attachTextId": 9402503
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "SpEffectParam",
+      "targetParam": "SpEffectParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402504,
+      "targetRowName": "[Gold Ability] Blood Star Oath+4",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "spEffectTextId_1": 9402504
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "EquipParamGoods",
+      "targetParam": "EquipParamGoods",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402504,
+      "targetRowName": "[Gold Ability] Blood Star Oath+4",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "vagrantItemLotId": 9402504
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "PermanentBuffParam",
+      "targetParam": "PermanentBuffParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402504,
+      "targetRowName": "[Gold Ability] Blood Star Oath+4",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "spEffectId": 9402504
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "AttachEffectParam",
+      "targetParam": "AttachEffectParam",
+      "sourceRowId": 8972240,
+      "targetRowId": 9402504,
+      "targetRowName": "[Gold Ability] Blood Star Oath+4",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "passiveSpEffectId_1": 9402504,
+        "attachTextId": 9402504
+      }
+    }
+  ],
+  "patches": [
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973200,
+      "field": "vfxId",
+      "expected": -1,
+      "value": 8973280
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973200,
+      "field": "vfxId1",
+      "expected": -1,
+      "value": 8973281
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973201,
+      "field": "dmypolyId",
+      "expected": 210,
+      "value": 1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973202,
+      "field": "dmypolyId",
+      "expected": 210,
+      "value": 1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973203,
+      "field": "dmypolyId",
+      "expected": 210,
+      "value": 1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973204,
+      "field": "dmypolyId",
+      "expected": 210,
+      "value": 2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973205,
+      "field": "dmypolyId",
+      "expected": 210,
+      "value": 2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8973207,
+      "field": "dmypolyId",
+      "expected": 210,
+      "value": 2
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795001,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795002,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795003,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795004,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795005,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795006,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795007,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795008,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795008,
+      "field": "sfxId_Hit",
+      "expected": 98969120,
+      "value": 9795141
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795015,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795015,
+      "field": "sfxId_Hit",
+      "expected": 98969120,
+      "value": 9795141
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795017,
+      "field": "sfxId_Bullet",
+      "expected": 98969119,
+      "value": 9795140
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795008,
+      "field": "isPenetrateMap",
+      "expected": 0,
+      "value": 1
+    },
+    {
+      "param": "Bullet",
+      "rowId": 9795015,
+      "field": "isPenetrateMap",
+      "expected": 0,
+      "value": 1
+    }
+  ],
+  "messages": [
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 9402501,
+      "text": "血星的盟誓+1",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 9402502,
+      "text": "血星的盟誓+2",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 9402503,
+      "text": "血星的盟誓+3",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 9402504,
+      "text": "血星的盟誓+4",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 9402501,
+      "text": "发动绝招后，攻击或施法会唤出4颗追踪血星\n血星命中敌人会累积出血量",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 9402502,
+      "text": "发动绝招后，攻击或施法会唤出6颗追踪血星\n血星命中敌人会累积出血量",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 9402503,
+      "text": "发动绝招后，攻击或施法会唤出8颗追踪血星\n血星命中敌人会累积出血量",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 9402504,
+      "text": "发动绝招后，攻击或施法会唤出10颗追踪血星\n血星命中敌人会累积出血量",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972240,
+      "text": "发动绝招后，攻击或施法会唤出2颗追踪血星\n血星命中敌人会累积出血量",
+      "members": [
+        50,
+        52
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 9402501,
+      "text": "Oath of Blood Stars+1",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 9402502,
+      "text": "Oath of Blood Stars+2",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 9402503,
+      "text": "Oath of Blood Stars+3",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 9402504,
+      "text": "Oath of Blood Stars+4",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 9402501,
+      "text": "After using an Ultimate Art, attacks and spells summon 4 homing blood stars\nBlood stars build up blood loss on hit",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 9402502,
+      "text": "After using an Ultimate Art, attacks and spells summon 6 homing blood stars\nBlood stars build up blood loss on hit",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 9402503,
+      "text": "After using an Ultimate Art, attacks and spells summon 8 homing blood stars\nBlood stars build up blood loss on hit",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 9402504,
+      "text": "After using an Ultimate Art, attacks and spells summon 10 homing blood stars\nBlood stars build up blood loss on hit",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972240,
+      "text": "After using an Ultimate Art, attacks and spells summon 2 homing blood stars\nBlood stars build up blood loss on hit",
+      "members": [
+        50,
+        52
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 9402501,
+      "text": "血星的盟誓+1",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 9402502,
+      "text": "血星的盟誓+2",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 9402503,
+      "text": "血星的盟誓+3",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 9402504,
+      "text": "血星的盟誓+4",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 9402501,
+      "text": "發動絕活後，攻擊或施法會喚出4顆追蹤血星\n血星命中敵人會累積出血量",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 9402502,
+      "text": "發動絕活後，攻擊或施法會喚出6顆追蹤血星\n血星命中敵人會累積出血量",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 9402503,
+      "text": "發動絕活後，攻擊或施法會喚出8顆追蹤血星\n血星命中敵人會累積出血量",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 9402504,
+      "text": "發動絕活後，攻擊或施法會喚出10顆追蹤血星\n血星命中敵人會累積出血量",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972240,
+      "text": "發動絕活後，攻擊或施法會喚出2顆追蹤血星\n血星命中敵人會累積出血量",
+      "members": [
+        50,
+        52
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 9402501,
+      "text": "血の星の誓い+1",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 9402502,
+      "text": "血の星の誓い+2",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 9402503,
+      "text": "血の星の誓い+3",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 9402504,
+      "text": "血の星の誓い+4",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 9402501,
+      "text": "アーツ発動後、攻撃や魔術・祈祷で追尾する血の星を4発呼び出す\n血の星は命中した敵に出血を蓄積させる",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 9402502,
+      "text": "アーツ発動後、攻撃や魔術・祈祷で追尾する血の星を6発呼び出す\n血の星は命中した敵に出血を蓄積させる",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 9402503,
+      "text": "アーツ発動後、攻撃や魔術・祈祷で追尾する血の星を8発呼び出す\n血の星は命中した敵に出血を蓄積させる",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 9402504,
+      "text": "アーツ発動後、攻撃や魔術・祈祷で追尾する血の星を10発呼び出す\n血の星は命中した敵に出血を蓄積させる",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972240,
+      "text": "アーツ発動後、攻撃や魔術・祈祷で追尾する血の星を2発呼び出す\n血の星は命中した敵に出血を蓄積させる",
+      "members": [
+        50,
+        52
+      ]
+    }
+  ],
+  "hks": {
+    "functions": [
+      {
+        "name": "NRRecluseLatentFireBloodStars",
+        "before": "function NRRecluseLatentFireBloodStars()\n    local s = NRRecluseLatentState()\n    if s.now < s.bloodNext then return end\n    if env(GetSpEffectID, 8972240) ~= TRUE or env(GetSpEffectID, 8973200) ~= TRUE then return end\n    s.bloodNext = s.now + 0.60\n    local tier = 1\n    if env(GetSpEffectID, 8973275) == TRUE then tier = 5\n    elseif env(GetSpEffectID, 8973274) == TRUE then tier = 4\n    elseif env(GetSpEffectID, 8973273) == TRUE then tier = 3\n    elseif env(GetSpEffectID, 8973272) == TRUE then tier = 2\n    end\n    local side = tier\n    if side > 3 then\n        act(AddSpEffect, 8973203)\n        act(AddSpEffect, 8973207)\n        side = side - 3\n    end\n    if side == 3 then\n        act(AddSpEffect, 8973203)\n        act(AddSpEffect, 8973207)\n    elseif side == 2 then\n        act(AddSpEffect, 8973202)\n        act(AddSpEffect, 8973205)\n    else\n        act(AddSpEffect, 8973201)\n        act(AddSpEffect, 8973204)\n    end\nend",
+        "after": "function NRRecluseLatentFireBloodStars()\n    local s = NRRecluseLatentState()\n    if s.now < s.bloodNext then return end\n    if env(GetSpEffectID, 8972240) ~= TRUE or env(GetSpEffectID, 8973200) ~= TRUE then return end\n    s.bloodNext = s.now + 0.60\n    local tier = 1\n    if env(GetSpEffectID, 8973275) == TRUE then tier = 5\n    elseif env(GetSpEffectID, 8973274) == TRUE then tier = 4\n    elseif env(GetSpEffectID, 8973273) == TRUE then tier = 3\n    elseif env(GetSpEffectID, 8973272) == TRUE then tier = 2\n    end\n    s.bloodTier = tier\n    s.bloodWait = 0.20\nend"
+      },
+      {
+        "name": "NRRecluseLatentUpdate",
+        "before": "function NRRecluseLatentUpdate()\n    if not NRRecluseLatentLocal() then return end\n    local s = NRRecluseLatentState()\n    local dt = GetDeltaTime()\n    if dt ~= dt or dt < 0 or dt > 1 then dt = 0 end\n    s.now = s.now + dt\n\n    local alive = env(GetHP) > 0\n    local swing = alive and (env(GetSpEffectID, 31) == TRUE or env(GetSpEffectID, 8973265) == TRUE)\n    if swing and not s.swingHeld\n        and env(GetSpEffectID, 8972240) == TRUE and env(GetSpEffectID, 8973200) == TRUE then\n        NRRecluseLatentFireBloodStars()\n    end\n    s.swingHeld = swing\n    local wantGate = alive\n        and env(GetSpEffectID, 8972241) == TRUE\n        and env(GetSpEffectID, 8973260) ~= TRUE\n        and env(GetSpEffectID, 8973262) ~= TRUE\n    if wantGate then\n        if env(GetSpEffectID, 8973264) ~= TRUE then act(AddSpEffect, 8973264) end\n    elseif env(GetSpEffectID, 8973264) == TRUE then\n        act(ClearSpEffect, 8973264)\n    end\n\n    local wantPoise = alive\n        and env(GetSpEffectID, 8885300) == TRUE\n        and (IsNodeActive(\"Magic_Upper_SM\") == TRUE or IsNodeActive(\"Magic_Lower_SM\") == TRUE)\n    if wantPoise then\n        if (not s.poiseHeld) or s.now >= s.poiseRefresh or env(GetSpEffectID, 8885301) ~= TRUE then\n            act(AddSpEffect, 8885301)\n            s.poiseRefresh = s.now + 0.25\n            s.poiseHeld = true\n        end\n    else\n        if s.poiseHeld or env(GetSpEffectID, 8885301) == TRUE then\n            act(ClearSpEffect, 8885301)\n            s.poiseHeld = false\n        end\n    end\nend",
+        "after": "function NRRecluseLatentUpdate()\n    if not NRRecluseLatentLocal() then return end\n    local s = NRRecluseLatentState()\n    local dt = GetDeltaTime()\n    if dt ~= dt or dt < 0 or dt > 1 then dt = 0 end\n    s.now = s.now + dt\n\n    local alive = env(GetHP) > 0\n    if s.bloodTier then\n        if not alive or env(GetSpEffectID, 8972240) ~= TRUE then\n            s.bloodTier = nil\n            s.bloodWait = nil\n        else\n            s.bloodWait = s.bloodWait - dt\n            if s.bloodWait <= 0.000001 then\n                local tier = s.bloodTier\n                s.bloodTier = nil\n                s.bloodWait = nil\n                NRRecluseLatentEmitBloodStars(tier)\n            end\n        end\n    end\n\n    local swing = alive and (env(GetSpEffectID, 31) == TRUE or env(GetSpEffectID, 8973265) == TRUE)\n    if swing and not s.swingHeld\n        and env(GetSpEffectID, 8972240) == TRUE and env(GetSpEffectID, 8973200) == TRUE then\n        NRRecluseLatentFireBloodStars()\n    end\n    s.swingHeld = swing\n    local wantGate = alive\n        and env(GetSpEffectID, 8972241) == TRUE\n        and env(GetSpEffectID, 8973260) ~= TRUE\n        and env(GetSpEffectID, 8973262) ~= TRUE\n    if wantGate then\n        if env(GetSpEffectID, 8973264) ~= TRUE then act(AddSpEffect, 8973264) end\n    elseif env(GetSpEffectID, 8973264) == TRUE then\n        act(ClearSpEffect, 8973264)\n    end\n\n    local wantPoise = alive\n        and env(GetSpEffectID, 8885300) == TRUE\n        and (IsNodeActive(\"Magic_Upper_SM\") == TRUE or IsNodeActive(\"Magic_Lower_SM\") == TRUE)\n    if wantPoise then\n        if (not s.poiseHeld) or s.now >= s.poiseRefresh or env(GetSpEffectID, 8885301) ~= TRUE then\n            act(AddSpEffect, 8885301)\n            s.poiseRefresh = s.now + 0.25\n            s.poiseHeld = true\n        end\n    else\n        if s.poiseHeld or env(GetSpEffectID, 8885301) == TRUE then\n            act(ClearSpEffect, 8885301)\n            s.poiseHeld = false\n        end\n    end\nend"
+      },
+      {
+        "name": "NRRecluseLatentEmitBloodStars",
+        "before": null,
+        "after": "function NRRecluseLatentEmitBloodStars(tier)\n    local side = tier\n    if side > 3 then\n        act(AddSpEffect, 8973203)\n        act(AddSpEffect, 8973207)\n        side = side - 3\n    end\n    if side == 3 then\n        act(AddSpEffect, 8973203)\n        act(AddSpEffect, 8973207)\n    elseif side == 2 then\n        act(AddSpEffect, 8973202)\n        act(AddSpEffect, 8973205)\n    else\n        act(AddSpEffect, 8973201)\n        act(AddSpEffect, 8973204)\n    end\nend"
+      }
+    ],
+    "insertionAfterFunction": {
+      "name": "NRRecluseLatentLocal",
+      "source": "function NRRecluseLatentLocal()\n    if (NRFC_COM or env(IsCOMPlayer)) == TRUE then return false end\n    local role = NRFC_ROLE or env(9901)\n    return role == 1\nend"
+    }
+  }
+}

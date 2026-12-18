@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.6.2" />
+    <ProjectReference Include="../deps/SoulsFormats/SoulsFormats/SoulsFormats.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../deps/oo2core_9_win64.dll" Link="oo2core_9_win64.dll" Condition="Exists('../deps/oo2core_9_win64.dll')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

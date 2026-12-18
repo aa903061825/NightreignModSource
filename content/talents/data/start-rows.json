@@ -1,0 +1,4891 @@
+{
+"rows": [
+{
+"id": 1262340,
+"relic": 7647400,
+"node": "class",
+"name": "感应",
+"set": {
+"heroStatusModifier": 309200
+}
+},
+{
+"id": 1262341,
+"relic": 7647500,
+"node": "class",
+"name": "信仰"
+},
+{
+"id": 1262342,
+"relic": 7647400,
+"node": "class",
+"name": "力敏",
+"set": {
+"heroStatusModifier": 309300
+}
+},
+{
+"id": 1262300,
+"relic": 7123600,
+"node": "ash",
+"name": "双吻毒蛾"
+},
+{
+"id": 1262301,
+"relic": 7122700,
+"node": "ash",
+"name": "辉剑圆阵"
+},
+{
+"id": 1262302,
+"relic": 7123300,
+"node": "ash",
+"name": "神圣刀刃"
+},
+{
+"id": 1262303,
+"relic": 7123000,
+"node": "ash",
+"name": "熔岩火浆"
+},
+{
+"id": 1262304,
+"relic": 7123400,
+"node": "ash",
+"name": "祈祷一击"
+},
+{
+"id": 1262305,
+"relic": 7122800,
+"node": "ash",
+"name": "重力"
+},
+{
+"id": 1262306,
+"relic": 7122900,
+"node": "ash",
+"name": "炎击"
+},
+{
+"id": 1262307,
+"relic": 7123100,
+"node": "ash",
+"name": "落雷"
+},
+{
+"id": 1262308,
+"relic": 7123200,
+"node": "ash",
+"name": "雷击斩"
+},
+{
+"id": 1262309,
+"relic": 7123700,
+"node": "ash",
+"name": "血刃"
+},
+{
+"id": 1262310,
+"relic": 7123900,
+"node": "ash",
+"name": "寒气冻雾"
+},
+{
+"id": 1262311,
+"relic": 7123500,
+"node": "ash",
+"name": "毒雾"
+},
+{
+"id": 1262312,
+"relic": 7124000,
+"node": "ash",
+"name": "冻霜踏地"
+},
+{
+"id": 1262313,
+"relic": 7124500,
+"node": "ash",
+"name": "风暴足"
+},
+{
+"id": 1262314,
+"relic": 7124600,
+"node": "ash",
+"name": "决心"
+},
+{
+"id": 1262315,
+"relic": 7123800,
+"node": "ash",
+"name": "切腹"
+},
+{
+"id": 1262316,
+"relic": 7124300,
+"node": "ash",
+"name": "忍耐"
+},
+{
+"id": 1262317,
+"relic": 7124400,
+"node": "ash",
+"name": "碎步"
+},
+{
+"id": 1262318,
+"relic": 7124100,
+"node": "ash",
+"name": "水鸟乱舞"
+},
+{
+"id": 1262319,
+"relic": 89976000,
+"node": "ash",
+"name": "岩石剑"
+},
+{
+"id": 1262320,
+"relic": 89976001,
+"node": "ash",
+"name": "突刺"
+},
+{
+"id": 1262321,
+"relic": 89976002,
+"node": "ash",
+"name": "贯穿"
+},
+{
+"id": 1262322,
+"relic": 89976003,
+"node": "ash",
+"name": "回旋斩"
+},
+{
+"id": 1262323,
+"relic": 89976004,
+"node": "ash",
+"name": "箭步"
+},
+{
+"id": 1262350,
+"relic": 7120000,
+"node": "affix",
+"name": "魔力",
+"payloads": 4
+},
+{
+"id": 1262355,
+"relic": 7120100,
+"node": "affix",
+"name": "火",
+"payloads": 4
+},
+{
+"id": 1262360,
+"relic": 7120200,
+"node": "affix",
+"name": "雷",
+"payloads": 4
+},
+{
+"id": 1262365,
+"relic": 7120300,
+"node": "affix",
+"name": "圣",
+"payloads": 4
+},
+{
+"id": 1262370,
+"relic": 7120400,
+"node": "affix",
+"name": "冻伤",
+"payloads": 4
+},
+{
+"id": 1262375,
+"relic": 7120500,
+"node": "affix",
+"name": "中毒",
+"payloads": 4
+},
+{
+"id": 1262380,
+"relic": 7120600,
+"node": "affix",
+"name": "出血",
+"payloads": 4
+},
+{
+"id": 1262385,
+"relic": 89976040,
+"node": "affix",
+"name": "腐败",
+"payloads": 4
+},
+{
+"id": 1262390,
+"relic": 89976080,
+"node": "affix",
+"name": "发狂",
+"payloads": 4
+},
+{
+"id": 1262395,
+"relic": 89976800,
+"node": "affix",
+"name": "骤死",
+"payloads": 4
+},
+{
+"id": 1262210,
+"relic": 7630000,
+"node": "latent",
+"name": "短剑"
+},
+{
+"id": 1262211,
+"relic": 7630100,
+"node": "latent",
+"name": "直剑"
+},
+{
+"id": 1262212,
+"relic": 7630200,
+"node": "latent",
+"name": "大剑"
+},
+{
+"id": 1262213,
+"relic": 7630300,
+"node": "latent",
+"name": "特大剑"
+},
+{
+"id": 1262214,
+"relic": 7630400,
+"node": "latent",
+"name": "曲剑"
+},
+{
+"id": 1262215,
+"relic": 7630500,
+"node": "latent",
+"name": "大曲剑"
+},
+{
+"id": 1262216,
+"relic": 7630600,
+"node": "latent",
+"name": "刀"
+},
+{
+"id": 1262217,
+"relic": 7630700,
+"node": "latent",
+"name": "双头剑"
+},
+{
+"id": 1262218,
+"relic": 7630800,
+"node": "latent",
+"name": "刺剑"
+},
+{
+"id": 1262219,
+"relic": 7630900,
+"node": "latent",
+"name": "重刺剑"
+},
+{
+"id": 1262220,
+"relic": 7631000,
+"node": "latent",
+"name": "斧"
+},
+{
+"id": 1262221,
+"relic": 7631100,
+"node": "latent",
+"name": "大斧"
+},
+{
+"id": 1262222,
+"relic": 7631200,
+"node": "latent",
+"name": "槌"
+},
+{
+"id": 1262223,
+"relic": 7631300,
+"node": "latent",
+"name": "大槌"
+},
+{
+"id": 1262224,
+"relic": 7631400,
+"node": "latent",
+"name": "连枷"
+},
+{
+"id": 1262225,
+"relic": 7631500,
+"node": "latent",
+"name": "矛"
+},
+{
+"id": 1262226,
+"relic": 7631600,
+"node": "latent",
+"name": "大矛"
+},
+{
+"id": 1262227,
+"relic": 7631700,
+"node": "latent",
+"name": "戟"
+},
+{
+"id": 1262228,
+"relic": 7631800,
+"node": "latent",
+"name": "镰刀"
+},
+{
+"id": 1262229,
+"relic": 7631900,
+"node": "latent",
+"name": "拳头"
+},
+{
+"id": 1262230,
+"relic": 7632000,
+"node": "latent",
+"name": "钩爪"
+},
+{
+"id": 1262231,
+"relic": 7632100,
+"node": "latent",
+"name": "软鞭"
+},
+{
+"id": 1262232,
+"relic": 7632200,
+"node": "latent",
+"name": "特大武器"
+},
+{
+"id": 1262233,
+"relic": 7632300,
+"node": "latent",
+"name": "弓"
+},
+{
+"id": 1262234,
+"relic": 7632400,
+"node": "latent",
+"name": "大弓"
+},
+{
+"id": 1262235,
+"relic": 7632500,
+"node": "latent",
+"name": "弩"
+},
+{
+"id": 1262236,
+"relic": 7632600,
+"node": "latent",
+"name": "弩炮"
+},
+{
+"id": 1262237,
+"relic": 7632700,
+"node": "latent",
+"name": "小盾"
+},
+{
+"id": 1262238,
+"relic": 7632800,
+"node": "latent",
+"name": "中盾"
+},
+{
+"id": 1262239,
+"relic": 7632900,
+"node": "latent",
+"name": "大盾"
+},
+{
+"id": 1262240,
+"relic": 7633000,
+"node": "latent",
+"name": "手杖"
+},
+{
+"id": 1262241,
+"relic": 7633100,
+"node": "latent",
+"name": "圣印记"
+},
+{
+"id": 1262242,
+"relic": 7633200,
+"node": "latent",
+"name": "火把"
+},
+{
+"id": 1262243,
+"relic": 7633300,
+"node": "latent",
+"name": "轻大剑"
+},
+{
+"id": 1262244,
+"relic": 7633400,
+"node": "latent",
+"name": "大太刀"
+},
+{
+"id": 1262245,
+"relic": 7633500,
+"node": "latent",
+"name": "反手剑"
+},
+{
+"id": 1262246,
+"relic": 8979500,
+"node": "latent",
+"name": "兽爪"
+},
+{
+"id": 1262247,
+"relic": 8979503,
+"node": "latent",
+"name": "穿刺盾"
+},
+{
+"id": 1262248,
+"relic": 8979503,
+"node": "latent",
+"name": "调香瓶"
+},
+{
+"id": 1262249,
+"relic": 8979503,
+"node": "latent",
+"name": "格斗术"
+},
+{
+"id": 1262324,
+"relic": 7370300,
+"node": "inc",
+"name": "黄金之怒"
+},
+{
+"id": 1262325,
+"relic": 7370400,
+"node": "inc",
+"name": "雷电枪"
+},
+{
+"id": 1262326,
+"relic": 7370600,
+"node": "inc",
+"name": "火焰啊！"
+},
+{
+"id": 1262327,
+"relic": 7370900,
+"node": "inc",
+"name": "兽爪"
+},
+{
+"id": 1262328,
+"relic": 7371500,
+"node": "inc",
+"name": "龙焰"
+},
+{
+"id": 1262329,
+"relic": 89976023,
+"node": "inc",
+"name": "黄金流星"
+},
+{
+"id": 1262330,
+"relic": 89976024,
+"node": "inc",
+"name": "毒箭"
+},
+{
+"id": 1262331,
+"relic": 89976025,
+"node": "inc",
+"name": "黄金弯弧"
+},
+{
+"id": 1262332,
+"relic": 89976029,
+"node": "inc",
+"name": "龙裂"
+},
+{
+"id": 1262333,
+"relic": 89976030,
+"node": "inc",
+"name": "喷血"
+},
+{
+"id": 1262334,
+"relic": 89976031,
+"node": "inc",
+"name": "猩红涌蝶"
+},
+{
+"id": 1262335,
+"relic": 7370600,
+"node": "inc",
+"name": "燃火",
+"magic": 6000,
+"from": 6001
+},
+{
+"id": 1262001,
+"relic": 7621000,
+"node": "tears",
+"name": "漫红结晶露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262002,
+"relic": 7621000,
+"node": "tears",
+"name": "漫红结晶露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262003,
+"relic": 7621000,
+"node": "tears",
+"name": "漫红结晶露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262005,
+"relic": 7621100,
+"node": "tears",
+"name": "红结晶露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262006,
+"relic": 7621100,
+"node": "tears",
+"name": "红结晶露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262007,
+"relic": 7621100,
+"node": "tears",
+"name": "红结晶露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262009,
+"relic": 7621200,
+"node": "tears",
+"name": "蓝结晶露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262010,
+"relic": 7621200,
+"node": "tears",
+"name": "蓝结晶露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262011,
+"relic": 7621200,
+"node": "tears",
+"name": "蓝结晶露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262013,
+"relic": 7621300,
+"node": "tears",
+"name": "斑斓硬露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262014,
+"relic": 7621300,
+"node": "tears",
+"name": "斑斓硬露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262015,
+"relic": 7621300,
+"node": "tears",
+"name": "斑斓硬露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262017,
+"relic": 7621400,
+"node": "tears",
+"name": "红泡状露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262018,
+"relic": 7621400,
+"node": "tears",
+"name": "红泡状露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262019,
+"relic": 7621400,
+"node": "tears",
+"name": "红泡状露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262021,
+"relic": 7621500,
+"node": "tears",
+"name": "珍珠泡状露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262022,
+"relic": 7621500,
+"node": "tears",
+"name": "珍珠泡状露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262023,
+"relic": 7621500,
+"node": "tears",
+"name": "珍珠泡状露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262025,
+"relic": 7621600,
+"node": "tears",
+"name": "涌红结晶露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262026,
+"relic": 7621600,
+"node": "tears",
+"name": "涌红结晶露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262027,
+"relic": 7621600,
+"node": "tears",
+"name": "涌红结晶露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262029,
+"relic": 7621700,
+"node": "tears",
+"name": "涌绿结晶露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262030,
+"relic": 7621700,
+"node": "tears",
+"name": "涌绿结晶露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262031,
+"relic": 7621700,
+"node": "tears",
+"name": "涌绿结晶露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262033,
+"relic": 7621800,
+"node": "tears",
+"name": "珍珠硬露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262034,
+"relic": 7621800,
+"node": "tears",
+"name": "珍珠硬露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262035,
+"relic": 7621800,
+"node": "tears",
+"name": "珍珠硬露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262037,
+"relic": 7621900,
+"node": "tears",
+"name": "连刺破露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262038,
+"relic": 7621900,
+"node": "tears",
+"name": "连刺破露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262039,
+"relic": 7621900,
+"node": "tears",
+"name": "连刺破露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262041,
+"relic": 7622000,
+"node": "tears",
+"name": "大刺破露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262042,
+"relic": 7622000,
+"node": "tears",
+"name": "大刺破露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262043,
+"relic": 7622000,
+"node": "tears",
+"name": "大刺破露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262045,
+"relic": 7622100,
+"node": "tears",
+"name": "风结晶露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262046,
+"relic": 7622100,
+"node": "tears",
+"name": "风结晶露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262047,
+"relic": 7622100,
+"node": "tears",
+"name": "风结晶露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262049,
+"relic": 7622200,
+"node": "tears",
+"name": "爆裂结晶露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262050,
+"relic": 7622200,
+"node": "tears",
+"name": "爆裂结晶露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262051,
+"relic": 7622200,
+"node": "tears",
+"name": "爆裂结晶露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262053,
+"relic": 7622300,
+"node": "tears",
+"name": "铅化硬露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262054,
+"relic": 7622300,
+"node": "tears",
+"name": "铅化硬露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262055,
+"relic": 7622300,
+"node": "tears",
+"name": "铅化硬露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262057,
+"relic": 7622400,
+"node": "tears",
+"name": "细枝破露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262058,
+"relic": 7622400,
+"node": "tears",
+"name": "细枝破露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262059,
+"relic": 7622400,
+"node": "tears",
+"name": "细枝破露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262061,
+"relic": 7622500,
+"node": "tears",
+"name": "红漩泡状露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262062,
+"relic": 7622500,
+"node": "tears",
+"name": "红漩泡状露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262063,
+"relic": 7622500,
+"node": "tears",
+"name": "红漩泡状露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262065,
+"relic": 7622600,
+"node": "tears",
+"name": "蓝秘密露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262066,
+"relic": 7622600,
+"node": "tears",
+"name": "蓝秘密露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262067,
+"relic": 7622600,
+"node": "tears",
+"name": "蓝秘密露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262069,
+"relic": 7622700,
+"node": "tears",
+"name": "岩刺破露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262070,
+"relic": 7622700,
+"node": "tears",
+"name": "岩刺破露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262071,
+"relic": 7622700,
+"node": "tears",
+"name": "岩刺破露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262073,
+"relic": 7622800,
+"node": "tears",
+"name": "带火破露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262074,
+"relic": 7622800,
+"node": "tears",
+"name": "带火破露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262075,
+"relic": 7622800,
+"node": "tears",
+"name": "带火破露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262077,
+"relic": 7622900,
+"node": "tears",
+"name": "带魔力破露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262078,
+"relic": 7622900,
+"node": "tears",
+"name": "带魔力破露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262079,
+"relic": 7622900,
+"node": "tears",
+"name": "带魔力破露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262081,
+"relic": 7623000,
+"node": "tears",
+"name": "带雷破露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262082,
+"relic": 7623000,
+"node": "tears",
+"name": "带雷破露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262083,
+"relic": 7623000,
+"node": "tears",
+"name": "带雷破露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262085,
+"relic": 7623100,
+"node": "tears",
+"name": "带圣破露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262086,
+"relic": 7623100,
+"node": "tears",
+"name": "带圣破露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262087,
+"relic": 7623100,
+"node": "tears",
+"name": "带圣破露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262089,
+"relic": 7623200,
+"node": "tears",
+"name": "漫绿结晶露滴",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262090,
+"relic": 7623200,
+"node": "tears",
+"name": "漫绿结晶露滴",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262091,
+"relic": 7623200,
+"node": "tears",
+"name": "漫绿结晶露滴",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262093,
+"relic": 7624000,
+"node": "aroma",
+"name": "振奋香",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262094,
+"relic": 7624000,
+"node": "aroma",
+"name": "振奋香",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262095,
+"relic": 7624000,
+"node": "aroma",
+"name": "振奋香",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262097,
+"relic": 7624100,
+"node": "aroma",
+"name": "火花香",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262098,
+"relic": 7624100,
+"node": "aroma",
+"name": "火花香",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262099,
+"relic": 7624100,
+"node": "aroma",
+"name": "火花香",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262101,
+"relic": 7624200,
+"node": "aroma",
+"name": "铁壶香药",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262102,
+"relic": 7624200,
+"node": "aroma",
+"name": "铁壶香药",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262103,
+"relic": 7624200,
+"node": "aroma",
+"name": "铁壶香药",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262105,
+"relic": 7624300,
+"node": "aroma",
+"name": "狂热香药",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262106,
+"relic": 7624300,
+"node": "aroma",
+"name": "狂热香药",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262107,
+"relic": 7624300,
+"node": "aroma",
+"name": "狂热香药",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262109,
+"relic": 7624400,
+"node": "aroma",
+"name": "毒发喷雾",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262110,
+"relic": 7624400,
+"node": "aroma",
+"name": "毒发喷雾",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262111,
+"relic": 7624400,
+"node": "aroma",
+"name": "毒发喷雾",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262113,
+"relic": 7624500,
+"node": "aroma",
+"name": "酸蚀喷雾",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262114,
+"relic": 7624500,
+"node": "aroma",
+"name": "酸蚀喷雾",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262115,
+"relic": 7624500,
+"node": "aroma",
+"name": "酸蚀喷雾",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262133,
+"relic": 7121500,
+"node": "throw",
+"name": "兽骨毒飞刀",
+"count": 1,
+"amount": 8
+},
+{
+"id": 1262134,
+"relic": 7121500,
+"node": "throw",
+"name": "兽骨毒飞刀",
+"count": 2,
+"amount": 16
+},
+{
+"id": 1262135,
+"relic": 7121500,
+"node": "throw",
+"name": "兽骨毒飞刀",
+"count": 3,
+"amount": 24
+},
+{
+"id": 1262137,
+"relic": 7121600,
+"node": "throw",
+"name": "结晶飞刀",
+"count": 1,
+"amount": 8
+},
+{
+"id": 1262138,
+"relic": 7121600,
+"node": "throw",
+"name": "结晶飞刀",
+"count": 2,
+"amount": 16
+},
+{
+"id": 1262139,
+"relic": 7121600,
+"node": "throw",
+"name": "结晶飞刀",
+"count": 3,
+"amount": 24
+},
+{
+"id": 1262141,
+"relic": 7121700,
+"node": "throw",
+"name": "投掷匕首",
+"count": 1,
+"amount": 8
+},
+{
+"id": 1262142,
+"relic": 7121700,
+"node": "throw",
+"name": "投掷匕首",
+"count": 2,
+"amount": 16
+},
+{
+"id": 1262143,
+"relic": 7121700,
+"node": "throw",
+"name": "投掷匕首",
+"count": 3,
+"amount": 24
+},
+{
+"id": 1262145,
+"relic": 7121800,
+"node": "throw",
+"name": "崩裂辉石",
+"count": 1,
+"amount": 3
+},
+{
+"id": 1262146,
+"relic": 7121800,
+"node": "throw",
+"name": "崩裂辉石",
+"count": 2,
+"amount": 6
+},
+{
+"id": 1262147,
+"relic": 7121800,
+"node": "throw",
+"name": "崩裂辉石",
+"count": 3,
+"amount": 9
+},
+{
+"id": 1262149,
+"relic": 7121900,
+"node": "throw",
+"name": "块状重力石",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262150,
+"relic": 7121900,
+"node": "throw",
+"name": "块状重力石",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262151,
+"relic": 7121900,
+"node": "throw",
+"name": "块状重力石",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262153,
+"relic": 7122000,
+"node": "throw",
+"name": "魅惑树枝",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262154,
+"relic": 7122000,
+"node": "throw",
+"name": "魅惑树枝",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262155,
+"relic": 7122000,
+"node": "throw",
+"name": "魅惑树枝",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262117,
+"relic": 7121100,
+"node": "pot",
+"name": "火焰壶",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262118,
+"relic": 7121100,
+"node": "pot",
+"name": "火焰壶",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262119,
+"relic": 7121100,
+"node": "pot",
+"name": "火焰壶",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1263001,
+"relic": 7121100,
+"node": "pot",
+"name": "红狮子火焰壶",
+"count": 1,
+"amount": 2,
+"goods": 301
+},
+{
+"id": 1263002,
+"relic": 7121100,
+"node": "pot",
+"name": "红狮子火焰壶",
+"count": 2,
+"amount": 4,
+"goods": 301
+},
+{
+"id": 1263003,
+"relic": 7121100,
+"node": "pot",
+"name": "红狮子火焰壶",
+"count": 3,
+"amount": 6,
+"goods": 301
+},
+{
+"id": 1263005,
+"relic": 7121100,
+"node": "pot",
+"name": "巨人火火焰壶",
+"count": 1,
+"amount": 2,
+"goods": 302
+},
+{
+"id": 1263006,
+"relic": 7121100,
+"node": "pot",
+"name": "巨人火火焰壶",
+"count": 2,
+"amount": 4,
+"goods": 302
+},
+{
+"id": 1263007,
+"relic": 7121100,
+"node": "pot",
+"name": "巨人火火焰壶",
+"count": 3,
+"amount": 6,
+"goods": 302
+},
+{
+"id": 1263009,
+"relic": 7121100,
+"node": "pot",
+"name": "油壶",
+"count": 1,
+"amount": 2,
+"goods": 380
+},
+{
+"id": 1263010,
+"relic": 7121100,
+"node": "pot",
+"name": "油壶",
+"count": 2,
+"amount": 4,
+"goods": 380
+},
+{
+"id": 1263011,
+"relic": 7121100,
+"node": "pot",
+"name": "油壶",
+"count": 3,
+"amount": 6,
+"goods": 380
+},
+{
+"id": 1262121,
+"relic": 7121200,
+"node": "pot",
+"name": "魔力壶",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262122,
+"relic": 7121200,
+"node": "pot",
+"name": "魔力壶",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262123,
+"relic": 7121200,
+"node": "pot",
+"name": "魔力壶",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262125,
+"relic": 7121300,
+"node": "pot",
+"name": "雷电壶",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262126,
+"relic": 7121300,
+"node": "pot",
+"name": "雷电壶",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262127,
+"relic": 7121300,
+"node": "pot",
+"name": "雷电壶",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262129,
+"relic": 7121400,
+"node": "pot",
+"name": "圣水壶",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262130,
+"relic": 7121400,
+"node": "pot",
+"name": "圣水壶",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262131,
+"relic": 7121400,
+"node": "pot",
+"name": "圣水壶",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1263013,
+"relic": 7121100,
+"node": "pot",
+"name": "圣律壶",
+"count": 1,
+"amount": 2,
+"goods": 351
+},
+{
+"id": 1263014,
+"relic": 7121100,
+"node": "pot",
+"name": "圣律壶",
+"count": 2,
+"amount": 4,
+"goods": 351
+},
+{
+"id": 1263015,
+"relic": 7121100,
+"node": "pot",
+"name": "圣律壶",
+"count": 3,
+"amount": 6,
+"goods": 351
+},
+{
+"id": 1263017,
+"relic": 7121100,
+"node": "pot",
+"name": "毒壶",
+"count": 1,
+"amount": 2,
+"goods": 370
+},
+{
+"id": 1263018,
+"relic": 7121100,
+"node": "pot",
+"name": "毒壶",
+"count": 2,
+"amount": 4,
+"goods": 370
+},
+{
+"id": 1263019,
+"relic": 7121100,
+"node": "pot",
+"name": "毒壶",
+"count": 3,
+"amount": 6,
+"goods": 370
+},
+{
+"id": 1263021,
+"relic": 7121100,
+"node": "pot",
+"name": "粪便壶",
+"count": 1,
+"amount": 2,
+"goods": 330
+},
+{
+"id": 1263022,
+"relic": 7121100,
+"node": "pot",
+"name": "粪便壶",
+"count": 2,
+"amount": 4,
+"goods": 330
+},
+{
+"id": 1263023,
+"relic": 7121100,
+"node": "pot",
+"name": "粪便壶",
+"count": 3,
+"amount": 6,
+"goods": 330
+},
+{
+"id": 1263025,
+"relic": 7121100,
+"node": "pot",
+"name": "腐败壶",
+"count": 1,
+"amount": 2,
+"goods": 670
+},
+{
+"id": 1263026,
+"relic": 7121100,
+"node": "pot",
+"name": "腐败壶",
+"count": 2,
+"amount": 4,
+"goods": 670
+},
+{
+"id": 1263027,
+"relic": 7121100,
+"node": "pot",
+"name": "腐败壶",
+"count": 3,
+"amount": 6,
+"goods": 670
+},
+{
+"id": 1263029,
+"relic": 7121100,
+"node": "pot",
+"name": "苍蝇壶",
+"count": 1,
+"amount": 2,
+"goods": 340
+},
+{
+"id": 1263030,
+"relic": 7121100,
+"node": "pot",
+"name": "苍蝇壶",
+"count": 2,
+"amount": 4,
+"goods": 340
+},
+{
+"id": 1263031,
+"relic": 7121100,
+"node": "pot",
+"name": "苍蝇壶",
+"count": 3,
+"amount": 6,
+"goods": 340
+},
+{
+"id": 1263033,
+"relic": 7121100,
+"node": "pot",
+"name": "结冰壶",
+"count": 1,
+"amount": 2,
+"goods": 360
+},
+{
+"id": 1263034,
+"relic": 7121100,
+"node": "pot",
+"name": "结冰壶",
+"count": 2,
+"amount": 4,
+"goods": 360
+},
+{
+"id": 1263035,
+"relic": 7121100,
+"node": "pot",
+"name": "结冰壶",
+"count": 3,
+"amount": 6,
+"goods": 360
+},
+{
+"id": 1263037,
+"relic": 7121100,
+"node": "pot",
+"name": "催眠壶",
+"count": 1,
+"amount": 2,
+"goods": 640
+},
+{
+"id": 1263038,
+"relic": 7121100,
+"node": "pot",
+"name": "催眠壶",
+"count": 2,
+"amount": 4,
+"goods": 640
+},
+{
+"id": 1263039,
+"relic": 7121100,
+"node": "pot",
+"name": "催眠壶",
+"count": 3,
+"amount": 6,
+"goods": 640
+},
+{
+"id": 1263041,
+"relic": 7121100,
+"node": "pot",
+"name": "死雷壶",
+"count": 1,
+"amount": 2,
+"goods": 2000700
+},
+{
+"id": 1263042,
+"relic": 7121100,
+"node": "pot",
+"name": "死雷壶",
+"count": 2,
+"amount": 4,
+"goods": 2000700
+},
+{
+"id": 1263043,
+"relic": 7121100,
+"node": "pot",
+"name": "死雷壶",
+"count": 3,
+"amount": 6,
+"goods": 2000700
+},
+{
+"id": 1263045,
+"relic": 7121100,
+"node": "pot",
+"name": "火山壶",
+"count": 1,
+"amount": 2,
+"goods": 600
+},
+{
+"id": 1263046,
+"relic": 7121100,
+"node": "pot",
+"name": "火山壶",
+"count": 2,
+"amount": 4,
+"goods": 600
+},
+{
+"id": 1263047,
+"relic": 7121100,
+"node": "pot",
+"name": "火山壶",
+"count": 3,
+"amount": 6,
+"goods": 600
+},
+{
+"id": 1263049,
+"relic": 7121100,
+"node": "pot",
+"name": "怨魂壶",
+"count": 1,
+"amount": 2,
+"goods": 650
+},
+{
+"id": 1263050,
+"relic": 7121100,
+"node": "pot",
+"name": "怨魂壶",
+"count": 2,
+"amount": 4,
+"goods": 650
+},
+{
+"id": 1263051,
+"relic": 7121100,
+"node": "pot",
+"name": "怨魂壶",
+"count": 3,
+"amount": 6,
+"goods": 650
+},
+{
+"id": 1263053,
+"relic": 7121100,
+"node": "pot",
+"name": "诱敌壶",
+"count": 1,
+"amount": 2,
+"goods": 390
+},
+{
+"id": 1263054,
+"relic": 7121100,
+"node": "pot",
+"name": "诱敌壶",
+"count": 2,
+"amount": 4,
+"goods": 390
+},
+{
+"id": 1263055,
+"relic": 7121100,
+"node": "pot",
+"name": "诱敌壶",
+"count": 3,
+"amount": 6,
+"goods": 390
+},
+{
+"id": 1263057,
+"relic": 7121100,
+"node": "pot",
+"name": "引兽壶",
+"count": 1,
+"amount": 2,
+"goods": 391
+},
+{
+"id": 1263058,
+"relic": 7121100,
+"node": "pot",
+"name": "引兽壶",
+"count": 2,
+"amount": 4,
+"goods": 391
+},
+{
+"id": 1263059,
+"relic": 7121100,
+"node": "pot",
+"name": "引兽壶",
+"count": 3,
+"amount": 6,
+"goods": 391
+},
+{
+"id": 1263061,
+"relic": 7121100,
+"node": "pot",
+"name": "古龙雷电壶",
+"count": 1,
+"amount": 2,
+"goods": 321
+},
+{
+"id": 1263062,
+"relic": 7121100,
+"node": "pot",
+"name": "古龙雷电壶",
+"count": 2,
+"amount": 4,
+"goods": 321
+},
+{
+"id": 1263063,
+"relic": 7121100,
+"node": "pot",
+"name": "古龙雷电壶",
+"count": 3,
+"amount": 6,
+"goods": 321
+},
+{
+"id": 1263065,
+"relic": 7121100,
+"node": "pot",
+"name": "岩石壶",
+"count": 1,
+"amount": 3,
+"goods": 620
+},
+{
+"id": 1263066,
+"relic": 7121100,
+"node": "pot",
+"name": "岩石壶",
+"count": 2,
+"amount": 6,
+"goods": 620
+},
+{
+"id": 1263067,
+"relic": 7121100,
+"node": "pot",
+"name": "岩石壶",
+"count": 3,
+"amount": 9,
+"goods": 620
+},
+{
+"id": 1263069,
+"relic": 7121100,
+"node": "pot",
+"name": "学院魔力壶",
+"count": 1,
+"amount": 2,
+"goods": 661
+},
+{
+"id": 1263070,
+"relic": 7121100,
+"node": "pot",
+"name": "学院魔力壶",
+"count": 2,
+"amount": 4,
+"goods": 661
+},
+{
+"id": 1263071,
+"relic": 7121100,
+"node": "pot",
+"name": "学院魔力壶",
+"count": 3,
+"amount": 6,
+"goods": 661
+},
+{
+"id": 1263073,
+"relic": 7121100,
+"node": "pot",
+"name": "癫火壶",
+"count": 1,
+"amount": 3,
+"goods": 2000710
+},
+{
+"id": 1263074,
+"relic": 7121100,
+"node": "pot",
+"name": "癫火壶",
+"count": 2,
+"amount": 6,
+"goods": 2000710
+},
+{
+"id": 1263075,
+"relic": 7121100,
+"node": "pot",
+"name": "癫火壶",
+"count": 3,
+"amount": 9,
+"goods": 2000710
+},
+{
+"id": 1263077,
+"relic": 7121100,
+"node": "pot",
+"name": "永眠壶",
+"count": 1,
+"amount": 2,
+"goods": 2000740
+},
+{
+"id": 1263078,
+"relic": 7121100,
+"node": "pot",
+"name": "永眠壶",
+"count": 2,
+"amount": 4,
+"goods": 2000740
+},
+{
+"id": 1263079,
+"relic": 7121100,
+"node": "pot",
+"name": "永眠壶",
+"count": 3,
+"amount": 6,
+"goods": 2000740
+},
+{
+"id": 1263081,
+"relic": 7121100,
+"node": "hefty",
+"name": "大火焰壶",
+"count": 1,
+"amount": 2,
+"goods": 2000300
+},
+{
+"id": 1263082,
+"relic": 7121100,
+"node": "hefty",
+"name": "大火焰壶",
+"count": 2,
+"amount": 4,
+"goods": 2000300
+},
+{
+"id": 1263083,
+"relic": 7121100,
+"node": "hefty",
+"name": "大火焰壶",
+"count": 3,
+"amount": 6,
+"goods": 2000300
+},
+{
+"id": 1263085,
+"relic": 7121100,
+"node": "hefty",
+"name": "大油壶",
+"count": 1,
+"amount": 2,
+"goods": 2000380
+},
+{
+"id": 1263086,
+"relic": 7121100,
+"node": "hefty",
+"name": "大油壶",
+"count": 2,
+"amount": 4,
+"goods": 2000380
+},
+{
+"id": 1263087,
+"relic": 7121100,
+"node": "hefty",
+"name": "大油壶",
+"count": 3,
+"amount": 6,
+"goods": 2000380
+},
+{
+"id": 1263089,
+"relic": 7121100,
+"node": "hefty",
+"name": "大魔力壶",
+"count": 1,
+"amount": 2,
+"goods": 2000660
+},
+{
+"id": 1263090,
+"relic": 7121100,
+"node": "hefty",
+"name": "大魔力壶",
+"count": 2,
+"amount": 4,
+"goods": 2000660
+},
+{
+"id": 1263091,
+"relic": 7121100,
+"node": "hefty",
+"name": "大魔力壶",
+"count": 3,
+"amount": 6,
+"goods": 2000660
+},
+{
+"id": 1263093,
+"relic": 7121100,
+"node": "hefty",
+"name": "大雷电壶",
+"count": 1,
+"amount": 2,
+"goods": 2000320
+},
+{
+"id": 1263094,
+"relic": 7121100,
+"node": "hefty",
+"name": "大雷电壶",
+"count": 2,
+"amount": 4,
+"goods": 2000320
+},
+{
+"id": 1263095,
+"relic": 7121100,
+"node": "hefty",
+"name": "大雷电壶",
+"count": 3,
+"amount": 6,
+"goods": 2000320
+},
+{
+"id": 1263097,
+"relic": 7121100,
+"node": "hefty",
+"name": "大红雷壶",
+"count": 1,
+"amount": 2,
+"goods": 2000690
+},
+{
+"id": 1263098,
+"relic": 7121100,
+"node": "hefty",
+"name": "大红雷壶",
+"count": 2,
+"amount": 4,
+"goods": 2000690
+},
+{
+"id": 1263099,
+"relic": 7121100,
+"node": "hefty",
+"name": "大红雷壶",
+"count": 3,
+"amount": 6,
+"goods": 2000690
+},
+{
+"id": 1263101,
+"relic": 7121100,
+"node": "hefty",
+"name": "大圣水壶",
+"count": 1,
+"amount": 2,
+"goods": 2000350
+},
+{
+"id": 1263102,
+"relic": 7121100,
+"node": "hefty",
+"name": "大圣水壶",
+"count": 2,
+"amount": 4,
+"goods": 2000350
+},
+{
+"id": 1263103,
+"relic": 7121100,
+"node": "hefty",
+"name": "大圣水壶",
+"count": 3,
+"amount": 6,
+"goods": 2000350
+},
+{
+"id": 1263105,
+"relic": 7121100,
+"node": "hefty",
+"name": "大毒壶",
+"count": 1,
+"amount": 2,
+"goods": 2000370
+},
+{
+"id": 1263106,
+"relic": 7121100,
+"node": "hefty",
+"name": "大毒壶",
+"count": 2,
+"amount": 4,
+"goods": 2000370
+},
+{
+"id": 1263107,
+"relic": 7121100,
+"node": "hefty",
+"name": "大毒壶",
+"count": 3,
+"amount": 6,
+"goods": 2000370
+},
+{
+"id": 1263109,
+"relic": 7121100,
+"node": "hefty",
+"name": "大粪便壶",
+"count": 1,
+"amount": 2,
+"goods": 2000330
+},
+{
+"id": 1263110,
+"relic": 7121100,
+"node": "hefty",
+"name": "大粪便壶",
+"count": 2,
+"amount": 4,
+"goods": 2000330
+},
+{
+"id": 1263111,
+"relic": 7121100,
+"node": "hefty",
+"name": "大粪便壶",
+"count": 3,
+"amount": 6,
+"goods": 2000330
+},
+{
+"id": 1263113,
+"relic": 7121100,
+"node": "hefty",
+"name": "大腐败壶",
+"count": 1,
+"amount": 2,
+"goods": 2000670
+},
+{
+"id": 1263114,
+"relic": 7121100,
+"node": "hefty",
+"name": "大腐败壶",
+"count": 2,
+"amount": 4,
+"goods": 2000670
+},
+{
+"id": 1263115,
+"relic": 7121100,
+"node": "hefty",
+"name": "大腐败壶",
+"count": 3,
+"amount": 6,
+"goods": 2000670
+},
+{
+"id": 1263117,
+"relic": 7121100,
+"node": "hefty",
+"name": "大苍蝇壶",
+"count": 1,
+"amount": 2,
+"goods": 2000340
+},
+{
+"id": 1263118,
+"relic": 7121100,
+"node": "hefty",
+"name": "大苍蝇壶",
+"count": 2,
+"amount": 4,
+"goods": 2000340
+},
+{
+"id": 1263119,
+"relic": 7121100,
+"node": "hefty",
+"name": "大苍蝇壶",
+"count": 3,
+"amount": 6,
+"goods": 2000340
+},
+{
+"id": 1263121,
+"relic": 7121100,
+"node": "hefty",
+"name": "大结冰壶",
+"count": 1,
+"amount": 2,
+"goods": 2000360
+},
+{
+"id": 1263122,
+"relic": 7121100,
+"node": "hefty",
+"name": "大结冰壶",
+"count": 2,
+"amount": 4,
+"goods": 2000360
+},
+{
+"id": 1263123,
+"relic": 7121100,
+"node": "hefty",
+"name": "大结冰壶",
+"count": 3,
+"amount": 6,
+"goods": 2000360
+},
+{
+"id": 1263125,
+"relic": 7121100,
+"node": "hefty",
+"name": "大催眠壶",
+"count": 1,
+"amount": 2,
+"goods": 2000640
+},
+{
+"id": 1263126,
+"relic": 7121100,
+"node": "hefty",
+"name": "大催眠壶",
+"count": 2,
+"amount": 4,
+"goods": 2000640
+},
+{
+"id": 1263127,
+"relic": 7121100,
+"node": "hefty",
+"name": "大催眠壶",
+"count": 3,
+"amount": 6,
+"goods": 2000640
+},
+{
+"id": 1263129,
+"relic": 7121100,
+"node": "hefty",
+"name": "大癫火壶",
+"count": 1,
+"amount": 2,
+"goods": 2000620
+},
+{
+"id": 1263130,
+"relic": 7121100,
+"node": "hefty",
+"name": "大癫火壶",
+"count": 2,
+"amount": 4,
+"goods": 2000620
+},
+{
+"id": 1263131,
+"relic": 7121100,
+"node": "hefty",
+"name": "大癫火壶",
+"count": 3,
+"amount": 6,
+"goods": 2000620
+},
+{
+"id": 1263133,
+"relic": 7121100,
+"node": "hefty",
+"name": "大岩石壶",
+"count": 1,
+"amount": 2,
+"goods": 2000310
+},
+{
+"id": 1263134,
+"relic": 7121100,
+"node": "hefty",
+"name": "大岩石壶",
+"count": 2,
+"amount": 4,
+"goods": 2000310
+},
+{
+"id": 1263135,
+"relic": 7121100,
+"node": "hefty",
+"name": "大岩石壶",
+"count": 3,
+"amount": 6,
+"goods": 2000310
+},
+{
+"id": 1263137,
+"relic": 7121100,
+"node": "hefty",
+"name": "大火山壶",
+"count": 1,
+"amount": 2,
+"goods": 2000600
+},
+{
+"id": 1263138,
+"relic": 7121100,
+"node": "hefty",
+"name": "大火山壶",
+"count": 2,
+"amount": 4,
+"goods": 2000600
+},
+{
+"id": 1263139,
+"relic": 7121100,
+"node": "hefty",
+"name": "大火山壶",
+"count": 3,
+"amount": 6,
+"goods": 2000600
+},
+{
+"id": 1263141,
+"relic": 7121100,
+"node": "hefty",
+"name": "大怨魂壶",
+"count": 1,
+"amount": 2,
+"goods": 2000650
+},
+{
+"id": 1263142,
+"relic": 7121100,
+"node": "hefty",
+"name": "大怨魂壶",
+"count": 2,
+"amount": 4,
+"goods": 2000650
+},
+{
+"id": 1263143,
+"relic": 7121100,
+"node": "hefty",
+"name": "大怨魂壶",
+"count": 3,
+"amount": 6,
+"goods": 2000650
+},
+{
+"id": 1263145,
+"relic": 7121100,
+"node": "hefty",
+"name": "大燃炉壶",
+"count": 1,
+"amount": 2,
+"goods": 2000680
+},
+{
+"id": 1263146,
+"relic": 7121100,
+"node": "hefty",
+"name": "大燃炉壶",
+"count": 2,
+"amount": 4,
+"goods": 2000680
+},
+{
+"id": 1263147,
+"relic": 7121100,
+"node": "hefty",
+"name": "大燃炉壶",
+"count": 3,
+"amount": 6,
+"goods": 2000680
+},
+{
+"id": 1262157,
+"relic": 7122200,
+"node": "grease",
+"name": "火油脂",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262158,
+"relic": 7122200,
+"node": "grease",
+"name": "火油脂",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262159,
+"relic": 7122200,
+"node": "grease",
+"name": "火油脂",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262161,
+"relic": 7122300,
+"node": "grease",
+"name": "魔力油脂",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262162,
+"relic": 7122300,
+"node": "grease",
+"name": "魔力油脂",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262163,
+"relic": 7122300,
+"node": "grease",
+"name": "魔力油脂",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262165,
+"relic": 7122400,
+"node": "grease",
+"name": "雷油脂",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262166,
+"relic": 7122400,
+"node": "grease",
+"name": "雷油脂",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262167,
+"relic": 7122400,
+"node": "grease",
+"name": "雷油脂",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262169,
+"relic": 7122500,
+"node": "grease",
+"name": "圣油脂",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262170,
+"relic": 7122500,
+"node": "grease",
+"name": "圣油脂",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262171,
+"relic": 7122500,
+"node": "grease",
+"name": "圣油脂",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262173,
+"relic": 7122600,
+"node": "grease",
+"name": "坚盾油脂",
+"count": 1,
+"amount": 3
+},
+{
+"id": 1262174,
+"relic": 7122600,
+"node": "grease",
+"name": "坚盾油脂",
+"count": 2,
+"amount": 6
+},
+{
+"id": 1262175,
+"relic": 7122600,
+"node": "grease",
+"name": "坚盾油脂",
+"count": 3,
+"amount": 9
+},
+{
+"id": 1263149,
+"relic": 7122200,
+"node": "grease",
+"name": "梅瑟莫火油脂",
+"count": 1,
+"amount": 2,
+"goods": 2001400,
+"from": 1400
+},
+{
+"id": 1263150,
+"relic": 7122200,
+"node": "grease",
+"name": "梅瑟莫火油脂",
+"count": 2,
+"amount": 4,
+"goods": 2001400,
+"from": 1400
+},
+{
+"id": 1263151,
+"relic": 7122200,
+"node": "grease",
+"name": "梅瑟莫火油脂",
+"count": 3,
+"amount": 6,
+"goods": 2001400,
+"from": 1400
+},
+{
+"id": 1263153,
+"relic": 7122200,
+"node": "grease",
+"name": "龙雷油脂",
+"count": 1,
+"amount": 2,
+"goods": 2001410,
+"from": 1400
+},
+{
+"id": 1263154,
+"relic": 7122200,
+"node": "grease",
+"name": "龙雷油脂",
+"count": 2,
+"amount": 4,
+"goods": 2001410,
+"from": 1400
+},
+{
+"id": 1263155,
+"relic": 7122200,
+"node": "grease",
+"name": "龙雷油脂",
+"count": 3,
+"amount": 6,
+"goods": 2001410,
+"from": 1400
+},
+{
+"id": 1263157,
+"relic": 7122200,
+"node": "grease",
+"name": "王室魔力油脂",
+"count": 1,
+"amount": 2,
+"goods": 2001420,
+"from": 1400
+},
+{
+"id": 1263158,
+"relic": 7122200,
+"node": "grease",
+"name": "王室魔力油脂",
+"count": 2,
+"amount": 4,
+"goods": 2001420,
+"from": 1400
+},
+{
+"id": 1263159,
+"relic": 7122200,
+"node": "grease",
+"name": "王室魔力油脂",
+"count": 3,
+"amount": 6,
+"goods": 2001420,
+"from": 1400
+},
+{
+"id": 1263161,
+"relic": 7122200,
+"node": "grease",
+"name": "黄金油脂",
+"count": 1,
+"amount": 2,
+"goods": 2001430,
+"from": 1400
+},
+{
+"id": 1263162,
+"relic": 7122200,
+"node": "grease",
+"name": "黄金油脂",
+"count": 2,
+"amount": 4,
+"goods": 2001430,
+"from": 1400
+},
+{
+"id": 1263163,
+"relic": 7122200,
+"node": "grease",
+"name": "黄金油脂",
+"count": 3,
+"amount": 6,
+"goods": 2001430,
+"from": 1400
+},
+{
+"id": 1263165,
+"relic": 7122200,
+"node": "grease",
+"name": "永眠油脂",
+"count": 1,
+"amount": 2,
+"goods": 2001450,
+"from": 1400
+},
+{
+"id": 1263166,
+"relic": 7122200,
+"node": "grease",
+"name": "永眠油脂",
+"count": 2,
+"amount": 4,
+"goods": 2001450,
+"from": 1400
+},
+{
+"id": 1263167,
+"relic": 7122200,
+"node": "grease",
+"name": "永眠油脂",
+"count": 3,
+"amount": 6,
+"goods": 2001450,
+"from": 1400
+},
+{
+"id": 1263169,
+"relic": 7122200,
+"node": "grease",
+"name": "龙飨油脂",
+"count": 1,
+"amount": 2,
+"goods": 2001480,
+"from": 1400
+},
+{
+"id": 1263170,
+"relic": 7122200,
+"node": "grease",
+"name": "龙飨油脂",
+"count": 2,
+"amount": 4,
+"goods": 2001480,
+"from": 1400
+},
+{
+"id": 1263171,
+"relic": 7122200,
+"node": "grease",
+"name": "龙飨油脂",
+"count": 3,
+"amount": 6,
+"goods": 2001480,
+"from": 1400
+},
+{
+"id": 1263173,
+"relic": 7122200,
+"node": "grease",
+"name": "庆典油脂",
+"count": 1,
+"amount": 2,
+"goods": 2001600,
+"from": 1400
+},
+{
+"id": 1263174,
+"relic": 7122200,
+"node": "grease",
+"name": "庆典油脂",
+"count": 2,
+"amount": 4,
+"goods": 2001600,
+"from": 1400
+},
+{
+"id": 1263175,
+"relic": 7122200,
+"node": "grease",
+"name": "庆典油脂",
+"count": 3,
+"amount": 6,
+"goods": 2001600,
+"from": 1400
+},
+{
+"id": 1263177,
+"relic": 7122200,
+"node": "grease",
+"name": "骤死油脂",
+"count": 1,
+"amount": 2,
+"goods": 1380,
+"from": 1400
+},
+{
+"id": 1263178,
+"relic": 7122200,
+"node": "grease",
+"name": "骤死油脂",
+"count": 2,
+"amount": 4,
+"goods": 1380,
+"from": 1400
+},
+{
+"id": 1263179,
+"relic": 7122200,
+"node": "grease",
+"name": "骤死油脂",
+"count": 3,
+"amount": 6,
+"goods": 1380,
+"from": 1400
+},
+{
+"id": 1263181,
+"relic": 7122200,
+"node": "grease",
+"name": "癫火油脂",
+"count": 1,
+"amount": 2,
+"goods": 1390,
+"from": 1400
+},
+{
+"id": 1263182,
+"relic": 7122200,
+"node": "grease",
+"name": "癫火油脂",
+"count": 2,
+"amount": 4,
+"goods": 1390,
+"from": 1400
+},
+{
+"id": 1263183,
+"relic": 7122200,
+"node": "grease",
+"name": "癫火油脂",
+"count": 3,
+"amount": 6,
+"goods": 1390,
+"from": 1400
+},
+{
+"id": 1262177,
+"relic": 7120900,
+"node": "other",
+"name": "石剑钥匙",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262178,
+"relic": 7120900,
+"node": "other",
+"name": "石剑钥匙",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262179,
+"relic": 7120900,
+"node": "other",
+"name": "石剑钥匙",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262181,
+"relic": 7121000,
+"node": "other",
+"name": "小型随身包",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262182,
+"relic": 7121000,
+"node": "other",
+"name": "小型随身包",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262183,
+"relic": 7121000,
+"node": "other",
+"name": "小型随身包",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262185,
+"relic": 7122100,
+"node": "other",
+"name": "召咒魂铃",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262186,
+"relic": 7122100,
+"node": "other",
+"name": "召咒魂铃",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262187,
+"relic": 7122100,
+"node": "other",
+"name": "召咒魂铃",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262189,
+"relic": 7126000,
+"node": "other",
+"name": "星光碎片",
+"count": 1,
+"amount": 2
+},
+{
+"id": 1262190,
+"relic": 7126000,
+"node": "other",
+"name": "星光碎片",
+"count": 2,
+"amount": 4
+},
+{
+"id": 1262191,
+"relic": 7126000,
+"node": "other",
+"name": "星光碎片",
+"count": 3,
+"amount": 6
+},
+{
+"id": 1262193,
+"relic": 89976070,
+"node": "other",
+"name": "海摩裁决",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262194,
+"relic": 89976070,
+"node": "other",
+"name": "海摩裁决",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262195,
+"relic": 89976070,
+"node": "other",
+"name": "海摩裁决",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262197,
+"relic": 89976071,
+"node": "other",
+"name": "稚幼祖灵头部",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262198,
+"relic": 89976071,
+"node": "other",
+"name": "稚幼祖灵头部",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262199,
+"relic": 89976071,
+"node": "other",
+"name": "稚幼祖灵头部",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262201,
+"relic": 89976072,
+"node": "other",
+"name": "恶兆幼子像",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262202,
+"relic": 89976072,
+"node": "other",
+"name": "恶兆幼子像",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262203,
+"relic": 89976072,
+"node": "other",
+"name": "恶兆幼子像",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262205,
+"relic": 89976073,
+"node": "other",
+"name": "王室恶兆幼子像",
+"count": 1,
+"amount": 1
+},
+{
+"id": 1262206,
+"relic": 89976073,
+"node": "other",
+"name": "王室恶兆幼子像",
+"count": 2,
+"amount": 2
+},
+{
+"id": 1262207,
+"relic": 89976073,
+"node": "other",
+"name": "王室恶兆幼子像",
+"count": 3,
+"amount": 3
+},
+{
+"id": 1262400,
+"relic": 7640000,
+"node": "class",
+"name": "集中",
+"hero": 0
+},
+{
+"id": 1262401,
+"relic": 7640100,
+"node": "class",
+"name": "智信",
+"hero": 0
+},
+{
+"id": 1262402,
+"relic": 7640000,
+"node": "class",
+"name": "力敏",
+"hero": 0,
+"set": {
+"heroStatusModifier": 300200
+}
+},
+{
+"id": 1262403,
+"relic": 7640000,
+"node": "class",
+"name": "感敏",
+"hero": 0,
+"set": {
+"heroStatusModifier": 300300
+}
+},
+{
+"id": 1262410,
+"relic": 7641000,
+"node": "class",
+"name": "力敏",
+"hero": 1
+},
+{
+"id": 1262411,
+"relic": 7641100,
+"node": "class",
+"name": "集信",
+"hero": 1
+},
+{
+"id": 1262412,
+"relic": 7641000,
+"node": "class",
+"name": "力气",
+"hero": 1,
+"set": {
+"heroStatusModifier": 301200
+}
+},
+{
+"id": 1262413,
+"relic": 7641000,
+"node": "class",
+"name": "感应",
+"hero": 1,
+"set": {
+"heroStatusModifier": 301300
+}
+},
+{
+"id": 1262420,
+"relic": 7642000,
+"node": "class",
+"name": "感应",
+"hero": 2
+},
+{
+"id": 1262421,
+"relic": 7642100,
+"node": "class",
+"name": "生力",
+"hero": 2
+},
+{
+"id": 1262422,
+"relic": 7642000,
+"node": "class",
+"name": "智力",
+"hero": 2,
+"set": {
+"heroStatusModifier": 302200
+}
+},
+{
+"id": 1262423,
+"relic": 7642000,
+"node": "class",
+"name": "信仰",
+"hero": 2,
+"set": {
+"heroStatusModifier": 302300
+}
+},
+{
+"id": 1262430,
+"relic": 7643000,
+"node": "class",
+"name": "生力",
+"hero": 3
+},
+{
+"id": 1262431,
+"relic": 7643100,
+"node": "class",
+"name": "集信",
+"hero": 3
+},
+{
+"id": 1262432,
+"relic": 7643000,
+"node": "class",
+"name": "敏捷",
+"hero": 3,
+"set": {
+"heroStatusModifier": 303200
+}
+},
+{
+"id": 1262433,
+"relic": 7643000,
+"node": "class",
+"name": "感应",
+"hero": 3,
+"set": {
+"heroStatusModifier": 303300
+}
+},
+{
+"id": 1262440,
+"relic": 7644000,
+"node": "class",
+"name": "集智",
+"hero": 4
+},
+{
+"id": 1262441,
+"relic": 7644100,
+"node": "class",
+"name": "感应",
+"hero": 4
+},
+{
+"id": 1262442,
+"relic": 7644000,
+"node": "class",
+"name": "信仰",
+"hero": 4,
+"set": {
+"heroStatusModifier": 304200
+}
+},
+{
+"id": 1262443,
+"relic": 7644000,
+"node": "class",
+"name": "敏捷",
+"hero": 4,
+"set": {
+"heroStatusModifier": 304300
+}
+},
+{
+"id": 1262450,
+"relic": 7645000,
+"node": "class",
+"name": "生耐",
+"hero": 5
+},
+{
+"id": 1262451,
+"relic": 7645100,
+"node": "class",
+"name": "力气",
+"hero": 5
+},
+{
+"id": 1262452,
+"relic": 7645000,
+"node": "class",
+"name": "智信",
+"hero": 5,
+"set": {
+"heroStatusModifier": 305200
+}
+},
+{
+"id": 1262453,
+"relic": 7645000,
+"node": "class",
+"name": "感敏",
+"hero": 5,
+"set": {
+"heroStatusModifier": 305300
+}
+},
+{
+"id": 1262460,
+"relic": 7646000,
+"node": "class",
+"name": "敏捷",
+"hero": 6
+},
+{
+"id": 1262461,
+"relic": 7646100,
+"node": "class",
+"name": "智信",
+"hero": 6
+},
+{
+"id": 1262462,
+"relic": 7646000,
+"node": "class",
+"name": "感应",
+"hero": 6,
+"set": {
+"heroStatusModifier": 306200
+}
+},
+{
+"id": 1262463,
+"relic": 7646000,
+"node": "class",
+"name": "力气",
+"hero": 6,
+"set": {
+"heroStatusModifier": 306300
+}
+},
+{
+"id": 1262250,
+"relic": 7360600,
+"node": "sorc",
+"name": "魔法辉剑",
+"hero": 6
+},
+{
+"id": 1262251,
+"relic": 7360900,
+"node": "sorc",
+"name": "卡利亚大剑",
+"hero": 6
+},
+{
+"id": 1262252,
+"relic": 7361200,
+"node": "sorc",
+"name": "黑夜魔砾",
+"hero": 6
+},
+{
+"id": 1262253,
+"relic": 7361300,
+"node": "sorc",
+"name": "熔岩球",
+"hero": 6
+},
+{
+"id": 1262254,
+"relic": 7362100,
+"node": "sorc",
+"name": "责罚荆棘",
+"hero": 6
+},
+{
+"id": 1262255,
+"relic": 89976020,
+"node": "sorc",
+"name": "辉石指爪",
+"hero": 6
+},
+{
+"id": 1262256,
+"relic": 89976022,
+"node": "sorc",
+"name": "结晶齐射",
+"hero": 6
+},
+{
+"id": 1262257,
+"relic": 89976026,
+"node": "sorc",
+"name": "辉石雪涡",
+"hero": 6
+},
+{
+"id": 1262258,
+"relic": 89976027,
+"node": "sorc",
+"name": "亵渎火焰",
+"hero": 6
+},
+{
+"id": 1262259,
+"relic": 89976028,
+"node": "sorc",
+"name": "怨魂",
+"hero": 6
+},
+{
+"id": 1262260,
+"relic": 7360600,
+"node": "sorc",
+"name": "卡利亚迅剑",
+"hero": 6,
+"magic": 4440,
+"from": 4390
+},
+{
+"id": 1262470,
+"relic": 7647000,
+"node": "class",
+"name": "生耐",
+"hero": 7
+},
+{
+"id": 1262471,
+"relic": 7647100,
+"node": "class",
+"name": "感敏",
+"hero": 7
+},
+{
+"id": 1262472,
+"relic": 7647000,
+"node": "class",
+"name": "力气",
+"hero": 7,
+"set": {
+"heroStatusModifier": 307200
+}
+},
+{
+"id": 1262473,
+"relic": 7647000,
+"node": "class",
+"name": "敏捷",
+"hero": 7,
+"set": {
+"heroStatusModifier": 307300
+}
+},
+{
+"id": 1262474,
+"relic": 9702804,
+"node": "class",
+"name": "感力",
+"hero": 7
+},
+{
+"id": 1262475,
+"relic": 9702805,
+"node": "class",
+"name": "感应",
+"hero": 7
+},
+{
+"id": 1262476,
+"relic": 7647000,
+"node": "class",
+"name": "信仰",
+"hero": 7,
+"set": {
+"heroStatusModifier": 307400
+}
+},
+{
+"id": 1262477,
+"relic": 7647000,
+"node": "class",
+"name": "集中",
+"hero": 7,
+"set": {
+"heroStatusModifier": 307500
+}
+},
+{
+"id": 1262480,
+"relic": 7647200,
+"node": "class",
+"name": "集中",
+"hero": 8
+},
+{
+"id": 1262481,
+"relic": 7647300,
+"node": "class",
+"name": "耐敏",
+"hero": 8
+},
+{
+"id": 1262482,
+"relic": 7647200,
+"node": "class",
+"name": "智力",
+"hero": 8,
+"set": {
+"heroStatusModifier": 308200
+}
+},
+{
+"id": 1262483,
+"relic": 7647200,
+"node": "class",
+"name": "信仰",
+"hero": 8,
+"set": {
+"heroStatusModifier": 308300
+}
+}
+],
+"heroStatus": [
+{
+"id": 309200,
+"src": 309000,
+"name": "夜咒 转职「感应」",
+"set": {
+"statVigor": 0,
+"statDexterity": 2,
+"statArcane": 2,
+"statStrength": -2,
+"statFaith": -2
+}
+},
+{
+"id": 309201,
+"src": 309001,
+"name": "夜咒 转职「感应」",
+"set": {
+"statVigor": 0,
+"statDexterity": 19,
+"statArcane": 17,
+"statStrength": -15,
+"statFaith": -13
+}
+},
+{
+"id": 309300,
+"src": 309000,
+"name": "夜咒 转职「力敏」",
+"set": {
+"statVigor": 0,
+"statStrength": 1,
+"statDexterity": 2,
+"statFaith": -2
+}
+},
+{
+"id": 309301,
+"src": 309001,
+"name": "夜咒 转职「力敏」",
+"set": {
+"statVigor": 0,
+"statStrength": 9,
+"statDexterity": 19,
+"statFaith": -13
+}
+},
+{
+"id": 300200,
+"src": 300000,
+"name": "夜咒 转职「力敏」（追踪者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": 1,
+"statDexterity": 2,
+"statIntelligence": -1,
+"statFaith": -1,
+"statArcane": 0
+}
+},
+{
+"id": 300201,
+"src": 300001,
+"name": "夜咒 转职「力敏」（追踪者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": 9,
+"statDexterity": 19,
+"statIntelligence": -10,
+"statFaith": -10,
+"statArcane": 0
+}
+},
+{
+"id": 300300,
+"src": 300000,
+"name": "夜咒 转职「感敏」（追踪者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 1,
+"statStrength": -1,
+"statDexterity": 1,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 1
+}
+},
+{
+"id": 300301,
+"src": 300001,
+"name": "夜咒 转职「感敏」（追踪者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 5,
+"statStrength": -7,
+"statDexterity": 12,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 9
+}
+},
+{
+"id": 301200,
+"src": 301000,
+"name": "夜咒 转职「力气」（守护者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": 2,
+"statDexterity": -2,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 301201,
+"src": 301001,
+"name": "夜咒 转职「力气」（守护者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": 25,
+"statDexterity": -13,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 301300,
+"src": 301000,
+"name": "夜咒 转职「感应」（守护者）",
+"set": {
+"statVigor": -1,
+"statMind": 1,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 2
+}
+},
+{
+"id": 301301,
+"src": 301001,
+"name": "夜咒 转职「感应」（守护者）",
+"set": {
+"statVigor": -8,
+"statMind": 8,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 17
+}
+},
+{
+"id": 302200,
+"src": 302000,
+"name": "夜咒 转职「智力」（铁之眼）",
+"set": {
+"statVigor": 0,
+"statMind": 1,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": -1,
+"statIntelligence": 1,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 302201,
+"src": 302001,
+"name": "夜咒 转职「智力」（铁之眼）",
+"set": {
+"statVigor": 0,
+"statMind": 10,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": -9,
+"statIntelligence": 15,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 302300,
+"src": 302000,
+"name": "夜咒 转职「信仰」（铁之眼）",
+"set": {
+"statVigor": 0,
+"statMind": 1,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": -1,
+"statIntelligence": 0,
+"statFaith": 2,
+"statArcane": 0
+}
+},
+{
+"id": 302301,
+"src": 302001,
+"name": "夜咒 转职「信仰」（铁之眼）",
+"set": {
+"statVigor": 0,
+"statMind": 10,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": -9,
+"statIntelligence": 0,
+"statFaith": 13,
+"statArcane": 0
+}
+},
+{
+"id": 303200,
+"src": 303000,
+"name": "夜咒 转职「敏捷」（女爵）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 1,
+"statStrength": 0,
+"statDexterity": 2,
+"statIntelligence": -1,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 303201,
+"src": 303001,
+"name": "夜咒 转职「敏捷」（女爵）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 6,
+"statStrength": 0,
+"statDexterity": 19,
+"statIntelligence": -10,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 303300,
+"src": 303000,
+"name": "夜咒 转职「感应」（女爵）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 1,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": -1,
+"statFaith": 0,
+"statArcane": 2
+}
+},
+{
+"id": 303301,
+"src": 303001,
+"name": "夜咒 转职「感应」（女爵）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 5,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": -5,
+"statFaith": 0,
+"statArcane": 17
+}
+},
+{
+"id": 304200,
+"src": 304000,
+"name": "夜咒 转职「信仰」（无赖）",
+"set": {
+"statVigor": 0,
+"statMind": 1,
+"statEndurance": 0,
+"statStrength": -2,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": 2,
+"statArcane": 0
+}
+},
+{
+"id": 304201,
+"src": 304001,
+"name": "夜咒 转职「信仰」（无赖）",
+"set": {
+"statVigor": 0,
+"statMind": 10,
+"statEndurance": 0,
+"statStrength": -15,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": 17,
+"statArcane": 0
+}
+},
+{
+"id": 304300,
+"src": 304000,
+"name": "夜咒 转职「敏捷」（无赖）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": -1,
+"statDexterity": 2,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 304301,
+"src": 304001,
+"name": "夜咒 转职「敏捷」（无赖）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": -7,
+"statDexterity": 19,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 305200,
+"src": 305000,
+"name": "夜咒 转职「智信」（复仇者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": -1,
+"statDexterity": -1,
+"statIntelligence": 1,
+"statFaith": 1,
+"statArcane": 0
+}
+},
+{
+"id": 305201,
+"src": 305001,
+"name": "夜咒 转职「智信」（复仇者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": -7,
+"statDexterity": -5,
+"statIntelligence": 15,
+"statFaith": 15,
+"statArcane": 0
+}
+},
+{
+"id": 305300,
+"src": 305000,
+"name": "夜咒 转职「感敏」（复仇者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 1,
+"statStrength": 0,
+"statDexterity": 1,
+"statIntelligence": 0,
+"statFaith": -1,
+"statArcane": 1
+}
+},
+{
+"id": 305301,
+"src": 305001,
+"name": "夜咒 转职「感敏」（复仇者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 5,
+"statStrength": 0,
+"statDexterity": 12,
+"statIntelligence": 0,
+"statFaith": -10,
+"statArcane": 9
+}
+},
+{
+"id": 306200,
+"src": 306000,
+"name": "夜咒 转职「感应」（隐士）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": -1,
+"statFaith": 0,
+"statArcane": 2
+}
+},
+{
+"id": 306201,
+"src": 306001,
+"name": "夜咒 转职「感应」（隐士）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": -10,
+"statFaith": 0,
+"statArcane": 17
+}
+},
+{
+"id": 306300,
+"src": 306000,
+"name": "夜咒 转职「力气」（隐士）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 1,
+"statStrength": 2,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": -1,
+"statArcane": 0
+}
+},
+{
+"id": 306301,
+"src": 306001,
+"name": "夜咒 转职「力气」（隐士）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 5,
+"statStrength": 25,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": -10,
+"statArcane": 0
+}
+},
+{
+"id": 307200,
+"src": 307000,
+"name": "夜咒 转职「力气」（执行者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 1,
+"statStrength": 2,
+"statDexterity": -2,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 307201,
+"src": 307001,
+"name": "夜咒 转职「力气」（执行者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 5,
+"statStrength": 20,
+"statDexterity": -13,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": 0
+}
+},
+{
+"id": 307300,
+"src": 307000,
+"name": "夜咒 转职「敏捷」（执行者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 1,
+"statStrength": 0,
+"statDexterity": 2,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": -2
+}
+},
+{
+"id": 307301,
+"src": 307001,
+"name": "夜咒 转职「敏捷」（执行者）",
+"set": {
+"statVigor": 0,
+"statMind": 0,
+"statEndurance": 6,
+"statStrength": 0,
+"statDexterity": 19,
+"statIntelligence": 0,
+"statFaith": 0,
+"statArcane": -13
+}
+},
+{
+"id": 307400,
+"src": 307000,
+"name": "夜咒 转职「信仰」（执行者）",
+"set": {
+"statVigor": 0,
+"statMind": 1,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": -2,
+"statIntelligence": 0,
+"statFaith": 2,
+"statArcane": 0
+}
+},
+{
+"id": 307401,
+"src": 307001,
+"name": "夜咒 转职「信仰」（执行者）",
+"set": {
+"statVigor": 0,
+"statMind": 10,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": -13,
+"statIntelligence": 0,
+"statFaith": 17,
+"statArcane": 0
+}
+},
+{
+"id": 307500,
+"src": 307000,
+"name": "夜咒 转职「集中」（执行者）",
+"set": {
+"statVigor": 0,
+"statMind": 1,
+"statEndurance": 1,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": -1,
+"statArcane": 0
+}
+},
+{
+"id": 307501,
+"src": 307001,
+"name": "夜咒 转职「集中」（执行者）",
+"set": {
+"statVigor": 0,
+"statMind": 10,
+"statEndurance": 5,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": -6,
+"statArcane": 0
+}
+},
+{
+"id": 308200,
+"src": 308000,
+"name": "夜咒 转职「智力」（学者）",
+"set": {
+"statVigor": 0,
+"statMind": 1,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": 2,
+"statFaith": 0,
+"statArcane": -5
+}
+},
+{
+"id": 308201,
+"src": 308001,
+"name": "夜咒 转职「智力」（学者）",
+"set": {
+"statVigor": 0,
+"statMind": 9,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": 35,
+"statFaith": 0,
+"statArcane": -20
+}
+},
+{
+"id": 308300,
+"src": 308000,
+"name": "夜咒 转职「信仰」（学者）",
+"set": {
+"statVigor": 0,
+"statMind": 1,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": 2,
+"statArcane": -2
+}
+},
+{
+"id": 308301,
+"src": 308001,
+"name": "夜咒 转职「信仰」（学者）",
+"set": {
+"statVigor": 0,
+"statMind": 8,
+"statEndurance": 0,
+"statStrength": 0,
+"statDexterity": 0,
+"statIntelligence": 0,
+"statFaith": 17,
+"statArcane": -13
+}
+}
+],
+"latentFrom": 1262210,
+"latentRelic": 7630000,
+"nodeFx": [
+[
+0,
+"h0_fire",
+7020000
+],
+[
+0,
+"h0_rope",
+-1262518
+],
+[
+0,
+"h0_count",
+-1262607
+],
+[
+0,
+"h0_hunt",
+7033501
+],
+[
+0,
+"h0_bleed",
+6500000
+],
+[
+0,
+"h0_ease",
+-1262536
+],
+[
+0,
+"h0_wild",
+7010500
+],
+[
+0,
+"h0_stake",
+7033300
+],
+[
+0,
+"h0_rally",
+7032501
+],
+[
+0,
+"h0_gauge",
+7032400
+],
+[
+0,
+"h0_stakeauto",
+-1262520
+],
+[
+1,
+"h1_mend",
+7012000
+],
+[
+1,
+"h1_updraft",
+-1262619
+],
+[
+1,
+"h1_wall",
+7011401
+],
+[
+1,
+"h1_wingwind",
+-1262612
+],
+[
+1,
+"h1_field",
+-1262531
+],
+[
+1,
+"h1_holy",
+-1262611
+],
+[
+1,
+"h1_push",
+-1262609
+],
+[
+1,
+"h1_burst",
+-1262610
+],
+[
+1,
+"h1_long",
+-1262678
+],
+[
+1,
+"h1_heal",
+-1262616
+],
+[
+1,
+"h1_ward",
+6500100
+],
+[
+1,
+"h1_taunt",
+-1262618
+],
+[
+1,
+"h1_storm",
+-1262528
+],
+[
+1,
+"h1_gale",
+-1262553
+],
+[
+1,
+"h1_breeze",
+-1262554
+],
+[
+1,
+"h1_allin",
+-1262726
+],
+[
+1,
+"h1_halberd",
+7011600
+],
+[
+1,
+"h1_step",
+-1262529
+],
+[
+1,
+"h1_counter",
+7033400
+],
+[
+1,
+"h1_brace",
+-1262615
+],
+[
+1,
+"h1_shelter",
+-1262617
+],
+[
+1,
+"h1_dual",
+-1262533
+],
+[
+1,
+"h1_arms",
+-1262532
+],
+[
+1,
+"h1_swift",
+-1262534
+],
+[
+2,
+"h2_poison",
+-7500200
+],
+[
+2,
+"h2_burst",
+6500200
+],
+[
+2,
+"h2_count",
+-1262608
+],
+[
+2,
+"h2_mark",
+7280000
+],
+[
+2,
+"h2_lurk",
+7037201
+],
+[
+2,
+"h2_ease",
+-1262536
+],
+[
+2,
+"h2_venom",
+-1262519
+],
+[
+2,
+"h2_triple",
+7034600
+],
+[
+2,
+"h2_thrust",
+7034700
+],
+[
+2,
+"h2_crit",
+-70951
+],
+[
+2,
+"h2_eye",
+7280101
+],
+[
+3,
+"h3_chain",
+7010700
+],
+[
+3,
+"h3_blade",
+7290000
+],
+[
+3,
+"h3_phantom",
+6500300
+],
+[
+3,
+"h3_stagger",
+7033101
+],
+[
+3,
+"h3_ease",
+-1262536
+],
+[
+3,
+"h3_long",
+-1262522
+],
+[
+3,
+"h3_encore",
+-1262523
+],
+[
+3,
+"h3_solo",
+7033001
+],
+[
+3,
+"h3_hunt",
+7032700
+],
+[
+3,
+"h3_shade",
+7031800
+],
+[
+4,
+"h4_rock",
+-1262566
+],
+[
+4,
+"h4_surge",
+-1262567
+],
+[
+4,
+"h4_rage",
+7031300
+],
+[
+4,
+"h4_vengeance",
+-1262820
+],
+[
+4,
+"h4_bloodrush",
+-1262821
+],
+[
+4,
+"h4_purify",
+-1262895
+],
+[
+4,
+"h4_blunt",
+6500400
+],
+[
+4,
+"h4_roar",
+-1262822
+],
+[
+4,
+"h4_arcane",
+-1262823
+],
+[
+4,
+"h4_vein",
+-1262833
+],
+[
+4,
+"h4_stele",
+7310000
+],
+[
+4,
+"h4_top",
+-1262568
+],
+[
+4,
+"h4_rite",
+-1262824
+],
+[
+4,
+"h4_tyrant",
+-1262813
+],
+[
+4,
+"h4_aegis",
+-1262825
+],
+[
+4,
+"h4_awe",
+-1262814
+],
+[
+4,
+"h4_quake",
+-1262582
+],
+[
+4,
+"h4_toll",
+-1262826
+],
+[
+4,
+"h4_boil",
+-1262827
+],
+[
+4,
+"h4_laststand",
+-1262828
+],
+[
+4,
+"h4_build",
+-1262829
+],
+[
+4,
+"h4_might",
+-1262812
+],
+[
+4,
+"h4_shock",
+-1262830
+],
+[
+4,
+"h4_leap",
+-1262831
+],
+[
+4,
+"h4_stone",
+-1262832
+],
+[
+5,
+"h5_order",
+-1262569
+],
+[
+5,
+"h5_side",
+7220000
+],
+[
+5,
+"h5_flame",
+7220101
+],
+[
+5,
+"h5_kin",
+7031200
+],
+[
+5,
+"h5_burst",
+7011200
+],
+[
+5,
+"h5_gift",
+7010900
+],
+[
+5,
+"h5_pain",
+7220201
+],
+[
+5,
+"h5_all",
+-1262604
+],
+[
+5,
+"h5_stay",
+-1262570
+],
+[
+5,
+"h5_soul",
+6500500
+],
+[
+6,
+"h6_absorb",
+-1262596
+],
+[
+6,
+"h6_phantom",
+-1262923
+],
+[
+6,
+"h6_mirror",
+-1262927
+],
+[
+6,
+"h6_mburst",
+-1262905
+],
+[
+6,
+"h6_corrupt",
+-1262922
+],
+[
+6,
+"h6_mix",
+7034201
+],
+[
+6,
+"h6_echo",
+-1262903
+],
+[
+6,
+"h6_solo_abs",
+-1262928
+],
+[
+6,
+"h6_pact",
+-1262917
+],
+[
+6,
+"h6_revive",
+-1262912
+],
+[
+6,
+"h6_brand",
+7034301
+],
+[
+6,
+"h6_reap",
+-1262934
+],
+[
+6,
+"h6_cataclysm",
+-1262936
+],
+[
+6,
+"h6_shatter",
+-1262916
+],
+[
+6,
+"h6_agony",
+-1262929
+],
+[
+6,
+"h6_blood",
+-1262915
+],
+[
+6,
+"h6_thorn_bloom",
+-1262930
+],
+[
+6,
+"h6_undying",
+-1262914
+],
+[
+6,
+"h6_palace",
+-1262931
+],
+[
+6,
+"h6_feather",
+-1262901
+],
+[
+6,
+"h6_star_chase",
+-1262904
+],
+[
+6,
+"h6_realm",
+7032800
+],
+[
+6,
+"h6_sanctum",
+-1262919
+],
+[
+6,
+"h6_vow_echo",
+-1262925
+],
+[
+7,
+"h7_ghost",
+-1262504
+],
+[
+7,
+"h7_release",
+-1262505
+],
+[
+7,
+"h7_charge",
+-1262575
+],
+[
+7,
+"h7_gauge",
+-1262510
+],
+[
+7,
+"h7_pursue",
+-1262511
+],
+[
+7,
+"h7_after",
+-1262576
+],
+[
+7,
+"h7_deflect",
+-1262516
+],
+[
+7,
+"h7_thrice",
+-1262512
+],
+[
+7,
+"h7_reset",
+-1262513
+],
+[
+7,
+"h7_sun",
+-1262573
+],
+[
+7,
+"h7_sunonly",
+-1262594
+],
+[
+7,
+"h7_shadow",
+-1262574
+],
+[
+7,
+"h7_shadowonly",
+-1262595
+],
+[
+7,
+"h7_roar",
+-1262506
+],
+[
+7,
+"h7_fury",
+-1262507
+],
+[
+7,
+"h7_enchant",
+-1262514
+],
+[
+7,
+"h7_phantom",
+-1262515
+],
+[
+7,
+"h7_dance",
+-1262517
+],
+[
+7,
+"h7_revive",
+-1262508
+],
+[
+7,
+"h7_tenacity",
+-1262509
+],
+[
+8,
+"h8_rate",
+7036200
+],
+[
+8,
+"h8_aid",
+7036300
+],
+[
+8,
+"h8_self",
+6500800
+],
+[
+8,
+"h8_rune",
+7036500
+],
+[
+8,
+"h8_shield",
+7036601
+],
+[
+8,
+"h8_erode",
+7036400
+],
+[
+8,
+"h8_break",
+7036701
+],
+[
+8,
+"h8_feint",
+8979500
+],
+[
+8,
+"h8_flask",
+-1262572
+],
+[
+9,
+"ut_breath",
+7037400
+],
+[
+9,
+"ut_ease",
+-1262537
+],
+[
+9,
+"ut_endless",
+-1262606
+]
+],
+"ownWeapon": {
+"9": 11750000,
+"0": 3750000,
+"1": 18750000,
+"2": 41750000,
+"3": 1750000,
+"4": 23750000,
+"5": 21750000,
+"6": 33750000,
+"7": 9750000,
+"8": 5750000
+}
+}

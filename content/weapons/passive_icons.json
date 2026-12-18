@@ -1,0 +1,95 @@
+{
+  "patches": [
+    {
+      "param": "SpEffectParam",
+      "rowId": 5021500,
+      "field": "iconId",
+      "expected": 20207,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 5021514,
+      "field": "iconId",
+      "expected": 20008,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 5021515,
+      "field": "iconId",
+      "expected": 20783,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 5101101,
+      "field": "iconId",
+      "expected": 20993,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 12003006,
+      "field": "iconId",
+      "expected": 20254,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 12003028,
+      "field": "iconId",
+      "expected": 20006,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 15600370,
+      "field": "iconId",
+      "expected": 20314,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 17300050,
+      "field": "iconId",
+      "expected": 20993,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 17300051,
+      "field": "iconId",
+      "expected": 20929,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 97730016,
+      "field": "iconId",
+      "expected": 20254,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 97730017,
+      "field": "iconId",
+      "expected": 20310,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 97730018,
+      "field": "iconId",
+      "expected": 20310,
+      "value": -1
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 99710005,
+      "field": "iconId",
+      "expected": 20066,
+      "value": -1
+    }
+  ]
+}

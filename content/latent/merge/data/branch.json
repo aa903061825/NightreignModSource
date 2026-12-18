@@ -1,0 +1,318 @@
+{
+  "copies": [
+    {
+      "param": "BehaviorParam_PC",
+      "sourceId": 115608115,
+      "newId": 115608105,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "sourceId": 115608315,
+      "newId": 115608305,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "sourceId": 8,
+      "newId": 99281203,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "sourceId": 0,
+      "newId": 99281204,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "sourceId": 100810696,
+      "newId": 117302696,
+      "_src": "executor"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "sourceId": 100810697,
+      "newId": 117302697,
+      "_src": "executor"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "sourceId": 100950315,
+      "newId": 100950396,
+      "_src": "executor"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "sourceId": 950315,
+      "newId": 950396,
+      "_src": "executor"
+    }
+  ],
+  "patches": [
+    {
+      "param": "BehaviorParam_PC",
+      "rowId": 115608105,
+      "field": "behaviorJudgeId",
+      "expected": 115,
+      "value": 105,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "rowId": 115608105,
+      "field": "refId",
+      "expected": 15601119,
+      "value": 15601117,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "rowId": 15601117,
+      "field": "subCategory5",
+      "expected": 0,
+      "value": 130,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "rowId": 115608305,
+      "field": "behaviorJudgeId",
+      "expected": 315,
+      "value": 305,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "rowId": 115608305,
+      "field": "refId",
+      "expected": 15601128,
+      "value": 15601126,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "rowId": 15601126,
+      "field": "subCategory5",
+      "expected": 0,
+      "value": 130,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "rowId": 99281203,
+      "field": "subCategory1",
+      "expected": 0,
+      "value": 110,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Bullet",
+      "rowId": 99280208,
+      "field": "atkId_Bullet",
+      "expected": 8,
+      "value": 99281203,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Bullet",
+      "rowId": 99280209,
+      "field": "atkId_Bullet",
+      "expected": 8,
+      "value": 99281203,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "rowId": 99281204,
+      "field": "subCategory1",
+      "expected": 0,
+      "value": 110,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Bullet",
+      "rowId": 99280210,
+      "field": "atkId_Bullet",
+      "expected": 0,
+      "value": 99281204,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Bullet",
+      "rowId": 99280211,
+      "field": "atkId_Bullet",
+      "expected": 0,
+      "value": 99281204,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Magic",
+      "rowId": 7491,
+      "field": "consumeType8",
+      "expected": 0,
+      "value": 2,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Magic",
+      "rowId": 7491,
+      "field": "refId9",
+      "expected": -1,
+      "value": 10999999,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Magic",
+      "rowId": 7491,
+      "field": "refId10",
+      "expected": -1,
+      "value": 10999999,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Magic",
+      "rowId": 7491,
+      "field": "refCategory9",
+      "expected": 0,
+      "value": 1,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Magic",
+      "rowId": 7491,
+      "field": "refCategory10",
+      "expected": 0,
+      "value": 1,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Magic",
+      "rowId": 7491,
+      "field": "consumeType9",
+      "expected": 2,
+      "value": 0,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Magic",
+      "rowId": 7491,
+      "field": "consumeType10",
+      "expected": 2,
+      "value": 1,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "rowId": 16801072,
+      "field": "subCategory2",
+      "expected": 0,
+      "value": 112,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Bullet",
+      "rowId": 16800104,
+      "field": "atkId_Bullet",
+      "expected": 16800500,
+      "value": 16470000,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "Bullet",
+      "rowId": 16800105,
+      "field": "atkId_Bullet",
+      "expected": 16800500,
+      "value": 16470000,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "SpEffectVfxParam",
+      "rowId": 8987010,
+      "field": "midstSfxId",
+      "expected": 8987025,
+      "value": 303071,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "SpEffectVfxParam",
+      "rowId": 8987011,
+      "field": "midstSfxId",
+      "expected": 8987025,
+      "value": 303071,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "SpEffectVfxParam",
+      "rowId": 8987023,
+      "field": "midstSfxId",
+      "expected": 8987023,
+      "value": 303001,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "SpEffectVfxParam",
+      "rowId": 8987024,
+      "field": "midstSfxId",
+      "expected": 8987023,
+      "value": 303001,
+      "_src": "wpn-a"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "rowId": 117302696,
+      "field": "variationId",
+      "expected": 810,
+      "value": 17302,
+      "_src": "executor"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "rowId": 117302697,
+      "field": "variationId",
+      "expected": 810,
+      "value": 17302,
+      "_src": "executor"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "rowId": 100950396,
+      "field": "behaviorJudgeId",
+      "expected": 315,
+      "value": 396,
+      "_src": "executor"
+    },
+    {
+      "param": "BehaviorParam_PC",
+      "rowId": 100950396,
+      "field": "refId",
+      "expected": 950315,
+      "value": 950396,
+      "_src": "executor"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "rowId": 950396,
+      "field": "atkPhysCorrection",
+      "expected": 100,
+      "value": 167,
+      "_src": "executor"
+    },
+    {
+      "param": "AtkParam_Pc",
+      "rowId": 950396,
+      "field": "atkMagCorrection",
+      "expected": 100,
+      "value": 167,
+      "_src": "executor"
+    },
+    {
+      "param": "WorldMapPointParam",
+      "rowId": 165584058,
+      "field": "eventFlagId0",
+      "expected": 1027509372,
+      "value": 12005721,
+      "_src": "map"
+    }
+  ]
+}

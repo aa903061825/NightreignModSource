@@ -1,0 +1,13 @@
+# 构建产物
+build/
+bin/
+obj/
+dist/
+target/
+.vs/
+node_modules/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+*.user
+*.suo

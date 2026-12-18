@@ -1,0 +1,92 @@
+#pragma once
+// Generated from exact current reward entries and private reservations.
+namespace reward_eligibility {
+struct Rule {U32 originalFlag,item,ownedEffect;};
+inline constexpr U32 firstFlag=19530000;
+inline constexpr std::array<Rule,74> rules={{
+ {0u,8330700u,8330700u},
+ {0u,8350400u,8350400u},
+ {0u,8420100u,8420100u},
+ {0u,8420200u,8420200u},
+ {0u,8430000u,9402098u},
+ {0u,8640000u,8640000u},
+ {0u,8640100u,8640100u},
+ {0u,8642000u,8642000u},
+ {0u,8650000u,9402398u},
+ {0u,8650100u,9402498u},
+ {0u,8660200u,8660200u},
+ {0u,8660300u,8660300u},
+ {0u,8700002u,8700002u},
+ {0u,8710002u,8710002u},
+ {0u,8440200u,8440200u},
+ {0u,8460400u,8460400u},
+ {0u,8600300u,8600300u},
+ {0u,8610000u,9402198u},
+ {0u,8610100u,9402298u},
+ {19009881u,8350400u,8350400u},
+ {19009883u,8420100u,8420100u},
+ {19009884u,8420200u,8420200u},
+ {19009891u,8660300u,8660300u},
+ {19009885u,8440200u,8440200u},
+ {19009888u,8460400u,8460400u},
+ {19009890u,8600300u,8600300u},
+ {19009882u,8410100u,8410100u},
+ {19009886u,8450100u,8450100u},
+ {19009887u,8460200u,8460200u},
+ {19009889u,8530200u,8530200u},
+ {19009565u,8330700u,8330700u},
+ {19009566u,8640000u,8640000u},
+ {19009567u,8640100u,8640100u},
+ {19009454u,8660200u,8660200u},
+ {0u,8972040u,8972154u},
+ {19009563u,8972041u,8972154u},
+ {19009564u,8972042u,8972154u},
+ {19009700u,8972143u,8972154u},
+ {19009701u,8972144u,8972154u},
+ {19009702u,8972145u,8972154u},
+ {19009703u,8972146u,8972154u},
+ {19009704u,8972147u,8972154u},
+ {19009705u,8972148u,8972154u},
+ {19009706u,8972149u,8972154u},
+ {19009707u,8972150u,8972154u},
+ {19009708u,8972151u,8972154u},
+ {19009709u,8972152u,8972154u},
+ {19009710u,8972153u,8972154u},
+ {19009711u,8972154u,8972154u},
+ {19009971u,8976210u,8976210u},
+ {0u,8972000u,8972002u},
+ {19009551u,8972001u,8972002u},
+ {19009552u,8972002u,8972002u},
+ {0u,8972010u,8972012u},
+ {19009554u,8972011u,8972012u},
+ {19009555u,8972012u,8972012u},
+ {0u,8972020u,8972022u},
+ {19009557u,8972021u,8972022u},
+ {19009558u,8972022u,8972022u},
+ {0u,8972030u,8972032u},
+ {19009560u,8972031u,8972032u},
+ {19009561u,8972032u,8972032u},
+ {19009568u,8976000u,8976000u},
+ {19009569u,8976020u,8976020u},
+ {19009455u,8976070u,8976070u},
+ {19009571u,8972120u,8972120u},
+ {19009968u,8976120u,8976120u},
+ {19009970u,8976200u,8976200u},
+ {0u,8976220u,8976221u},   //offered until the second pick (8976221)
+ {0u,10040u,0u}, // 19530069: tower-only pouch-cap exclusion; never persisted
+ {0u,8972033u,8972035u}, // 19530070: Character Skill Damage base; exclude once max tier is owned
+ {0u,8972034u,8972035u}, // 19530071: Character Skill Damage +1; exclude once max tier is owned
+ {0u,8972035u,8972035u}, // 19530072: Character Skill Damage +2; exclude once max tier is owned
+ {0u,8330500u,8330500u}, // 19530073: duration +100%, one personal acquisition
+}};
+inline constexpr U32 ultimateAwakeningFlag=19530075u; // 19530074 remains historically reserved
+inline constexpr Rule ultimateAwakeningRule={0u,8972036u,8972036u};
+// Sparse like ultimateAwakeningFlag. Do not fill the reserved holes in the indexed array.
+inline constexpr U32 hpSkillFlag=19530086u;
+inline constexpr Rule hpSkillRule={0u,8972260u,8972260u};
+constexpr const Rule* FindRule(U32 flag) noexcept {
+ if(flag==hpSkillFlag)return &hpSkillRule;
+ if(flag==ultimateAwakeningFlag)return &ultimateAwakeningRule;
+ return flag>=firstFlag && flag-firstFlag<rules.size()?&rules[flag-firstFlag]:nullptr;
+}
+}

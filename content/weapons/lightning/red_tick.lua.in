@@ -1,0 +1,50 @@
+    -- Only the local rising edge of the L2+L1 animation starts a storm.
+    -- One timer regardless of music toggle, no action or equipment hold required.
+    local redNode = IsNodeActive("CHDFCragblade_Music_DirectCMSG") == TRUE
+    local storm = CHDFCragbladeState[9]
+    if env(GetHP) <= 0 or (NRFC_COM or env(IsCOMPlayer)) == TRUE then
+        storm = false
+    elseif redNode and not CHDFCragbladeState[8] then
+        storm = { age = -58 / 30, due = 0, count = 0, recent = {}, points = {
+@POINTS@
+        } }
+    end
+    CHDFCragbladeState[8] = redNode
+    CHDFCragbladeState[9] = storm
+    if storm then
+        -- a871_040002: 13 frames before the form effect, then a 45-frame fade.
+        if storm.age < 0 and storm.age > -0.00001 then storm.age = 0 end
+        if storm.age >= 9 then
+            CHDFCragbladeState[9] = false
+        elseif storm.count < 16 and storm.age >= storm.due then
+            -- Sample one of the reserved trajectories. Exclude the last three
+            -- ground offsets and neighbours within 2.6 m, in the actor frame.
+            local choices = {}
+            for j = 1, 48 do
+                local p = storm.points[j]
+                local ok = true
+                for k = 1, #storm.recent do
+                    local q = storm.recent[k]
+                    local x, z = p[1] - q[1], p[2] - q[2]
+                    if x * x + z * z < 6.76 then ok = false end
+                end
+                if ok then choices[#choices + 1] = j end
+            end
+            local i = choices[math.random(1, #choices)]
+            storm.recent[3] = storm.recent[2]
+            storm.recent[2] = storm.recent[1]
+            storm.recent[1] = storm.points[i]
+            act(AddSpEffect, @SP@ + (i - 1))
+            storm.count = storm.count + 1
+            -- Keep all 15 gaps within 45..70 centiseconds. The last
+            -- placement starts at 8.45..8.60 s, plus its 0.2 s travel.
+            local left = 15 - storm.count
+            if left >= 0 then
+                local cs = math.floor(storm.due * 100 + 0.5)
+                local lo = math.max(45, 845 - cs - 70 * left)
+                local hi = math.min(70, 860 - cs - 45 * left)
+                storm.due = (cs + math.random(lo, hi)) / 100
+            end
+        end
+        storm.age = storm.age + GetDeltaTime()
+    end

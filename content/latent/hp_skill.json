@@ -1,0 +1,403 @@
+{
+  "operations": [
+    {
+      "type": "importRow",
+      "sourceParam": "EquipParamGoods",
+      "targetParam": "EquipParamGoods",
+      "sourceRowId": 8972241,
+      "targetRowId": 8972260,
+      "targetRowName": "[Permanent Buff (R)] Character Skill Damage Based on Max HP",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "iconId": 20206,
+        "vagrantItemLotId": 8972260,
+        "rarity": 2
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "AttachEffectParam",
+      "targetParam": "AttachEffectParam",
+      "sourceRowId": 8972033,
+      "targetRowId": 8972260,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "passiveSpEffectId_1": 8972260,
+        "attachTextId": 8972260,
+        "overrideBaseEffectId": 8972260,
+        "overrideEffectId": 8972260,
+        "isNumericEffect": 0,
+        "displayPercentageSymbol": 0,
+        "displayedModifierValue": 0,
+        "statusIconId": 22206
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "PermanentBuffParam",
+      "targetParam": "PermanentBuffParam",
+      "sourceRowId": 8972241,
+      "targetRowId": 8972260,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "spEffectId": 8972260,
+        "iconId": 21206
+      }
+    },
+    {
+      "type": "importRow",
+      "sourceParam": "SpEffectParam",
+      "targetParam": "SpEffectParam",
+      "sourceRowId": 8972033,
+      "targetRowId": 8972260,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "sorted-by-id",
+      "fieldOverrides": {
+        "physicsAttackRate": 1.0,
+        "magicAttackRate": 1.0,
+        "fireAttackRate": 1.0,
+        "thunderAttackRate": 1.0,
+        "darkAttackRate": 1.0,
+        "spEffectTextId_1": 8972260,
+        "iconId": 22206,
+        "spCategory": 20,
+        "saveCategory": 10,
+        "magicSubCategoryChange1": 122,
+        "magicSubCategoryChange2": 0,
+        "isDisableNetSync": 0,
+        "eraseOnBonfireRecover": 0,
+        "isContractSpEffectLife": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "ItemTableParam",
+      "targetParam": "ItemTableParam",
+      "sourceRowId": 4200200,
+      "targetRowId": 4200200,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "itemId": 8972260,
+        "chanceWeight": 100,
+        "quantity": 1,
+        "onlyForClass": 0,
+        "eventFlagId": 19530086,
+        "unknown_6": -1,
+        "unknown_7": 1
+      },
+      "allowDuplicateTargetId": true,
+      "sourceFieldMatches": {
+        "itemId": 8972241
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "ItemTableParam",
+      "targetParam": "ItemTableParam",
+      "sourceRowId": 4200300,
+      "targetRowId": 4200300,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "itemId": 8972260,
+        "chanceWeight": 100,
+        "quantity": 1,
+        "onlyForClass": 0,
+        "eventFlagId": 19530086,
+        "unknown_6": -1,
+        "unknown_7": 1
+      },
+      "allowDuplicateTargetId": true,
+      "sourceFieldMatches": {
+        "itemId": 8972241
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "ItemTableParam",
+      "targetParam": "ItemTableParam",
+      "sourceRowId": 4200680,
+      "targetRowId": 4200680,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "itemId": 8972260,
+        "chanceWeight": 100,
+        "quantity": 1,
+        "onlyForClass": 0,
+        "eventFlagId": 19530086,
+        "unknown_6": -1,
+        "unknown_7": 1
+      },
+      "allowDuplicateTargetId": true,
+      "sourceFieldMatches": {
+        "itemId": 8972241
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "ItemTableParam",
+      "targetParam": "ItemTableParam",
+      "sourceRowId": 4200220,
+      "targetRowId": 4200220,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "itemId": 8972260,
+        "chanceWeight": 100,
+        "quantity": 1,
+        "onlyForClass": 0,
+        "eventFlagId": 19530086,
+        "unknown_6": -1,
+        "unknown_7": 1
+      },
+      "allowDuplicateTargetId": true,
+      "sourceFieldMatches": {
+        "itemId": 8972241
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "ItemTableParam",
+      "targetParam": "ItemTableParam",
+      "sourceRowId": 16511001,
+      "targetRowId": 16511001,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "itemId": 8972260,
+        "chanceWeight": 100,
+        "quantity": 1,
+        "onlyForClass": 0,
+        "eventFlagId": 19530086,
+        "unknown_6": -1,
+        "unknown_7": 1
+      },
+      "allowDuplicateTargetId": true,
+      "sourceFieldMatches": {
+        "itemId": 8972241
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "ItemTableParam",
+      "targetParam": "ItemTableParam",
+      "sourceRowId": 4299030,
+      "targetRowId": 4299030,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "itemId": 8972260,
+        "chanceWeight": 100,
+        "quantity": 1,
+        "onlyForClass": 0,
+        "eventFlagId": 19530086,
+        "unknown_6": -1,
+        "unknown_7": 1
+      },
+      "allowDuplicateTargetId": true,
+      "sourceFieldMatches": {
+        "itemId": 8972241
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "ItemTableParam",
+      "targetParam": "ItemTableParam",
+      "sourceRowId": 4299050,
+      "targetRowId": 4299050,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "itemId": 8972260,
+        "chanceWeight": 100,
+        "quantity": 1,
+        "onlyForClass": 0,
+        "eventFlagId": 19530086,
+        "unknown_6": -1,
+        "unknown_7": 1
+      },
+      "allowDuplicateTargetId": true,
+      "sourceFieldMatches": {
+        "itemId": 8972241
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "ItemTableParam",
+      "targetParam": "ItemTableParam",
+      "sourceRowId": 4200650,
+      "targetRowId": 4200650,
+      "targetRowName": "[Ability] Character Skill Damage Based on Max HP",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "itemId": 8972260,
+        "chanceWeight": 100,
+        "quantity": 1,
+        "onlyForClass": 0,
+        "eventFlagId": 19530086,
+        "unknown_6": -1,
+        "unknown_7": 1
+      },
+      "allowDuplicateTargetId": true,
+      "sourceFieldMatches": {
+        "itemId": 8972033
+      }
+    }
+  ],
+  "messages": [
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "依照血量上限提升技艺伤害",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "血量上限每有200点，技艺造成的伤害提升5%",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "Character Skill Damage Based on Max HP",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "Increases damage dealt by Character Skills by 5% for every 200 max HP",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "依照血量上限提升技藝傷害",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "血量上限每有200點，技藝造成的傷害提升5%",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "最大HPに応じてスキルダメージ上昇",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "最大HP200ごとに、スキルによるダメージを5%高める",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/rusru/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "Урон навыка персонажа в зависимости от макс. ОЗ",
+      "members": [
+        10,
+        44,
+        51,
+        409,
+        411,
+        419
+      ]
+    },
+    {
+      "path": "msg/rusru/item_dlc01.msgbnd.dcx",
+      "row": 8972260,
+      "text": "Урон навыка персонажа увеличивается на 5% за каждые 200 ед. максимального запаса ОЗ",
+      "members": [
+        20,
+        24,
+        50,
+        52,
+        53,
+        410,
+        412,
+        414,
+        420,
+        421
+      ]
+    }
+  ]
+}

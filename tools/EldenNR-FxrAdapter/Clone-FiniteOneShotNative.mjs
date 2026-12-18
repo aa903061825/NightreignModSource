@@ -1,0 +1,34 @@
+import fs from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import assert from 'node:assert/strict';
+import {FXR,State} from '@cccode/fxr';
+export async function cloneFinite(cfg,reportPath){
+ const hash=b=>crypto.createHash('sha256').update(b).digest('hex');
+ const read=b=>FXR.read(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));
+ assert.deepEqual(Object.keys(cfg).sort(),['source','output','expectedSourceSha256','sourceId','targetId','seconds'].sort());
+ assert(!(await fs.stat(cfg.output).catch(()=>null)),'Output exists');assert(!(await fs.stat(reportPath).catch(()=>null)),'Report exists');
+ assert(Number.isInteger(cfg.targetId)&&cfg.targetId>0&&cfg.targetId<1e9&&cfg.targetId!==cfg.sourceId);
+ assert(cfg.seconds>0&&cfg.seconds<=60&&Math.fround(cfg.seconds)===cfg.seconds,'Exact float32 duration required');
+ assert.equal(path.basename(cfg.output),`f${String(cfg.targetId).padStart(9,'0')}.fxr`);
+ const src=await fs.readFile(cfg.source);assert.equal(hash(src),cfg.expectedSourceSha256,'Stale source');
+ assert.equal(src.readUInt32LE(0),0x00525846);assert.equal(src.readUInt16LE(6),5);
+ const fx=read(src),before=fx.toJSON();assert.equal(fx.id,cfg.sourceId);
+ assert.deepEqual(before.states,['External(0) >= 1 then terminate'],'Only single-state external-close one-shots supported');
+ const list=src.readUInt32LE(16),states=src.readUInt32LE(24);assert.equal(src.readInt32LE(list+4),1);assert.equal(src.readInt32LE(states+4),1);
+ const base=src.readBigInt64LE(list+8)-BigInt(states);
+ const ptr=off=>Number(src.readBigInt64LE(off)-base);
+ const con=ptr(states+8);assert(con>=0&&con+96<=src.length);
+ assert.equal(src.readInt32LE(con+8),-1);
+ const ext=src.readInt16LE(con+16)===-3?con+16:con+56,lit=ext===con+16?con+56:con+16;
+ assert.equal(src.readInt16LE(ext),-3);assert.equal(src.readInt32LE(ext+8),1);assert.equal(src.readInt32LE(ptr(ext+16)),0);
+ assert.equal(src.readInt16LE(lit),-4);assert.equal(src.readInt32LE(lit+8),1);
+ const scalar=ptr(lit+16);assert.equal(src.readFloatLE(scalar),1);
+ const out=Buffer.from(src);out.writeInt32LE(cfg.targetId,12);out.writeInt16LE(-1,ext);out.writeInt32LE(0,ext+8);out.writeBigInt64LE(base,ext+16);out.writeFloatLE(cfg.seconds,scalar);
+ const wanted=structuredClone(before);wanted.id=cfg.targetId;wanted.states=[State.from(`StateTime >= ${cfg.seconds} then terminate`).toJSON()];assert.deepEqual(read(out).toJSON(),wanted,'Unrelated typed semantics changed');
+ const inverse=Buffer.from(out);for(const [off,len] of [[12,4],[ext,2],[ext+8,4],[ext+16,8],[scalar,4]])src.copy(inverse,off,off,off+len);assert.deepEqual(inverse,src);
+ await fs.mkdir(path.dirname(cfg.output),{recursive:true});await fs.writeFile(cfg.output,out);assert.deepEqual(read(await fs.readFile(cfg.output)).toJSON(),wanted);
+ const report={status:'PASS',sourceSha256:hash(src),outputSha256:hash(out),sourceId:cfg.sourceId,targetId:cfg.targetId,seconds:cfg.seconds,storagePreserved:true,typedReadback:true,inverseByteProof:true,gameplayVerified:false};await fs.writeFile(reportPath,JSON.stringify(report,null,2));return report;
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(fileURLToPath(import.meta.url))) console.log(JSON.stringify(await cloneFinite(JSON.parse(await fs.readFile(process.argv[2],'utf8')),process.argv[3])));

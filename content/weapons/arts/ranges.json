@@ -1,0 +1,42 @@
+{
+  "private-Bullet": {
+    "start": 18200000,
+    "end": 18200179
+  },
+  "private-AtkParam_Pc": {
+    "start": 18200000,
+    "end": 18200089
+  },
+  "private-SpEffectParam": {
+    "start": 18200000,
+    "end": 18200044
+  },
+  "private-SpEffectVfxParam": {
+    "start": 18200000,
+    "end": 18200009
+  },
+  "private-AttackElementCorrectParam": {
+    "start": 18200000,
+    "end": 18200004
+  },
+  "private-fxr": {
+    "start": 18210000,
+    "end": 18210119
+  },
+  "private-fxr-members-18200": {
+    "start": 18200,
+    "end": 18349
+  },
+  "private-fxr-members-418200": {
+    "start": 418200,
+    "end": 418349
+  },
+  "private-audio-WwiseHIRC": {
+    "start": 3218200000,
+    "end": 3218200799
+  },
+  "private-audio-WEM": {
+    "start": 3218203000,
+    "end": 3218203299
+  }
+}

@@ -1,0 +1,9 @@
+[package]
+name = "eldennr-rewwise-music-recovery"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+deku = "=0.16.0"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = { version = "=1.0.150", features = ["float_roundtrip"] }
+base64 = "=0.21.7"

@@ -1,0 +1,254 @@
+{
+  "bindings": [
+    {
+      "familyId": "NF-10001",
+      "templates": [
+        {
+          "playerSummary": "受击后攻击提高15%，原生子载荷10秒"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-10002",
+      "templates": [
+        {
+          "playerSummary": "切换武器后物理攻击提高10%，原生子载荷10秒"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-6030900",
+      "templates": [
+        {
+          "playerSummary": "使用油脂后的额外物理攻击10%，原生子载荷30秒"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-6040100",
+      "templates": [
+        {
+          "playerSummary": "防御反击伤害提高18%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-6040300",
+      "templates": [
+        {
+          "playerSummary": "沿冻结现包统一道具模板：分类240/241/242分别提高15%/6%/10%，不互当三份叠加"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-6260000",
+      "templates": [
+        {
+          "playerSummary": "对中毒目标伤害提高10%"
+        },
+        {
+          "playerSummary": "对腐败目标伤害提高10%"
+        },
+        {
+          "playerSummary": "对冻伤目标伤害提高10%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-6600000",
+      "templates": [
+        {
+          "playerSummary": "周围催眠触发后伤害提高12%，原生子载荷20秒"
+        },
+        {
+          "playerSummary": "周围发狂触发后伤害提高12%，原生子载荷20秒"
+        },
+        {
+          "playerSummary": "周围中毒/腐败触发后伤害提高12%，原生子载荷20秒"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-7006600",
+      "templates": [
+        {
+          "playerSummary": "近战攻击伤害提高6%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-7006700",
+      "templates": [
+        {
+          "playerSummary": "战技攻击伤害提高15%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-7035800",
+      "templates": [
+        {
+          "playerSummary": "附加属性攻击时对应属性攻击提高10%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-7037600",
+      "templates": [
+        {
+          "playerSummary": "连续攻击保留原生5%/6.5%/9%内部阶段；积累阈值17/30/45不解释成命中次数"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-7037700",
+      "templates": [
+        {
+          "playerSummary": "固定原生异常量表动态处理器：Sp7037700/7037702/7037701，state2129/2209，不伪造最终固定伤害百分比"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-7040000",
+      "templates": [
+        {
+          "playerSummary": "轻攻击第一记伤害提高15%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-7040200",
+      "templates": [
+        {
+          "playerSummary": "致命一击伤害提高18%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-7043000",
+      "templates": [
+        {
+          "playerSummary": "咆哮与吐息伤害提高15%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-7150000",
+      "templates": [
+        {
+          "playerSummary": "依当前血量的防反原公式；currentHealthAttackRate固定5.0，不是最终伤害+5%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-8300000",
+      "templates": [
+        {
+          "playerSummary": "双手共持攻击伤害提高12%"
+        },
+        {
+          "playerSummary": "双手各持攻击伤害提高12%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-8320000",
+      "templates": [
+        {
+          "playerSummary": "连续攻击末段伤害提高21%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-8320100",
+      "templates": [
+        {
+          "playerSummary": "蓄力攻击伤害提高16%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-8320300",
+      "templates": [
+        {
+          "playerSummary": "跳跃攻击伤害提高14%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-8330200",
+      "templates": [
+        {
+          "playerSummary": "魔法蓄力伤害提高19%，沿冻结现包；原版为9%"
+        },
+        {
+          "playerSummary": "祷告蓄力伤害提高19%，沿冻结现包；原版为9%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-8340000",
+      "templates": [
+        {
+          "playerSummary": "射击伤害提高7%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-8340100",
+      "templates": [
+        {
+          "playerSummary": "距离衰减原生bowDistRate固定30，不是射击伤害+30%"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-8660000",
+      "templates": [
+        {
+          "playerSummary": "低生命条件攻击提高13%，保留原生conditionHp=40判定"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-8670000",
+      "templates": [
+        {
+          "playerSummary": "满生命条件攻击提高7%，原生conditionHpRate=100"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-finisher-attack",
+      "templates": [
+        {
+          "playerSummary": "末段命中后攻击提高16%，原生子载荷20秒"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-self-prayer-attack",
+      "templates": [
+        {
+          "playerSummary": "辅助祷告作用于自身后物理攻击提高19%，原生子载荷60秒"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-sprint-roll-attack",
+      "templates": [
+        {
+          "playerSummary": "冲刺/翻滚攻击伤害提高20%，沿冻结现包127/128/129动作标签"
+        }
+      ]
+    },
+    {
+      "familyId": "NF-ultimate-attack",
+      "templates": [
+        {
+          "playerSummary": "发动绝招后攻击提高18%，原生子载荷40秒"
+        }
+      ]
+    }
+  ]
+}

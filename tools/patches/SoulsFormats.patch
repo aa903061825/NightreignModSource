@@ -1,0 +1,33 @@
+diff --git a/SoulsFormats/Formats/PARAM/PARAM/PARAM.cs b/SoulsFormats/Formats/PARAM/PARAM/PARAM.cs
+index 0dd2eee..8bb81f6 100644
+--- a/SoulsFormats/Formats/PARAM/PARAM/PARAM.cs
++++ b/SoulsFormats/Formats/PARAM/PARAM/PARAM.cs
+@@ -138,6 +138,16 @@ namespace SoulsFormats
+                 br.AssertInt64(0);
+             }
+ 
++            // Empty NR tables have no row header to inspect. In particular,
++            // their data-start offset may equal the header end; treating that
++            // as headerless row data divides by the zero row count below.
++            if (rowCount == 0)
++            {
++                Rows = new List<Row>();
++                DetectedSize = -1;
++                return;
++            }
++
+             // Run some heuristics to detect nameless and headerless rows
+             long rowsStart = br.Position;
+             long GetRowDataOffset(long position)
+diff --git a/SoulsFormats/SoulsFormats.csproj b/SoulsFormats/SoulsFormats.csproj
+index 3a3b588..7d1ca2f 100644
+--- a/SoulsFormats/SoulsFormats.csproj
++++ b/SoulsFormats/SoulsFormats.csproj
+@@ -1,6 +1,6 @@
+ <Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+-    <TargetFramework>net9.0</TargetFramework>
++    <TargetFramework>net8.0</TargetFramework>
+     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+     <Copyright>Copyright © Joseph Anderson 2019</Copyright>
+     <Description>A .NET library for reading and writing FromSoftware file formats.</Description>

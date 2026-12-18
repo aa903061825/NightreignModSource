@@ -1,0 +1,5632 @@
+{
+  "patches": [
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2090900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 2091800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3000900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3001800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3010900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3011800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3020900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3021800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3030900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3031800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3040900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3041800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3050900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3051800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3060900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3061800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3070900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3071800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3080900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3081800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3100900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3101800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3130900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3131800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3140900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3141800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3150900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3151800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3160900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3161900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3170900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3171800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3180900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3181800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3190900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3191800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3200900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3201800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3210900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3211800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3250900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3251800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3520900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3521800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3550900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3551800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560200,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560200,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560900,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3560900,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561100,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561100,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561300,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561300,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561400,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561400,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561500,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561500,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561600,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561600,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561700,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561700,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561800,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 978
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 3561800,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 7210000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 7210000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 12620000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 12620000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167010000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167010000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167020000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167020000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167030000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167030000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167040000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167040000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167050000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167050000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167060000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167060000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167070000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167070000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167080000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167080000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167090000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167090000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167100000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167100000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167110000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167110000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167120000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167120000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167130000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167130000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167140000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167140000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167150000,
+      "field": "heroMovesetOverrideID",
+      "expected": -1,
+      "value": 270
+    },
+    {
+      "param": "EquipParamWeapon",
+      "rowId": 167150000,
+      "field": "heroBehaviorVariationID",
+      "expected": -1,
+      "value": 350
+    }
+  ]
+}

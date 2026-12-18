@@ -1,0 +1,6 @@
+<Project>
+  <!-- Keep ZstdNet 1.4.5 for byte-compatible DCX compression. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Andre.SoulsFormats'">
+    <PackageReference Update="ZstdNet" Version="1.4.5" />
+  </ItemGroup>
+</Project>

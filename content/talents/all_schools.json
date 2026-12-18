@@ -1,0 +1,904 @@
+{
+  "operations": [
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263200,
+      "sourceFieldMatches": {
+        "magParamChange": 1,
+        "miracleParamChange": 0,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 6
+      },
+      "targetRowId": 1263222,
+      "targetRowName": "夜咒 全知学派 +12% (1/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 2,
+        "magicSubCategoryChange2": 13,
+        "magicSubCategoryChange3": 11,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263200,
+      "sourceFieldMatches": {
+        "magParamChange": 1,
+        "miracleParamChange": 0,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 6
+      },
+      "targetRowId": 1263224,
+      "targetRowName": "夜咒 全知学派 +12% (2/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 3,
+        "magicSubCategoryChange2": 10,
+        "magicSubCategoryChange3": 40,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263200,
+      "sourceFieldMatches": {
+        "magParamChange": 1,
+        "miracleParamChange": 0,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 6
+      },
+      "targetRowId": 1263225,
+      "targetRowName": "夜咒 全知学派 +12% (3/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 8,
+        "magicSubCategoryChange2": 5,
+        "magicSubCategoryChange3": 7,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263200,
+      "sourceFieldMatches": {
+        "magParamChange": 1,
+        "miracleParamChange": 0,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 6
+      },
+      "targetRowId": 1263226,
+      "targetRowName": "夜咒 全知学派 +12% (4/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 4,
+        "magicSubCategoryChange2": 6,
+        "magicSubCategoryChange3": 9,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263200,
+      "sourceFieldMatches": {
+        "magParamChange": 1,
+        "miracleParamChange": 0,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 6
+      },
+      "targetRowId": 1263227,
+      "targetRowName": "夜咒 全知学派 +12% (5/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 12,
+        "magicSubCategoryChange2": 19,
+        "magicSubCategoryChange3": 39,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263200,
+      "sourceFieldMatches": {
+        "magParamChange": 1,
+        "miracleParamChange": 0,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 6
+      },
+      "targetRowId": 1263228,
+      "targetRowName": "夜咒 全知学派 +12% (6/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 47,
+        "magicSubCategoryChange2": 48,
+        "magicSubCategoryChange3": 0,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263207,
+      "sourceFieldMatches": {
+        "magParamChange": 0,
+        "miracleParamChange": 1,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 22
+      },
+      "targetRowId": 1263223,
+      "targetRowName": "夜咒 全能信仰 +12% (1/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 24,
+        "magicSubCategoryChange2": 26,
+        "magicSubCategoryChange3": 22,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263207,
+      "sourceFieldMatches": {
+        "magParamChange": 0,
+        "miracleParamChange": 1,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 22
+      },
+      "targetRowId": 1263229,
+      "targetRowName": "夜咒 全能信仰 +12% (2/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 28,
+        "magicSubCategoryChange2": 37,
+        "magicSubCategoryChange3": 36,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263207,
+      "sourceFieldMatches": {
+        "magParamChange": 0,
+        "miracleParamChange": 1,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 22
+      },
+      "targetRowId": 1263230,
+      "targetRowName": "夜咒 全能信仰 +12% (3/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 25,
+        "magicSubCategoryChange2": 21,
+        "magicSubCategoryChange3": 33,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263207,
+      "sourceFieldMatches": {
+        "magParamChange": 0,
+        "miracleParamChange": 1,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 22
+      },
+      "targetRowId": 1263231,
+      "targetRowName": "夜咒 全能信仰 +12% (4/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 29,
+        "magicSubCategoryChange2": 30,
+        "magicSubCategoryChange3": 126,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263207,
+      "sourceFieldMatches": {
+        "magParamChange": 0,
+        "miracleParamChange": 1,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 22
+      },
+      "targetRowId": 1263232,
+      "targetRowName": "夜咒 全能信仰 +12% (5/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 23,
+        "magicSubCategoryChange2": 20,
+        "magicSubCategoryChange3": 27,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 1263207,
+      "sourceFieldMatches": {
+        "magParamChange": 0,
+        "miracleParamChange": 1,
+        "isDisableNetSync": 0,
+        "magicSubCategoryChange1": 22
+      },
+      "targetRowId": 1263233,
+      "targetRowName": "夜咒 全能信仰 +12% (6/6)",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "magicSubCategoryChange1": 34,
+        "magicSubCategoryChange2": 45,
+        "magicSubCategoryChange3": 48,
+        "physicsAttackRate": 1.12,
+        "magicAttackRate": 1.12,
+        "fireAttackRate": 1.12,
+        "thunderAttackRate": 1.12,
+        "darkAttackRate": 1.12
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 4130,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 4130,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 4130,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 4460,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 4460,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 4460,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 4470,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 4470,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 4470,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 4630,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 4630,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 4630,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6330,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6330,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6330,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6340,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6340,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6340,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6400,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6400,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6400,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6420,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6420,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6420,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6421,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6421,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6421,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6422,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6422,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6422,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6423,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6423,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6423,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6424,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6424,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6424,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6430,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6430,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6430,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6431,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6431,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6431,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6450,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6450,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6450,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6460,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6460,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6460,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6470,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6470,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6470,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6480,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6480,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6480,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6490,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6490,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6490,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6520,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6520,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6520,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6530,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6530,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6530,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 6600,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 6600,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 6600,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 7903,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 7903,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 7903,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 12310004,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 12310004,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 12310004,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    },
+    {
+      "type": "removeRow",
+      "targetParam": "Magic",
+      "rowId": 12310005,
+      "expectedFields": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      }
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "Magic",
+      "sourceParam": "Magic",
+      "sourceRowId": 12310005,
+      "sourceFieldMatches": {
+        "subCategory1": 136,
+        "subCategory2": 0
+      },
+      "targetRowId": 12310005,
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "subCategory2": 48
+      }
+    }
+  ]
+}

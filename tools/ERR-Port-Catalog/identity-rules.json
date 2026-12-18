@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "aliases": [
+    {
+      "table": "EquipParamWeapon",
+      "sourceId": 23150000,
+      "sourceEnglish": "Rotten Duelist Greataxe",
+      "sourceModelId": 875,
+      "targetId": 23150000,
+      "targetEnglish": "Rotten Greataxe",
+      "targetModelId": 875,
+      "targetWeaponType": 41,
+      "evidence": "Actual NR native/current EquipParamWeapon row 23150000, model 875, name Rotten Greataxe; 23041700 uses Duelist model 754 and is an affinity derivative, not this root."
+    }
+  ],
+  "replacementTargets": [
+    {
+      "sourceKey": "EquipParamWeapon:23160000:0",
+      "sourceEnglish": "Gracebound Greataxe",
+      "targetId": 7250000,
+      "targetName": "无赖的坚韧大斧",
+      "targetEnglish": "Raider's Hardened Greataxe",
+      "targetModelId": 5040,
+      "authorization": "Use the longer name to distinguish this weapon from 23750000 无赖的大斧.",
+      "gameplayAccepted": false
+    }
+  ]
+}

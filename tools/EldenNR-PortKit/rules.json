@@ -1,0 +1,396 @@
+{
+  "sentinels": [
+    0,
+    -1
+  ],
+  "costFields": {
+    "Magic": [
+      "mp",
+      "stamina",
+      "mp_charge",
+      "stamina_charge",
+      "consumeLoopMP_forMenu"
+    ],
+    "SwordArtsParam": [
+      "useMagicPoint_L1",
+      "useMagicPoint_L2",
+      "useMagicPoint_R1",
+      "useMagicPoint_R2"
+    ],
+    "EquipParamWeapon": [
+      "attackBaseStamina"
+    ],
+    "BehaviorParam_PC": [
+      "stamina"
+    ]
+  },
+  "acquisition": {
+    "Magic": [
+      {
+        "field": "enableSparringGrounds",
+        "equals": 1,
+        "message": "训练场魔法列表不可见（NR 原生法术均为 1）"
+      },
+      {
+        "field": "sparringGroundsWeaponId",
+        "notIn": [
+          -1,
+          0
+        ],
+        "message": "训练场施法触媒未设置（原生魔法为 33000000）"
+      },
+      {
+        "field": "sortGroupId",
+        "notIn": [
+          -1
+        ],
+        "message": "训练场列表分组未设置（原生魔法为 10）"
+      }
+    ],
+    "EquipParamWeapon": [
+      {
+        "field": "enableSparringGrounds",
+        "equals": 1,
+        "message": "训练场武器列表不可见（NR 原生武器 338/359 为 1）"
+      }
+    ],
+    "SwordArtsParam": [
+      {
+        "field": "enableSparringGrounds",
+        "equals": 1,
+        "message": "训练场战技不可见"
+      }
+    ]
+  },
+  "objects": {
+    "Magic": {
+      "iconField": "iconId",
+      "pools": [
+        {
+          "param": "MagicTableParam",
+          "fields": [
+            "magicId"
+          ],
+          "level": "FAIL",
+          "message": "法杖/圣印记 MagicTable 抽选池里没有这个法术，正常游戏拿不到"
+        }
+      ]
+    },
+    "EquipParamWeapon": {
+      "iconField": "iconId",
+      "pools": [
+        {
+          "param": "EquipParamCustomWeapon",
+          "fields": [
+            "targetWeaponId"
+          ],
+          "level": "FAIL",
+          "message": "没有 CustomWeapon 包装行，原生掉落无法生成",
+          "then": {
+            "param": "ItemTableParam",
+            "fields": [
+              "itemId"
+            ],
+            "message": "CustomWeapon 没有进入任何 ItemTable 掉落表"
+          }
+        }
+      ]
+    },
+    "SwordArtsParam": {
+      "iconField": "iconId"
+    }
+  },
+  "text": {
+    "Magic": {
+      "item_dlc01.msgbnd.dcx": [
+        "MagicName",
+        "MagicInfo",
+        "MagicCaption"
+      ]
+    },
+    "EquipParamWeapon": {
+      "item_dlc01.msgbnd.dcx": [
+        "WeaponName",
+        "WeaponInfo",
+        "WeaponCaption"
+      ]
+    },
+    "SwordArtsParam": {
+      "item_dlc01.msgbnd.dcx": [
+        "ArtsName",
+        "ArtsInfo",
+        "ArtsCaption"
+      ]
+    },
+    "EquipParamGoods": {
+      "item_dlc01.msgbnd.dcx": [
+        "GoodsName",
+        "GoodsInfo",
+        "GoodsCaption"
+      ]
+    },
+    "AttachEffectParam": {
+      "item_dlc01.msgbnd.dcx": [
+        "AttachEffectName",
+        "AttachEffectInfo"
+      ]
+    }
+  },
+  "textRequired": {
+    "Magic": [
+      "MagicName",
+      "MagicCaption"
+    ],
+    "EquipParamWeapon": [
+      "WeaponName",
+      "WeaponCaption"
+    ],
+    "SwordArtsParam": [
+      "ArtsName",
+      "ArtsCaption"
+    ],
+    "AttachEffectParam": [
+      "AttachEffectName"
+    ]
+  },
+  "sourceNames": {
+    "Magic": {
+      "item_dlc02.msgbnd.dcx": [
+        "GoodsName",
+        "GoodsName_dlc01",
+        "GoodsName_dlc02"
+      ],
+      "item.msgbnd.dcx": [
+        "GoodsName"
+      ]
+    },
+    "EquipParamGoods": {
+      "item_dlc02.msgbnd.dcx": [
+        "GoodsName",
+        "GoodsName_dlc01",
+        "GoodsName_dlc02"
+      ],
+      "item.msgbnd.dcx": [
+        "GoodsName"
+      ]
+    },
+    "EquipParamWeapon": {
+      "item_dlc02.msgbnd.dcx": [
+        "WeaponName",
+        "WeaponName_dlc01",
+        "WeaponName_dlc02"
+      ],
+      "item.msgbnd.dcx": [
+        "WeaponName"
+      ]
+    },
+    "SwordArtsParam": {
+      "item_dlc02.msgbnd.dcx": [
+        "ArtsName",
+        "ArtsName_dlc01",
+        "ArtsName_dlc02"
+      ],
+      "item.msgbnd.dcx": [
+        "ArtsName"
+      ]
+    }
+  },
+  "extraRelations": [
+    {
+      "from": "EquipParamWeapon",
+      "field": "behaviorVariationId",
+      "to": "BehaviorParam_PC",
+      "matchField": "variationId"
+    }
+  ],
+  "additionalRefs": [
+    {
+      "from": "SpEffectParam",
+      "field": "applyIdOnGetSoul",
+      "to": "SpEffectParam"
+    }
+  ],
+  "mechanismRootFields": "^(spEffectBehaviorId|residentSpEffectId|refId|spEffectId|spEffectIDForShooter|attachEffect)",
+  "ailmentFields": [
+    "poizonAttackPower",
+    "diseaseAttackPower",
+    "bloodAttackPower",
+    "freezeAttackPower",
+    "sleepAttackPower",
+    "madnessAttackPower",
+    "curseAttackPower"
+  ],
+  "buffRateFields": [
+    "physicsAttackPowerRate",
+    "magicAttackPowerRate",
+    "fireAttackPowerRate",
+    "thunderAttackPowerRate",
+    "darkAttackPowerRate",
+    "physicsDiffenceRate",
+    "magicDiffenceRate",
+    "fireDiffenceRate",
+    "thunderDiffenceRate",
+    "darkDiffenceRate"
+  ],
+  "perfectTimingSpEffect": {
+    "min": 1929000,
+    "max": 1929999
+  },
+  "donorGroups": {
+    "training": "^(sortGroupId|enableSparringGrounds|sparringGrounds)",
+    "display": "^(iconId|sortId|showDialogCondType|showLogCondType|rarity)",
+    "acquisition": "^(sellValue|saleValue|rarity|weaponCategory|isEnhance|reinforceTypeId|reinforceShopCategory)",
+    "cost": "^(mp|stamina|consume|useMagicPoint|attackBaseStamina)",
+    "platform": "^(refType|ezStateBehaviorType|subCategory|spEffectCategory|wepmotion|spAtkcategory|atkThrowEscape|rescue|charge)"
+  },
+  "donorMustMatch": [
+    "training"
+  ],
+  "weaponNr": {
+    "scalingFields": [
+      "correctStrength",
+      "correctAgility",
+      "correctMagic",
+      "correctFaith",
+      "correctLuck"
+    ],
+    "ignoreFields": "pad|unk|reserve",
+    "uniformWarnOnly": "Rate$"
+  },
+  "sync": {
+    "costDivisor": 10,
+    "amountFields": {
+      "SpEffectParam": [
+        "changeMpPoint",
+        "changeStaminaPoint",
+        "mpRecoverChangeSpeed",
+        "staminaRecoverChangeSpeed",
+        "changeMagicPoint"
+      ],
+      "AtkParam_Pc": [
+        "atkStam"
+      ],
+      "AtkParam_Npc": [
+        "atkStam"
+      ],
+      "BehaviorParam": [
+        "stamina"
+      ]
+    },
+    "fieldSentinels": {
+      "SpEffectParam": {
+        "changeMpPoint": [
+          0
+        ],
+        "changeStaminaPoint": [
+          0
+        ],
+        "mpRecoverChangeSpeed": [
+          0
+        ],
+        "staminaRecoverChangeSpeed": [
+          0
+        ],
+        "changeMagicPoint": [
+          0
+        ]
+      }
+    },
+    "typeChangedFields": {},
+    "specialFields": "^(refId|refType|behavior|swordArts|wepmotion|spEffect|resident|sfx|vfx|stateInfo|magicSubCategory|miracleSubCategory|equipModel)",
+    "simpleEffects": [
+      {
+        "field": "artsConsumptionRate",
+        "minimum": 0,
+        "lessThan": 1,
+        "name": "战技消耗-"
+      },
+      {
+        "textPattern": "(?s)(?=.*(?:强化|提高|提升|增强))(?=.*(?:冲刺|奔跑).*攻击)(?=.*跳跃.*攻击)",
+        "name": "跳跃冲刺攻击+"
+      },
+      {
+        "textPattern": "(冲刺|奔跑).*攻击.*(强化|提高|提升|增强)|(?:强化|提高|提升|增强).*(?:冲刺|奔跑)攻击",
+        "name": "冲刺攻击+"
+      },
+      {
+        "textPattern": "跳跃.*攻击.*(强化|提高|提升|增强)|(?:强化|提高|提升|增强).*跳跃攻击",
+        "name": "跳跃攻击+"
+      }
+    ],
+    "schoolFields": [
+      "magicSubCategoryChange1",
+      "magicSubCategoryChange2",
+      "magicSubCategoryChange3"
+    ],
+    "schoolKindFlags": {
+      "magic": "magParamChange",
+      "miracle": "miracleParamChange"
+    },
+    "schoolNames": {
+      "magic": {
+        "8": "熔岩",
+        "40": "死亡"
+      },
+      "miracle": {
+        "28": "熔炉"
+      }
+    },
+    "_schoolEvidence": "ER SpEffect Meta uses the same three magicSubCategoryChange fields for both kinds; Affects Sorcery/Incantation flags distinguish them. Verified ERR 5070500 (8, magic=1/miracle=0), 5071000 (40, 1/0), 5030600 (28, 0/1) on Ordovis 3060000, with accepted Greatswords25 熔炉信仰. Ambiguous flags remain consumer-review gaps; no fictitious miracleSubCategoryChange field.",
+    "infrastructureRoots": [
+      5070000,
+      5070050
+    ],
+    "weaponNameMembers": [
+      11,
+      426
+    ],
+    "actions": {
+      "数值": "消耗量值 ÷10，保留 sentinel；攻击、补正及强化按 NR 同类别同品质 donor 和已确认设计决定",
+      "异常积蓄": "写入武器原生命中异常槽／量表，NR 化并复用 NR 原生异常 Owner；命中槽填 NR 原生阶梯族起始 ID（游戏取槽值 + 强化偏移）；不加词条、不写说明",
+      "简单效果": "实现为固有词条，采用短标准名（冲刺攻击+、跳跃攻击+、战技消耗-），通过 CustomWeapon 固定叶挂载",
+      "特殊效果": "实现完整效果并做成固有词条，起独特短名；魔法学派 ××秘仪、祷告学派 ××信仰；已有庇佑保留原名，效果补入 Info",
+      "目标缺行": "先补有证据的源→目标映射；目标确实缺定义时安排新移植、Reserve 与全部消费者，不按列表顺序猜"
+    },
+    "intrinsicChain": {
+      "carrierSlots": [
+        "attachEffectTableId_1",
+        "attachEffectTableId_2",
+        "attachEffectTableId_3",
+        "attachEffectTableId_4",
+        "attachEffectTableId_5",
+        "attachEffectTableId_6"
+      ],
+      "weightFields": [
+        "chanceWeight",
+        "chanceWeight_dlc"
+      ],
+      "effectFields": [
+        "onHitSpEffect",
+        "passiveSpEffectId_1",
+        "passiveSpEffectId_2",
+        "passiveSpEffectId_3",
+        "permanentSpEffectId"
+      ],
+      "iconField": "statusIconId",
+      "textFields": [
+        "AttachEffectName",
+        "AttachEffectInfo"
+      ],
+      "weaponBuildupSlots": [
+        "spEffectBehaviorId0",
+        "spEffectBehaviorId1",
+        "spEffectBehaviorId2"
+      ],
+      "nativeAilmentSemanticFields": [
+        "stateInfo",
+        "wepParamChange",
+        "replaceSpEffectId",
+        "cycleOccurrenceSpEffectId",
+        "atkOccurrenceSpEffectId",
+        "spCategory",
+        "saveCategory"
+      ]
+    }
+  }
+}

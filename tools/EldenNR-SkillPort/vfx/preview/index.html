@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>技能特效预览 · 原作 vs NR 原生</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #12151c; color: #e6eaf2; font: 13px/1.4 system-ui, "Microsoft YaHei", sans-serif; overflow: hidden; }
+  header { height: 50px; display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: #191e28; border-bottom: 1px solid #2b3342; }
+  h1 { font-size: 15px; margin: 0; margin-right: auto; font-weight: 600; letter-spacing: 0.3px; white-space: nowrap; }
+  h1 small { font-size: 12px; color: #95a2b8; font-weight: 400; margin-left: 8px; }
+  button, select { background: #29303e; color: inherit; border: 1px solid #455066; border-radius: 5px; padding: 5px 8px; font: inherit; cursor: pointer; }
+  button:hover, select:hover { background: #343d4f; }
+  label { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  main { display: flex; height: calc(100vh - 104px); }
+  section { position: relative; width: 50%; height: 100%; border-right: 1px solid #2b3342; }
+  section:last-child { border-right: none; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .label { position: absolute; top: 12px; left: 14px; background: rgba(12, 16, 24, 0.78); border: 1px solid rgba(130, 148, 190, 0.28); padding: 4px 10px; border-radius: 4px; pointer-events: none; font-size: 12px; }
+  .sub { position: absolute; bottom: 10px; left: 14px; background: rgba(12, 16, 24, 0.72); padding: 3px 8px; border-radius: 4px; pointer-events: none; font-size: 11px; color: #c4cfe0; }
+  footer { height: 54px; display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: #191e28; border-top: 1px solid #2b3342; }
+  #seek { flex: 1; accent-color: #8a6dff; }
+  #clock { min-width: 116px; text-align: right; font-variant-numeric: tabular-nums; color: #c7d2e8; }
+  #status { position: fixed; top: 62px; left: 20px; background: rgba(15, 18, 28, 0.92); border: 1px solid #495672; padding: 10px 14px; border-radius: 6px; z-index: 20; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="pageTitle">技能特效预览<small id="pageSubtitle"></small></h1>
+  <select id="move" aria-label="技能" hidden></select>
+  <select id="view" aria-label="视角">
+    <option value="oblique">斜上</option>
+    <option value="ingame">实机背后</option>
+    <option value="side">侧面</option>
+    <option value="back">背面</option>
+    <option value="top">顶视</option>
+  </select>
+  <select id="layers" aria-label="分层">
+    <option value="all">完整连播</option>
+  </select>
+  <select id="renderMode" aria-label="渲染模式">
+    <option value="realgame" selected>实机模拟 (NR后处理·白天)</option>
+    <option value="realgame_dark">实机模拟 (NR后处理·暗底)</option>
+    <option value="legacy">旧版游戏色彩 (线性直出)</option>
+  </select>
+  <select id="bg" aria-label="背景">
+    <option value="#11151d">深色</option>
+    <option value="#4e5561">灰色</option>
+    <option value="#d2d5dc">浅色</option>
+  </select>
+  <label><input id="follow" type="checkbox" checked>跟随角色</label>
+  <label><input id="axes" type="checkbox">坐标轴</label>
+</header>
+<main>
+  <section>
+    <canvas id="left"></canvas>
+    <span class="label" id="leftTitle">原作 Relink</span>
+    <span class="sub" id="leftInfo"></span>
+  </section>
+  <section>
+    <canvas id="right"></canvas>
+    <span class="label" id="rightTitle">NR 原生</span>
+    <span class="sub" id="rightInfo"></span>
+  </section>
+</main>
+<footer>
+  <button id="play">暂停</button>
+  <button id="restart">重播</button>
+  <select id="speed" aria-label="速度">
+    <option value="1">1×</option>
+    <option value="0.25">0.25×</option>
+  </select>
+  <input id="seek" aria-label="时间" type="range" min="0" max="3.500" step="0.001" value="0.50">
+  <output id="clock">0.500 / 3.500 s</output>
+</footer>
+<div id="status">正在加载源数据与原生 FXR 规格…</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/relink_controller.js"></script>
+<script src="vendor/relink_texture_animation.js"></script>
+<script src="vendor/relink_pixel_shader.js"></script>
+<script src="vendor/relink_anchor.js"></script>
+<script src="vendor/relink_model_motion.js"></script>
+<script src="vendor/relink_model_state.js"></script>
+<script src="vendor/relink_native_layers.js"></script>
+<script src="vendor/relink_native_cylinders.js"></script>
+<script src="vendor/relink_native_trails.js"></script>
+<script src="vendor/relink_native_fragments.js"></script>
+<script src="vendor/relink_native_history3.js"></script>
+<script src="vendor/relink_native_multistrip.js"></script>
+<script src="vendor/relink_native_ribbons.js"></script>
+<script src="vendor/relink_native_trail5.js"></script>
+<script src="vendor/relink_vertex_animation.js"></script>
+<script src="vendor/relink_effect.js"></script>
+<script src="vendor/relink_render_pipeline.js"></script>
+<script src="nr_postprocess.js"></script>
+<script src="nr_families.js"></script>
+<script src="rich_contract.js"></script>
+<script src="engine_sim.js"></script>
+<script src="nr_runtime.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
+

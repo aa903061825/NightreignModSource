@@ -1,0 +1,58 @@
+{
+  "private-SpEffectParam": {
+    "start": 12320000,
+    "end": 12320034
+  },
+  "private-Bullet": {
+    "start": 12330000,
+    "end": 12330044
+  },
+  "private-AtkParam_Pc": {
+    "start": 12340000,
+    "end": 12340019
+  },
+  "private-SpEffectVfxParam": {
+    "start": 12350000,
+    "end": 12350009
+  },
+  "private-BulletCreateLimitParam": {
+    "start": 190,
+    "end": 191
+  },
+  "private-menuicons-h": {
+    "start": 32046,
+    "end": 32050
+  },
+  "private-menuicons-l": {
+    "start": 32046,
+    "end": 32050
+  },
+  "private-fxr": {
+    "start": 30200000,
+    "end": 30200059
+  },
+  "private-sfx-members-95900": {
+    "start": 95900,
+    "end": 95999
+  },
+  "private-sfx-members-195900": {
+    "start": 195900,
+    "end": 195999
+  },
+  "private-sfx-members-295900": {
+    "start": 295900,
+    "end": 295999
+  },
+  "private-sfx-members-495900": {
+    "start": 495900,
+    "end": 495999
+  },
+  "private-audio-WwiseHIRC": {
+    "start": 3981000400,
+    "end": 3981000799
+  },
+  "private-audio-WEM": {
+    "start": 3971000150,
+    "end": 3971000299
+  }
+}

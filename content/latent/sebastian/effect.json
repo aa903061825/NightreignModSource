@@ -1,0 +1,391 @@
+{
+  "operations": [
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "Bullet",
+      "targetParam": "Bullet",
+      "sourceRowId": 4960810,
+      "targetRowId": 989152100,
+      "sourceFieldMatches": {
+        "atkId_Bullet": 4960810,
+        "sfxId_Bullet": -1,
+        "sfxId_Hit": 461323,
+        "numShoot": 1
+      },
+      "fieldOverrides": {
+        "sfxId_Hit": 89121523
+      },
+      "targetRowName": "S50 4960810",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "Bullet",
+      "targetParam": "Bullet",
+      "sourceRowId": 4960820,
+      "targetRowId": 989152101,
+      "sourceFieldMatches": {
+        "atkId_Bullet": 4960820,
+        "sfxId_Bullet": 461322,
+        "sfxId_Hit": 461323,
+        "numShoot": 1
+      },
+      "fieldOverrides": {
+        "sfxId_Bullet": 89121522,
+        "sfxId_Hit": 89121523
+      },
+      "targetRowName": "S50 4960820",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "Bullet",
+      "targetParam": "Bullet",
+      "sourceRowId": 4960830,
+      "targetRowId": 989152102,
+      "sourceFieldMatches": {
+        "atkId_Bullet": 4960830,
+        "sfxId_Bullet": 461322,
+        "sfxId_Hit": 461323,
+        "numShoot": 1
+      },
+      "fieldOverrides": {
+        "sfxId_Bullet": 89121522,
+        "sfxId_Hit": 89121523
+      },
+      "targetRowName": "S50 4960830",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "Bullet",
+      "targetParam": "Bullet",
+      "sourceRowId": 989145201,
+      "targetRowId": 989152103,
+      "sourceFieldMatches": {
+        "atkId_Bullet": 4960810,
+        "sfxId_Bullet": -1,
+        "sfxId_Hit": 461323,
+        "numShoot": 3
+      },
+      "fieldOverrides": {
+        "sfxId_Hit": 89121523
+      },
+      "targetRowName": "S50 989145201",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "Bullet",
+      "targetParam": "Bullet",
+      "sourceRowId": 989145202,
+      "targetRowId": 989152104,
+      "sourceFieldMatches": {
+        "atkId_Bullet": 4960820,
+        "sfxId_Bullet": 461322,
+        "sfxId_Hit": 461323,
+        "numShoot": 3
+      },
+      "fieldOverrides": {
+        "sfxId_Bullet": 89121522,
+        "sfxId_Hit": 89121523
+      },
+      "targetRowName": "S50 989145202",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "Bullet",
+      "targetParam": "Bullet",
+      "sourceRowId": 989145203,
+      "targetRowId": 989152105,
+      "sourceFieldMatches": {
+        "atkId_Bullet": 4960830,
+        "sfxId_Bullet": 461322,
+        "sfxId_Hit": 461323,
+        "numShoot": 3
+      },
+      "fieldOverrides": {
+        "sfxId_Bullet": 89121522,
+        "sfxId_Hit": 89121523
+      },
+      "targetRowName": "S50 989145203",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "Bullet",
+      "targetParam": "Bullet",
+      "sourceRowId": 989147200,
+      "targetRowId": 989152106,
+      "sourceFieldMatches": {
+        "atkId_Bullet": 4960800,
+        "sfxId_Bullet": 461321,
+        "sfxId_Hit": -1,
+        "numShoot": 1
+      },
+      "fieldOverrides": {
+        "sfxId_Bullet": 89121521
+      },
+      "targetRowName": "S50 989147200",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "Bullet",
+      "targetParam": "Bullet",
+      "sourceRowId": 989149200,
+      "targetRowId": 989152107,
+      "sourceFieldMatches": {
+        "atkId_Bullet": 4960800,
+        "sfxId_Bullet": 461321,
+        "sfxId_Hit": -1,
+        "numShoot": 1
+      },
+      "fieldOverrides": {
+        "sfxId_Bullet": 89121521
+      },
+      "targetRowName": "S50 989149200",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249600810,
+      "targetRowId": 249600970,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 810,
+        "refType": 1,
+        "refId": 4960810
+      },
+      "fieldOverrides": {
+        "refId": 989152100,
+        "behaviorJudgeId": 970
+      },
+      "targetRowName": "S50249600810",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249600820,
+      "targetRowId": 249600971,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 820,
+        "refType": 1,
+        "refId": 4960820
+      },
+      "fieldOverrides": {
+        "refId": 989152101,
+        "behaviorJudgeId": 971
+      },
+      "targetRowName": "S50249600820",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249600830,
+      "targetRowId": 249600972,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 830,
+        "refType": 1,
+        "refId": 4960830
+      },
+      "fieldOverrides": {
+        "refId": 989152102,
+        "behaviorJudgeId": 972
+      },
+      "targetRowName": "S50249600830",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249600962,
+      "targetRowId": 249600973,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 962,
+        "refType": 1,
+        "refId": 989145201
+      },
+      "fieldOverrides": {
+        "refId": 989152103,
+        "behaviorJudgeId": 973
+      },
+      "targetRowName": "S50249600962",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249600963,
+      "targetRowId": 249600974,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 963,
+        "refType": 1,
+        "refId": 989145202
+      },
+      "fieldOverrides": {
+        "refId": 989152104,
+        "behaviorJudgeId": 974
+      },
+      "targetRowName": "S50249600963",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249600964,
+      "targetRowId": 249600975,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 964,
+        "refType": 1,
+        "refId": 989145203
+      },
+      "fieldOverrides": {
+        "refId": 989152105,
+        "behaviorJudgeId": 975
+      },
+      "targetRowName": "S50249600964",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249600965,
+      "targetRowId": 249600976,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 965,
+        "refType": 1,
+        "refId": 989147200
+      },
+      "fieldOverrides": {
+        "refId": 989152106,
+        "behaviorJudgeId": 976
+      },
+      "targetRowName": "S50249600965",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249600966,
+      "targetRowId": 249600977,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 966,
+        "refType": 1,
+        "refId": 989149200
+      },
+      "fieldOverrides": {
+        "refId": 989152107,
+        "behaviorJudgeId": 977
+      },
+      "targetRowName": "S50249600966",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249604910,
+      "targetRowId": 249600978,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 4910,
+        "refType": 1,
+        "refId": 989145201
+      },
+      "fieldOverrides": {
+        "refId": 989152103,
+        "behaviorJudgeId": 978
+      },
+      "targetRowName": "S50249604910",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249604920,
+      "targetRowId": 249600979,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 4920,
+        "refType": 1,
+        "refId": 989145202
+      },
+      "fieldOverrides": {
+        "refId": 989152104,
+        "behaviorJudgeId": 979
+      },
+      "targetRowName": "S50249604920",
+      "insertion": "sorted-by-id"
+    },
+    {
+      "type": "cloneMatchingRow",
+      "sourceParam": "BehaviorParam",
+      "targetParam": "BehaviorParam",
+      "sourceRowId": 249604930,
+      "targetRowId": 249600980,
+      "sourceFieldMatches": {
+        "variationId": 49600,
+        "behaviorJudgeId": 4930,
+        "refType": 1,
+        "refId": 989145203
+      },
+      "fieldOverrides": {
+        "refId": 989152105,
+        "behaviorJudgeId": 980
+      },
+      "targetRowName": "S50249604930",
+      "insertion": "sorted-by-id"
+    }
+  ],
+  "patches": [
+    {
+      "param": "NpcParam",
+      "rowId": 149610000,
+      "field": "RetargetReferenceChrId",
+      "expected": 4960,
+      "value": 4962
+    },
+    {
+      "param": "NpcParam",
+      "rowId": 149610005,
+      "field": "RetargetReferenceChrId",
+      "expected": 4960,
+      "value": 4962
+    },
+    {
+      "param": "NpcParam",
+      "rowId": 149610010,
+      "field": "RetargetReferenceChrId",
+      "expected": 4960,
+      "value": 4962
+    },
+    {
+      "param": "NpcParam",
+      "rowId": 149610020,
+      "field": "RetargetReferenceChrId",
+      "expected": 4960,
+      "value": 4962
+    }
+  ]
+}

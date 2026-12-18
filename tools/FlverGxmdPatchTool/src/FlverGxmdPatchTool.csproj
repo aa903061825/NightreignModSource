@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>FlverGxmdPatchTool</AssemblyName>
+    <RootNamespace>FlverGxmdPatchTool</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../deps/SoulsFormats/SoulsFormats/SoulsFormats.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../deps/oo2core_9_win64.dll" Link="oo2core_9_win64.dll" Condition="Exists('../../deps/oo2core_9_win64.dll')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

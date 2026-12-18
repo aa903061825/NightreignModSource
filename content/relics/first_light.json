@@ -1,0 +1,1482 @@
+{
+  "patches": [
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797456,
+      "field": "darkAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797456,
+      "field": "fireAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797456,
+      "field": "magicAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797456,
+      "field": "physicsAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797456,
+      "field": "thunderAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797457,
+      "field": "darkAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797457,
+      "field": "fireAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797457,
+      "field": "magicAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797457,
+      "field": "physicsAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797457,
+      "field": "thunderAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797458,
+      "field": "darkAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797458,
+      "field": "fireAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797458,
+      "field": "magicAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797458,
+      "field": "physicsAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797458,
+      "field": "thunderAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797459,
+      "field": "darkAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797459,
+      "field": "fireAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797459,
+      "field": "magicAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797459,
+      "field": "physicsAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797459,
+      "field": "thunderAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797460,
+      "field": "darkAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797460,
+      "field": "fireAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797460,
+      "field": "magicAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797460,
+      "field": "physicsAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797460,
+      "field": "thunderAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797461,
+      "field": "darkAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797461,
+      "field": "fireAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797461,
+      "field": "magicAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797461,
+      "field": "physicsAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797461,
+      "field": "thunderAttackRate",
+      "expected": 1.06,
+      "value": 1.08
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797462,
+      "field": "darkAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797462,
+      "field": "fireAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797462,
+      "field": "magicAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797462,
+      "field": "physicsAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797462,
+      "field": "thunderAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797463,
+      "field": "darkAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797463,
+      "field": "fireAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797463,
+      "field": "magicAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797463,
+      "field": "physicsAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797463,
+      "field": "thunderAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797464,
+      "field": "darkAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797464,
+      "field": "fireAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797464,
+      "field": "magicAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797464,
+      "field": "physicsAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797464,
+      "field": "thunderAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797465,
+      "field": "darkAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797465,
+      "field": "fireAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797465,
+      "field": "magicAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797465,
+      "field": "physicsAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797465,
+      "field": "thunderAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797466,
+      "field": "darkAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797466,
+      "field": "fireAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797466,
+      "field": "magicAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797466,
+      "field": "physicsAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797466,
+      "field": "thunderAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797467,
+      "field": "darkAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797467,
+      "field": "fireAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797467,
+      "field": "magicAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797467,
+      "field": "physicsAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797467,
+      "field": "thunderAttackRate",
+      "expected": 1.08,
+      "value": 1.11
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797468,
+      "field": "darkAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797468,
+      "field": "fireAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797468,
+      "field": "magicAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797468,
+      "field": "physicsAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797468,
+      "field": "thunderAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797469,
+      "field": "darkAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797469,
+      "field": "fireAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797469,
+      "field": "magicAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797469,
+      "field": "physicsAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797469,
+      "field": "thunderAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797470,
+      "field": "darkAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797470,
+      "field": "fireAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797470,
+      "field": "magicAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797470,
+      "field": "physicsAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797470,
+      "field": "thunderAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797471,
+      "field": "darkAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797471,
+      "field": "fireAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797471,
+      "field": "magicAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797471,
+      "field": "physicsAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797471,
+      "field": "thunderAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797472,
+      "field": "darkAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797472,
+      "field": "fireAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797472,
+      "field": "magicAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797472,
+      "field": "physicsAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797472,
+      "field": "thunderAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797473,
+      "field": "darkAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797473,
+      "field": "fireAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797473,
+      "field": "magicAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797473,
+      "field": "physicsAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797473,
+      "field": "thunderAttackRate",
+      "expected": 1.12,
+      "value": 1.14
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797474,
+      "field": "darkAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797474,
+      "field": "fireAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797474,
+      "field": "magicAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797474,
+      "field": "physicsAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797474,
+      "field": "thunderAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797475,
+      "field": "darkAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797475,
+      "field": "fireAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797475,
+      "field": "magicAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797475,
+      "field": "physicsAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797475,
+      "field": "thunderAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797476,
+      "field": "darkAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797476,
+      "field": "fireAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797476,
+      "field": "magicAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797476,
+      "field": "physicsAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797476,
+      "field": "thunderAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797477,
+      "field": "darkAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797477,
+      "field": "fireAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797477,
+      "field": "magicAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797477,
+      "field": "physicsAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797477,
+      "field": "thunderAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797478,
+      "field": "darkAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797478,
+      "field": "fireAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797478,
+      "field": "magicAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797478,
+      "field": "physicsAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797478,
+      "field": "thunderAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797479,
+      "field": "darkAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797479,
+      "field": "fireAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797479,
+      "field": "magicAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797479,
+      "field": "physicsAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797479,
+      "field": "thunderAttackRate",
+      "expected": 1.14,
+      "value": 1.17
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797480,
+      "field": "darkAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797480,
+      "field": "fireAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797480,
+      "field": "magicAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797480,
+      "field": "physicsAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797480,
+      "field": "thunderAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797481,
+      "field": "darkAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797481,
+      "field": "fireAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797481,
+      "field": "magicAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797481,
+      "field": "physicsAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797481,
+      "field": "thunderAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797482,
+      "field": "darkAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797482,
+      "field": "fireAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797482,
+      "field": "magicAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797482,
+      "field": "physicsAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797482,
+      "field": "thunderAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797483,
+      "field": "darkAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797483,
+      "field": "fireAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797483,
+      "field": "magicAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797483,
+      "field": "physicsAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797483,
+      "field": "thunderAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797484,
+      "field": "darkAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797484,
+      "field": "fireAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797484,
+      "field": "magicAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797484,
+      "field": "physicsAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797484,
+      "field": "thunderAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797485,
+      "field": "darkAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797485,
+      "field": "fireAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797485,
+      "field": "magicAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797485,
+      "field": "physicsAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797485,
+      "field": "thunderAttackRate",
+      "expected": 1.16,
+      "value": 1.2
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797486,
+      "field": "darkAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797486,
+      "field": "fireAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797486,
+      "field": "magicAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797486,
+      "field": "physicsAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797486,
+      "field": "thunderAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797487,
+      "field": "darkAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797487,
+      "field": "fireAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797487,
+      "field": "magicAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797487,
+      "field": "physicsAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797487,
+      "field": "thunderAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797488,
+      "field": "darkAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797488,
+      "field": "fireAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797488,
+      "field": "magicAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797488,
+      "field": "physicsAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797488,
+      "field": "thunderAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797489,
+      "field": "darkAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797489,
+      "field": "fireAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797489,
+      "field": "magicAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797489,
+      "field": "physicsAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797489,
+      "field": "thunderAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797490,
+      "field": "darkAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797490,
+      "field": "fireAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797490,
+      "field": "magicAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797490,
+      "field": "physicsAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797490,
+      "field": "thunderAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797491,
+      "field": "darkAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797491,
+      "field": "fireAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797491,
+      "field": "magicAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797491,
+      "field": "physicsAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 89797491,
+      "field": "thunderAttackRate",
+      "expected": 1.18,
+      "value": 1.23
+    }
+  ],
+  "names": [
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797456,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +6% #1",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +8% #1"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797457,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +6% #2",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +8% #2"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797458,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +6% #3",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +8% #3"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797459,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +6% #4",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +8% #4"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797460,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +6% #5",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +8% #5"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797461,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +6% #6",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +8% #6"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797462,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +8% #1",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +11% #1"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797463,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +8% #2",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +11% #2"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797464,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +8% #3",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +11% #3"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797465,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +8% #4",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +11% #4"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797466,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +8% #5",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +11% #5"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797467,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +8% #6",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +11% #6"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797468,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +12% #1",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +14% #1"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797469,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +12% #2",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +14% #2"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797470,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +12% #3",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +14% #3"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797471,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +12% #4",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +14% #4"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797472,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +12% #5",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +14% #5"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797473,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +12% #6",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +14% #6"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797474,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +14% #1",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +17% #1"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797475,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +14% #2",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +17% #2"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797476,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +14% #3",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +17% #3"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797477,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +14% #4",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +17% #4"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797478,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +14% #5",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +17% #5"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797479,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +14% #6",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +17% #6"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797480,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +16% #1",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +20% #1"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797481,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +16% #2",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +20% #2"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797482,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +16% #3",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +20% #3"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797483,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +16% #4",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +20% #4"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797484,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +16% #5",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +20% #5"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797485,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +16% #6",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +20% #6"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797486,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +18% #1",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +23% #1"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797487,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +18% #2",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +23% #2"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797488,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +18% #3",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +23% #3"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797489,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +18% #4",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +23% #4"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797490,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +18% #5",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +23% #5"
+    },
+    {
+      "table": "SpEffectParam",
+      "rowId": 89797491,
+      "before": "[Relic] [Relic] Improved Initial Standard Attack +18% #6",
+      "after": "[Relic] [Relic] Improved Initial Standard Attack +23% #6"
+    }
+  ]
+}

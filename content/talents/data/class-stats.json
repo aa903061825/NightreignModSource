@@ -1,0 +1,477 @@
+{
+ "1262340": {
+  "name": "感应",
+  "hero": 9,
+  "up": 144,
+  "down": 72,
+  "d": {
+   "statStrength": -15,
+   "statDexterity": 19,
+   "statFaith": -13,
+   "statArcane": 17
+  }
+ },
+ "1262341": {
+  "name": "信仰",
+  "hero": 9,
+  "up": 66,
+  "down": 8,
+  "d": {
+   "statMind": 9,
+   "statStrength": -15,
+   "statFaith": 12
+  }
+ },
+ "1262342": {
+  "name": "力敏",
+  "hero": 9,
+  "up": 24,
+  "down": 64,
+  "d": {
+   "statStrength": 9,
+   "statDexterity": 19,
+   "statFaith": -13
+  }
+ },
+ "1262400": {
+  "name": "集中",
+  "hero": 0,
+  "up": 2,
+  "down": 1,
+  "d": {
+   "statVigor": -5,
+   "statMind": 10
+  }
+ },
+ "1262401": {
+  "name": "智信",
+  "hero": 0,
+  "up": 96,
+  "down": 24,
+  "d": {
+   "statStrength": -7,
+   "statDexterity": -5,
+   "statIntelligence": 15,
+   "statFaith": 15
+  }
+ },
+ "1262402": {
+  "name": "力敏",
+  "hero": 0,
+  "up": 24,
+  "down": 96,
+  "d": {
+   "statStrength": 9,
+   "statDexterity": 19,
+   "statIntelligence": -10,
+   "statFaith": -10
+  }
+ },
+ "1262403": {
+  "name": "感敏",
+  "hero": 0,
+  "up": 148,
+  "down": 8,
+  "d": {
+   "statEndurance": 5,
+   "statStrength": -7,
+   "statDexterity": 12,
+   "statArcane": 9
+  }
+ },
+ "1262410": {
+  "name": "力敏",
+  "hero": 1,
+  "up": 24,
+  "down": 1,
+  "d": {
+   "statVigor": -8,
+   "statStrength": 9,
+   "statDexterity": 19
+  }
+ },
+ "1262411": {
+  "name": "集信",
+  "hero": 1,
+  "up": 66,
+  "down": 1,
+  "d": {
+   "statVigor": -6,
+   "statMind": 8,
+   "statFaith": 17
+  }
+ },
+ "1262412": {
+  "name": "力气",
+  "hero": 1,
+  "up": 8,
+  "down": 16,
+  "d": {
+   "statStrength": 25,
+   "statDexterity": -13
+  }
+ },
+ "1262413": {
+  "name": "感应",
+  "hero": 1,
+  "up": 130,
+  "down": 1,
+  "d": {
+   "statVigor": -8,
+   "statMind": 8,
+   "statArcane": 17
+  }
+ },
+ "1262420": {
+  "name": "感应",
+  "hero": 2,
+  "up": 128,
+  "down": 16,
+  "d": {
+   "statDexterity": -9,
+   "statArcane": 15
+  }
+ },
+ "1262421": {
+  "name": "生力",
+  "hero": 2,
+  "up": 9,
+  "down": 16,
+  "d": {
+   "statVigor": 5,
+   "statStrength": 20,
+   "statDexterity": -13
+  }
+ },
+ "1262422": {
+  "name": "智力",
+  "hero": 2,
+  "up": 34,
+  "down": 16,
+  "d": {
+   "statMind": 10,
+   "statDexterity": -9,
+   "statIntelligence": 15
+  }
+ },
+ "1262423": {
+  "name": "信仰",
+  "hero": 2,
+  "up": 66,
+  "down": 16,
+  "d": {
+   "statMind": 10,
+   "statDexterity": -9,
+   "statFaith": 13
+  }
+ },
+ "1262430": {
+  "name": "生力",
+  "hero": 3,
+  "up": 9,
+  "down": 2,
+  "d": {
+   "statVigor": 3,
+   "statMind": -14,
+   "statStrength": 24
+  }
+ },
+ "1262431": {
+  "name": "集信",
+  "hero": 3,
+  "up": 66,
+  "down": 32,
+  "d": {
+   "statMind": 3,
+   "statIntelligence": -5,
+   "statFaith": 13
+  }
+ },
+ "1262432": {
+  "name": "敏捷",
+  "hero": 3,
+  "up": 20,
+  "down": 32,
+  "d": {
+   "statEndurance": 6,
+   "statDexterity": 19,
+   "statIntelligence": -10
+  }
+ },
+ "1262433": {
+  "name": "感应",
+  "hero": 3,
+  "up": 132,
+  "down": 32,
+  "d": {
+   "statEndurance": 5,
+   "statIntelligence": -5,
+   "statArcane": 17
+  }
+ },
+ "1262440": {
+  "name": "集智",
+  "hero": 4,
+  "up": 34,
+  "down": 5,
+  "d": {
+   "statVigor": -8,
+   "statMind": 9,
+   "statEndurance": -4,
+   "statIntelligence": 35
+  }
+ },
+ "1262441": {
+  "name": "感应",
+  "hero": 4,
+  "up": 128,
+  "down": 1,
+  "d": {
+   "statVigor": -4,
+   "statArcane": 17
+  }
+ },
+ "1262442": {
+  "name": "信仰",
+  "hero": 4,
+  "up": 66,
+  "down": 8,
+  "d": {
+   "statMind": 10,
+   "statStrength": -15,
+   "statFaith": 17
+  }
+ },
+ "1262443": {
+  "name": "敏捷",
+  "hero": 4,
+  "up": 16,
+  "down": 8,
+  "d": {
+   "statStrength": -7,
+   "statDexterity": 19
+  }
+ },
+ "1262450": {
+  "name": "生耐",
+  "hero": 5,
+  "up": 5,
+  "down": 2,
+  "d": {
+   "statVigor": 5,
+   "statMind": -11,
+   "statEndurance": 5
+  }
+ },
+ "1262451": {
+  "name": "力气",
+  "hero": 5,
+  "up": 8,
+  "down": 64,
+  "d": {
+   "statStrength": 25,
+   "statFaith": -6
+  }
+ },
+ "1262452": {
+  "name": "智信",
+  "hero": 5,
+  "up": 96,
+  "down": 24,
+  "d": {
+   "statStrength": -7,
+   "statDexterity": -5,
+   "statIntelligence": 15,
+   "statFaith": 15
+  }
+ },
+ "1262453": {
+  "name": "感敏",
+  "hero": 5,
+  "up": 148,
+  "down": 64,
+  "d": {
+   "statEndurance": 5,
+   "statDexterity": 12,
+   "statFaith": -10,
+   "statArcane": 9
+  }
+ },
+ "1262460": {
+  "name": "敏捷",
+  "hero": 6,
+  "up": 21,
+  "down": 96,
+  "d": {
+   "statVigor": 4,
+   "statEndurance": 5,
+   "statDexterity": 20,
+   "statIntelligence": -10,
+   "statFaith": -10
+  }
+ },
+ "1262461": {
+  "name": "智信",
+  "hero": 6,
+  "up": 96,
+  "down": 2,
+  "d": {
+   "statMind": -13,
+   "statIntelligence": 12,
+   "statFaith": 12
+  }
+ },
+ "1262462": {
+  "name": "感应",
+  "hero": 6,
+  "up": 128,
+  "down": 32,
+  "d": {
+   "statIntelligence": -10,
+   "statArcane": 17
+  }
+ },
+ "1262463": {
+  "name": "力气",
+  "hero": 6,
+  "up": 12,
+  "down": 64,
+  "d": {
+   "statEndurance": 5,
+   "statStrength": 25,
+   "statFaith": -10
+  }
+ },
+ "1262470": {
+  "name": "生耐",
+  "hero": 7,
+  "up": 5,
+  "down": 128,
+  "d": {
+   "statVigor": 5,
+   "statEndurance": 6,
+   "statArcane": -13
+  }
+ },
+ "1262471": {
+  "name": "感敏",
+  "hero": 7,
+  "up": 144,
+  "down": 1,
+  "d": {
+   "statVigor": -7,
+   "statDexterity": 12,
+   "statArcane": 9
+  }
+ },
+ "1262472": {
+  "name": "力气",
+  "hero": 7,
+  "up": 12,
+  "down": 16,
+  "d": {
+   "statEndurance": 5,
+   "statStrength": 20,
+   "statDexterity": -13
+  }
+ },
+ "1262473": {
+  "name": "敏捷",
+  "hero": 7,
+  "up": 20,
+  "down": 128,
+  "d": {
+   "statEndurance": 6,
+   "statDexterity": 19,
+   "statArcane": -13
+  }
+ },
+ "1262474": {
+  "name": "感力",
+  "hero": 7,
+  "up": 136,
+  "down": 5,
+  "d": {
+   "statVigor": -5,
+   "statEndurance": -6,
+   "statStrength": 10,
+   "statArcane": 13
+  }
+ },
+ "1262475": {
+  "name": "感应",
+  "hero": 7,
+  "up": 128,
+  "down": 16,
+  "d": {
+   "statDexterity": -12,
+   "statArcane": 20
+  }
+ },
+ "1262476": {
+  "name": "信仰",
+  "hero": 7,
+  "up": 66,
+  "down": 16,
+  "d": {
+   "statMind": 10,
+   "statDexterity": -13,
+   "statFaith": 17
+  }
+ },
+ "1262477": {
+  "name": "集中",
+  "hero": 7,
+  "up": 6,
+  "down": 64,
+  "d": {
+   "statMind": 10,
+   "statEndurance": 5,
+   "statFaith": -6
+  }
+ },
+ "1262480": {
+  "name": "集中",
+  "hero": 8,
+  "up": 2,
+  "down": 1,
+  "d": {
+   "statVigor": -3,
+   "statMind": 9
+  }
+ },
+ "1262481": {
+  "name": "耐敏",
+  "hero": 8,
+  "up": 20,
+  "down": 160,
+  "d": {
+   "statEndurance": 6,
+   "statDexterity": 40,
+   "statIntelligence": -4,
+   "statArcane": -20
+  }
+ },
+ "1262482": {
+  "name": "智力",
+  "hero": 8,
+  "up": 34,
+  "down": 128,
+  "d": {
+   "statMind": 9,
+   "statIntelligence": 35,
+   "statArcane": -20
+  }
+ },
+ "1262483": {
+  "name": "信仰",
+  "hero": 8,
+  "up": 66,
+  "down": 128,
+  "d": {
+   "statMind": 8,
+   "statFaith": 17,
+   "statArcane": -13
+  }
+ }
+}

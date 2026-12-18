@@ -1,0 +1,480 @@
+{
+  "patches": [
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972000,
+      "field": "addWillpowerStatus",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972000,
+      "field": "addMagicStatus",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972000,
+      "field": "addFaithStatus",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972000,
+      "field": "addLuckStatus",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972001,
+      "field": "addWillpowerStatus",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972001,
+      "field": "addMagicStatus",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972001,
+      "field": "addFaithStatus",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972001,
+      "field": "addLuckStatus",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972002,
+      "field": "addWillpowerStatus",
+      "expected": 15,
+      "value": 9
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972002,
+      "field": "addMagicStatus",
+      "expected": 15,
+      "value": 9
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972002,
+      "field": "addFaithStatus",
+      "expected": 15,
+      "value": 9
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972002,
+      "field": "addLuckStatus",
+      "expected": 15,
+      "value": 9
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972010,
+      "field": "addLifeForceStatus",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972010,
+      "field": "addEndureStatus",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972010,
+      "field": "addStrengthStatus",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972010,
+      "field": "addDexterityStatus",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972011,
+      "field": "addLifeForceStatus",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972011,
+      "field": "addEndureStatus",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972011,
+      "field": "addStrengthStatus",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972011,
+      "field": "addDexterityStatus",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972012,
+      "field": "addLifeForceStatus",
+      "expected": 15,
+      "value": 9
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972012,
+      "field": "addEndureStatus",
+      "expected": 15,
+      "value": 9
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972012,
+      "field": "addStrengthStatus",
+      "expected": 15,
+      "value": 9
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 8972012,
+      "field": "addDexterityStatus",
+      "expected": 15,
+      "value": 9
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972000,
+      "field": "numericValue",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972001,
+      "field": "numericValue",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972002,
+      "field": "numericValue",
+      "expected": 15,
+      "value": 9
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972010,
+      "field": "numericValue",
+      "expected": 5,
+      "value": 3
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972011,
+      "field": "numericValue",
+      "expected": 10,
+      "value": 6
+    },
+    {
+      "param": "PermanentBuffParam",
+      "rowId": 8972012,
+      "field": "numericValue",
+      "expected": 15,
+      "value": 9
+    }
+  ],
+  "messages": [
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972000,
+      "text": "集中力、智力、信仰与感应各提升3点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972001,
+      "text": "集中力、智力、信仰与感应累计提升6点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972002,
+      "text": "集中力、智力、信仰与感应累计提升9点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972010,
+      "text": "生命力、耐力、力气与灵巧各提升3点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972011,
+      "text": "生命力、耐力、力气与灵巧累计提升6点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhocn/item_dlc01.msgbnd.dcx",
+      "row": 8972012,
+      "text": "生命力、耐力、力气与灵巧累计提升9点",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972000,
+      "text": "Mind, Intelligence, Faith, and Arcane +3 each.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972001,
+      "text": "Mind, Intelligence, Faith, and Arcane +6 each in total.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972002,
+      "text": "Mind, Intelligence, Faith, and Arcane +9 each in total.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972010,
+      "text": "Vigor, Endurance, Strength, and Dexterity +3 each.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972011,
+      "text": "Vigor, Endurance, Strength, and Dexterity +6 each in total.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/engus/item_dlc01.msgbnd.dcx",
+      "row": 8972012,
+      "text": "Vigor, Endurance, Strength, and Dexterity +9 each in total.",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972000,
+      "text": "集中力、智力、信仰與感應各提升3點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972001,
+      "text": "集中力、智力、信仰與感應累計提升6點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972002,
+      "text": "集中力、智力、信仰與感應累計提升9點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972010,
+      "text": "生命力、耐力、力氣與靈巧各提升3點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972011,
+      "text": "生命力、耐力、力氣與靈巧累計提升6點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/zhotw/item_dlc01.msgbnd.dcx",
+      "row": 8972012,
+      "text": "生命力、耐力、力氣與靈巧累計提升9點",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972000,
+      "text": "精神力、知力、信仰、神秘がそれぞれ3上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972001,
+      "text": "精神力、知力、信仰、神秘が累計6上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972002,
+      "text": "精神力、知力、信仰、神秘が累計9上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972010,
+      "text": "生命力、持久力、筋力、技量がそれぞれ3上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972011,
+      "text": "生命力、持久力、筋力、技量が累計6上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    },
+    {
+      "path": "msg/jpnjp/item_dlc01.msgbnd.dcx",
+      "row": 8972012,
+      "text": "生命力、持久力、筋力、技量が累計9上昇する",
+      "members": [
+        52,
+        53,
+        420,
+        421
+      ]
+    }
+  ]
+}

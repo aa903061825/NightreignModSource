@@ -1,0 +1,42 @@
+{
+  "operations": [
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 9778500,
+      "sourceFieldMatches": {},
+      "targetRowId": 89779904,
+      "targetRowName": "[Relic M0] HKS line marker - ult gauge full",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {}
+    },
+    {
+      "type": "cloneMatchingRow",
+      "targetParam": "SpEffectParam",
+      "sourceParam": "SpEffectParam",
+      "sourceRowId": 8660000,
+      "sourceFieldMatches": {
+        "iconId": 20006,
+        "conditionHp": 40,
+        "stateInfo": 48
+      },
+      "targetRowId": 89779912,
+      "targetRowName": "[Relic M0] Attack up while ult gauge full",
+      "insertion": "after-target-id-group",
+      "fieldOverrides": {
+        "conditionHp": -1,
+        "stateInfo": 0,
+        "vfxId": -1,
+        "spCategory": 20,
+        "spEffectTextId_1": -1,
+        "physicsAttackRate": 1.18,
+        "magicAttackRate": 1.18,
+        "fireAttackRate": 1.18,
+        "thunderAttackRate": 1.18,
+        "darkAttackRate": 1.18,
+        "iconId": 20010
+      }
+    }
+  ]
+}

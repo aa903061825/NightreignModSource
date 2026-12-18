@@ -1,0 +1,19 @@
+{
+  "input": "before/regulation.bin",
+  "patches": [
+    {
+      "param": "SpEffectParam",
+      "rowId": 1262538,
+      "field": "invocationConditionsStateChange1",
+      "expected": 2391,
+      "value": 0
+    },
+    {
+      "param": "SpEffectParam",
+      "rowId": 1262539,
+      "field": "invocationConditionsStateChange1",
+      "expected": 2391,
+      "value": 0
+    }
+  ]
+}

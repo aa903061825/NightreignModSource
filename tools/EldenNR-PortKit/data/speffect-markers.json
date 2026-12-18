@@ -1,0 +1,957 @@
+{
+  "schema": "EldenNR.SharedSpEffectMarkers.v1",
+  "reference": {
+    "provenance": {
+      "regulationSha256": "bf9cf836add6891c31352821b3cce268d47275d6c673f3756fb276a2438d38ba",
+      "rowId": 12003018,
+      "rationale": "Reviewed neutral marker. Non-receiver fields agree with the comparison row.",
+      "additionalReviewedRowId": 8474073
+    }
+  },
+  "markers": [
+    {
+      "id": 12536009,
+      "purpose": "Curved source-proven combat presence; NR PlayerTargeted event",
+      "role": "marker",
+      "overrides": {
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "isDisableNetSync": 1
+      },
+      "semanticKey": "player.combat.targeted",
+      "producer": "EMEVD:event/common.emevd.dcx:12539000",
+      "lifecycle": "LOCAL_PLAYER; add on PlayerTargeted threat 1..31 AI state 3; clear when false; 1-frame restart"
+    },
+    {
+      "id": 12536010,
+      "purpose": "Redwolf native fixed passive beacon",
+      "role": "marker",
+      "overrides": {
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "isDisableNetSync": 1
+      },
+      "semanticKey": "weapon.redwolf.held",
+      "producer": "PARAM:EquipParamWeapon:residentSpEffectId",
+      "lifecycle": "Equipment residency owns add/remove; no stat payload"
+    },
+    {
+      "id": 12536020,
+      "purpose": "Falx native fixed received-damage beacon",
+      "role": "marker",
+      "overrides": {
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "isDisableNetSync": 1
+      },
+      "semanticKey": "weapon.falx.held",
+      "producer": "PARAM:EquipParamWeapon:residentSpEffectId",
+      "lifecycle": "Equipment residency owns add/remove; damaged consumer has separate window effects"
+    },
+    {
+      "id": 12536060,
+      "purpose": "Redwolf backstep half-opacity, TAE lifetime only",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 0.05,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vfxId": 57034
+      },
+      "semanticKey": "visual.redwolf.backstep-fade",
+      "producer": "TAE:Redwolf-backstep-window",
+      "lifecycle": "Existing TAE window; preserve 0.05 endurance and VFX57034"
+    },
+    {
+      "id": 14000200,
+      "semanticKey": "legacy.signal-14000200",
+      "purpose": "[ERR Six V6] Valid request caster rune 205 Right",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 12040100
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000201,
+      "semanticKey": "legacy.signal-14000201",
+      "purpose": "[ERR Six V6] Valid request caster rune 205 Left",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 12040101
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000202,
+      "semanticKey": "legacy.signal-14000202",
+      "purpose": "[ERR Six V6] Valid request caster rune 206 Right",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vfxId": 12040102
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000203,
+      "semanticKey": "legacy.signal-14000203",
+      "purpose": "[ERR Six V6] Valid request caster rune 206 Left",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vfxId": 12040103
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000204,
+      "semanticKey": "legacy.signal-14000204",
+      "purpose": "[ERR Six V6] Valid request caster rune 207 Right",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 12040104
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000205,
+      "semanticKey": "legacy.signal-14000205",
+      "purpose": "[ERR Six V6] Valid request caster rune 207 Left",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 12040105
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000206,
+      "semanticKey": "legacy.signal-14000206",
+      "purpose": "[ERR Six V6] Valid request caster rune 208 Right",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vfxId": 12040106
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000207,
+      "semanticKey": "legacy.signal-14000207",
+      "purpose": "[ERR Six V6] Valid request caster rune 208 Left",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vfxId": 12040107
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000208,
+      "semanticKey": "legacy.signal-14000208",
+      "purpose": "[ERR Six V6] Valid request caster rune 209 Right",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 12040108
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000209,
+      "semanticKey": "legacy.signal-14000209",
+      "purpose": "[ERR Six V6] Valid request caster rune 209 Left",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 12040109
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000210,
+      "semanticKey": "legacy.signal-14000210",
+      "purpose": "[ERR Six V6] Valid request caster rune 210 Right",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 12040110
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 14000211,
+      "semanticKey": "legacy.signal-14000211",
+      "purpose": "[ERR Six V6] Valid request caster rune 210 Left",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1.5,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 12040111
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 97730009,
+      "semanticKey": "legacy.signal-97730009",
+      "purpose": "[ERR dagger authored recipe]",
+      "role": "marker",
+      "overrides": {
+        "effectEndurance": 0.03,
+        "effectTargetSelf": 0,
+        "effectTargetPlayer": 0,
+        "effectTargetAI": 0,
+        "effectTargetLive": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "effectTargetSelfTarget": 0
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 97730010,
+      "semanticKey": "legacy.signal-97730010",
+      "purpose": "[ERR dagger authored recipe]",
+      "role": "marker",
+      "overrides": {
+        "effectEndurance": 0.03,
+        "effectTargetSelf": 0,
+        "effectTargetPlayer": 0,
+        "effectTargetAI": 0,
+        "effectTargetLive": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "effectTargetSelfTarget": 0
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 97730011,
+      "semanticKey": "legacy.signal-97730011",
+      "purpose": "[ERR dagger authored recipe]",
+      "role": "marker",
+      "overrides": {
+        "effectEndurance": 0.03,
+        "effectTargetSelf": 0,
+        "effectTargetPlayer": 0,
+        "effectTargetAI": 0,
+        "effectTargetLive": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "effectTargetSelfTarget": 0
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 97730012,
+      "semanticKey": "legacy.signal-97730012",
+      "purpose": "[ERR dagger authored recipe]",
+      "role": "marker",
+      "overrides": {
+        "effectEndurance": 0.03,
+        "effectTargetSelf": 0,
+        "effectTargetPlayer": 0,
+        "effectTargetAI": 0,
+        "effectTargetLive": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "effectTargetSelfTarget": 0
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 99182100,
+      "semanticKey": "legacy.signal-99182100",
+      "purpose": "[Selected20 sorcery2] [Batch2] Accepted-command rune, visual only",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 99183008
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 99182101,
+      "semanticKey": "legacy.signal-99182101",
+      "purpose": "[Selected20 sorcery2] [Batch2] Accepted-command rune, visual only",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 99183009
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 99282280,
+      "semanticKey": "legacy.signal-99282280",
+      "purpose": "[Batch3 v6] Native thorn valid-cast rune, visual only",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 99283280
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 981183100,
+      "semanticKey": "legacy.signal-981183100",
+      "purpose": "[Legacy v6] Eclipse command rune right",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 981184100
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 981183101,
+      "semanticKey": "legacy.signal-981183101",
+      "purpose": "[Legacy v6] Eclipse command rune left",
+      "role": "visual-marker",
+      "overrides": {
+        "effectEndurance": 1,
+        "effectTargetAI": 0,
+        "effectTargetGhost": 0,
+        "vowType0": 0,
+        "vowType1": 0,
+        "vowType2": 0,
+        "vowType3": 0,
+        "vowType4": 0,
+        "vowType5": 0,
+        "vowType6": 0,
+        "vowType7": 0,
+        "vowType8": 0,
+        "vowType9": 0,
+        "vowType10": 0,
+        "vowType11": 0,
+        "vowType12": 0,
+        "vowType13": 0,
+        "vowType14": 0,
+        "vowType15": 0,
+        "vfxId": 981184101
+      },
+      "producer": "Existing PARAM/HKS/TAE consumers; all bindings preserved; no new producer added",
+      "lifecycle": "Preserve exact existing target/vow flags and effectEndurance; reachability is not inferred from zero flags"
+    },
+    {
+      "id": 61027,
+      "semanticKey": "mmv219.darklurker.scene-darkness",
+      "role": "visual-marker",
+      "retirementProof": {
+        "reason": "The original m13_20 room has no Darklurker, Event 51 or scene-darkness producer.",
+        "restoredFiles": {
+          "event/m13_20_00_00.emevd.dcx": "87196053644856b0fd8c65ca5bcab4c46ea1c466fde1a86bee161ebdf824c334",
+          "map/mapstudio/m13_20_00_00.msb.dcx": "e4fe7a1eae1ec3b396a37f9a8246f5b3e73eb853f436ca3eed3b5f55d1b17ec2"
+        }
+      },
+      "purpose": "Actual Beta2 Darklurker room appearance through SpEffectVfx70603 and existing C_Ov[c5240]_Shadow MATBIN; no numerical effect. Exact upstream visual target flags are retained and explicitly bound.",
+      "producer": "EMEVD:map m13_20_00_00 Event51 instruction1 Set SpEffect on player entity10000; Event0 calls local51 once.",
+      "lifecycle": "Source lifetime preserved: effectEndurance=-1, saveCategory=-1, dontDeleteOnDead=0; no replace, cycle or attack emitter. No new off-map producer.",
+      "overrides": {
+        "effectTargetSelf": 0,
+        "effectTargetPlayer": 0,
+        "effectTargetAI": 0,
+        "effectTargetLive": 0,
+        "effectTargetGhost": 0,
+        "vfxId": 70603
+      },
+      "evidence": {
+        "sourceRegulationSha256": "3305ac374b4da1db440e2b6644bc2c3c0ae96b98df9627f1a0e7a2b06d265c06",
+        "candidateRegulationSha256": "08d33b69619899faba812b93bc987aa514fc0486ad1ede01601b8698d76235e2",
+        "rowDataSha256": "2627c84378e7a09bb8d0426f7c46ffe736c526da2b621526f56235359b265c3c",
+        "producerInventory": "inputs/world-reference-scan.json",
+        "materialReadback": "inputs/world-resource-presence.json"
+      }
+    }
+  ],
+  "packets": [
+    {
+      "id": 12530000,
+      "purpose": "Nox enemy stamina debit; source percentage retained, amount 10/10",
+      "sourceRowId": 5020850,
+      "requiredCells": {
+        "hpRecoverRate": 1,
+        "soulRate": 1,
+        "fallDamageRate": 1,
+        "lifeReductionRate": 1
+      }
+    },
+    {
+      "id": 12530001,
+      "purpose": "Nox attacker stamina recovery; source percentage retained; -16/10 conservatively rounded to NR integer -1",
+      "sourceRowId": 5020800,
+      "requiredCells": {
+        "hpRecoverRate": 1,
+        "soulRate": 1,
+        "fallDamageRate": 1,
+        "lifeReductionRate": 1
+      }
+    },
+    {
+      "id": 12530310,
+      "purpose": "Magma frost closure; source 141600; NR state/clear owner",
+      "sourceRowId": 141600,
+      "requiredCells": {
+        "hpRecoverRate": 1,
+        "soulRate": 1,
+        "fallDamageRate": 1,
+        "lifeReductionRate": 1
+      }
+    },
+    {
+      "id": 12530311,
+      "purpose": "Magma frost closure; source 141601; NR state/clear owner",
+      "sourceRowId": 141601,
+      "requiredCells": {
+        "hpRecoverRate": 1,
+        "soulRate": 1,
+        "fallDamageRate": 1,
+        "lifeReductionRate": 1
+      }
+    },
+    {
+      "id": 12530312,
+      "purpose": "Magma frost closure; source 141602; NR state/clear owner",
+      "sourceRowId": 141602,
+      "requiredCells": {
+        "hpRecoverRate": 1,
+        "soulRate": 1,
+        "fallDamageRate": 1,
+        "lifeReductionRate": 1
+      }
+    },
+    {
+      "id": 12530313,
+      "purpose": "Magma frost closure; source 141604; NR state/clear owner",
+      "sourceRowId": 141604,
+      "requiredCells": {
+        "hpRecoverRate": 1,
+        "soulRate": 1,
+        "fallDamageRate": 1,
+        "lifeReductionRate": 1
+      }
+    },
+    {
+      "id": 12530314,
+      "purpose": "Magma frost closure; source 141605; NR state/clear owner",
+      "sourceRowId": 141605,
+      "requiredCells": {
+        "hpRecoverRate": 1,
+        "soulRate": 1,
+        "fallDamageRate": 1,
+        "lifeReductionRate": 1
+      }
+    },
+    {
+      "id": 12530315,
+      "purpose": "Magma frost closure; source 141606; NR state/clear owner",
+      "sourceRowId": 141606,
+      "requiredCells": {
+        "hpRecoverRate": 1,
+        "soulRate": 1,
+        "fallDamageRate": 1,
+        "lifeReductionRate": 1
+      }
+    }
+  ],
+  "version": 1,
+  "reusePolicy": "Reuse semanticKey and its existing ID; consumers must not write/clear the shared combat state. Distinct receiver/lifecycle predicates need distinct declared keys.",
+  "combatDetector": {
+    "markerId": 12536009,
+    "eventId": 12539000,
+    "event": {
+      "id": 12539000,
+      "rest": "Default",
+      "instructions": [
+        {
+          "bank": 2000,
+          "id": 2,
+          "args": "AAAAAA==",
+          "layer": null
+        },
+        {
+          "bank": 4,
+          "id": 28,
+          "args": "AAAAAAEAAAAfAAAAAwAAAA==",
+          "layer": null
+        },
+        {
+          "bank": 2004,
+          "id": 8,
+          "args": "ECcAAMlIvwA=",
+          "layer": null
+        },
+        {
+          "bank": 4,
+          "id": 28,
+          "args": "AwAAAAEAAAAfAAAAAwAAAA==",
+          "layer": null
+        },
+        {
+          "bank": 0,
+          "id": 0,
+          "args": "AAADAA==",
+          "layer": null
+        },
+        {
+          "bank": 2004,
+          "id": 21,
+          "args": "ECcAAMlIvwA=",
+          "layer": null
+        },
+        {
+          "bank": 1001,
+          "id": 1,
+          "args": "AQAAAA==",
+          "layer": null
+        },
+        {
+          "bank": 1000,
+          "id": 4,
+          "args": "AQAAAA==",
+          "layer": null
+        }
+      ],
+      "parameters": []
+    },
+    "writers": [
+      {
+        "eventId": 12539000,
+        "instruction": 2,
+        "opcode": 8
+      },
+      {
+        "eventId": 12539000,
+        "instruction": 5,
+        "opcode": 21
+      }
+    ],
+    "initializerArgs": "AAAAAHhUvwAAAAAA",
+    "sourceEventSha256": "4beccaee61fb725a493163b5e7d59a14082fa93f8c04a2968af317b3ed78985a"
+  },
+  "mechanisms": [
+    {
+      "key": "player.combat.targeted",
+      "meaning": "In combat: the local player is locked on by an enemy",
+      "how": "Consume SpEffect 12536009 (HKS env(GetSpEffectID, 12536009) or SpEffect state conditions). Never write/clear it and never add another detector event.",
+      "ids": {
+        "marker": 12536009,
+        "event": "common.emevd:12539000"
+      },
+      "keywords": [
+        "combat",
+        "battle",
+        "targeted",
+        "aggro",
+        "战斗",
+        "脱战",
+        "被锁定",
+        "锁定",
+        "战斗中"
+      ]
+    },
+    {
+      "key": "hit.self-timed-buff",
+      "meaning": "After a successful hit, gain a timed self buff that refreshes on every hit",
+      "how": "A held/resident carrier SpEffect sets the native atkOccurrenceSpEffectId to the timed buff (effectEndurance = window). Example 魔力质变: carrier 12000102 -> buff 12000213 (8 s, periodic FP). No HKS or EMEVD hit detector.",
+      "ids": {
+        "carrier": 12000102,
+        "buff": 12000213
+      },
+      "keywords": [
+        "on-hit",
+        "onhit",
+        "after-hit",
+        "hit-buff",
+        "successful-hit",
+        "attack-hit",
+        "命中",
+        "攻击后",
+        "击中后",
+        "打中"
+      ]
+    },
+    {
+      "key": "weapon.held.effect",
+      "meaning": "Effect while a weapon is held",
+      "how": "Put the effect itself in EquipParamWeapon residentSpEffectId*; HKS weapon/affinity checks use the existing NA15 carriers (NA15_Held: 12000000+i / 12000100+i). A beacon-only row needs a reuseException.",
+      "ids": {
+        "exampleWeapon": 7130000,
+        "carrier": 12000102
+      },
+      "keywords": [
+        "held",
+        "holding",
+        "resident",
+        "equipped",
+        "持有",
+        "手持",
+        "装备时",
+        "拿着"
+      ]
+    },
+    {
+      "key": "hp.threshold",
+      "meaning": "Effect below/above an HP percentage",
+      "how": "Use native conditionHp (and Trigger on HP Above %) on the effect row. Example: Spirit monitor 12536000 -> pulse 12536001.",
+      "ids": {
+        "monitor": 12536000,
+        "pulse": 12536001
+      },
+      "keywords": [
+        "low-hp",
+        "hp-under",
+        "hp-below",
+        "hp-threshold",
+        "低血",
+        "血量低于",
+        "生命值低于"
+      ]
+    },
+    {
+      "key": "received-damage.window",
+      "meaning": "Timed effect after taking damage",
+      "how": "Reuse the falx chain: resident beacon 12536020, HKS is_damaged consumer adds the 5 s window 12536021. Change only the window payload, not the detection.",
+      "ids": {
+        "beacon": 12536020,
+        "window": 12536021
+      },
+      "keywords": [
+        "received-damage",
+        "damaged",
+        "on-damage",
+        "got-hit",
+        "受击",
+        "受到伤害",
+        "被击中"
+      ]
+    },
+    {
+      "key": "enchant.thin-wing",
+      "meaning": "Skill-applied left/right weapon enchant",
+      "how": "Reuse the 艾斯提薄翼 applier chain 8986007/8986008 -> 8986009/8986010 (a979:56000; reused by 弃子的繁星 a997:40000). Copy the two TAE applier events, not new enchant rows.",
+      "ids": {
+        "appliers": [
+          8986007,
+          8986008
+        ],
+        "enchants": [
+          8986009,
+          8986010
+        ]
+      },
+      "keywords": [
+        "enchant",
+        "附魔"
+      ]
+    }
+  ],
+  "mechanismPolicy": "Before declaring a new marker or detector, look up `speffect_markers.py mechanisms --query <text>`. A matching mechanism must be reused; a new declaration whose key/purpose/producer matches one needs reuseException {mechanism, reason, evidence}. New reusable mechanisms are added here after gameplay acceptance."
+}

@@ -1,0 +1,657 @@
+{
+ "3189": {
+  "name": "[Radahn] Holy Affinity",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "46033": {
+  "name": "radahn something idk",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "46034": {
+  "name": "Invis Radahn",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "46035": {
+  "name": "Radahn Meteor speffect",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "46039": {
+  "name": "Maliketh spawn (twirl slash)",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "46044": {
+  "name": "Maliketh spawn (triple air slash)",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "46046": {
+  "name": "Maliketh spawn (destined death air slam)",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "46073": {
+  "name": "Maliketh spawn (roar)",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "46074": {
+  "name": "Maliketh phase 2",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200200": {
+  "name": "Kengeki Group1",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200201": {
+  "name": "Kengeki Group2",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200205": {
+  "name": "Kengeki Group3",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200206": {
+  "name": "Kengeki Group4",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200210": {
+  "name": "Kengeki Group5",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200211": {
+  "name": "Kengeki Group5",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200215": {
+  "name": "Kengeki Group6",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200216": {
+  "name": "Kengeki Group7",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200226": {
+  "name": "Kengeki",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200229": {
+  "name": "Kengeki",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200250": {
+  "name": "Kengeki activation",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "200550": {
+  "name": "Dangersign [sekiro signs]",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280100": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280101": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280102": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280103": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280104": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280105": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280106": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280107": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280108": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280109": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "280110": {
+  "name": "[MODDED IMPORT SPIRIT SUMMONS] - GREAT SHINOBI- OWL (ENHANCED)",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "690001": {
+  "name": "URL Speffect - Modpage",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "690002": {
+  "name": "URL Speffect - Discord",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "690003": {
+  "name": "URL Speffect - Patreon",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "690004": {
+  "name": "URL Speffect - Ko-Fi CG",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "707072": {
+  "name": "Deflect Recovery",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "707073": {
+  "name": "Deflect Stack",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "707095": {
+  "name": "[Malenia] Hp recovers with each successful attack - Apply On-Attack Effect",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "707096": {
+  "name": "[Malenia] Hp recovers with each successful attack - Apply On-Attack Effect",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "707097": {
+  "name": "[Malenia] Guard and regn at 80%",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "707098": {
+  "name": "[Malenia] Guard and regn at 45% ",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "707099": {
+  "name": "Mal poise buff",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "707101": {
+  "name": "Mal skill reflect delay",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "707102": {
+  "name": "Mal skill reflect bulletl",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "960000": {
+  "name": "Radahn Teleport 1",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "960012": {
+  "name": "BBH lightsaber",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7011702": {
+  "name": "[Relic Effect] Executor: Roaring restores HP while Art is active_1",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7036103": {
+  "name": "[Relic Effect] HP Recovery From Successful Guarding_1",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7036104": {
+  "name": "[Relic Effect] HP Recovery From Successful Guarding_1",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7172120": {
+  "name": "Malenia crit boost",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7172121": {
+  "name": "Malenia HP Recovery <75%",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7172122": {
+  "name": "Malenia HP Recovery <50%",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7172123": {
+  "name": "Malenia HP Recovery <25%",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7172221": {
+  "name": "Malenia HP Recovery 0.6%",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7172222": {
+  "name": "Malenia HP Recovery 0.6%",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "7172223": {
+  "name": "Malenia HP Recovery 1.2%",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "8000525": {
+  "name": "Rellana's Twin Blades - AoW Sequence 01",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "8000526": {
+  "name": "Rellana's Twin Blades - AoW Sequence 02",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "8000530": {
+  "name": "[Radahn] Has Gravity Affinity",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "8000531": {
+  "name": "[Radahn] Has Holy Affinity",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "8000534": {
+  "name": "[Radahn] Remove Afinitys",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160000": {
+  "name": "[HKS] FP Consume Trigger",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160001": {
+  "name": "[HKS] FP Consume 1",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160002": {
+  "name": "[HKS] FP Consume 2",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160003": {
+  "name": "[HKS] FP Consume 3",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160004": {
+  "name": "[HKS] FP Consume 4",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160005": {
+  "name": "[HKS] FP Consume 5",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160006": {
+  "name": "[HKS] FP Consume 6",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160007": {
+  "name": "[HKS] FP Consume 7",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160008": {
+  "name": "[HKS] FP Consume 8",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160009": {
+  "name": "[HKS] FP Consume 9",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160010": {
+  "name": "[HKS] FP Consume 10",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160011": {
+  "name": "[HKS] FP Consume 11",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160012": {
+  "name": "[HKS] FP Consume 12",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160013": {
+  "name": "[HKS] FP Consume 13",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160014": {
+  "name": "[HKS] FP Consume 14",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160015": {
+  "name": "[HKS] FP Consume 15",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160016": {
+  "name": "[HKS] FP Consume 16",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160017": {
+  "name": "[HKS] FP Consume 17",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160018": {
+  "name": "[HKS] FP Consume 18",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160019": {
+  "name": "[HKS] FP Consume 19",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160020": {
+  "name": "[HKS] FP Consume 20",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160021": {
+  "name": "[HKS] FP Consume 21",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160022": {
+  "name": "[HKS] FP Consume 22",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160023": {
+  "name": "[HKS] FP Consume 23",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160024": {
+  "name": "[HKS] FP Consume 24",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160025": {
+  "name": "[HKS] FP Consume 25",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160026": {
+  "name": "[HKS] FP Consume 26",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160027": {
+  "name": "[HKS] FP Consume 27",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160028": {
+  "name": "[HKS] FP Consume 28",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160029": {
+  "name": "[HKS] FP Consume 29",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160030": {
+  "name": "[HKS] FP Consume 30",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9160200": {
+  "name": "[HKS] Custom Skill FollowUp",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9210000": {
+  "name": "Rellana's Twin Blades - Trigger Buff",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9210001": {
+  "name": "Rellana's Twin Blades - Magic/Flame Buff [R Hand]",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9210002": {
+  "name": "Rellana's Twin Blades - Magic/Flame Buff [L Hand]",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9788601": {
+  "name": "Tushan Xiaoyu",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "9829302": {
+  "name": "[Four Heroes remap] Radahn Gravity Affinity",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "90000000": {
+  "name": "Stamina dmg",
+  "set": {
+   "poisonInflictRate": 1,
+   "curseInflictRate": 1
+  }
+ },
+ "99216490": {
+  "name": "[ERR Twinblade V24] Dawnblade marker",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "99216491": {
+  "name": "[ERR Twinblade V29] Dawnblade 40s enchant timer",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ },
+ "99216492": {
+  "name": "[ERR Twinblade V24] Dawnblade 40s enchant L",
+  "set": {
+   "poisonInflictRate": 1
+  }
+ }
+}

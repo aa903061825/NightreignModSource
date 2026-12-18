@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../deps/SoulsFormats/SoulsFormats/SoulsFormats.csproj" />
+    <Compile Include="../../deps/ESDLang/ESDLang/DLSE/ESDDLSE.cs" />
+    <Compile Include="../../deps/ESDLang/ESDLang/Doc/ESDDocumentation.cs" />
+    <Compile Include="../../deps/ESDLang/ESDLang/EzSemble/Assemble.cs" />
+    <Compile Include="../../deps/ESDLang/ESDLang/EzSemble/AST.cs" />
+    <Compile Include="../../deps/ESDLang/ESDLang/EzSemble/Common.cs" />
+    <Compile Include="../../deps/ESDLang/ESDLang/EzSemble/Disassemble.cs" />
+    <Compile Include="../../deps/ESDLang/ESDLang/EzSemble/EzInfixor.cs" />
+    <Compile Include="../../deps/ESDLang/ESDLang/EzSemble/EzSembleContext.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../deps/oo2core_9_win64.dll" Link="oo2core_9_win64.dll" Condition="Exists('../../deps/oo2core_9_win64.dll')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

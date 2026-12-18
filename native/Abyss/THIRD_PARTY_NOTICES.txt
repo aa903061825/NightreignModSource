@@ -1,0 +1,24 @@
+部分代码与图标改编自『漫步深渊』，经原作者授权。
+
+涉及 src/ 中的界面、等级展示、D3D12 渲染、HDR 合成、游戏状态读取和参数更新，
+以及 tools/ 中的界面资源生成、迁移、旗标、事件体与验证代码。
+assets/src/ 中的三份 WebP 为原作者的深渊图标及级别图标原画。
+永夜界面由本项目制作。未附游戏菜单贴图、现成资源包、第三方录音或字体文件。
+
+塔之镇的路线、地图切换与赐福重生逻辑经原作者许可，重写自 Belurat Tower Settlement
+（Nexus Mods 979）的 FatePrelude.BeluratRoute 与 FatePrelude.GraceRespawn11。
+相关实现和验证见 src/abyss_belurat.h、src/abyss_belurat_cull.h、src/abyss_terrain_draw.h
+及 tools/belurat_test.cpp。未附原 DLL 或地图衍生数据文件。
+
+随附代码
+- Dear ImGui，Omar Cornut，MIT。见 third_party/imgui/LICENSE.txt。
+  上游随附的 stb 文件保留原文件内的版权和许可说明。
+- MinHook，Tsuda Kageyu，BSD-2-Clause。HDE 由 Vyacheslav Patkov 编写。
+  两者完整声明见 third_party/minhook/LICENSE.txt。
+
+自备依赖
+- Noto Serif SC，SIL Open Font License 1.1，见 assets/fonts/OFL.txt。
+- 事件与参数工具引用 SoulsFormatsNEXT（GPL-3.0）。库和依赖由使用者自行构建。
+- 游戏数据、Oodle、Steam 接口及外部 MOD 由各自权利人提供。
+
+本项目原创代码的 MIT 许可不替代上述来源的许可，也不为第三方图像授予额外使用权。

@@ -1,0 +1,240 @@
+#pragma once
+// 出击武器附加 stacking lives here now, replacing
+// NightreignStarterRelicStack.dll (1c3c9e05; the package no longer loads it).
+//
+// Native: the starting weapon keeps ONE stateInfo-2101 tag (the last 2101 node in the
+// live SpEffect list wins, 0x673F40 -> setter 0x6A23D0), the equipment loop creates one type-0x24 controller for it
+// (0x4B2E40 at 0x676801), the controller's update 0x4CBDB0 grants payload root+1+grade only while the item's tag equals its
+// root (compare after 0x6A2040 at 0x4CBE92), and the hit-side checks 0x6A2580 / 0x6A24E0 (at 0x5112DC / 0x5112F1) accept a
+// payload only for the item's recorded root. The same four call sites as the old DLL are redirected, with its exact ABI
+// guards and native controller ownership/cleanup:
+//   0x676801  create the controllers of every other 2101 root the local player carries (native list dedup)
+//   0x4CBE92  a controller whose root is still carried keeps its payloads although the item recorded another root
+//   0x5112DC / 0x5112F1  a payload root+1..+4 passes for the weapon when its own root is a 2101 row
+// Change from the old DLL: a root is any SpEffect row with stateInfo 2101 (looked up with the game's own 0xEA17E0, as at
+// 0x511719), not a fixed list of ten. In the regulation that is exactly the ten relic roots (7120000..7120600, 89976040,
+// 89976080, 89976800) and the tree's ten 武器附加 copies (1262350 + 5i), each with payloads +1..+4.
+// Other actors: carried roots are read for the local player only (world+0x174E8), as before.
+#include <windows.h>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include "abyss_starter_stack_abi.generated.h"
+
+namespace abyss_starter_stack {
+using UP = std::uintptr_t;
+using I32 = std::int32_t;
+using U8 = std::uint8_t;
+using LogFn = void (*)(const char*, ...);
+inline UP imageBase{};
+inline void* relayPage{};
+inline volatile LONG installState{};
+inline constexpr unsigned kMaxRoots = 64;
+inline constexpr std::int16_t kStateInfo = 2101;
+
+template<class T> T Native(UP rva) noexcept { return reinterpret_cast<T>(imageBase + rva); }
+
+struct SpRef { const U8* row; I32 id; I32 pad; };
+inline bool Root(I32 id) noexcept {
+    if (id < 0) return false;
+    SpRef ref{nullptr, -1, 0};
+    __try {
+        Native<void(__fastcall*)(SpRef*, I32)>(0xea17e0)(&ref, id);
+        return ref.row && *reinterpret_cast<const std::int16_t*>(ref.row + 0x156) == kStateInfo;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+// The 2101 roots in the local player's live SpEffect list, first-seen order, no repeats. 0 for anyone else or a list that
+// does not end (a corrupt list is unavailable, not a partial set).
+inline unsigned PresentRoots(const void* actor, I32* out, unsigned max) noexcept {
+    __try {
+        const UP world = *reinterpret_cast<const UP*>(imageBase + 0x3c0f0a8);
+        if (!world || !actor || *reinterpret_cast<const UP*>(world + 0x174e8) != reinterpret_cast<UP>(actor)) return 0;
+        const UP manager = *reinterpret_cast<const UP*>(static_cast<const U8*>(actor) + 0x190);
+        if (!manager) return 0;
+        UP node = *reinterpret_cast<const UP*>(manager + 8);
+        unsigned n = 0;
+        for (unsigned visited = 0; node && visited < 4096; ++visited) {
+            const UP row = *reinterpret_cast<const UP*>(node);
+            const I32 id = *reinterpret_cast<const I32*>(node + 8);
+            if (row && *reinterpret_cast<const std::int16_t*>(row + 0x156) == kStateInfo) {
+                bool seen = false;
+                for (unsigned i = 0; i < n; ++i) seen = seen || out[i] == id;
+                if (!seen && n < max) out[n++] = id;
+            }
+            node = *reinterpret_cast<const UP*>(node + 0x38);
+        }
+        return node ? 0 : n;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+
+inline bool PresentRoot(const void* actor, I32 id) noexcept {
+    I32 roots[kMaxRoots];
+    const unsigned n = PresentRoots(actor, roots, kMaxRoots);
+    for (unsigned i = 0; i < n; ++i) if (roots[i] == id) return true;
+    return false;
+}
+
+inline I32 __fastcall Parent(const void* wrapper, I32 currentParent, const void* actor) noexcept {
+    __try {
+        const I32 recorded = Native<I32(__fastcall*)(const void*)>(0x6a2040)(wrapper);
+        if (recorded == currentParent) return recorded;
+        if (Root(currentParent) && Root(recorded) && PresentRoot(actor, currentParent)) return currentParent;
+        return recorded;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return -1; }
+}
+
+inline void __fastcall Create(void* dispatcher, I32 recordedRoot) noexcept {
+    I32 roots[kMaxRoots];
+    unsigned n = 0;
+    if (Root(recordedRoot))
+        n = PresentRoots(reinterpret_cast<const void*>(reinterpret_cast<UP>(dispatcher) - 0x338), roots, kMaxRoots);
+    const auto original = Native<void(__fastcall*)(void*, I32)>(0x4b2e40);
+    original(dispatcher, recordedRoot);
+    for (unsigned i = 0; i < n; ++i)
+        if (roots[i] != recordedRoot) original(dispatcher, roots[i]);
+}
+
+// A payload root+1..+4 of another 2101 root: the original check again with that root (it still checks the weapon PARAM,
+// the starting-weapon flag and the exact reinforcement level).
+inline bool OtherRoot(I32 effect, I32 weapon, I32 recordedRoot) noexcept {
+    if (!Root(recordedRoot)) return false;
+    const auto original = Native<bool(__fastcall*)(I32, I32, I32)>(0x6a2580);
+    for (I32 v = 1; v <= 4; ++v) {
+        if (effect - v < 0) break;
+        const I32 root = effect - v;
+        if (root != recordedRoot && Root(root) && original(effect, weapon, root)) return true;
+    }
+    return false;
+}
+
+inline bool __fastcall Explicit(I32 effect, I32 weapon, I32 recordedRoot) noexcept {
+    __try {
+        if (Native<bool(__fastcall*)(I32, I32, I32)>(0x6a2580)(effect, weapon, recordedRoot)) return true;
+        return OtherRoot(effect, weapon, recordedRoot);
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+inline bool __fastcall Context(I32 effect, const void* attackContext) noexcept {
+    __try {
+        if (Native<bool(__fastcall*)(I32, const void*)>(0x6a24e0)(effect, attackContext)) return true;
+        I32 weapon{}, recorded{};
+        std::memcpy(&weapon, static_cast<const U8*>(attackContext) + 0x2c, sizeof weapon);
+        std::memcpy(&recorded, static_cast<const U8*>(attackContext) + 0x30, sizeof recorded);
+        return OtherRoot(effect, weapon, recorded);   // the shared attack context is not written
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+inline constexpr U8 parentCall[] = {0xe8, 0xa9, 0x61, 0x1d, 0x00};
+inline constexpr U8 explicitCall[] = {0xe8, 0x9f, 0x12, 0x19, 0x00};
+inline constexpr U8 contextCall[] = {0xe8, 0xea, 0x11, 0x19, 0x00};
+inline constexpr U8 createCall[] = {0xe8, 0x3a, 0xc6, 0xe3, 0xff};
+inline constexpr U8 lookupCall[] = {0xe8, 0xc2, 0x00, 0x99, 0x00};   // 0x511719: call 0xEA17E0 (rcx = ref, edx = row id)
+
+inline bool Validate(UP base) noexcept {
+    __try {
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0 || dos->e_lfanew > 0x1000) return false;
+        const auto* pe = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+        if (pe->Signature != IMAGE_NT_SIGNATURE || pe->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+            pe->FileHeader.TimeDateStamp != abi::timestamp || pe->OptionalHeader.SizeOfImage != abi::imageSize) return false;
+        for (const auto& guard : abi::guards)
+            if (std::memcmp(reinterpret_cast<const void*>(base + guard.rva), guard.bytes, guard.length) != 0) return false;
+        return std::memcmp(reinterpret_cast<const void*>(base + 0x4cbe92), parentCall, 5) == 0 &&
+               std::memcmp(reinterpret_cast<const void*>(base + 0x5112dc), explicitCall, 5) == 0 &&
+               std::memcmp(reinterpret_cast<const void*>(base + 0x5112f1), contextCall, 5) == 0 &&
+               std::memcmp(reinterpret_cast<const void*>(base + 0x676801), createCall, 5) == 0 &&
+               std::memcmp(reinterpret_cast<const void*>(base + 0x511719), lookupCall, 5) == 0;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+// One private executable page within rel32 of the four call sites, just past the image.
+inline void* AllocateRelay(UP base) noexcept {
+    SYSTEM_INFO info{};
+    GetSystemInfo(&info);
+    const UP granularity = info.dwAllocationGranularity;
+    const UP first = (base + abi::imageSize + granularity - 1) & ~(granularity - 1);
+    for (UP distance = 0; distance < 0x70000000; distance += granularity) {
+        const UP address = first + distance;
+        if (address < first || address > base + 0x7ffff000) break;
+        if (void* page = VirtualAlloc(reinterpret_cast<void*>(address), 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE))
+            return page;
+    }
+    return nullptr;
+}
+
+inline bool Install(UP base, LogFn log) noexcept {
+    if (InterlockedCompareExchange(&installState, 1, 0) != 0) return installState == 2 && imageBase == base;
+    const bool oldDll = GetModuleHandleW(L"NightreignStarterRelicStack.dll") != nullptr;
+    if (!Validate(base)) {
+        InterlockedExchange(&installState, -1);
+        if (log) log("ABYSS_STARTER_STACK_INSTALL|ready=0|reason=%s|native_path_untouched=1", oldDll ? "old_starter_stack_dll_loaded" : "game_or_callsite_mismatch");
+        return false;
+    }
+    void* page = AllocateRelay(base);
+    if (!page) {
+        InterlockedExchange(&installState, -1);
+        if (log) log("ABYSS_STARTER_STACK_INSTALL|ready=0|reason=relay_page|native_path_untouched=1");
+        return false;
+    }
+    struct Call { UP rva; const U8* expected; void* destination; bool parent; };
+    const Call calls[] = {
+        {0x4cbe92, parentCall, reinterpret_cast<void*>(&Parent), true},
+        {0x5112dc, explicitCall, reinterpret_cast<void*>(&Explicit), false},
+        {0x5112f1, contextCall, reinterpret_cast<void*>(&Context), false},
+        {0x676801, createCall, reinterpret_cast<void*>(&Create), false}};
+    constexpr unsigned callCount = sizeof(calls) / sizeof(calls[0]);
+    U8 replacements[callCount][5]{};
+    for (unsigned i = 0; i < callCount; ++i) {
+        U8* relay = static_cast<U8*>(page) + i * 0x20;
+        unsigned n = 0;
+        if (calls[i].parent) {
+            // The native state-2101 callback owns RBP: its parent id is [rbp+0x28], its owner actor is RDI.
+            relay[n++] = 0x8b; relay[n++] = 0x55; relay[n++] = 0x28;   // mov edx,[rbp+28h]
+            relay[n++] = 0x4c; relay[n++] = 0x8b; relay[n++] = 0xc7;   // mov r8,rdi
+        }
+        relay[n++] = 0xff; relay[n++] = 0x25;                          // jmp [rip+0]
+        std::memset(relay + n, 0, 4); n += 4;
+        std::memcpy(relay + n, &calls[i].destination, sizeof(void*));
+        const auto displacement = static_cast<std::int64_t>(reinterpret_cast<UP>(relay)) - static_cast<std::int64_t>(base + calls[i].rva + 5);
+        if (displacement < std::numeric_limits<I32>::min() || displacement > std::numeric_limits<I32>::max()) {
+            VirtualFree(page, 0, MEM_RELEASE); InterlockedExchange(&installState, -1);
+            if (log) log("ABYSS_STARTER_STACK_INSTALL|ready=0|reason=relay_range|native_path_untouched=1");
+            return false;
+        }
+        const I32 relative = static_cast<I32>(displacement);
+        replacements[i][0] = 0xe8; std::memcpy(replacements[i] + 1, &relative, 4);
+    }
+    DWORD relayOld{};
+    if (!VirtualProtect(page, 0x1000, PAGE_EXECUTE_READ, &relayOld)) {
+        VirtualFree(page, 0, MEM_RELEASE); InterlockedExchange(&installState, -1);
+        if (log) log("ABYSS_STARTER_STACK_INSTALL|ready=0|reason=relay_protect|native_path_untouched=1");
+        return false;
+    }
+    DWORD oldProtection[callCount]{};
+    unsigned writable = 0;
+    for (; writable < callCount; ++writable)
+        if (!VirtualProtect(reinterpret_cast<void*>(base + calls[writable].rva), 5, PAGE_EXECUTE_READWRITE, &oldProtection[writable])) break;
+    if (writable != callCount) {
+        while (writable) { --writable; DWORD unused{}; VirtualProtect(reinterpret_cast<void*>(base + calls[writable].rva), 5, oldProtection[writable], &unused); }
+        VirtualFree(page, 0, MEM_RELEASE); InterlockedExchange(&installState, -1);
+        if (log) log("ABYSS_STARTER_STACK_INSTALL|ready=0|reason=code_protect|native_path_untouched=1");
+        return false;
+    }
+    imageBase = base;
+    for (unsigned i = 0; i < callCount; ++i) std::memcpy(reinterpret_cast<void*>(base + calls[i].rva), replacements[i], 5);
+    bool matched = true;
+    for (unsigned i = 0; i < callCount; ++i)
+        matched = matched && std::memcmp(reinterpret_cast<const void*>(base + calls[i].rva), replacements[i], 5) == 0;
+    if (!matched) {
+        for (unsigned i = 0; i < callCount; ++i) std::memcpy(reinterpret_cast<void*>(base + calls[i].rva), calls[i].expected, 5);
+        imageBase = 0;
+    }
+    for (unsigned i = callCount; i; --i) { DWORD unused{}; VirtualProtect(reinterpret_cast<void*>(base + calls[i - 1].rva), 5, oldProtection[i - 1], &unused); }
+    FlushInstructionCache(GetCurrentProcess(), nullptr, 0);
+    if (!matched) VirtualFree(page, 0, MEM_RELEASE); else relayPage = page;
+    InterlockedExchange(&installState, matched ? 2 : -1);
+    if (log) log("ABYSS_STARTER_STACK_INSTALL|ready=%u|roots=stateInfo2101|callsites=4CBE92,5112DC,5112F1,676801|local_player_roots_only=1", unsigned(matched));
+    return matched;
+}
+}  // namespace abyss_starter_stack
