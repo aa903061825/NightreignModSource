@@ -125,6 +125,172 @@ inline bool Replace(UP node,const Changes& c,U32 i,bool undo) noexcept {
     }
     return true;
 }
+// Only an already rerolled, networked guest weapon changes 2C/0B.
+// The game sends the initial request at 57592F and retries at 58257B.
+// Keep its sequence, authority check, queue, conversion, broadcast and cleanup.
+// Never spawn, collect or remove an item here.
+namespace place {
+namespace peers=relic_sys::peers;
+namespace party=sinner_invasion::coop;
+using Id=std::uint64_t;
+constexpr UP SendRva=0xDF2550,ReadRva=0xDF1DE0,Session=0x3C21EC8;
+constexpr U32 Channel=0x2C, Prefix=7, ItemBytes=0x44; // 6C1540 serializes [00,44), not the final 4 bytes.
+struct Packet {
+    U8 prefix[Prefix], version;
+    U32 run,serial,original;
+    U8 ordinal,flags,slot,tag;
+    U8 weapon[ItemBytes];
+};
+static_assert(sizeof(Packet)==92 && offsetof(Packet,weapon)==24);
+inline U32 Handle(const U8* p) noexcept {U32 id{};memcpy(&id,p+3,sizeof id);return id;}
+inline bool Network(U32 id) noexcept {return (id&31u)==18||(id&31u)==19;}
+inline int Mode() noexcept {
+    const UP session=Read<UP>(imageBase+Session);
+    return session?Read<int>(session+0xC,-1):-1;
+}
+inline U32 Signature(const Item& it) noexcept {
+    return peers::Hash(&it,ItemBytes);
+}
+// Only enable a weapon roll after the current owner has advertised support in
+// this run. Old hosts still get ordinary seven-byte requests and cards reroll.
+inline U32 ActiveRun() noexcept {
+    const auto owner=party::party.owner;
+    const U32 run=save::PublishedRun();
+    if(!peers::placeReady||!owner||owner==party::party.self||!run||!party::party.lobby||
+       party::party.lobby!=peers::s.lobby||!party::Member(owner)||Mode()!=6)return 0;
+    const ULONGLONG now=GetTickCount64();bool ok=false;
+    AcquireSRWLockShared(&peers::lock);
+    for(U32 k=0;k<peers::mateN;++k){
+        const auto& m=peers::mates[k];
+        if(m.steam==owner&&m.run==run&&m.placeV1&&m.at&&now>=m.at&&now-m.at<=peers::StaleMs)ok=true;
+    }
+    ReleaseSRWLockShared(&peers::lock);
+    return ok?run:0;
+}
+inline bool Encode(const U8* p,UP n,UP player,U32 slot,Packet& out) noexcept {
+    const U32 handle=Handle(p);
+    if(!Network(handle)||!n||handle!=Read<U32>(n+0x78)||Read<U8>(n+0x20)!=1||
+       Read<std::uint16_t>(n+0x70)!=1||slot<2||slot>6||once::Owner(n)!=object_choice_split::Fold(slot))return false;
+    Record rec{};
+    if(!src::Find(n,player,slot,rec)||!rec.placeRun||!src::Weapon(rec.last.id))return false;
+    memcpy(out.prefix,p,Prefix);out.version=peers::PlaceVersion;
+    out.run=rec.placeRun;out.serial=rec.serial;out.original=rec.placeOriginal;
+    out.ordinal=U8(rec.ordinal);out.flags=Read<U8>(n+0xCA)&31u;out.slot=U8(slot);out.tag=0xA7;
+    memcpy(out.weapon,&rec.last,ItemBytes);
+    return true;
+}
+using SendFn=UP(__fastcall*)(UP,U32,const U8*,U32);
+inline UP __fastcall Send(UP session,U32 type,const U8* p,U32 size) {
+    Packet msg{};
+    if(type==Channel&&size==Prefix&&p&&*p==11&&Network(Handle(p))){
+        const UP mgr=Read<UP>(imageBase+reward_eligibility::pending_rewards::itemManager);
+        const UP n=mgr?weapon_sell::NodeOf(mgr,Handle(p)):0;
+        if(Encode(p,n,LocalPlayer(),LocalSlot(LocalData()),msg)){
+            Log("ABILITY_PLACE_SEND|handle=%08x|serial=%08x|bytes=%u",Handle(p),msg.serial,U32(sizeof msg));
+            return Fn<SendFn>(SendRva)(session,type,reinterpret_cast<const U8*>(&msg),sizeof msg);
+        }
+    }
+    return Fn<SendFn>(SendRva)(session,type,p,size);
+}
+// No writes while decoding. Discard any prior extension on *every* native
+// read, including an empty one or a retry rejected by the sequence window.
+struct Pending {Packet msg{};Id from{};bool active{};};
+inline thread_local Pending pending{};
+inline U32 Decode(U32 type,const U8* p,U32 n,Id sender,int mode) noexcept {
+    pending={};
+    if(type!=Channel||!p||n!=sizeof(Packet)||*p!=11)return n;
+    Packet msg{};memcpy(&msg,p,sizeof msg);
+    if(mode!=3||msg.version!=peers::PlaceVersion||msg.tag!=0xA7||!sender||!msg.run||
+       !Network(Handle(p))||!msg.serial||msg.ordinal>=3||msg.flags>31||msg.slot<2||msg.slot>6)
+        return n; // native 57DBD6 rejects trailing bytes, cannot place the stale weapon
+    pending={msg,sender,true};
+    return Prefix;
+}
+using ReadFn=U32(__fastcall*)(UP,U32,U8*,U32,UP);
+inline U32 __fastcall Receive(UP session,U32 type,U8* p,U32 capacity,UP sender) {
+    const U32 n=Fn<ReadFn>(ReadRva)(session,type,p,capacity,sender);
+    if(n!=sizeof(Packet)||n>capacity||!p||*p!=11){pending.active=false;return n;}
+    return Decode(type,p,n,Read<Id>(sender),Mode());
+}
+// DF1E78 reports session-record +10 (sender), not the claimed slot in the payload.
+inline U32 SenderSlot(Id from) noexcept {
+    namespace SN=sinner_native;
+    if(!from||party::party.owner!=party::party.self||from==party::party.self||
+       !party::Member(from)||!SN::RosterAbi())return 0;
+    const UP world=SN::World();if(!world)return 0;
+    UP actors[6]{};const U32 count=SN::Teammates(world,actors,6);
+    for(U32 i=0;i<count;++i)if(SN::SteamOf(actors[i])==from){
+        const UP data=Read<UP>(actors[i]+0x5A0);
+        return data?Read<U32>(data+8):0;
+    }
+    return 0;
+}
+template<class Exists>
+inline bool Apply(const Packet& msg,UP node,U32 handle,U32 run,U32 slot,Exists exists) noexcept {
+    if(!node||slot<2||slot>6||slot!=msg.slot||!run||run!=msg.run||
+       !Network(handle)||Handle(msg.prefix)!=handle||Read<U32>(node+0x78)!=handle||
+       Read<U32>(node+0x7C)!=msg.serial||Read<U8>(node+0xC9)!=msg.ordinal||
+       Read<U8>(node+0x20)!=1||Read<std::uint16_t>(node+0x70)!=1||
+       once::Owner(node)!=object_choice_split::Fold(slot)||
+       (Read<std::uint16_t>(node+0xCA)&0x4040)!=0x4040)return false;
+    if((handle&31u)==19&&object_choice_split::Variant(node)==3&&object_choice_split::Recipient3(node)!=slot)return false;
+    Changes c{};
+    auto& old=c.origin[0].last;old=Read<Item>(node+0x28);
+    if(!src::Weapon(old.id)||Signature(old)!=msg.original)return false;
+    c.next[0]=old;memcpy(&c.next[0],msg.weapon,ItemBytes);
+    if(!src::Weapon(c.next[0].id)||!exists(c.next[0].id))return false;
+    c.oldFlags[0]=Read<U8>(node+0xCA)&31u;c.newFlags[0]=msg.flags;
+    return Replace(node,c,0,false);
+}
+// Reached only after the native sequence, kind and authority checks. Returning
+// zero here retains the record (57DC5B) and never sends a second placement.
+inline UP __fastcall Lookup(UP mgr,U32 handle) {
+    const Pending request=pending;pending.active=false;
+    const UP n=Fn<UP(__fastcall*)(UP,U32)>(private_menu_abi::lookupRva)(mgr,handle);
+    if(!request.active)return n;
+    const auto& m=request.msg;
+    bool ok=false;
+    __try {
+        if(Mode()==3&&mgr==Read<UP>(imageBase+reward_eligibility::pending_rewards::itemManager))
+            ok=Apply(m,n,handle,save::PublishedRun(),SenderSlot(request.from),
+                     [](U32 id) noexcept {return weapon_sell::Rarity(id)>=0;});
+    } __except(EXCEPTION_EXECUTE_HANDLER) {ok=false;}
+    Log("ABILITY_PLACE_HOST|handle=%08x|serial=%08x|accepted=%u|weapon=%u",handle,m.serial,unsigned(ok),ok?Read<U32>(n+0x28):0u);
+    return ok?n:0;
+}
+constexpr UP RelayStart=0xB00,RelayEnd=RelayStart+48;
+struct Link {U32 site;U8 bytes[5];U32 index;};
+constexpr Link links[]={
+    {0x57592F,{0xE8,0x1C,0xCC,0x87,0},0},{0x58257B,{0xE8,0xD0,0xFF,0x86,0},0},
+    {0x57D724,{0xE8,0xB7,0x46,0x87,0},1},{0x57DC53,{0xE8,0x28,0x4A,0,0},2}
+};
+constexpr Guard context[]={
+    {0x575922,9,{0x41,0xB9,7,0,0,0,0x4C,0x8B,0xC6}},
+    {0x58256E,9,{0x41,0xB9,7,0,0,0,0x4D,0x8B,0xC6}},
+    {0x57DBD2,10,{0x89,0x54,0x24,0x38,0x0F,0x85,0xF4,0xFA,0xFF,0xFF}},
+    {0x57DC47,6,{0x83,0x78,0x0C,0x03,0x75,0x3E}},
+    {0x57DC58,9,{0x48,0x85,0xC0,0x0F,0x84,0x6F,0xFA,0xFF,0xFF}}
+};
+inline bool Install(U8* page,UP base,std::vector<Patch>& patches) {
+    if(!std::all_of(page+RelayStart,page+RelayEnd,[](U8 b){return !b;}))return false;
+    for(const auto& g:context)if(!ExactGuard(g.rva,g.bytes,g.n))return false;
+    for(const auto& g:weapon_sell::kGuards)if((g.rva==weapon_sell::WeaponRowRva||
+        g.rva==weapon_sell::WeaponWrapRva)&&!ExactGuard(g.rva,g.b,g.n))return false;
+    std::vector<Patch> plan;
+    for(const auto& link:links){
+        if(!ExactGuard(link.site,link.bytes,5))return false;
+        auto p=JumpPatch(imageBase+link.site,link.bytes,5,base+RelayStart+link.index*16);
+        if(!p.address)return false;p.after[0]=0xE8;plan.push_back(p);
+    }
+    const UP target[]={reinterpret_cast<UP>(&Send),reinterpret_cast<UP>(&Receive),reinterpret_cast<UP>(&Lookup)};
+    for(unsigned i=0;i<std::size(target);++i){
+        Code c;c.absolute(target[i]);memcpy(page+RelayStart+i*16,c.b.data(),c.b.size());
+    }
+    patches.insert(patches.end(),plan.begin(),plan.end());
+    return true;
+}
+} // namespace place
+
 inline void Accept(const Changes& c,const U32* ids) noexcept {
     for (U32 i=0;i<3;++i) if (c.changed&(1u<<i)) {
         Record rec=c.origin[i];rec.last=c.next[i];src::Remember(rec);
@@ -238,6 +404,14 @@ inline void PrepareRoll(UP m,const once::Group& g,U32 cards,const U32* packed,U3
         ++wanted;
     }
     if (!c.weapons) return;
+    if(g.network&&(g.me.slot!=1||place::Mode()==6)){
+        const U32 run=place::ActiveRun();
+        if(!run||g.me.slot<2){c.reason="host_cards_only";return;}
+        for(auto& rec:c.origin)if(rec.node){
+            if(rec.placeRun&&rec.placeRun!=run){c.reason="different_run";return;}
+            if(!rec.placeRun){rec.placeRun=run;rec.placeOriginal=place::Signature(rec.last);}
+        }
+    }
     if (!Live()) {c.reason="guard";return;}
     if (!wanted) return; // a foreign generation has no verifiable recipe
     if (Read<U8>(imageBase+0x3C10B4C)!=recipe.variant) {c.reason="generation_variant";return;}

@@ -11,6 +11,7 @@ static std::atomic<bool> gSelectMapKey{false};
 static std::atomic<bool> gKeyHintUp{false};
 //  潜在能力 刷新's control is up (reroll_ui.h): the mouse is read for its hover and click; the game still gets it all.
 static std::atomic<bool> gRerollUp{false};
+static std::atomic<bool> gTossUp{false};   // 深渊投掷's hint is up (toss_hint.h): the pad is read for whose key it shows
 //   (RT = 重击 and 地图放大): RB / RT as the game
 // got them from our hooks. One held for 20 s while no screen of ours owns input is logged once (ABYSS_PAD_HELD), with what
 // our own read of the pad says and who sits around us on Steam Input's getters; ABYSS_PAD_HELD_END when it lets go.
@@ -563,7 +564,7 @@ static void PollInput(UiInput& in) {
     // Pads Steam manages without an XInput device (PlayStation, Switch) are read through
     // Steam Input while our screens are up.
     bool steam=false;
-    if(read!=ERROR_SUCCESS&&foreground&&(gUiVisible||gSortieVisible||gInviteListening||gLanListening||gSelectMapKey||gKeyHintUp||gRerollUp||gLanOwnsInput||gLotteryOwnsInput||gRunOwnsInput||gCreditsOwnsInput)&&gSteamPad.Ready()&&gSteamPad.Read(state)){read=ERROR_SUCCESS;steam=true;}
+    if(read!=ERROR_SUCCESS&&foreground&&(gUiVisible||gSortieVisible||gInviteListening||gLanListening||gSelectMapKey||gKeyHintUp||gRerollUp||gTossUp||gLanOwnsInput||gLotteryOwnsInput||gRunOwnsInput||gCreditsOwnsInput)&&gSteamPad.Ready()&&gSteamPad.Read(state)){read=ERROR_SUCCESS;steam=true;}
     tOwnPadRead=ownWas;
     if(read==ERROR_SUCCESS&&!steam&&!lan)gPadSlot=int(pad);
     const int source=read!=ERROR_SUCCESS?0:steam?2:lan?4:1;

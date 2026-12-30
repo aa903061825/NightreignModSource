@@ -47,6 +47,9 @@ public:
         // The installed adapter intentionally has process lifetime. DllMain must not
         // destroy a live detour/mutex while other game threads are still returning.
         adapter_.store(adapter, std::memory_order_release);
+        // Optional display correction. Never disable crediting on a UI conflict.
+        const bool display = InstallRow(image);
+        if (log_) log_("ABYSS_MURK_RESULT|ready=%d|caller=1FCB56",int(display));
         if (log_) log_("ABYSS_MURK_INSTALL|ready=1|credit_rva=%08X|award_call_rva=%08X|local_profile_only=1|balance_writes=original_only",
                        murk_original::kCreditRva, murk_original::kAwardCallRva);
         return true;
@@ -104,6 +107,11 @@ public:
     bool UninstallForTest() {
         auto* adapter = adapter_.load(std::memory_order_acquire);
         if (!adapter) return true;
+        if (rowTarget_) {
+            if (MH_DisableHook(rowTarget_) != MH_OK || MH_RemoveHook(rowTarget_) != MH_OK) return false;
+            rowTarget_=nullptr;
+            murk_original::Adapter::SetRowOriginal(nullptr);
+        }
         if (MH_DisableHook(target_) != MH_OK || MH_RemoveHook(target_) != MH_OK) return false;
         adapter_.store(nullptr, std::memory_order_release);
         adapter->UnbindAfterDetourRemoved();
@@ -115,6 +123,30 @@ public:
 #endif
 
 private:
+    void* rowTarget_ = nullptr;
+    static bool RowMatches(uintptr_t image) noexcept {
+        // Install already validated the file hash, architecture and PE layout.
+        static constexpr uint8_t entry[]={0x4c,0x8b,0xdc,0x49,0x89,0x4b,0x08,0x53,0x48,0x83,0xec,0x40};
+        static constexpr uint8_t call[]={0xe8,0x95,0xce,0x6b,0};
+        __try {
+            return std::memcmp(reinterpret_cast<void*>(image+murk_original::kRowRva),entry,sizeof entry)==0 &&
+                   std::memcmp(reinterpret_cast<void*>(image+murk_original::kMurkRowCall),call,sizeof call)==0;
+        } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    }
+    bool InstallRow(uintptr_t image) {
+        if (!RowMatches(image)) return false;
+        void* target=reinterpret_cast<void*>(image+murk_original::kRowRva);
+        void* original=nullptr;
+        if (MH_CreateHook(target,reinterpret_cast<void*>(&murk_original::Adapter::RowHook),&original)!=MH_OK) return false;
+        murk_original::Adapter::SetRowOriginal(reinterpret_cast<murk_original::RowFn>(original));
+        if (!original || MH_EnableHook(target)!=MH_OK) {
+            MH_RemoveHook(target);
+            murk_original::Adapter::SetRowOriginal(nullptr);
+            return false;
+        }
+        rowTarget_=target;
+        return true;
+    }
     static size_t ImageLength(uintptr_t image) noexcept {
         __try {
             if (!image) return 0;

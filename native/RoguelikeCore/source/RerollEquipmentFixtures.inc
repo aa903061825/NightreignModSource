@@ -10,6 +10,23 @@ static_assert(sizeof(Option)==40);
 using TableLoop=U32(__fastcall*)(float,const Pair*,const Pair*,U32);
 using LotLoop=U32(__fastcall*)(float,const Option*,int,U32);
 inline UP fakeRandom{};
+// Stub only the session transport. Drive both installed native send call
+// targets and the receive target against separate guest / owner records.
+inline gear::place::Packet captured{};
+inline unsigned sentSize{},sendCount{};
+inline UP __fastcall Emit(UP,U32 type,const U8* p,U32 size) {
+    if(type!=44||size>sizeof captured)return 0;
+    ++sendCount;sentSize=size;memcpy(&captured,p,size);return 77;
+}
+inline U32 __fastcall Pull(UP,U32 type,U8* p,U32 capacity,UP sender) {
+    if(type!=44||capacity<sentSize)return 0;
+    memcpy(p,&captured,sentSize);memcpy(reinterpret_cast<void*>(sender),&fakeRandom,sizeof fakeRandom);
+    return sentSize;
+}
+inline UP Target(unsigned index) {
+    const UP site=imageBase+gear::place::links[index].site;
+    return site+5+std::int64_t(Read<int>(site+1));
+}
 inline unsigned normalCalls{}, writes{}, frees{}, bad{}, generatedCount{};
 inline UP __fastcall NormalRandom() {++normalCalls;return fakeRandom;}
 inline UP __fastcall NormalWrite(void*,const U32*,bool,const void*,bool,bool) {++writes;return 7;}
@@ -102,6 +119,15 @@ template<class Require> void Install(Require& require) {
     require(!src::installed && patches.empty() && !mem[gear::Relay],"gear_bad_last_guard_no_partial_patch");
     Put(imageBase+gear::calls[9].site,U8(0xE8));gear::Install(mem,page,patches);
     require(patches.size()==std::size(gear::calls),"gear_install_all");
+    namespace wire=gear::place;
+    for(const auto& g:wire::context)memcpy(reinterpret_cast<void*>(imageBase+g.rva),g.bytes,g.n);
+    for(const auto& link:wire::links)memcpy(reinterpret_cast<void*>(imageBase+link.site),link.bytes,5);
+    for(const auto& g:weapon_sell::kGuards)if(g.rva==weapon_sell::WeaponRowRva||g.rva==weapon_sell::WeaponWrapRva)
+        memcpy(reinterpret_cast<void*>(imageBase+g.rva),g.b,g.n);
+    Put(imageBase+wire::links[3].site,U8(0x90));
+    require(!wire::Install(mem,page,patches)&&patches.size()==std::size(gear::calls)&&!mem[wire::RelayStart],"place_no_partial");
+    Put(imageBase+wire::links[3].site,U8(0xE8));
+    require(wire::Install(mem,page,patches)&&patches.size()==std::size(gear::calls)+4,"place_guards");
     for (const auto& p:patches) memcpy(reinterpret_cast<void*>(p.address),p.after.data(),p.after.size());
     DWORD prot{};
     require(VirtualProtect(mem,0x10000,PAGE_EXECUTE_READ,&prot)&&FlushInstructionCache(GetCurrentProcess(),mem,0x10000)&&gear::Live(),"gear_relays_rx");
@@ -260,10 +286,100 @@ template<class Require,class Group,class Open> void Run(Require& require,Group& 
     }
     behavior=2;setup(18,6000050,1,false);Press();
     require(!rr::Left()&&!Shown()&&Read<U32>(nodes[0]+0x2C)==8000&&route::Goods(nodes[2])!=Tier,"gear_no_alternative_card_still_rolls");
+    {
+    namespace wire=gear::place;
+    namespace peers=relic_sys::peers;
+    auto& room=sinner_invasion::coop::party;
+    const auto savedRoom=room;const auto savedRs=sv::rs;
+    const auto savedRun=peers::s.run;const auto savedLobby=peers::s.lobby;
+    const auto savedCount=peers::mateN;const auto savedMate=peers::mates[0];
+    const auto savedSession=Read<UP>(imageBase+wire::Session);
+    alignas(8) U8 ses[64]{};Put(imageBase+wire::Session,reinterpret_cast<UP>(ses));Put(reinterpret_cast<UP>(ses)+12,6);
+    room={};room.lobby=33;room.owner=9;room.self=10;room.members[0]=9;room.members[1]=10;room.count=2;
+    peers::s.lobby=33;peers::s.run=89;sv::rs.provisional=sv::rs.madeAlone=false;
+    peers::mateN=1;peers::mates[0]={};auto& other=peers::mates[0];
+    other.steam=9;other.at=GetTickCount64();other.run=89;peers::placeReady=true;
     sv::hubUsed=0;behavior=0;setup(18,6000050,2,true);
+    Press();
+    require(rr::Left()==2&&Read<U32>(nodes[1]+0x28)==1060000&&route::Goods(nodes[2])!=Tier,"place_old_host_cards_only");
+    other.placeV1=true;other.run=88;require(!wire::ActiveRun(),"place_prior_run_refused");other.run=89;
+    other.at=1;require(!wire::ActiveRun(),"place_stale_advert_refused");other.at=GetTickCount64();
+    require(wire::ActiveRun()==89,"place_ready");
+    sv::hubUsed=0;behavior=0;setup(18,6000050,2,true);
+    const auto original=Read<std::array<U8,0xE0>>(nodes[1]);
     require(Shown(),"gear_guest_identified_echo");
     Press();
     require(rr::Left()==2&&Read<U32>(nodes[1]+0x28)==1030501&&route::Goods(nodes[2])!=Tier,"gear_guest_echo_local_grant");
+    const UP n1=nodes[1];const U32 id1=Read<U32>(n1+0x78);const auto client=Read<src::Item>(n1+0x28);
+    U8 msg[7]={11,9,0};memcpy(msg+3,&id1,4);
+    wire::Packet sent{};require(wire::Encode(msg,n1,actor,2,sent),"place_encode");
+    const auto* buf=reinterpret_cast<const U8*>(&sent);
+    require(!memcmp(buf,msg,7)&&wire::Decode(44,buf,sizeof sent,10,3)==7&&wire::pending.active,"place_decode");
+    const auto fresh=wire::pending.msg;
+    {
+        const auto prevTx=Read<std::array<U8,16>>(imageBase+wire::SendRva);
+        const auto prevRx=Read<std::array<U8,16>>(imageBase+wire::ReadRva);
+        const UP prevRandom=fakeRandom;
+        fixture::endpoint(wire::SendRva,reinterpret_cast<UP>(&Emit));
+        fixture::endpoint(wire::ReadRva,reinterpret_cast<UP>(&Pull));
+        fakeRandom=10;U8 received[256]{};UP sender{};
+        sendCount=0;
+        for(unsigned index=0;index<2;++index){
+            Put(reinterpret_cast<UP>(ses)+12,6);
+            require(reinterpret_cast<wire::SendFn>(Target(index))(0,44,msg,7)==77&&sentSize==sizeof sent&&
+                    !memcmp(&captured,&sent,sizeof sent),"place_native_send_or_retry");
+            Put(reinterpret_cast<UP>(ses)+12,3);
+            require(reinterpret_cast<wire::ReadFn>(Target(2))(0,44,received,sizeof received,reinterpret_cast<UP>(&sender))==7&&
+                    sender==10&&wire::pending.active&&wire::pending.from==10&&!memcmp(received,msg,7),"place_native_receive");
+        }
+        require(sendCount==2,"place_exactly_one_per_request");
+        const U32 plain=Read<U32>(nodes[2]+0x78);U8 legacy[7]={11,10,0};memcpy(legacy+3,&plain,4);
+        require(reinterpret_cast<wire::SendFn>(Target(0))(0,44,legacy,7)==77&&sentSize==7&&
+                !memcmp(&captured,legacy,7),"place_plain_send");
+        require(reinterpret_cast<wire::ReadFn>(Target(2))(0,44,received,sizeof received,reinterpret_cast<UP>(&sender))==7&&
+                !wire::pending.active,"place_native_legacy_read");
+        require(reinterpret_cast<UP(__fastcall*)(UP,U32)>(Target(3))(reinterpret_cast<UP>(itemManager.data()),plain)==nodes[2],
+                "place_native_legacy_lookup");
+        Put(reinterpret_cast<UP>(ses)+12,6);fakeRandom=prevRandom;
+        memcpy(reinterpret_cast<void*>(imageBase+wire::SendRva),prevTx.data(),prevTx.size());
+        memcpy(reinterpret_cast<void*>(imageBase+wire::ReadRva),prevRx.data(),prevRx.size());
+    }
+    require(wire::Decode(44,msg,7,10,3)==7&&!wire::pending.active,"place_old_guest_unchanged");
+    require(wire::Decode(44,buf,sizeof sent-1,10,3)!=7&&!wire::pending.active,"place_short");
+    sent.version=0;require(wire::Decode(44,buf,sizeof sent,10,3)!=7&&!wire::pending.active,"place_version");
+    sent=fresh;
+    require(wire::Decode(44,buf,sizeof sent,10,6)!=7&&!wire::pending.active,"place_not_host");
+    require(wire::Decode(44,buf,sizeof sent,10,3)==7&&wire::pending.active,"place_retry");
+    wire::Decode(44,nullptr,0,0,3);require(!wire::pending.active,"place_expired");
+    alignas(8) auto mirror=original;const UP hostNode=reinterpret_cast<UP>(mirror.data());
+    const auto exists=[](U32 x){return x==1030501;};
+    const auto apply=[&](const wire::Packet& pkt){return wire::Apply(pkt,hostNode,id1,89,2,exists);};
+    require(!wire::Apply(sent,hostNode,id1,89,4,exists)&&!wire::Apply(sent,hostNode,id1,90,2,exists),"place_wrong_sender_or_run");
+    ++sent.serial;require(!apply(sent),"place_reused_id");sent=fresh;
+    ++sent.ordinal;require(!apply(sent),"place_wrong_index");sent=fresh;
+    ++sent.original;require(!apply(sent),"place_different_original");sent=fresh;
+    sent.weapon[3]=0x40;require(!apply(sent)&&mirror==original,"place_invalid_no_mutation");sent=fresh;
+    require(apply(sent),"place_host_applies_once");
+    const auto host=Read<src::Item>(hostNode+0x28);
+    printf("GEAR_PLACE|bytes=%u|guest=%u|host=%u\n",U32(sizeof sent),client.id,host.id);fflush(stdout);
+    require(src::SameRoll(client,host)&&!memcmp(&client,&host,wire::ItemBytes),"gear_guest_place_matches_roll");
+    for(unsigned j=0;j<mirror.size();++j)if((j<0x28||j>=0x28+wire::ItemBytes)&&j!=0xCA)
+        require(mirror[j]==original[j],"place_no_extra_write");
+    require((mirror[0xCA]&31)==sent.flags&&(mirror[0xCA]&0xE0)==(original[0xCA]&0xE0),"place_preserve_high_bits");
+    mirror[0xCB]&=0xFE;mirror[0xCA]&=0x7F;require(!apply(sent),"place_already_consumed_no_duplicate");
+    for(U32 slot=2;slot<=6;++slot){
+        mirror=original;sent=fresh;sent.slot=U8(slot);
+        Put(hostNode+0xCA,std::uint16_t(0x4040|(object_choice_split::Fold(slot)<<7)));
+        require(wire::Apply(sent,hostNode,id1,89,slot,exists),"place_six_slots");
+    }
+    mirror=original;sent=fresh;const U32 objectId=(id1&~31u)|19;
+    memcpy(sent.prefix+3,&objectId,4);Put(hostNode+0x78,objectId);Put(hostNode+0xC8,U8(3));
+    Put(hostNode+0xB4,U32(4+0x59));require(!wire::Apply(sent,hostNode,objectId,89,2,exists),"place_wrong_box_share");
+    Put(hostNode+0xB4,U32(2+0x59));require(wire::Apply(sent,hostNode,objectId,89,2,exists),"place_box");
+    peers::placeReady=false;room=savedRoom;peers::mateN=savedCount;peers::mates[0]=savedMate;
+    peers::s.lobby=savedLobby;peers::s.run=savedRun;sv::rs=savedRs;Put(imageBase+wire::Session,savedSession);
+    printf("GEAR_WIRE_PASS|installed_calls|initial_retry|stale|ordinal|wrong_peer|wrong_run|legacy_host|legacy_guest|single_conversion|enemy_box|slots2_6\n");
+    }
     behavior=3;setup(18,6000050,1,false);Press();
     require(rr::Left()==1&&route::Goods(nodes[2])!=Tier&&Read<U32>(nodes[0]+0x28)==3010000,"gear_bad_output_card_only");
     behavior=0;setup(18,6000050,1,false);

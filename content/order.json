@@ -143,5 +143,9 @@
   "latent/effects/deathknight-leap.json",
   "talents/effects/beast-wall-jump.json",
   "talents/effects/wylder-chase-echo.json",
-  "talents/effects/beast-king-damage.json"
+  "talents/effects/beast-king-damage.json",
+  "talents/effects/wolf-attacks.json",
+  "talents/effects/wolf-burst.json",
+  "combat/effects/attack-fixes.json",
+  "latent/effects/oath-weights.json"
 ]

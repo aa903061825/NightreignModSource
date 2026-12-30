@@ -32,6 +32,24 @@ static void WriteAwardStub(uint8_t* image) {
     assert(FlushInstructionCache(GetCurrentProcess(),image+kAwardCallRva-4,32));
     assert(FlushInstructionCache(GetCurrentProcess(),image+kCreditRva,kCreditBytes.size()));
 }
+// The offline mock only records the 32-bit count. Use the original prologue and
+// the two independent return PCs in the award list. This runs in the fixture only.
+using MakeRow = void*(__fastcall*)(void*,const uint32_t*,int32_t,const void*);
+static MakeRow RowStub(uint8_t* image) {
+    constexpr size_t entry=0x8b99f0, call=0x1fcb56;
+    for(auto rva:{entry,call}) assert(VirtualAlloc(image+(rva&~size_t(4095)),4096,MEM_COMMIT,PAGE_READWRITE));
+    const uint8_t row[]={0x4c,0x8b,0xdc,0x49,0x89,0x4b,0x08,0x53,0x48,0x83,0xec,0x40,
+        0x44,0x89,0x01,0x48,0x8b,0xc1,0x48,0x83,0xc4,0x40,0x5b,0xc3};
+    const uint8_t invoke[]={0x48,0x83,0xec,0x28,0xe8,0x95,0xce,0x6b,0,0x48,0x83,0xc4,0x28,0xc3};
+    std::memcpy(image+entry,row,sizeof row);
+    std::memcpy(image+call-4,invoke,sizeof invoke);
+    for(auto rva:{entry,call}){
+        DWORD old=0;
+        assert(VirtualProtect(image+(rva&~size_t(4095)),4096,PAGE_EXECUTE_READ,&old));
+        assert(FlushInstructionCache(GetCurrentProcess(),image+rva-4,40));
+    }
+    return reinterpret_cast<MakeRow>(image+call-4);
+}
 int main(int argc,char** argv) {
     assert(argc==2); // Required pinned EXE file, read only.
     assert(NativeAdapterFixtureMain(argc,argv)==0);
@@ -55,6 +73,13 @@ int main(int argc,char** argv) {
         uint8_t local[0x210]{},foreign[0x210]{};
         *reinterpret_cast<void**>(manager+8)=local;
         *reinterpret_cast<void**>(image+kGameDataManRva)=manager;
+        const auto makeRow=RowStub(image);
+        const auto otherRow=reinterpret_cast<MakeRow>(image+0x8b99f0);
+        auto shown=[&](MakeRow make,int amount,uint32_t id=0x8000000au) {
+            int result=-1;
+            assert(make(&result,&id,amount,nullptr)==&result);
+            return result;
+        };
         WriteAwardStub(image);
         const auto award=reinterpret_cast<CreditFn>(image+kAwardCallRva-4);
         const auto generic=reinterpret_cast<CreditFn>(image+kCreditRva);
@@ -80,6 +105,9 @@ int main(int argc,char** argv) {
         const auto first=runtime.Poll();
         assert(first.applied && first.runGeneration==1 && first.originalAmount==100 &&
                first.submittedAmount==250 && first.actualDelta==250 && first.balanceBefore==100 && first.balanceAfter==350);
+        assert(shown(otherRow,100)==100 && shown(makeRow,100,0x8000000bu)==100 && shown(makeRow,98)==98);
+        assert(shown(makeRow,100)==250);
+        assert(shown(makeRow,100)==100 && get32(local,0xd0)==350); // one display, no second payment
         assert(runtime.ArmConfirmed(1,4.0)); // Re-observation cannot re-arm a used generation.
         assert(award(local,10)==10 && get32(local,0xd0)==360);
         assert(runtime.Poll().balanceAfter==350);
@@ -104,11 +132,13 @@ int main(int argc,char** argv) {
         assert(runtime.ArmConfirmed(4,1e308));
         put32(local,0xd0,999999950);put32(local,0x198,0xfffffff5u);
         assert(award(local,100)==49 && get32(local,0xd0)==999999999 && get64(local,0x198)==0xffffffffULL);
+        assert(shown(makeRow,100)==49);
         assert(!runtime.Poll().applied && runtime.Poll().actualDelta==49); // Cap: same credit as original; no false bonus label.
         runtime.Clear("new run");
         assert(runtime.ArmConfirmed(5,4.0));
         assert(award(local,100)==0 && get32(local,0xd0)==kMaxBalance);
         assert(!runtime.Poll().applied); // Never show a bonus that could not be credited.
+        assert(shown(makeRow,100)==0);
         for (int scenario=0;scenario<6;++scenario) {
             abyss::Layers layers{};
             if(scenario==1) for(int i=0;i<4;++i) layers[i]=100;
@@ -125,7 +155,19 @@ int main(int argc,char** argv) {
             assert(runtime.Poll().actualDelta==expected && runtime.Poll().applied);
             assert(std::floor(100*abyss::MurkMultiplier(layers)+.5)==expected);
         }
+        runtime.Clear("last screen gone");
+        assert(shown(makeRow,100)==100);
+        assert(runtime.ArmConfirmed(12,4.0));
+        put32(local,0xd0,0);
+        assert(award(local,30000)==75000);
+        assert(shown(makeRow,30000)==75000); // no uint16 wrap
+        assert(runtime.ArmConfirmed(13,4.0));
+        assert(award(local,100)==250);
+        *reinterpret_cast<void**>(manager+8)=foreign;
+        assert(shown(makeRow,100)==100);
+        *reinterpret_cast<void**>(manager+8)=local;
         runtime.Clear("fixture teardown");
+        puts("MURK_DISPLAY_PASS actual=250,49,0,75000 other_row_unchanged=1 one_use=1 cleared=1 foreign=1");
         assert(runtime.UninstallForTest());
         assert(std::memcmp(image+kCreditRva,kCreditBytes.data(),kCreditBytes.size())==0);
         printf("R8_MURK_MINHOOK_LANE_PASS lane=%u base=%p original_restored=1\n",lane,static_cast<void*>(image));

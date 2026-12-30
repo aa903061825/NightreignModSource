@@ -155,7 +155,6 @@ static RelicUI::SettleRun PreviewSettleRun(const std::string& spec){
     else{if(spec.find("left")!=std::string::npos)c.left=true;r.mates={a,b,c};}
     return r;
 }
-std::string gDeck;   //  --deck
 static bool gTreePreview=false;     //  --tree: the 天赋树 page alone
 static int gTreeNode=-1, gTreeHero=9; static std::string gTreeLit, gTreeView, gTreeSwap; static yongye::Build gTreeKeep{};   //  raider preview (task copy only); --tree-view
 static bool gOddsPreview=false;     //  --odds: the 出征设置 page alone
@@ -169,6 +168,7 @@ static bool gTrainingPreview=false;
 static int gLoadingTip=-1;
 static bool gLoadingSim=false;
 //  --reroll N [--reroll-cards K] [--reroll-pad xbox|ps]: 潜在能力 刷新's control with N charges under K cards
+static int gTossHint=-1,gTossPad=0;   // --toss-hint N [--toss-pad xbox|ps]: 深渊投掷's hint after N presses
 static int gReroll=0,gRerollCards=3,gRerollPad=0;static unsigned gRerollPrice=0;   // --reroll-price N [--reroll-poor]: 一掷千金, no charges left
 static int gLoadingTipSize=loadtips::kSizeDefault;   //  --loading-tip-size N: 字号 percent
 static std::string gTrainingSpec, gTrainingQuery, gTrainingToast;
@@ -620,6 +620,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         auto next = [&]() { return i + 1 < __argc ? arg(++i) : std::string(); };
         if (a == "--loading-tip") { gLoadingTip = atoi(next().c_str()); continue; }
         if (a == "--loading-tip-size") { gLoadingTipSize = atoi(next().c_str()); continue; }
+        if (a == "--toss-hint") { gTossHint = atoi(next().c_str()); continue; }
+        if (a == "--toss-pad") { gTossPad = next() == "ps" ? 2 : 1; continue; }
         if (a == "--reroll") { gReroll = atoi(next().c_str()); continue; }
         if (a == "--reroll-price") { gReroll = 1; gRerollPrice |= unsigned(atoi(next().c_str())); continue; }
         if (a == "--reroll-poor") { gRerollPrice |= ability_reroll_abi::kPoor; continue; }
@@ -723,7 +725,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (a == "--relic-pad") relicPad = next();
         else if (a == "--pad-script" || a == "--mouse-script") { const std::string t = next(); if (a == "--pad-script") ParsePadScript(t); else gMouseScript = t; }
         else if (a == "--guide") { gGuide = true; sscanf_s(next().c_str(), "%d:%u:%d", &gGuideStep, &gGuideSold, &gGuideMurk); }
-        else if (a == "--tree" || a == "--deck") { (a == "--deck" ? gDeck : treeSpec) = next(); gTreePreview = true; }   //  天赋树: H:IMP:TO:FLY:LOW:ACT (IMP 1..4: 导入 a preview plan, TO its row; FLY 1: the 预设 window; LOW 1: 夜烬等级 1)
+        else if (a == "--tree") { treeSpec = next(); gTreePreview = true; }   // 天赋树: H:IMP:TO:FLY:LOW:ACT (IMP 1..4: 导入 a preview plan, TO its row; FLY 1: the 预设 window; LOW 1: 夜烬等级 1)
         else if (a == "--tree-node") gTreeNode = atoi(next().c_str());   //  (task copy only): the node card
         else if (a == "--tree-lit" || a == "--tree-view" || a == "--tree-swap") (a == "--tree-lit" ? gTreeLit : a == "--tree-view" ? gTreeView : gTreeSwap) = next();   // slot ids lit, comma list;  --tree-view Z:FX:FY zoom on that point of the tree's bounds (one branch: C1061)
         else if (a == "--plan-codes") planCodes = true;                       // print the preview plans' 方案码 and quit
@@ -1314,13 +1316,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         core.yy.progress.build[9] = low ? yongye::Build{} : PreviewTree(9, 6);
         if (emb >= 0) core.yy.progress.embers = emb;
         core.yy.DebugHero(th);
-        if (fly >= 100) core.yy.DebugFly(gDeck.empty() ? YongyeUI::kFlyChoice : YongyeUI::kFlyDeck, fly - 100, std::max(to % 100, 0));   // TO 100 * (card + 1) + row; FLY 100+slot = that pick's option list, TO its row
-        else if (fly) core.yy.DebugFly(YongyeUI::kFlyPreset, 0, 0);
-        if (!gDeck.empty()) {   //  潜在能力卡池: --deck TAB:CARD:goods,goods (with FLY = 100 + its slot; CARD -1 = on the tabs)
-            int tab = 0, card = -1, at = 0; sscanf_s(gDeck.c_str(), "%d:%d:%n", &tab, &card, &at);
-            for (const char* p = at ? gDeck.c_str() + at : ""; *p;) { char* e; const unsigned long v = strtoul(p, &e, 10); if (e == p) break; core.yy.deckOut[th].push_back(uint32_t(v)); p = *e ? e + 1 : e; }
-            core.yy.DebugDeck(tab, card);
-        }
+        if (fly >= 100) core.yy.DebugFly(YongyeUI::kFlyChoice, fly - 100, std::max(to % 100, 0)), to >= 100 ? core.yy.DebugLean(to / 100 - 1) : void();   // TO 100 * (card + 1) + row; FLY 100+slot = that pick's option list, TO its row
+        else if (fly) { core.yy.DebugFly(YongyeUI::kFlyPreset, 0, 0); if (fly >= 10) core.yy.DebugDelArm(fly - 10); }   // FLY 10+row = its 删除 pressed once
         const std::vector<std::string> codes = PreviewPlans();
         {   // relic_ui's stand-in Core (保存为方案's relics) and the 方案 library (导入's list)
             preview_relic::Seed(false, 0);
@@ -1356,7 +1353,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         core.yy.vesselName[9][0] = "速攻流"; core.yy.vesselName[9][2] = "Tanky";
     }
     if (gNames & 2) { core.yy.DebugNaming(1, "夜王速"); core.rl.DebugVesselNaming("速攻"); }
-    if (gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && syRun.empty() && !syRunBrave && !resultPreview && !gLottery && !credits && relicKind.empty() && !gTreePreview) core.ui.Open();
+    if (gTossHint < 0 && gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && syRun.empty() && !syRunBrave && !resultPreview && !gLottery && !credits && relicKind.empty() && !gTreePreview) core.ui.Open();
     if(haveLayers)core.ui.layers=requestedLayers;
     core.ui.DebugSetFocus(focus);
     if (!shot.empty()) core.ui.DebugSkipIntro();
@@ -1719,7 +1716,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 stepped = syOpenedAt; core.sy.DebugStep(gSyStep);
             } else if (gSyLoop > 0 && nowSy - syOpenedAt >= ULONGLONG(gSyLoop * 1000)) core.sy.Close();
         }
-        if (gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && activeScene<0 && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && !runSpec.on && !resultPreview && !partyBusy && !gInvitePreview && !gLanPreview && !gLottery && !credits && !gSelectPreview && !gTreePreview && !core.ui.Visible()) core.ui.Open();
+        if (gTossHint < 0 && gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && activeScene<0 && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && !runSpec.on && !resultPreview && !partyBusy && !gInvitePreview && !gLanPreview && !gLottery && !credits && !gSelectPreview && !gTreePreview && !core.ui.Visible()) core.ui.Open();
 
         UINT bi = gSwap->GetCurrentBackBufferIndex();
         WaitFence(gFrameFence[bi]);
@@ -1852,6 +1849,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         core.tips.force = gLoadingTip;
         core.tips.simulate = gLoadingSim;
         core.tips.size = loadtips::ClampSize(gLoadingTipSize);
+        if (gTossHint >= 0) {
+            core.tossView = {sizeof(ally_toss_abi::View), 1, unsigned(gTossHint), 10};
+            core.tossFresh = true;
+            if (gTossPad) { gIn.padUsed = true; gIn.padSony = gTossPad == 2; }
+        }
         if (gReroll > 0) {
             core.rerollView = {sizeof(ability_reroll_abi::View), 1, 1, gRerollPrice ? 0u : unsigned(gReroll), unsigned(gRerollCards), 0x1234u, 0, gRerollPrice};
             core.rerollFresh = true;

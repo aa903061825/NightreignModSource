@@ -128,6 +128,9 @@ inline constexpr U32 TrailShiftLogCap=30;
 inline constexpr ULONGLONG StuckBelowMs=30000;
 // Re-entry warps refused in a row (1 s apart) before the sinner is made again instead; wait after a failed remake.
 inline constexpr U32 RespawnRefusals=5;inline constexpr ULONGLONG RespawnRetryMs=5000;
+// Remakes that came back with nothing before one nobody can reach gives up its place: it is taken away and made again
+// like a new arrival when inaccessible characters prevent further spawns.
+inline constexpr U32 RemakeFails=3;
 // Switched off next to its (FieldTile below): no AI object this close for this long = made again, at most
 // this often per sinner (sinner and copy alike). Inside 100 m the game keeps characters on (~650 samples, all on).
 inline constexpr float OffNearDistance=80.0F;inline constexpr ULONGLONG OffNearMs=3000;inline constexpr U32 OffRemakeCap=2;
@@ -143,7 +146,7 @@ struct Invader {
  U32 block{};   // the block id it was made in (log only: detached at once)
  U32 slot{sinner_share::NoSlot};   // shared group slot in a team (teammates make their copy there)
  ULONGLONG spawned{},tracked{},farSince{},retryWarp{},died{};Position asked{};bool waitLogged{};
- U32 refusals{},respawns{};bool rejoining{},respawnDue{};   // re-entry: warps refused in a row; the last warp to check; make it again
+ U32 refusals{},respawns{},remakeFails{};bool rejoining{},respawnDue{};   // re-entry: warps refused in a row; the last warp to check; make it again
  bool early{};   // a day-1 invasion
  ULONGLONG aiOffSince{};U32 aiOffRemakes{};   // switched off next to this player since; made again for it so far
  ULONGLONG ultAt{},forcedUntil{};U32 ults{},ultTries{},aiUlts{};bool inUlt{};
@@ -156,6 +159,8 @@ struct Invader {
  Position seen{};ULONGLONG seenAt{},selfWarpUntil{};U32 shifts{};
  ULONGLONG zeroAt{};U32 zeroBacks{},thrownHolds{};   // HP 0 first seen; HP came back after 0; frames the corpse was kept for a throw
 };
+// What a sinner made again from the queue keeps.
+struct Carry {U32 hp{},ults{},aiUlts{},respawns{};};
 struct State {
  UP player{},world{};
  U32 seed{},lastMap{},chance{BaseChance},rolls{},invasions{},numbers{},announced{},curse{0xffffffffu};
@@ -164,7 +169,7 @@ struct State {
  U32 held{},blips{};ULONGLONG heldAt{},blipFrom{};   // the last non-zero Abyss value, held through short gaps (CurseHoldMs)
  ULONGLONG next{},retryAt{},popupAt{},lastBanner{};
  bool disabled{},capLogged{},lost{};   // lost: the world went away with sinners on the stage; slots kept until it is back
- U32 pending{};std::array<U32,2> pendingPicks{};bool pendingEarly{};
+ U32 pending{};std::array<U32,2> pendingPicks{};std::array<Carry,2> pendingCarry{};bool pendingEarly{};
  std::array<Invader,MaxInvaders> slots{};
  std::array<U32,96> deck{};U32 deckLeft{};
 };
@@ -417,6 +422,12 @@ inline bool Respawn(Invader& v,UP world,U32 map,const N::Reading& r,const Positi
   reinterpret_cast<void*>(chr),v.slot,unsigned(spawnRed),static_cast<double>(at.x),static_cast<double>(at.y),static_cast<double>(at.z));
  return true;
 }
+// Gives up a sinner no player is near and queues it again. Two can wait at most; with both places taken it stays.
+inline bool Requeue(const Invader& v,const N::Reading& r) noexcept {
+ auto& s=state;if(s.pending>=s.pendingPicks.size())return false;
+ if(!s.pending)s.pendingEarly=v.early;else if(s.pendingEarly!=v.early)return false;
+ s.pendingPicks[s.pending]=v.pick;s.pendingCarry[s.pending]={r.hp,v.ults,v.aiUlts,v.respawns+1};++s.pending;return true;
+}
 // One invader per call while some are still to place: on the trail, a different sinner from the others of this invasion.
 inline void Place(UP world,UP player,U32 map,const Position& here,ULONGLONG now) noexcept {
  auto& s=state;if(!s.pending)return;
@@ -431,7 +442,9 @@ inline void Place(UP world,UP player,U32 map,const Position& here,ULONGLONG now)
  const U32 pick=s.pendingPicks[s.pending-1];
  const UP chr=Spawn(world,map,pick,at,yaw,s.numbers+1);
  if(!chr){s.retryAt=now+RetryMs;return;}
- --s.pending;slot->number=++s.numbers;slot->regroups=0;Begin(*slot,chr,pick,at,0,now);slot->slot=sharedSlot;slot->early=s.pendingEarly;
+ --s.pending;const Carry keep=s.pendingCarry[s.pending];s.pendingCarry[s.pending]={};
+ slot->number=++s.numbers;slot->regroups=0;Begin(*slot,chr,pick,at,keep.hp,now);slot->slot=sharedSlot;slot->early=s.pendingEarly;
+ slot->ults=keep.ults;slot->aiUlts=keep.aiUlts;slot->respawns=keep.respawns;
  slot->block=N::Block(chr);
  if(s.announced!=s.invasions){s.announced=s.invasions;s.popupAt=now+PopupDelayMs;}   // one popup per invasion, 5 s after its first sinner
  const Who e=Lookup(pick);
@@ -624,7 +637,7 @@ inline void Tend(Invader& v,UP world,UP player,U32 map,const Position& here,ULON
   // Fell off something right after appearing: not a kill, no banner; put it back on the trail.
   if(now-v.spawned<PopupDelayMs&&v.asked.y-r.point.y>FellDrop){
    Log("SINNER_INVASION_FELL|n=%u|after_ms=%llu|drop=%.1f",v.number,now-v.spawned,static_cast<double>(v.asked.y-r.point.y));
-   s.pendingPicks[s.pending<2?s.pending:1]=v.pick;if(s.pending<2)++s.pending;s.retryAt=now+1000;(void)Remove(v,world,"fell");return;
+   {const U32 q=s.pending<2?s.pending:1;s.pendingPicks[q]=v.pick;s.pendingCarry[q]={};}if(s.pending<2)++s.pending;s.retryAt=now+1000;(void)Remove(v,world,"fell");return;
   }
   // a death only once HP has stayed 0 for ZeroConfirmMs (HP back = not dead, see below); same frame budget as before.
   if(!v.zeroAt){v.zeroAt=now?now:1;Log("SINNER_INVASION_ZERO|n=%u|anim=%d",v.number,AnimNewest(v.actor));}
@@ -710,6 +723,10 @@ inline void Tend(Invader& v,UP world,UP player,U32 map,const Position& here,ULON
    if(SpawnPoint(player,at,yaw)){
     if(stuck){
      if(Respawn(v,world,map,r,at,yaw,v.refusals>=RespawnRefusals?"warp_refused":"warp_missed",dist,closest,now))return;
+     if(++v.remakeFails>=RemakeFails&&closestKnown&&closest>LeashDistance&&Requeue(v,r)){
+      Log("SINNER_INVASION_REQUEUE|n=%u|fails=%u|nearest=%.1f|hp=%u|pending=%u",v.number,v.remakeFails,static_cast<double>(closest),r.hp,s.pending);
+      s.retryAt=now+1000;(void)Remove(v,world,"requeued");return;
+     }
      v.respawnDue=false;v.refusals=0;v.retryWarp=now+RespawnRetryMs;return;   // not made: warp again meanwhile
     }
     const bool moved=Warp(r.identity,at);
@@ -901,7 +918,7 @@ inline void Step(UP player,UP data,bool available) noexcept {
  }
  // an invasion: one sinner, and with 罪人结伴 sometimes a second (different) one, as room allows
  const U32 company=s.curse>>12&3;const bool pair=company&&Random()%100u<CompanyChance[company]&&active+2<=MaxInvaders;
- s.pendingPicks[0]=Deal();s.pendingPicks[1]=Deal();if(s.pendingPicks[1]==s.pendingPicks[0])s.pendingPicks[1]=Deal();
+ s.pendingCarry={};s.pendingPicks[0]=Deal();s.pendingPicks[1]=Deal();if(s.pendingPicks[1]==s.pendingPicks[0])s.pendingPicks[1]=Deal();
  const bool early=run.day<=1;
  const U32 was=s.chance;s.pending=pair?2:1;s.pendingEarly=early;s.retryAt=0;s.chance=BaseChance;++s.invasions;++run.today;
 #if !ELDENNR_COOP_TEST_BUILD
@@ -1024,6 +1041,16 @@ inline int Fixtures() noexcept {
            "day_only_pending_does_not_enter_night");
   }
   nightNoFollow=savedNight;state=saved;}
+ // Repeated failed spawns must not end the shared sinners of the world.
+ {using namespace sinner_share;const auto saved=rt;rt={};rt.host=true;View v{};v.valid=true;v.freeLow=~U64{0}&~U64{3};v.freeHigh=(U64{1}<<(Slots-64))-1;
+  bool ok=true;for(U32 i=Slots;i-->2;){ok&=PickSlot(v)==i;sinner_share::Mark(i);SetBlank(i,true);}
+  ok&=PickSlot(v)==Slots-1;sinner_share::Mark(Slots-1);ok&=!Blank(Slots-1)&&PickSlot(v)==Slots-2;   // oldest first; one that held a character is spent
+  sinner_share::Mark(Slots-2);SetBlank(Slots-2,true);ok&=PickSlot(v)==Slots-3;                       // tried again: back of the queue
+  for(U32 i=2;i<Slots;++i)SetBlank(i,false);ok&=PickSlot(v)==NoSlot;rt=saved;require(ok,"share_blank_slots_come_back");}
+ {const auto saved=state;state={};Invader a{};a.pick=7;a.ults=2;a.aiUlts=1;a.respawns=3;N::Reading r{};r.hp=1234;
+  bool ok=Requeue(a,r)&&state.pending==1&&state.pendingPicks[0]==7&&state.pendingCarry[0].hp==1234&&state.pendingCarry[0].ults==2&&state.pendingCarry[0].respawns==4&&!state.pendingEarly;
+  a.early=true;ok&=!Requeue(a,r)&&state.pending==1;a.early=false;a.pick=9;ok&=Requeue(a,r)&&state.pending==2&&state.pendingPicks[1]==9&&!Requeue(a,r)&&state.pending==2;
+  state={};a.early=true;ok&=Requeue(a,r)&&state.pendingEarly;state=saved;require(ok,"requeue_keeps_hp_and_order");}
  require(DayCap==3&&FirstRollMs==120000&&CooldownMs==180000,"day_cap_cooldown_11_27");
  require(ThrownAnim(70630)&&ThrownAnim(70010)&&ThrownAnim(71090)&&ThrownAnim(1070630)&&!ThrownAnim(72000)&&!ThrownAnim(69999)&&!ThrownAnim(18000)
   &&!ThrownAnim(400000)&&!ThrownAnim(-1)&&ZeroConfirmMs<BannerDelayMs+CorpseMs&&ThrownHoldMaxMs>CorpseMs,"thrown_corpse_kept");

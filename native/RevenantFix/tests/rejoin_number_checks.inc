@@ -18,6 +18,24 @@ void TestRejoinNumber(const wchar_t* exe) {
   const HMODULE image = LoadLibraryExW(exe, nullptr, DONT_RESOLVE_DLL_REFERENCES);
   Check(image != nullptr, "map the game image");
   g_game_base = reinterpret_cast<uintptr_t>(image);
+  // The teammate page's equipment rows go in on the real game code.
+  {
+    const auto byte = [](uintptr_t rva) { return *reinterpret_cast<const uint8_t*>(g_game_base + rva); };
+    const int32_t native = *reinterpret_cast<const int32_t*>(g_game_base + 0xa944d2);
+    Check(InstallEquipmentRows(), "equipment rows install on the game image");
+    Check(byte(0xa944d1) == 0xe8 && *reinterpret_cast<const int32_t*>(g_game_base + 0xa944d2) != native,
+          "equipment rows: the member lookup goes through the relay");
+    RemoveInlineHook(g_hooks[192]);
+    RemoveInlineHook(g_hooks[191]);
+    Check(*reinterpret_cast<const int32_t*>(g_game_base + 0xa944d2) == native, "equipment rows: removal restores the call");
+    DWORD old = 0;
+    auto* const last = reinterpret_cast<uint8_t*>(g_game_base + 0xa9782d + 17);
+    Check(VirtualProtect(last, 1, PAGE_EXECUTE_READWRITE, &old) != 0, "equipment rows: writable copy");
+    *last ^= 1;
+    Check(!InstallEquipmentRows() && *reinterpret_cast<const int32_t*>(g_game_base + 0xa944d2) == native,
+          "equipment rows: changed code past byte 16 is refused");
+    *last ^= 1;
+  }
   const auto at = [](uintptr_t rva) { return reinterpret_cast<uint8_t*>(g_game_base + rva); };
   const auto put = [](void* p, size_t off, auto v) { std::memcpy(static_cast<uint8_t*>(p) + off, &v, sizeof v); };
 

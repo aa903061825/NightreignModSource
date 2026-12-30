@@ -51,8 +51,7 @@ struct Kill { Head h; U8 kind, pad[3]; float base; U32 run; };
 struct Mask { Head h; U32 run; U8 bits[kMaskBytes]; };
 struct Buffs { Head h; std::uint64_t bits; };
 struct StatsMsg { Head h; U8 level, hero, pad[2]; std::uint16_t base[8], total[8]; };
-struct StyleMsg { Head h; U8 level[::style::Count]; };   // automatic levels, pad[0] reserved, pad[1]==1 for the Executor's 大狗嚼嚼嚼 x5
-static_assert(sizeof(StyleMsg)==44 && offsetof(StyleMsg,level)==28 && offsetof(Head,pad)==6);
+struct StyleMsg { Head h; U8 level[::style::Count]; };   // how the sender fights this run (StyleLean.h), 0..100 each; h.pad[0] its picked categories, h.pad[1] 1 = 执行者's 大狗嚼嚼嚼 too (older Cores send 0 and ignore them); level[Jump] kJumpSent = 跳跃攻击 is picked
 struct TreeMsg { Head h; U32 size; U8 blob[relic_api::kTreeBlob]; };   // sent as 32 + size bytes
 struct RowEnt { U32 id; U8 n; };   // nodes of id on the sender's (bits 0-6), bit 7 kRemoveOnly
 struct RowsMsg { Head h; std::uint16_t n, pad; RowEnt e[rowsync::kMax]; };   // sent as 32 + 5 n bytes, ids ascending
@@ -127,7 +126,10 @@ struct Net {
     }
 };
 
-struct Mate { Id steam{}; ULONGLONG at{}; U32 seq{}, bad{0xFFu}, run{}; U8 legal{}, info{}, weaponStage{}; relic_api::Peer p{}; bool hasStats{}; relic_api::Stats st{}; U8 bow{}; bool sword{}; bool hasStyle{}; U8 style[::style::Count]{}; bool chew{}; };   // bow:  StatsMsg pad[0]; sword:  pad[1]
+// Old readers ignore the two reserved bytes in Loadout::h.
+inline constexpr U8 PlaceVersion=0xD1;
+inline bool placeReady{};
+struct Mate { Id steam{}; ULONGLONG at{}; U32 seq{}, bad{0xFFu}, run{}; U8 legal{}, info{}, weaponStage{}; relic_api::Peer p{}; bool hasStats{}; relic_api::Stats st{}; U8 bow{}; bool sword{}; bool hasStyle{}; U8 style[::style::Count]{}, pick{}; bool placeV1{}; };   // bow: StatsMsg pad[0]; sword: pad[1]
 inline SRWLOCK lock = SRWLOCK_INIT;   // mates: the game thread writes, Abyss reads
 inline Mate mates[5]{};
 inline U32 mateN{};
@@ -256,17 +258,16 @@ inline void TakeStats(Id from, const StatsMsg& m) noexcept {
 }
 inline void TakeStyle(Id from, const StyleMsg& m) noexcept {
     for (const U8 v : m.level) if (v > 100) { ++s.dropped; return; }
-    const bool chew = m.h.pad[1] == 1;
-    U8 level[::style::Count]; memcpy(level, m.level, sizeof level);
-    if (level[::style::Jump] == 99) level[::style::Jump] = 0;   // legacy hand selection, keep every other level
+    U8 pick = ::style::PickMask(m.h.pad[0], m.h.pad[1]), level[::style::Count]; memcpy(level, m.level, sizeof level);
+    if (level[::style::Jump] == ::style::kJumpSent) { level[::style::Jump] = 0; pick |= ::style::kPickJump; }
     AcquireSRWLockExclusive(&lock);
     for (U32 i = 0; i < mateN; ++i) {
         if (mates[i].steam != from) continue;
-        const bool changed = !mates[i].hasStyle || mates[i].chew != chew || memcmp(mates[i].style, level, sizeof level) != 0;
-        memcpy(mates[i].style, level, sizeof level); mates[i].chew = chew; mates[i].hasStyle = true;
+        const bool changed = !mates[i].hasStyle || mates[i].pick != pick || memcmp(mates[i].style, level, sizeof level) != 0;
+        memcpy(mates[i].style, level, sizeof level); mates[i].pick = pick; mates[i].hasStyle = true;
         ReleaseSRWLockExclusive(&lock);
         if (changed && s.styleLogs < 200) {
-            ++s.styleLogs; ::style::Level l; memcpy(l.v, level, sizeof l.v); l.chew = chew; char text[240]; ::style::Print(text, sizeof text, l);
+            ++s.styleLogs; ::style::Level l; memcpy(l.v, level, sizeof l.v); l.pick = pick; char text[240]; ::style::Print(text, sizeof text, l);
             Log("RELIC_PEER_STYLE|from=%llx|level=%s", from, text);
         }
         return;
@@ -274,13 +275,13 @@ inline void TakeStyle(Id from, const StyleMsg& m) noexcept {
     ReleaseSRWLockExclusive(&lock);
 }
 // a teammate's levels as its Core sent them; false = none heard (an older Core): no lean for it
-bool RecipientStyle(UP actor, U8* out, bool& chew) noexcept {
+bool RecipientStyle(UP actor, U8* out, U8& pick) noexcept {
     const bool abi = s.rosterAbi == 1 || (s.rosterAbi == 2 && SN::RosterAbi());
     const Id steam = actor && abi ? SN::SteamOf(actor) : 0;
     if (!steam) return false;
     bool ok = false;
     AcquireSRWLockShared(&lock);
-    for (U32 i = 0; i < mateN && !ok; ++i) if (mates[i].steam == steam && mates[i].hasStyle) { memcpy(out, mates[i].style, ::style::Count); chew = mates[i].chew; ok = true; }
+    for (U32 i = 0; i < mateN && !ok; ++i) if (mates[i].steam == steam && mates[i].hasStyle) { memcpy(out, mates[i].style, ::style::Count); pick = mates[i].pick; ok = true; }
     ReleaseSRWLockShared(&lock);
     return ok;
 }
@@ -323,14 +324,6 @@ inline U8 Check(const Loadout& m) noexcept {
 }
 inline void Clear() noexcept { AcquireSRWLockExclusive(&lock); mateN = 0; treeN = 0; ReleaseSRWLockExclusive(&lock); ::run_record::PeerClear(); }
 inline Head Make(Type t, const C::PartyV1& p, U32 seq) noexcept { Head h{}; h.magic = Magic; h.version = Version; h.type = t; h.seq = seq; h.lobby = p.lobby; h.self = p.self; return h; }
-inline StyleMsg EncodeStyle(const ::style::Level& l, const C::PartyV1& p, U32 seq) noexcept {
-    StyleMsg m{}; m.h = Make(TStyle, p, seq); m.h.pad[1] = U8(l.chew);
-    for (U32 k = 0; k < ::style::Count; ++k) m.level[k] = U8((l.v[k] + 2) / 5 * 5);
-    return m;
-}
-inline U32 StyleSignature(const StyleMsg& m) noexcept {
-    return Hash(m.level, sizeof m.level) ^ (m.h.pad[1] == 1 ? 0x9E3779B1u : 0u);
-}
 inline void SendAll(const C::PartyV1& p, const void* m, U32 n) noexcept {
     for (U32 i = 0; i < p.count && i < 6; ++i) if (p.members[i] && p.members[i] != p.self) { if (s.net.Send(p.members[i], m, n)) ++s.sent; else ++s.failed; }
 }
@@ -347,6 +340,7 @@ inline void Take(Id from, const Loadout& m, ULONGLONG now) noexcept {
     const bool changed = fresh || m.h.seq != x.seq || legal != x.legal;
     // Bits 2..3 in the loadout rule byte: none / up to purple / all.
     x.weaponStage = static_cast<U8>((m.legal >> 2) & 3);
+    x.placeV1=m.h.pad[0]==PlaceVersion && m.h.pad[1]==1;
     x.at = now; x.seq = m.h.seq; x.run = m.run; x.legal = legal; x.info = m.info;
     x.p.steam = from; x.p.seq = m.h.seq; x.p.hero = m.hero < kHeroes ? m.hero : 0xFF; x.p.has = m.has; x.p.bad = bad; x.p.legal = legal;
     for (int k = 0; k < kSlots; ++k) x.p.rec[k] = ((m.has >> k) & 1) ? m.rec[k] : Rec{};
@@ -387,6 +381,7 @@ inline Loadout Own(const C::PartyV1& p) noexcept {
     Loadout m{}; m.h = Make(TLoadout, p, 0);
     const int hero = Hero(); m.hero = hero >= 0 ? U8(hero) : 0xFF;
     m.legal = LoadoutRules(); m.run = runsave::PublishedRun(); m.info = s.info;
+    if(placeReady&&p.owner==p.self&&m.run&&SN::RosterAbi()){m.h.pad[0]=PlaceVersion;m.h.pad[1]=1;}
     if (hero >= 0) {
         Shared l;
         const U32* e = store.equip[hero][store.active[hero] % kVessels];
@@ -744,10 +739,12 @@ inline void Tick(ULONGLONG now, bool transition) noexcept {
     }
     // 潜在能力倾向 : the machine that rolls a teammate's orb reads it; steps of 5 so a hit is not a message
     {
-        StyleMsg m = EncodeStyle(::style::Own(), p, 0);
-        const U32 levels = StyleSignature(m);
+        StyleMsg m{}; const ::style::Level l = ::style::Own();
+        for (U32 k = 0; k < ::style::Count; ++k) m.level[k] = U8((l.v[k] + 2) / 5 * 5);
+        if (l.pick & ::style::kPickJump) m.level[::style::Jump] = ::style::kJumpSent;
+        const U32 levels = Hash(m.level, sizeof m.level) ^ l.pick * 0x9E3779B1u;
         if ((levels != s.styleSig && now - s.styleAt >= 1000) || now - s.styleAt >= EveryMs) {
-            s.styleSig = levels; s.styleAt = now; m.h.seq = ++s.kseq; SendAll(p, &m, sizeof m);
+            s.styleSig = levels; s.styleAt = now; m.h = Make(TStyle, p, ++s.kseq); m.h.pad[0] = l.pick & ::style::kPickSent; m.h.pad[1] = (l.pick & ::style::kPickOwn) != 0; SendAll(p, &m, sizeof m);
         }
     }
     // 天赋树: on change, and every few seconds (a teammate who came in later)

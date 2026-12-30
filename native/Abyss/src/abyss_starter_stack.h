@@ -2,6 +2,9 @@
 // 出击武器附加 stacking lives here now, replacing
 // NightreignStarterRelicStack.dll (1c3c9e05; the package no longer loads it).
 //
+// new tree weapons carry their own six-bit combination. Never create a
+// controller for the code itself. The compatibility logic below is still used for
+// pre-update expeditions and the other 2101 roots.
 // Native: the starting weapon keeps ONE stateInfo-2101 tag (the last 2101 node in the
 // live SpEffect list wins, 0x673F40 -> setter 0x6A23D0), the equipment loop creates one type-0x24 controller for it
 // (0x4B2E40 at 0x676801), the controller's update 0x4CBDB0 grants payload root+1+grade only while the item's tag equals its
@@ -16,6 +19,7 @@
 // 89976080, 89976800) and the tree's ten 武器附加 copies (1262350 + 5i), each with payloads +1..+4.
 // Other actors: carried roots are read for the local player only (world+0x174E8), as before.
 #include <windows.h>
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -44,6 +48,77 @@ inline bool Root(I32 id) noexcept {
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
+// One stateInfo 2101 row per combination. Row zero of the block distinguishes
+// an elemental-only starter from a weapon saved before this change.
+inline constexpr I32 First=1262370, TagBase=1267100;
+constexpr bool Code(I32 id) noexcept { return id>=TagBase && id<TagBase+64; }
+constexpr I32 Bit(I32 root) noexcept {
+    return root>=First && root<=First+25 && (root-First)%5==0 ? 1<<((root-First)/5) : 0;
+}
+constexpr bool Payload(I32 id) noexcept {return id>=First && id<First+30 && !Bit(id);}
+constexpr bool Carries(I32 tag,I32 root) noexcept {return Code(tag) && ((tag-TagBase)&Bit(root))!=0;}
+inline std::atomic<bool> liveRun{}, boundRun{};
+inline bool Ready() noexcept {return InterlockedCompareExchange(&installState,2,2)==2 && imageBase;}
+struct Weapon {
+    std::uint32_t handle{};
+    I32 row{-1},tag{-1};
+    int slot{-1};
+};
+inline Weapon Slot(UP data,int slot) noexcept {
+    Weapon w;
+    Native<void(*)(UP,std::uint32_t*,int)>(0x1f20d0)(data+0x1d8,&w.handle,slot);
+    if(!w.handle)return w;
+    alignas(8) U8 ref[0x20]{};
+    Native<void(*)(void*,const std::uint32_t*)>(0x6a1d70)(ref,&w.handle);
+    if(*reinterpret_cast<const UP*>(ref+8)){
+        w.row=Native<I32(*)(void*)>(0x6a2300)(ref);
+        w.tag=Native<I32(*)(void*)>(0x6a2040)(ref);
+        w.slot=slot;
+    }
+    Native<void(*)(void*)>(0x6a1d90)(ref);
+    return w;
+}
+inline void Write(UP data,const Weapon& old,I32 tag) noexcept {
+    if(old.slot<0 || old.tag==tag)return;
+    const Weapon now=Slot(data,old.slot);
+    if(now.handle!=old.handle || now.row!=old.row || now.tag!=old.tag)return;
+    alignas(8) U8 ref[0x20]{};
+    Native<void(*)(void*,const std::uint32_t*)>(0x6a1d70)(ref,&now.handle);
+    Native<void(*)(void*,I32)>(0x6a23d0)(ref,tag);
+    Native<void(*)(void*)>(0x6a1d90)(ref);
+}
+inline void Stamp(UP data,I32 right,const I32* picks,int n) noexcept {
+    const Weapon w=Slot(data,1);
+    // The native consumer already checked weapon+107, the slot and the tag.
+    // A retained relic (NF-7120000) can be last in the native list. Its own
+    // controller still comes from PresentRoots. Its position cannot erase the tree.
+    if(w.slot!=1 || w.row!=right || Code(w.tag) || !Root(w.tag))return;
+    I32 mask=0;bool selected=false;
+    for(int i=0;i<n;++i){mask|=Bit(picks[i]);selected|=picks[i]==w.tag;}
+    if((mask || selected) && Root(TagBase+mask))Write(data,w,TagBase+mask);
+}
+inline void Restore(UP data,const Weapon& kept) noexcept {
+    if(kept.slot<0)return;
+    const Weapon w=Slot(data,kept.slot);
+    if(w.handle==kept.handle && w.row==kept.row && w.tag!=kept.tag &&
+       (Code(kept.tag) || Code(w.tag) || Bit(w.tag) || Bit(kept.tag) || boundRun.load()))
+        Write(data,w,kept.tag);
+}
+// Local game-thread call from Core. No mask is copied between modules.
+// proof: -1 = at table, 0 = look for a versioned instance, 1 = same live run.
+inline int RunMode(UP data,int proof) noexcept {
+    if(proof<0){boundRun=false;liveRun=false;return 0;}
+    if(!Ready() || !data)return 0;
+    liveRun=true;
+    __try {
+        if(proof>0)boundRun=true;
+        if(!boundRun.load())for(int i=0;i<6;++i){
+            if(Code(Slot(data,i).tag)){boundRun=true;break;}
+        }
+    } __except(EXCEPTION_EXECUTE_HANDLER) {}
+    return boundRun.load()?1:0;
+}
+
 // The 2101 roots in the local player's live SpEffect list, first-seen order, no repeats. 0 for anyone else or a list that
 // does not end (a corrupt list is unavailable, not a partial set).
 inline unsigned PresentRoots(const void* actor, I32* out, unsigned max) noexcept {
@@ -60,7 +135,7 @@ inline unsigned PresentRoots(const void* actor, I32* out, unsigned max) noexcept
             if (row && *reinterpret_cast<const std::int16_t*>(row + 0x156) == kStateInfo) {
                 bool seen = false;
                 for (unsigned i = 0; i < n; ++i) seen = seen || out[i] == id;
-                if (!seen && n < max) out[n++] = id;
+                if (!seen && n < max && !Code(id) && !(boundRun.load() && Bit(id))) out[n++] = id;
             }
             node = *reinterpret_cast<const UP*>(node + 0x38);
         }
@@ -78,7 +153,10 @@ inline bool PresentRoot(const void* actor, I32 id) noexcept {
 inline I32 __fastcall Parent(const void* wrapper, I32 currentParent, const void* actor) noexcept {
     __try {
         const I32 recorded = Native<I32(__fastcall*)(const void*)>(0x6a2040)(wrapper);
+        if (Code(currentParent)) return -1;
+        if (Code(recorded) && Bit(currentParent)) return Carries(recorded,currentParent) ? currentParent : -1;
         if (recorded == currentParent) return recorded;
+        if (boundRun.load() && Bit(currentParent)) return -1;
         if (Root(currentParent) && Root(recorded) && PresentRoot(actor, currentParent)) return currentParent;
         return recorded;
     } __except(EXCEPTION_EXECUTE_HANDLER) { return -1; }
@@ -90,6 +168,14 @@ inline void __fastcall Create(void* dispatcher, I32 recordedRoot) noexcept {
     if (Root(recordedRoot))
         n = PresentRoots(reinterpret_cast<const void*>(reinterpret_cast<UP>(dispatcher) - 0x338), roots, kMaxRoots);
     const auto original = Native<void(__fastcall*)(void*, I32)>(0x4b2e40);
+    if (Code(recordedRoot)) {
+        for (I32 i=0;i<6;++i)
+            if (Carries(recordedRoot,First+5*i)) original(dispatcher,First+5*i);
+        // Keep the old non-ailment roots, including non-tree relics. A zero mask
+        // is a real versioned elemental weapon and cannot borrow an ailment.
+        for (unsigned i=0;i<n;++i) if (!Bit(roots[i])) original(dispatcher,roots[i]);
+        return;
+    }
     original(dispatcher, recordedRoot);
     for (unsigned i = 0; i < n; ++i)
         if (roots[i] != recordedRoot) original(dispatcher, roots[i]);
@@ -103,6 +189,8 @@ inline bool OtherRoot(I32 effect, I32 weapon, I32 recordedRoot) noexcept {
     for (I32 v = 1; v <= 4; ++v) {
         if (effect - v < 0) break;
         const I32 root = effect - v;
+        if (Code(root)) continue;
+        if (Bit(root) && (Code(recordedRoot) || boundRun.load()) && !Carries(recordedRoot,root)) continue;
         if (root != recordedRoot && Root(root) && original(effect, weapon, root)) return true;
     }
     return false;
@@ -110,17 +198,17 @@ inline bool OtherRoot(I32 effect, I32 weapon, I32 recordedRoot) noexcept {
 
 inline bool __fastcall Explicit(I32 effect, I32 weapon, I32 recordedRoot) noexcept {
     __try {
-        if (Native<bool(__fastcall*)(I32, I32, I32)>(0x6a2580)(effect, weapon, recordedRoot)) return true;
+        if (!Code(recordedRoot) && Native<bool(__fastcall*)(I32, I32, I32)>(0x6a2580)(effect, weapon, recordedRoot)) return true;
         return OtherRoot(effect, weapon, recordedRoot);
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
 inline bool __fastcall Context(I32 effect, const void* attackContext) noexcept {
     __try {
-        if (Native<bool(__fastcall*)(I32, const void*)>(0x6a24e0)(effect, attackContext)) return true;
         I32 weapon{}, recorded{};
         std::memcpy(&weapon, static_cast<const U8*>(attackContext) + 0x2c, sizeof weapon);
         std::memcpy(&recorded, static_cast<const U8*>(attackContext) + 0x30, sizeof recorded);
+        if (!Code(recorded) && Native<bool(__fastcall*)(I32, const void*)>(0x6a24e0)(effect, attackContext)) return true;
         return OtherRoot(effect, weapon, recorded);   // the shared attack context is not written
     } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
@@ -234,7 +322,7 @@ inline bool Install(UP base, LogFn log) noexcept {
     FlushInstructionCache(GetCurrentProcess(), nullptr, 0);
     if (!matched) VirtualFree(page, 0, MEM_RELEASE); else relayPage = page;
     InterlockedExchange(&installState, matched ? 2 : -1);
-    if (log) log("ABYSS_STARTER_STACK_INSTALL|ready=%u|roots=stateInfo2101|callsites=4CBE92,5112DC,5112F1,676801|local_player_roots_only=1", unsigned(matched));
+    if (log) log("ABYSS_STARTER_STACK_INSTALL|ready=%u|roots=stateInfo2101|callsites=4CBE92,5112DC,5112F1,676801|weapon_mask=1", unsigned(matched));
     return matched;
 }
 }  // namespace abyss_starter_stack

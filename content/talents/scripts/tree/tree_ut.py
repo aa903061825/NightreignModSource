@@ -253,6 +253,7 @@ assert START_LATENT + len(LATENT) - 1 == 1262249 < 1262250   # 1262250.. = 隐�
 # 通用出击节点 魔法学派、祷告信仰。设计=云舒赫
 _SCHOOL_SPEC = json.loads((HERE.parents[1] / 'data/schools_spec.json').read_text(encoding='utf-8'))
 SORC_SCHOOLS = _SCHOOL_SPEC['sorcSchools']
+LEAN = [('近战', 'C80209', '近战、蓄力、战技、致命一击'), ('远程', 'C84005', '魔法、祷告、射击、道具'), ('技艺与绝招', 'C84013', '伤害、使用次数、冷却、绝招量表'), ('异常状态', 'C81010', '出血、冻伤、腐败等异常状态'), ('生存', 'C80211', '血量、减伤、防御、闪避、圣杯瓶'), ('额外特效', 'C84205', '落雷、辉剑、风暴、血池等追加效果'), ('跳跃攻击', 'C80107', '跳跃攻击、空中闪避、跳跃减伤')]
 INC_FAITHS = _SCHOOL_SPEC['incFaiths']
 
 nodes = [
@@ -264,7 +265,7 @@ nodes = [
         ('力敏', '提升力气、灵巧，降低信仰', 'n')]),
     node('sorc_school', GE, '魔法学派', ['kit'], '', 'n', 'pick1', opts=[(g['name'], '', 'n') for g in SORC_SCHOOLS], icon='C84213'),
     node('inc_faith', GE, '祷告信仰', ['kit'], '', 'n', 'pick1', opts=[(g['name'], '', 'n') for g in INC_FAITHS], icon='C84208'),
-    node('deck', GE, '潜在能力卡池', ['kit'], '', 'n', 'info', icon='C88013'),   # opens the page of cards (yongye_deck.inc), was 潜在能力倾向
+    node('lean', GE, '潜在能力倾向', ['kit'], '', 'n', 'pickSet', opts=[('近战', '', 'n'), ('远程', '', 'n'), ('技艺与绝招', '', 'n'), ('异常状态', '', 'n'), ('生存', '', 'n'), ('额外特效', '', 'n'), ('跳跃攻击', '', 'n')], icon='C88013'),
     node('weapon', GE, '初始武器', ['kit'], '', 'w', 'pick1', opts=[
         (w, '', 'w') for w, _, _ in WEAPONS]),
     # (they need its 手杖／圣印记 anyway); the five carry pickers fork from one free hub  .
@@ -365,7 +366,7 @@ COPY = {
     'latent': ('通过潜在能力，能比较容易找到所选种类的武器', []),   # r65
     'sorc_school': ('选定一个魔法学派，强化该学派魔法并提高局内出现概率', ['学派魔法威力=+15%', '局内掉落与商店=对应学派权重提升', '设计=云舒赫']),
     'inc_faith': ('选定一种祷告信仰，强化该信仰祷告并提高局内出现概率', ['信仰祷告威力=+15%', '局内掉落与商店=对应信仰权重提升', '设计=云舒赫']),
-    'deck': ('移出的潜在能力不会再出现', ['紫球至少保留=50张', '金球至少保留=25张', '建议=洛斯里克大厨']),
+    'lean': ('提高所选类别的潜在能力的出现概率', ['出现权重=2倍', '数值类潜在能力=1.5倍', '蓝色潜在能力=不受影响', '建议=洛斯里克大厨']),
     'sorc': ('改变出击时手杖的魔法', []),
     'inc': ('改变出击时圣印记的祷告', []),
     'carry': ('出击时携带道具', ['可占道具栏=3格', '小型随身包=道具栏 +1格']),   # v23 (fd0b7182): the bar budget (yongye_model.h CarryRoom)
@@ -544,7 +545,7 @@ def names(ws, most=4):
 
 
 # r16: the 出击 picks cost points (per option)
-KIT_COST = {'class': 2, 'weapon': 1, 'extra': 2, 'ash': 1, 'affix': 1, 'latent': 1, 'sorc_school': 2, 'inc_faith': 2, 'sorc': 1, 'inc': 1, 'tears': 1, 'aroma': 1, 'throw': 1,
+KIT_COST = {'class': 2, 'weapon': 1, 'extra': 2, 'ash': 1, 'affix': 1, 'latent': 1, 'sorc_school': 2, 'inc_faith': 2, 'lean': 0, 'sorc': 1, 'inc': 1, 'tears': 1, 'aroma': 1, 'throw': 1,
             'grease': 1, 'other': 1, 'pot': 1, 'hefty': 2}   # 大壶 2 per click (stronger, like the v32e pouch)
 KIT_ICON = ['kit', 'class', 'weapon', 'extra', 'ash', 'sorc', 'inc', 'tears', 'aroma', 'throw', 'grease', 'other']   # sheet4 order
 KIT_ICON = {k: i for i, k in enumerate(KIT_ICON)} | {'carry': 14}   # r23: the hub takes sheet4's spare satchel (cell 15)
@@ -628,6 +629,9 @@ for n in nodes:
             o['icon'] = o['view']['artIcon']
         elif k in ('sorc_school', 'inc_faith') and (g := next(x for x in (SORC_SCHOOLS if k == 'sorc_school' else INC_FAITHS) if x['name'] == o['name'])).get('powerOnly'):
             o.update(icon=g['icon'], start=g['id'], desc=g['desc'])
+        elif k == 'lean':
+            _i = [x[0] for x in LEAN].index(o['name'])
+            o.update(icon=LEAN[_i][1], start=1263247 if o["name"] == '跳跃攻击' else 1263240 + _i, desc=card(LEAN[_i][2], []))
         elif k == 'sorc_school':
             g = next(x for x in SORC_SCHOOLS if x['name'] == o['name'])
             o['icon'] = g['icon']

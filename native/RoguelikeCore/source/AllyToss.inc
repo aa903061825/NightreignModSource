@@ -7,7 +7,10 @@
 //   Blade    the pose is laid out in the EndFrame, where the Tracker's own arm is known: the chest is on the sword on that very frame. After the pose DLL has fitted skins
 //            to both, what is left between the chest and the sword is taken up once more
 
-//            The rescue on the ally's own machine (carry::Gnaw), once for each throw the Tracker's machine says has come down (Settle), whatever was seen of it here
+//            The rescue on the ally's own machine (carry::GnawBy), once for each throw the Tracker's machine says has come down (Settle), whatever was seen of it here
+//   Stabs    a part of the rescue is due as the sword goes in, on the ally's own machine as it sees it; what it did not see of them is made up for as it comes down
+//   Splash   whoever else lies within the blast is rescued as well, by less than the ally (SplashGauge): each by its own machine, from where it shows the ally coming down (Settle). No reward, no flight
+//   Hint     what Abyss needs to tell the ally on the sword to press (EldenNR_AllyTossMashV1)
 //   Back     not up after the blast: the ally's own machine knows (Settle) and says so (Answer); on every machine it is flung back in front of the Tracker, and its seconds stand still a while longer
 //   Mash     on the ally's own machine: each attack key it presses while it hangs on the sword is a small rescue
 //   Keep     on the Tracker's machine: the clip does not walk it over an edge
@@ -74,7 +77,7 @@ enum class Act : U8 { None, Held, Air, Down, Back, Watch };                     
 struct Toss {
     Act act{}; UP ally{}; std::uint64_t allyId{}; Id who{}; U32 serial{}; bool lead{}, own{}, off{}, risen{}, aimed{}, known{}, quiet{}, fell{};   // lead: thrown by this player; own: the ally is this machine's; off: nothing hits it
     Position from{}, start{}, goal{}, stood{}, last{}, safe{}; float fromYaw{}, turnFrom{}, turnTo{}, spin{}, yaw{}, sec{}, w{}, size{1}, lordSize{1}, slide{1}; V chest{}, spot{}, rest{}; bool steps{}, back{};             // back: rest is a place to be flung back to
-    Flight fly{}; Over_ hop{}; float hopW{}, air{}; Mash mash{}; Position firm{}; bool looked{}, sees{}, edge{}, loose{}; float viewAt{}, viewed{}, facedAt{}, faced{}; U8 kind{}; Ms began{}, letAt{}, downAt{}, backAt{}, settle{}, grace{};   // air: the ground it was let go over; firm: the Tracker's last place with ground ahead of it; viewed, faced: how far the camera and the Tracker went round while it was held, for the log
+    Flight fly{}; Over_ hop{}; float hopW{}, air{}; Mash mash{}; Position firm{}; bool looked{}, sees{}, edge{}, loose{}; float viewAt{}, viewed{}, facedAt{}, faced{}; U8 kind{}, stabs{}; Ms began{}, letAt{}, downAt{}, backAt{}, settle{}, grace{};   // air: the ground it was let go over; firm: the Tracker's last place with ground ahead of it; viewed, faced: how far the camera and the Tracker went round while it was held, for the log
     UP tail{}; U32 cues{}, frames{}, warps{}, saved{};
 };
 // The game's lock manager, updated in 0x757d20: +0x2830 locked, +0x2832 the game's own "let go", set in six places of its (0xc0db44 is one) and obeyed at 0x757f57 before anything else:
@@ -90,12 +93,13 @@ inline bool LetGo() noexcept {
     if (!letGoOk) return false;
     __try { const UP man = Read<UP>(imageBase + kLockManRva); if (!man) return false; *reinterpret_cast<volatile U8*>(man + kLetGo) = 1; return true; } __except (EXCEPTION_EXECUTE_HANDLER) { letGoOk = 0; Log("ALLY_TOSS_LOCK_FAULT"); return false; }
 }
-struct Due { U32 serial{}; Ms at{}, from{}, down{}; };
-struct Track { Id id{}; UP lord{}; std::uint64_t lordId{}; Clip clip{}; UP prey{}; std::uint64_t preyId{}; Ms preyAt{}; bool holds{}; U32 done{}; Due due[2]{}; Told told{}; Toss x{}; U32 flung{}, answered{}; };   // one Tracker. prey: the downed one its hook held last; done, paid: the last throw of its word that was begun here; due: what came down with this player and is not settled; flung: the throw whose ally is not up and flies back; answered: the last one its ally said so of (it says it several times)
+struct Due { U32 serial{}; Ms at{}, from{}, down{}; bool other{}; };                                 // a throw that came down with this player: heard at, begun, landed. other: with somebody else, while this player lay there too
+struct Track { Id id{}; UP lord{}; std::uint64_t lordId{}; Clip clip{}; UP prey{}; std::uint64_t preyId{}; Ms preyAt{}; bool holds{}; U32 done{}; Due due[2]{}; Told told{}; Toss x{}; U32 flung{}, answered{}, stabFor{}; U8 stabs{}; };   // one Tracker. stabFor, stabs: the last throw that rescued this player as the sword went in, and which of the times. prey: the downed one its hook held last; done, paid: the last throw of its word that was begun here; due: what came down with this player and is not settled; flung: the throw whose ally is not up and flies back; answered: the last one its ally said so of (it says it several times)
 inline Track tracks[1 + 6]{};                                                                      // [0] this player
-inline struct { U32 serial{}; Word w{}; bool dirty{}, node{}; Ms sentAt{}, overAt{}, nodeAt{}, readyAt{}, comingAt{}; bool ready{}, coming{}; Ms upAt{}, paidAt{}; Answer answer{}; Ms answerAt{}, answerSent{}, prizeAt{}, prizeWas{}; } my{};
+inline struct { U32 serial{}; Word w{}; bool dirty{}, node{}; Ms sentAt{}, overAt{}, nodeAt{}, readyAt{}, comingAt{}; bool ready{}, coming{}; Ms upAt{}, paidAt{}; Answer answer{}; Ms answerAt{}, answerSent{}, prizeAt{}, prizeWas{}, stabAt[Stabs]{}; } my{};
 struct Past { Id id{}; U32 serial{}, paid{}; }; inline Past past[8]{}; inline int pastAt{};        // of each player, through leaving and coming back: the last throw heard of, and the last one settled here
 struct Sight { bool on{}; Damped p{}; float w{}, away{}; std::int64_t was{}; }; inline Sight sight{};   // View
+namespace hint { struct View { U32 size{}, shown{}, pressed{}, most{}; }; inline std::atomic<U32> now{}; inline std::atomic<Ms> at{}; }   // for Abyss: 1 << 16 on the sword and still down, | the presses that counted
 inline Past& Of(Id id) noexcept { for (auto& p : past) if (p.id == id) return p; Past& p = past[pastAt]; pastAt = (pastAt + 1) % 8; p = {id, 0, 0}; return p; }
 inline bool Alive(const Track& t, UP world) noexcept { return t.lord && world && SN::Resolve(world, t.lordId) == t.lord; }   // before anything of it is read: a player who left is freed memory
 
@@ -229,7 +233,7 @@ inline void Back_(Track& t, const Position& at, Ms now) noexcept {
 }
 inline void Strike(Track& t, UP world) noexcept {
     Toss& x = t.x; x.act = Act::Down; x.sec = LandS; x.chest = Add(x.spot, {0, Slide[0][1], 0}); x.downAt = x.letAt + Ms(x.fly.s * 1000); if (x.tail) fx::Drop(x.tail, true); Cue(FxLand, x.spot, x.yaw); Slam(x.ally); const UP lord = Alive(t, world) ? t.lord : 0;
-    if (x.lead) Say(lord && Blast(lord, x.spot) ? Phase::Over : Phase::Cut, x, x.yaw, Clock()); const float before = Read<float>(x.ally + carry::kGauge); if (x.lead && x.own && lord) { carry::Gnaw(x.ally, lord, Blow12); if (Lies(x.ally)) t.flung = x.serial; }   // the practice target; a teammate: Settle
+    if (x.lead) Say(lord && Blast(lord, x.spot) ? Phase::Over : Phase::Cut, x, x.yaw, Clock()); const float before = Read<float>(x.ally + carry::kGauge); if (x.lead && x.own && lord) { carry::GnawBy(x.ally, lord, LandGauge + StabGauge * float(Unpaid(x.stabs))); if (Lies(x.ally)) t.flung = x.serial; }   // the practice target; a teammate: Settle
     // it slides on for half a metre: not into a wall, not over an edge
     const V go = Out({Slide[SlideN - 1][0], 0, Slide[SlideN - 1][2]}, x.yaw), a = Add(x.spot, {0, .4f, 0}), b = Add(a, Mul(go, 1 + BodyM / std::max(.1f, Len(go)))); float f = 1; V up{}; x.slide = Ray(a, b, f, up) > 0 && up.y < .5f ? 0.f : Ray(b, Sub(b, {0, 1.2f, 0}), f, up) == 0 ? 0.f : 1.f;
     Log("ALLY_TOSS_STRIKE|ally=%p|lead=%u|own=%u|down=%u|gauge=%.1f->%.1f|slide=%.0f", reinterpret_cast<void*>(x.ally), unsigned(x.lead), unsigned(x.own), unsigned(carry::Downed(x.ally)), double(before), double(Read<float>(x.ally + carry::kGauge)), double(x.slide));
@@ -262,9 +266,14 @@ inline void Run(Track& t, UP world, Ms now) noexcept {
             if (!x.aimed && sec >= AimS) { x.aimed = true; x.stood = lord.point; if (x.lead) Aims(t, world, now); }
             if (x.lead && x.aimed && sec < 3.1f) { alignas(16) Position face{0, Flip(x.turnFrom + std::remainder(x.turnTo - x.turnFrom, 2 * kPi) * Ramp(sec, AimS, 3.05f)), 0, 0}; Fn<void(__fastcall*)(UP, const Position*)>(kFaceRva)(t.lord, &face); }
             if (!x.known && x.aimed && told && Aimed(t.told.w)) Heed(x, t.told.w, x.stood);
+            if (x.own && x.serial && carry::Downed(x.ally)) for (int i = 0; i < Stabs; ++i) if (sec >= StabS[i] && !(x.stabs >> i & 1)) {   // the sword goes in
+                x.stabs |= U8(1 << i); t.stabFor = x.serial; t.stabs = x.stabs; const bool twice = my.stabAt[i] && now - my.stabAt[i] < 1500; const float before = Read<float>(x.ally + carry::kGauge);   // twice: two Trackers on one ally
+                if (!twice) { my.stabAt[i] = now; carry::GnawBy(x.ally, t.lord, StabGauge); } Log("ALLY_TOSS_STAB|n=%d|sec=%.2f|twice=%u|gauge=%.1f->%.1f", i + 1, double(sec), unsigned(twice), double(before), double(Read<float>(x.ally + carry::kGauge)));
+            }
             if (x.own && x.ally == s.me && sec < LetS && carry::Downed(s.me)) {                       // it strikes for itself
                 bool keys[4]{}; for (int k = 0; k < 4; ++k) keys[k] = beast_ride::Held(s.me, k) > 0;
                 if (const int more = x.mash.Press(keys)) { const float before = Read<float>(s.me + carry::kGauge); carry::GnawBy(s.me, t.lord, MashGauge * float(more)); Log("ALLY_TOSS_MASH|n=%d|sec=%.2f|gauge=%.1f->%.1f", x.mash.n, double(sec), double(before), double(Read<float>(s.me + carry::kGauge))); }
+                if (sec >= PinS && Lies(s.me)) { hint::now = 1u << 16 | U32(x.mash.n); hint::at = now; }
             }
             Pin now_{}; now_.lord = t.lord; now_.lordId = t.lordId; now_.lordBody = lord.identity.behavior; now_.blade = true; now_.sec = sec; now_.lordSize = x.lordSize; now_.yaw = x.yaw; now_.chest = x.frames ? x.chest : Add(Point_(x.from), Out(Down(ChestDown, x.size), x.fromYaw)); float to{}; (void)Goal(now_, world, x.chest, to);
             if (sec >= LetS) Leave(t, world, now, false, "let");
@@ -359,14 +368,23 @@ inline void Watch(Track& t, Id id, UP chr, UP world, Ms now) noexcept {
     t.holds = false; if (!chr) return; float at{}; U32 w{}; const bool found = Queue(chr, at, w); t.clip.Read(found, at, w, now);
     if (const UP held = Roped(world, chr); held) { if (Fits(held)) { t.prey = held; t.preyId = Read<std::uint64_t>(held + 8); t.preyAt = now; t.holds = true; } else t.prey = 0; }
 }
-// The rescue: the Tracker's machine says that the ally came down, so it is given where there was a blow. A cut throw gives none, a stretch of silence loses none, and two Trackers on one ally count once.
+// Somebody else came down next to this player, who lies there as well. Where: as this machine shows it, so a throw it does not show does nothing.
+inline void Splash(const Track& t, const Due& was, bool here, Ms now) noexcept {
+    const Word& w = t.told.w; const bool word = t.told.any && w.serial == was.serial && Aimed(w) && t.x.aimed, seen = t.x.act != Act::None && !t.x.quiet && (t.x.serial == was.serial || !t.x.serial) && (word || t.x.known);   // no serial: seen, and this word is the first that got through
+    const V spot = word ? Add(Point_(t.x.stood), Cm(w.at)) : t.x.spot; const bool past_ = my.upAt > was.down + 300, down = carry::Downed(s.me); const Position p = SN::CurrentPoint(s.me); const float face = Heading(s.me), before = Read<float>(s.me + carry::kGauge); bool in = false; float m = -1;   // past_: it went down after the blast
+    if (seen && SN::Finite(p) && std::isfinite(face)) { const V chest = Add(Point_(p), Out(Down(ChestDown, 1), face)); m = Len(Sub(chest, spot)); in = Caught(spot, Point_(p), chest); }
+    if (here && down && in && !past_) carry::GnawBy(s.me, t.lord, SplashGauge);
+    Log("ALLY_TOSS_SPLASH|by=%llx|serial=%u|here=%u|seen=%u|down=%u|past=%u|in=%u|m=%.2f|wait_ms=%u|gauge=%.1f->%.1f", t.id, was.serial, unsigned(here), unsigned(seen), unsigned(down), unsigned(past_), unsigned(in), double(m), unsigned(now - was.at), double(before), double(Read<float>(s.me + carry::kGauge)));
+}
+// The rescue: the Tracker's machine says that the ally came down, so it is given where there was a blow. A cut throw gives none but for the stabs it got to, a stretch of silence loses none, and two Trackers on one ally count once.
 inline void Settle(Track& t, UP world, Ms now) noexcept {
     for (Due& d : t.due) {
         if (!d.serial) continue; const bool here = Alive(t, world), showing = t.x.serial == d.serial && !t.x.quiet && (t.x.act == Act::Held || t.x.act == Act::Air); if ((!here || showing) && now - d.at < 1000) continue;   // together with the landing that is seen here
         const Due was = d; d = {}; Past& p = Of(t.id); if (!p.paid || Newer(was.serial, p.paid)) p.paid = was.serial;
+        if (was.other) { Splash(t, was, here, now); continue; }
         const bool past_ = my.upAt > was.from + 300, twice = my.paidAt && (was.down > my.paidAt ? was.down - my.paidAt : my.paidAt - was.down) < 1500, down = carry::Downed(s.me);   // past_: it has been up since, this is another fall
         const float before = Read<float>(s.me + carry::kGauge); if (here && !past_ && !twice) {
-            carry::Gnaw(s.me, t.lord, Blow12); my.paidAt = was.down;
+            carry::GnawBy(s.me, t.lord, LandGauge + StabGauge * float(Unpaid(t.stabFor == was.serial ? t.stabs : U8(0)))); my.paidAt = was.down;
             if (!Lies(s.me)) { if (down && !Busy(t.x)) Prize(now); }                                 // up: its due as it lands (Land), or now if it lies there already
             else if (t.x.serial == was.serial && t.x.back) { t.flung = was.serial; my.answer = {t.id, was.serial}; my.answerAt = now; my.answerSent = 0; }   // not up: it flies back, here and everywhere
         }
@@ -420,8 +438,8 @@ inline bool Take(Id from, const relic_sys::peers::Head& h, const U8* buf, int n,
     if (n != int(sizeof(TossMsg))) return false; TossMsg m; memcpy(&m, buf, sizeof m); if (!Valid(m.w)) return false;
     if (const Mate* x = MateOf(from, true)) { Track& t = tracks[1 + (x - s.mates)]; if (t.id != from) { if (t.id) return true; t.id = from; } Past& p = Of(from); if (!t.told.any) t.told.floor = p.serial;
         t.told.Take(m.w, h.seq, now); if (t.told.any) p.serial = t.told.w.serial;
-        if (m.w.phase == U8(Phase::Over) && m.w.who == s.self && m.w.serial != t.due[0].serial && m.w.serial != t.due[1].serial && (!p.paid || Newer(m.w.serial, p.paid))) {   // kept apart: the next throw's word may be here in the same moment
-            const Ms begun = t.told.any && t.told.w.serial == m.w.serial ? t.told.at : now > m.w.ms ? now - m.w.ms : 0; Due& d = t.due[0].serial ? t.due[1] : t.due[0]; if (!d.serial) d = {m.w.serial, now, begun, begun + m.w.ms};
+        const bool other = m.w.who != s.self; if (m.w.phase == U8(Phase::Over) && (!other || carry::Downed(s.me)) && m.w.serial != t.due[0].serial && m.w.serial != t.due[1].serial && (!p.paid || Newer(m.w.serial, p.paid))) {   // kept apart: the next throw's word may be here in the same moment
+            const Ms begun = t.told.any && t.told.w.serial == m.w.serial ? t.told.at : now > m.w.ms ? now - m.w.ms : 0; Due& d = t.due[0].serial ? t.due[1] : t.due[0]; if (!d.serial) d = {m.w.serial, now, begun, begun + m.w.ms, other};
         }
     } return true;
 }
@@ -430,8 +448,14 @@ inline void Speak(const sinner_invasion::coop::PartyV1& p, Ms now) noexcept {
     if (!my.w.serial || !(my.dirty || (my.overAt && now - my.overAt < 600 && now - my.sentAt >= SayMs))) return;
     TossMsg m{}; m.h = relic_sys::peers::Make(static_cast<relic_sys::peers::Type>(29), p, ++s.seq); m.w = my.w; relic_sys::peers::SendAll(p, &m, sizeof m); my.dirty = false; my.sentAt = now;
 }
+// Abyss, once a frame on its own thread: 1 = this player hangs on the sword and a press may still count.
+extern "C" __declspec(dllexport) U32 __cdecl EldenNR_AllyTossMashV1(hint::View* out) noexcept {
+    if (!out || out->size != sizeof(hint::View)) return 0; const Ms at = hint::at.load(), now = Clock(); const U32 v = hint::now.load(); out->shown = at && now - at < 250; out->pressed = v & 0xffff; out->most = U32(MashMost); return out->shown;
+}
 #ifdef NATIVE_SELFTEST
 inline int Fixtures() noexcept {
+    { hint::View v{}; if (EldenNR_AllyTossMashV1(&v)) return 98; v.size = sizeof v; const Ms was = hint::at; hint::at = 0; if (EldenNR_AllyTossMashV1(&v) || v.most != U32(MashMost)) return 98; hint::now = 1u << 16 | 4; hint::at = Clock(); if (EldenNR_AllyTossMashV1(&v) != 1 || !v.shown || v.pressed != 4) return 98; hint::now = 0; hint::at = was; }
+    if (StabGauge * Stabs + LandGauge != 120 || Unpaid(0) != 2 || Unpaid(1) != 1 || Unpaid(3) || !Caught({0, 0, 0}, {4, 0, 0}, {4.9f, .37f, 0}) || Caught({0, 0, 0}, {4.6f, 0, 0}, {5.4f, .37f, 0}) || Caught({0, 0, 0}, {0, 5, 0}, {0, 5.4f, 0})) return 99;
     for (float yaw = -3; yaw < 3.1f; yaw += .37f) {                                                  // the character's own space and back; forward is -Z in there
         const V a = Out({0, 0, -1}, yaw), b = carry::Own(Out({1, 2, 3}, yaw), yaw); if (std::fabs(a.x - std::sin(yaw)) > .001f || std::fabs(a.z - std::cos(yaw)) > .001f || Len(Sub(b, {1, 2, 3})) > .001f) return 90;
         const Blow w = Aim({3, 1, 2}, yaw, 8, 1, nullptr, 0, [](const V&, const V&, float&, V&) { return -1; }); if (w.kind != Ground || std::fabs(w.at.x - 3 - 8 * std::sin(yaw)) > .001f || std::fabs(w.at.y - 1) > .001f) return 91;

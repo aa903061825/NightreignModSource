@@ -15,7 +15,8 @@ inline constexpr float DropM = 1.5f, DropPer = .25f, RiseM = 2.5f, RingM = .8f, 
 inline constexpr float StillS = 4.f / 60, SkidS = 26.f / 60, SkidM = .62f, NearestM = 1.f; inline constexpr Ms GraceMs = 5000, LateMs = 1200;   // flung back: pressed into the ground, sliding out; its seconds stand still as long after it; an answer later than that is not shown any more
 inline constexpr float MashGauge = 6; inline constexpr int MashMost = 10;
 inline constexpr float PullM = 1.1f, PullInS = .95f, PullOutS = .8f, PullTillS = 3.7f;             // the camera stands further back for both of them
-inline constexpr int Blow12 = 12;                                                                // 120 of the rescue gauge, as the beast's launch
+inline constexpr float StabS[] = {PinS, 70.f / 60}, StabGauge = 20, LandGauge = 80, SplashGauge = 30, BlastM = 4;      // Rescue gauge per stab, on landing and for nearby allies.
+inline constexpr int Stabs = 2;
 
 enum class Phase : U8 { None, Hold, Fly, Over, Cut };                                          // Over: it has come down and the blow is out; Cut: nothing came of it, no blow and no rescue
 enum Kind_ : U8 { Ground, Foe, Wall, Feet, Kinds };                                                // what the ally comes down on: where it was thrown, short of it, at the thrower's feet
@@ -148,6 +149,10 @@ struct Mash {
     bool any{}, was[4]{}; int n{};
     int Press(const bool (&down)[4]) noexcept { int more = 0; for (int k = 0; k < 4; ++k) { if (any && down[k] && !was[k] && n < MashMost) { ++n; ++more; } was[k] = down[k]; } any = true; return more; }   // what was down before does not count
 };
+
+inline constexpr V Middle(const V& a, const V& b) noexcept { return {(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2}; }
+inline bool Caught(const V& spot, const V& root, const V& chest) noexcept { for (const V& p : {root, chest, Middle(root, chest)}) if (Len(Sub(p, spot)) <= BlastM + BodyM) return true; return false; }   // one that lies there, by the blast
+inline int Unpaid(U8 stabs) noexcept { int n = 0; for (int i = 0; i < Stabs; ++i) n += !(stabs >> i & 1); return n; }
 
 // ---- the ally on the sword
 inline float Look(const float* v, int n, float x) noexcept { x = x < 0 ? 0 : x > float(n - 1) ? float(n - 1) : x; int i = int(x); if (i > n - 2) i = n - 2; const float u = x - float(i); return v[i] + (v[i + 1] - v[i]) * u; }

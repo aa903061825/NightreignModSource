@@ -34,8 +34,9 @@ inline bool Fell(UP chr) noexcept {
 }
 inline bool Pending(const SN::Identity& t) noexcept {
     const UP ctl = t.controller ? Read<UP>(t.controller + 0xd0) : 0;
-    // +68 alone is still set AFTER our 1 ms warp. +6a clears when placed, +60 counts down.
-    return !ctl || Read<U8>(ctl + 0x6a) || Read<float>(ctl + 0x60) > 0 || (Read<U8>(t.actor + 0x551) & 1);
+    // 3c2120 skips the clear at 3c213f on zero time. 3c1d60 also leaves +6a set.
+    // Do not clear the game's mark. An expired request cannot hold a new rider.
+    return !ctl || Read<float>(ctl + 0x60) > 0 || (Read<U8>(t.actor + 0x551) & 1);
 }
 // The request waiting in the warp controller: +0x40 and +0x50, written by the submit 0x3c1e30.
 inline void Request(UP controller, std::uint64_t (&out)[4]) noexcept {
@@ -45,9 +46,13 @@ inline void Request(UP controller, std::uint64_t (&out)[4]) noexcept {
 // The seat asks for a place on every frame. Frozen time or a copy that the game updates less often leaves that request
 // waiting; it is still ours. Anything else in there is a transfer of the game's.
 inline bool Foreign(const SN::Identity& t, const Rig& r) noexcept {
-    if (!Pending(t)) return false;
-    if (!r.sent || r.chr != t.actor || !t.controller || !Read<UP>(t.controller + 0xd0) || (Read<U8>(t.actor + 0x551) & 1)) return true;
-    if (Read<float>(Read<UP>(t.controller + 0xd0) + 0x60) > .002f) return true;      // ours hold for a millisecond
+    if (!r.sent) return Pending(t);
+    const UP ctl = t.controller ? Read<UP>(t.controller + 0xd0) : 0;
+    if (r.chr != t.actor || !ctl || (Read<U8>(t.actor + 0x551) & 1)) return true;
+    // After Drive stored our request, a new destination also wins at zero duration.
+    const float left = Read<float>(ctl + 0x60);
+    if (!(left > 0) && !Read<U8>(ctl + 0x6a)) return false;
+    if (left > .002f) return true;      // ours hold for a millisecond
     std::uint64_t now[4]; Request(t.controller, now);
     return std::memcmp(now, r.asked, sizeof now) != 0;
 }

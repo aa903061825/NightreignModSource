@@ -3,7 +3,7 @@ namespace style_test {
 using namespace style;
 inline U8 rows[8][0x200]{};
 inline UP AttackRow(U32 attack) noexcept {return attack>=900000001u&&attack<900000009u?reinterpret_cast<UP>(rows[attack-900000001u]):0;}
-inline U32 seen[4]{};          // the weights a generation rolled with: 8010101 法术/战技, 8410000 闪避, 8100001 近战/弓, 8000001 none
+inline U32 seen[4]{};          // the weights a generation rolled with: 8010101 法术/战技, 8410000 闪避, 8100001 近战/弓, 8000001 none (生存 by hand)
 inline int inner{};
 inline void* innerContext{};inline UP innerActor{};inline U32 innerSeen[4]{};
 inline void Look(U32 (&out)[4]) noexcept {out[0]=gold[4].weight;out[1]=gold[5].weight;out[2]=gold[7].weight;out[3]=gold[1].weight;}
@@ -20,7 +20,7 @@ template<class Require,class Group> void Check(Require& require,Group& group,UP 
  reset(1);sixPlayerNrscBase=0;group(18,0xABC0,1,6200000);
  const auto oldPlay=style::play;static style::Table oldTable;oldTable=style::table;const auto oldHub=quest::atHub.exchange(false);const auto oldRow=style::attackRow;
  const UP oldMods=Read<UP>(p+0x1B8);const int oldSlot=sinner_invasion::timeActSlot.exchange(-1);
- style::table=style::Table{};style::attackRow=&AttackRow;const U32 oldRelics=style::relicStyles.exchange(0);const bool savedChew=style::chewWanted.exchange(false);
+ style::table=style::Table{};style::attackRow=&AttackRow;const U32 oldRelics=style::relicStyles.exchange(0);const U8 oldPick=style::picked.exchange(0);
  const U32 blue[2]={gold[4].item,gold[7].item};gold[4].item=8010101;gold[7].item=8100001;   // the shared table holds the blue orb's ones
  const auto fresh=[&]{style::play=style::Play{};style::lastGauge={};style::lastGaugeAt=0;style::lastCritAt=0;style::lastItemAt=0;style::lastItem=0;style::lastEvadeAt=0;style::lastMetAt=0;};
  const auto tags=[&](U32 k,U8 a,U8 b=0){memset(rows[k],0,sizeof rows[k]);rows[k][0x4E]=a;rows[k][0x1CA]=b;return 900000001u+k;};
@@ -116,88 +116,79 @@ template<class Require,class Group> void Check(Require& require,Group& group,UP 
  hit(sword,200,30);ScopedGenerate(ctx,0,true,nullptr,-1,p,route::Enemy,1);
  require(same(seen,100,100,200,100)&&now(100,100,100,100)&&style::table.n>0,"style_local_lean_and_restore");
  for(auto site:{route::Object,route::Direct,route::Award}){ScopedGenerate(ctx,0,true,nullptr,-1,p,site,1);require(same(seen,100,100,200,100)&&now(100,100,100,100),"style_every_route");}
- // Still test the blue cards and the unboosted baseline of every former category fixture.
- {const auto draw=[&](int){ScopedGenerate(ctx,0,true,nullptr,-1,p,route::Enemy,1);require(now(100,100,100,100),"style_auto_restored");};
+ // picked by hand: whole from the start, the higher of the two and never both, a blue orb's cards never
+ {const auto draw=[&](U8 pick){style::picked=pick;ScopedGenerate(ctx,0,true,nullptr,-1,p,route::Enemy,1);require(now(100,100,100,100),"style_pick_restored");};
   const auto weight=[&](int i){return route::Weight(Gold,reinterpret_cast<UP>(&gold[i]));};
-  gold[4].item=blue[0];gold[7].item=blue[1];style::table.param=0;draw(0);
-  require(same(seen,100,100,100,100)&&weight(4)==100&&weight(7)==100,"style_blue_never");
-  gold[4].item=8010101;gold[7].item=8100001;style::table.param=0;draw(0);
-  require(same(seen,100,100,200,100),"style_auto_only");
-  {const Row keep[2]={gold[1],gold[5]};gold[1].item=8975107;gold[1].flag=0;style::table.param=0;fresh();
+  fresh();draw(1);require(same(seen,150,100,150,150),"style_pick_melee");draw(2);require(same(seen,150,100,150,150),"style_pick_ranged");
+  draw(16);require(same(seen,150,200,150,150)&&weight(5)==200&&weight(1)==150&&weight(4)==150&&weight(2)==100,"style_pick_survival");
+  // 8010101 and 8100001 go with every category, all six at once is still one ×1.5
+  draw(3);require(same(seen,150,100,150,150)&&weight(4)==150&&weight(7)==150,"style_pick_in_two_once");
+  draw(63);require(same(seen,150,200,150,150)&&weight(4)==150&&weight(7)==150,"style_pick_all_once");
+  draw(4);require(same(seen,150,100,150,150),"style_pick_art");draw(17);require(same(seen,150,200,150,150),"style_pick_two");
+  hit(sword,200,30);draw(1);require(same(seen,150,100,200,150)&&weight(7)==200,"style_pick_and_play_not_multiplied");
+  draw(16);require(same(seen,150,200,200,150),"style_pick_beside_play");
+  gold[4].item=blue[0];gold[7].item=blue[1];style::table.param=0;draw(63);
+  require(same(seen,100,200,100,150)&&weight(4)==100&&weight(7)==100,"style_blue_never");
+  gold[4].item=8010101;gold[7].item=8100001;style::table.param=0;draw(0);require(same(seen,100,100,200,100),"style_pick_gone");
+  // 执行者's option: 大狗嚼嚼嚼 alone, ×5; 技艺与绝招 beside it stays ×2 for the rest and never multiplies it
+  {const Row keep=gold[1];gold[1].item=8975107;gold[1].flag=0;style::table.param=0;fresh();
    draw(0);require(same(seen,100,100,100,100)&&weight(1)==100,"style_chew_plain");
-   hit(ult,200,30);draw(0);require(weight(1)==200&&seen[3]==200,"style_chew_auto_only");
-   fresh();gold[1].item=8974009;gold[5].item=8972199;gold[5].flag=0;style::table.param=0;draw(0);
-   require(same(seen,100,100,100,100),"style_general_no_pick");
-   gold[1].item=8020001;style::table.param=0;draw(0);require(same(seen,100,100,100,100),"style_stamina_no_pick");
-   gold[1].item=8974035;gold[5].item=8974009;style::table.param=0;draw(0);
-   require(same(seen,100,100,100,100),"style_jump_no_pick");
-   gold[1]=keep[0];gold[5]=keep[1];style::table.param=0;}
-  // 弹幕大师 twice for somebody who holds it, independent of the quest card beside it.
+   draw(4);require(same(seen,150,100,150,200)&&weight(1)==200,"style_chew_art");
+   draw(64);require(same(seen,100,100,100,500)&&weight(1)==500&&weight(4)==100&&weight(5)==100,"style_chew_own");
+   draw(68);require(same(seen,150,100,150,500)&&weight(1)==500,"style_chew_not_multiplied");
+   draw(127);require(same(seen,150,200,150,500)&&weight(1)==500,"style_chew_all");
+   gold[1]=keep;style::table.param=0;style::picked=0;fresh();hit(sword,200,30);}
+  // cards of one category beside the stat cards: 大力 (近战) and 调香师的赐福 (远程); then 芦苇的命运 (近战); then a stat card no category had before
+  {const Row keep[2]={gold[1],gold[5]};gold[1].item=8974009;gold[1].flag=0;gold[5].item=8972199;gold[5].flag=0;style::table.param=0;fresh();
+   draw(0);require(same(seen,100,100,100,100),"style_general_no_pick");
+   draw(1);require(same(seen,150,100,150,200),"style_general_melee");draw(2);require(same(seen,150,200,150,100),"style_general_ranged");
+   draw(8);require(same(seen,150,100,150,100),"style_general_neither");draw(3);require(same(seen,150,200,150,200),"style_general_both");
+   gold[1].item=9778630;style::table.param=0;draw(1);require(same(seen,150,100,150,200),"style_reeds_melee");draw(62);require(same(seen,150,200,150,100),"style_reeds_melee_only");
+   gold[1].item=8020001;style::table.param=0;draw(0);require(same(seen,100,100,100,100),"style_stamina_no_pick");draw(64);require(same(seen,100,100,100,100),"style_stamina_own_option");
+   draw(32);require(same(seen,150,100,150,150),"style_stamina_any_category");
+   gold[1]=keep[0];gold[5]=keep[1];style::table.param=0;style::picked=0;fresh();hit(sword,200,30);}
+  // 跳跃攻击: 葛孚雷的盟誓 left 近战 for it, 大力 stayed; the stat cards go with it as with every category
+  {const Row keep[2]={gold[1],gold[5]};gold[1].item=8974035;gold[1].flag=0;gold[5].item=8974009;gold[5].flag=0;style::table.param=0;fresh();
+   draw(0);require(same(seen,100,100,100,100),"style_jump_no_pick");draw(1);require(same(seen,150,200,150,100),"style_jump_not_melee");
+   draw(128);require(same(seen,150,100,150,200)&&weight(1)==200&&weight(4)==150,"style_jump_pick");draw(129);require(same(seen,150,200,150,200),"style_jump_beside_melee");
+   draw(255);require(same(seen,150,200,150,200)&&weight(1)==200,"style_jump_all_once");
+   gold[1].item=8600300;style::table.param=0;draw(1);require(same(seen,150,200,150,100),"style_storm_not_melee");draw(32);require(same(seen,150,100,150,200),"style_storm_effects");
+   draw(160);require(same(seen,150,100,150,200),"style_storm_once");
+   gold[1]=keep[0];gold[5]=keep[1];style::table.param=0;style::picked=0;fresh();hit(sword,200,30);}
+  // 弹幕大师 and 调香师之路 weigh the table's 100, 200 with 远程; 弹幕大师 twice that for somebody who holds it
   {const Row keep[2]={gold[1],gold[5]};gold[1].item=8972193;gold[1].flag=19530093;gold[5].item=8972454;gold[5].flag=quest_master::Flag;
    const auto owned=ownedTierEffects;ownedTierEffects.clear();style::table.param=0;fresh();
    draw(0);require(same(seen,100,100,100,100)&&weight(1)==100&&weight(5)==100,"style_master_first");
+   draw(1);require(same(seen,150,100,150,100),"style_master_other_category");
+   draw(2);require(same(seen,150,200,150,200)&&weight(1)==200&&weight(5)==200,"style_master_ranged");
    for(const U32 id:quest_master::Tiers){
     ownedTierEffects={id};
     draw(0);require(same(seen,100,200,100,100)&&weight(1)==100&&weight(5)==200,"style_master_again");
-   }
+    draw(2);require(same(seen,150,400,150,200)&&weight(1)==200&&weight(5)==400,"style_master_again_ranged");}
    ownedTierEffects={8972447u,8972448u,8972449u,8972433u};draw(0);require(same(seen,100,100,100,100)&&weight(5)==100,"style_master_only_the_card");
-   // 残影释放 beside it: x2 once held, on top of the lean, and neither card raises the other
+   // 残影释放 (近战) beside it: x2 once held, on top of the lean, and neither card raises the other
    gold[1].item=echo_release::Card;gold[1].flag=echo_release::Flag;style::table.param=0;ownedTierEffects.clear();
    draw(0);require(same(seen,100,100,100,100)&&weight(1)==100&&weight(5)==100,"style_echo_first");
    for(const U32 id:echo_release::Tiers){
     ownedTierEffects={id};
     draw(0);require(same(seen,100,100,100,200)&&weight(1)==200&&weight(5)==100,"style_echo_again");
-    hit(charge,200,30);draw(0);require(same(seen,100,100,200,400)&&weight(1)==400&&weight(5)==100,"style_echo_again_charge");fresh();}
+    draw(1);require(same(seen,150,100,150,400)&&weight(1)==400&&weight(5)==100,"style_echo_again_melee");}
    ownedTierEffects={quest_master::Card};draw(0);require(same(seen,100,200,100,100)&&weight(1)==100&&weight(5)==200,"style_echo_not_by_master");
    ownedTierEffects={quest_master::Card,echo_release::Card};draw(0);require(same(seen,100,200,100,200)&&weight(1)==200&&weight(5)==200,"style_both_again");
    ownedTierEffects=owned;
-   gold[1]=keep[0];gold[5]=keep[1];style::table.param=0;fresh();hit(sword,200,30);}
+   gold[1]=keep[0];gold[5]=keep[1];style::table.param=0;style::picked=0;fresh();hit(sword,200,30);}
+  // handed over with the tree: a mask, never an effect to add
   const auto oldTree=relic_sys::tree;const bool oldLoaded=relic_sys::store.loaded;relic_sys::store.loaded=true;
-  relic_api::Req req{};req.size=sizeof req;req.op=relic_api::OpTree;req.a=6;
-  for(U32 i=1263240;i<=1263247;++i)req.uid[req.n++]=0x80000000u|i;
-  req.uid[req.n++]=0x80000000u|1263200u;
-  require(relic_sys::RequestImpl(&req)==relic_api::Ok&&relic_sys::tree.n==1,"style_legacy_tree_ignored");
-  relic_sys::Want w{};relic_sys::Compute(6,w);bool school=false,token=false;
-  for(U32 i=0;i<w.n;++i){school|=w.ids[i]==1263200u;token|=w.ids[i]-1263240u<8u;}
-  require(school&&!token&&w.schoolMask==school_odds::EffectBit(1263200u),"style_legacy_no_effect");
-  req.a=-1;req.n=0;require(relic_sys::RequestImpl(&req)==relic_api::Ok&&relic_sys::tree.hero==-1,"style_tree_clear");
-  {
-   const U8 savedClass=Read<U8>(d+0xC7);Put(d+0xC7,U8(8));
-   const auto setChew=[&](int hero,U32 node){
-    req.a=hero;req.n=node?1u:0u;req.uid[0]=node;
-    require(relic_sys::RequestImpl(&req)==0&&relic_sys::tree.n==0,"style_chew_token_never_attached");
-   };
-   const Row keepChew=gold[1];gold[1].item=ChewCard;gold[1].flag=0;style::table.param=0;fresh();
-   setChew(7,0);draw(0);require(!Own().chew&&weight(1)==100,"style_chew_off");
-   setChew(7,ChewNode);draw(0);
-   require(Own().chew&&same(seen,100,100,100,500)&&weight(1)==500,"style_chew_own");
-   setChew(7,ChewNode);require(Own().chew,"style_chew_resend");
-   relic_sys::Want wantChew{};relic_sys::Compute(7,wantChew);
-   for(U32 i=0;i<wantChew.n;++i)require(wantChew.ids[i]-1263240u>=8u,"style_chew_never_effect");
-   hit(ult,200,30);draw(0);
-   require(level(Ultimate)==100&&same(seen,100,100,100,500)&&weight(1)==500,"style_chew_not_multiplied");
-   const auto lit=Own();auto dark=lit;dark.chew=false;
-   for(const auto& card:style::Cards){
-    const U32 v=CardWeight(lit,card.id,card.styles,73);
-    require(v==(card.id==ChewCard?365u:CardWeight(dark,card.id,card.styles,73)),"style_chew_only_card");
-   }
-   for(U32 id:ability_deck::DeckStat)
-    require(CardWeight(lit,id,Styles(id),100)==CardWeight(dark,id,Styles(id),100),"style_chew_no_stats");
-   setChew(7,0);draw(0);require(!Own().chew&&weight(1)==200&&seen[3]==200,"style_chew_auto_after_off");
-   for(U32 tokenId=1263240;tokenId<=1263247;++tokenId)if(tokenId!=1263246){
-    setChew(7,0x80000000u|tokenId);require(!Own().chew,"style_chew_other_categories_ignored");
-   }
-   setChew(7,ChewNode);Put(d+0xC7,U8(1));require(!Own().chew,"style_chew_class_changed");
-   setChew(0,ChewNode);Put(d+0xC7,U8(8));require(!Own().chew,"style_chew_other_hero");
-   setChew(7,ChewNode);setChew(-1,ChewNode);require(!Own().chew,"style_chew_clear");
-   // Parsing the sentinel must work even beyond the tree's 64 real-effect slots.
-   req.a=7;req.n=100;std::fill_n(req.uid,99,0x80000000u|1263200u);req.uid[99]=ChewNode;
-   require(relic_sys::RequestImpl(&req)==0&&relic_sys::tree.n==64&&Own().chew,"style_chew_last_slot");
-   setChew(-1,0);Put(d+0xC7,savedClass);gold[1]=keepChew;style::table.param=0;fresh();hit(sword,200,30);
-   printf("STYLE_CHEW_PASS|hero=7|token=1263246|weight=500|auto=200|no_stack|stats=16|off|switch|clear|last_slot\n");
-  }
+  const auto send=[&](int hero,std::initializer_list<U32> ids){relic_api::Req q{};q.size=sizeof q;q.op=relic_api::OpTree;q.a=hero;for(const U32 id:ids)q.uid[q.n++]=0x80000000u|id;return relic_sys::RequestImpl(&q);};
+  require(send(6,{1263200u,1263240u,1263244u})==relic_api::Ok&&style::picked==17,"style_pick_tree");
+  relic_sys::Want w{};relic_sys::Compute(6,w);bool school=false,token=false;for(U32 i=0;i<w.n;++i){school|=w.ids[i]==1263200u;token|=style::PickBit(w.ids[i])!=0;}
+  require(school&&!token&&w.schoolMask==school_odds::EffectBit(1263200u),"style_pick_no_effect");
+  require(send(6,{1263200u,1263239u,1263248u})==relic_api::Ok&&!style::picked,"style_pick_taken_back");
+  require(send(7,{1263242u,1263246u})==relic_api::Ok&&style::picked==68,"style_pick_own_tree");
+  require(send(7,{1263246u,1263247u})==relic_api::Ok&&style::picked==192&&send(0,{1263247u})==relic_api::Ok&&style::picked==128,"style_pick_jump_tree");
+  require(send(6,{1263242u})==relic_api::Ok&&style::picked==4&&send(-1,{})==relic_api::Ok&&!style::picked,"style_pick_no_hero");
   relic_sys::tree=oldTree;relic_sys::store.loaded=oldLoaded;++relic_sys::treeSeq;
-  printf("STYLE_REPEAT_PASS|master_again=2|echo_again=2|charge=4|legacy_tree_ignored\n");}
+  printf("STYLE_PICK_PASS|cards=%zu|melee|ranged|art|survival|two|in_two_once|all_once|general=1.5|reeds|not_multiplied|blue_never|chew=5|jump|master_again=2|echo_again=2|tree|no_effect\n",std::size(style::PickCards));}
  // a teammate: its own levels, never this machine's
  const UP q=reinterpret_cast<UP>(remote.data());const auto oldRemote=remote;alignas(16) U8 pgd[0x100]{};mateData=reinterpret_cast<UP>(pgd);
  Put(q+0x190,q);Put(q+0x10,q);Put(q+0x5A0,mateData);
@@ -212,34 +203,17 @@ template<class Require,class Group> void Check(Require& require,Group& group,UP 
  ScopedGenerate(ctx,0,true,nullptr,-1,q,route::Enemy,2);require(same(seen,150,200,100,100)&&now(100,100,100,100),"style_teammate_levels");
  m.level[Evade]=101;const U32 dropped=peers::s.dropped;peers::TakeStyle(7777,m);require(peers::s.dropped==dropped+1&&peers::mates[0].style[Evade]==100,"style_bad_message");
  m=peers::StyleMsg{};peers::TakeStyle(8888,m);require(peers::mates[0].style[Evade]==100,"style_unknown_sender");
- // Both directions, including the old Jump sentinel and unrecognised padding.
- {Level local{};for(U32 k=0;k<style::Count;++k)local.v[k]=U8(3+6*k);local.v[Jump]=99;
-  auto wire=peers::EncodeStyle(local,peers::C::PartyV1{},123u);
-  require(sizeof wire==44&&!wire.h.pad[0]&&!wire.h.pad[1]&&wire.h.type==21&&wire.h.seq==123u&&wire.level[Jump]==100,"style_wire_layout");
-  for(U32 k=0;k<style::Count;++k)require(wire.level[k]==(local.v[k]+2)/5*5,"style_wire_rounding");
-  local.chew=true;const auto boosted=peers::EncodeStyle(local,peers::C::PartyV1{},123u);
-  require(!boosted.h.pad[0]&&boosted.h.pad[1]==1&&peers::StyleSignature(boosted)!=peers::StyleSignature(wire),"style_chew_resend_signature");
-  auto expected=wire;expected.h.pad[1]=1;require(!memcmp(&boosted,&expected,sizeof boosted),"style_chew_one_byte_only");
-  for(U8 pad0:{U8(0),U8(16),U8(63),U8(64),U8(255)})for(U8 pad1:{U8(0),U8(1),U8(255)})for(U8 j:{U8(0),U8(5),U8(95),U8(99),U8(100)}){
-   wire.h.pad[0]=pad0;wire.h.pad[1]=pad1;wire.level[Jump]=j;peers::TakeStyle(7777,wire);
-   Level received{};require(style::Of(q,received)==2,"style_teammate_lookup");
-   require(received.chew==(pad1==1),"style_chew_exact_pad");
-   for(U32 k=0;k<style::Count;++k)require(received.v[k]==(k==Jump&&j==99?0:wire.level[k]),"style_legacy_keep_levels");
-  }
-  m=peers::StyleMsg{};m.level[Spell]=50;m.h.pad[0]=63;m.h.pad[1]=1;m.level[Jump]=99;peers::TakeStyle(7777,m);
-  ScopedGenerate(ctx,0,true,nullptr,-1,q,route::Enemy,2);require(same(seen,150,100,100,100)&&now(100,100,100,100),"style_teammate_bad_pick");
-  {const Row keepChew=gold[1];gold[1].item=ChewCard;gold[1].flag=0;style::table.param=0;
-   m.level[Ultimate]=100;peers::TakeStyle(7777,m);
-   ScopedGenerate(ctx,0,true,nullptr,-1,q,route::Enemy,2);
-   require(same(seen,150,100,100,500)&&now(100,100,100,100)&&peers::mates[0].chew&&!peers::mates[0].style[Jump],"style_teammate_own_pick");
-   require(route::Weight(Gold,reinterpret_cast<UP>(&gold[1]))==100,"style_chew_no_local_leak");
-   m.h.pad[1]=2;peers::TakeStyle(7777,m);ScopedGenerate(ctx,0,true,nullptr,-1,q,route::Enemy,2);
-   require(same(seen,150,100,100,200)&&!peers::mates[0].chew,"style_teammate_own_pick_invalid");
-   m.h.pad[1]=0;peers::TakeStyle(7777,m);require(!peers::mates[0].chew,"style_teammate_own_pick_clear");
-   gold[1]=keepChew;style::table.param=0;}
-  m.level[Jump]=100;peers::TakeStyle(7777,m);require(peers::mates[0].style[Jump]==100,"style_teammate_jump_level");
-  m=peers::StyleMsg{};m.level[Evade]=100;m.level[Spell]=50;peers::TakeStyle(7777,m);require(peers::mates[0].style[Evade]==100,"style_teammate_old_core");
-  printf("STYLE_WIRE_PASS|size=44|pad0=0|pad1=chew|legacy=75|jump99=0|auto=16|signature|teammate=500\n");}
+ // its picks ride in the same message; an older Core's 0 and a mask that is none = its play alone
+ m=peers::StyleMsg{};m.level[Spell]=50;m.h.pad[0]=16;peers::TakeStyle(7777,m);style::picked=1;
+ ScopedGenerate(ctx,0,true,nullptr,-1,q,route::Enemy,2);require(same(seen,150,200,150,150)&&now(100,100,100,100),"style_teammate_pick");style::picked=0;
+ {const Row keep=gold[1];gold[1].item=8975107;gold[1].flag=0;style::table.param=0;m.h.pad[1]=1;peers::TakeStyle(7777,m);
+  ScopedGenerate(ctx,0,true,nullptr,-1,q,route::Enemy,2);require(same(seen,150,200,150,500)&&now(100,100,100,100)&&peers::mates[0].pick==80,"style_teammate_own_pick");
+  gold[1]=keep;style::table.param=0;m.h.pad[1]=0;}
+ {const Row keep=gold[1];gold[1].item=8974035;gold[1].flag=0;style::table.param=0;auto j=peers::StyleMsg{};j.level[Jump]=style::kJumpSent;peers::TakeStyle(7777,j);   // a teammate's 跳跃攻击
+  ScopedGenerate(ctx,0,true,nullptr,-1,q,route::Enemy,2);require(same(seen,150,100,150,200)&&peers::mates[0].pick==128&&!peers::mates[0].style[Jump],"style_teammate_jump_pick");
+  j.level[Jump]=100;peers::TakeStyle(7777,j);require(!peers::mates[0].pick&&peers::mates[0].style[Jump]==100,"style_teammate_jump_level");gold[1]=keep;style::table.param=0;}
+ m.h.pad[0]=64;peers::TakeStyle(7777,m);ScopedGenerate(ctx,0,true,nullptr,-1,q,route::Enemy,2);require(same(seen,150,100,100,100),"style_teammate_bad_pick");
+ m=peers::StyleMsg{};m.level[Evade]=100;m.level[Spell]=50;peers::TakeStyle(7777,m);require(peers::mates[0].style[Evade]==100&&!peers::mates[0].pick,"style_teammate_old_core");
  //  亮出你的剑: this machine rolls the teammate's orb; only what the teammate's own Core sent counts, never this player's numbers
  {
   namespace ds=draw_sword;namespace el=reward_eligibility;constexpr U32 flag=ds::Flag;
@@ -276,7 +250,7 @@ template<class Require,class Group> void Check(Require& require,Group& group,UP 
  quest::atHub=true;style::Tick(at+=100000);quest::atHub=false;require(!style::play.hits&&style::play.serial==1&&!style::relicStyles.load(),"style_new_run");
  style::relicStyles=B(Crit);style::TakeRelics();require(style::relicStyles.load()==relic_sys::peers::StyleOfRelics(),"style_relics_at_the_start");
  probe=nullptr;remote=oldRemote;peers::s.rosterAbi=oldAbiState;peers::mateN=oldMateN;peers::mates[0]=oldMate;Put(imageBase+SN::SessionSlotRva,oldManager);
- Put(p+0x1B8,oldMods);sinner_invasion::timeActSlot=oldSlot;style::attackRow=oldRow;style::play=oldPlay;style::relicStyles=oldRelics;style::chewWanted=savedChew;gold[4].item=blue[0];gold[7].item=blue[1];style::table=oldTable;quest::atHub=oldHub;
+ Put(p+0x1B8,oldMods);sinner_invasion::timeActSlot=oldSlot;style::attackRow=oldRow;style::play=oldPlay;style::relicStyles=oldRelics;style::picked=oldPick;gold[4].item=blue[0];gold[7].item=blue[1];style::table=oldTable;quest::atHub=oldHub;
  reset(1);
  printf("STYLE_LEAN_PASS|cards=%zu|shares|switch_full_after=%d|critical|items|ailments|evade|guard|local|teammate|nested|restore|open_weight\n",std::size(style::Cards),full);
 }

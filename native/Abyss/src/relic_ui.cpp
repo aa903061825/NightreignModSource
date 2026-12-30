@@ -1263,13 +1263,6 @@ void RelicUI::Pump(int bestCleared, int runMode, int runLevel) {
         for (uint32_t i = 0; i < treeN_; ++i) q.uid[i] = treeAe_[i];
         if (reinterpret_cast<relic_api::Request>(request_)(&q) == relic_api::Ok) treeDirty_ = false;
     }
-    if (deckDirty_) {
-        relic_api::Req q{};
-        q.size = sizeof q; q.op = relic_api::OpDeck; q.a = deckHero_; q.n = uint32_t(std::min(deck_.size(), std::size(q.uid)));
-        std::copy_n(deck_.begin(), q.n, q.uid);
-        const auto r = reinterpret_cast<relic_api::Request>(request_)(&q);
-        if (r == relic_api::Ok || r == relic_api::Bad) deckDirty_ = false;   // Bad: a Core without it
-    }
     if (startAsk_ && !treeDirty_) { startAsk_ = false; if (!h.inRun) send(relic_api::OpStart, 0, 0); }   // once; a run loads them anyway
     settleDue_ = h.inRun && h.settleSeq != runSettleSeq_ && h.settleN > 0;
     settleIn_ = h.inRun && h.settleSeq != runSettleSeq_;   //  settled, relics or none (Core bumps settleSeq either way)
@@ -1283,10 +1276,6 @@ void RelicUI::SetTree(int hero, const uint32_t* ae, uint32_t n) {
     n = std::min<uint32_t>(n, 64);
     if (hero == treeHero_ && n == treeN_ && !memcmp(ae, treeAe_, n * sizeof(uint32_t))) return;
     treeHero_ = hero; treeN_ = n; memcpy(treeAe_, ae, n * sizeof(uint32_t)); treeDirty_ = true;
-}
-void RelicUI::SetDeck(int hero, const std::vector<uint32_t>& goods) {
-    if (hero == deckHero_ && goods == deck_) return;
-    deckHero_ = hero; deck_ = goods; deckDirty_ = true;
 }
 void RelicUI::AtResult() { resultAt_ = GetTickCount64(); }
 bool RelicUI::WantSettle() const {   // 设置 结算动画 off: 获得的遗物 alone
@@ -5187,7 +5176,7 @@ void RelicUI::EnterView() {
     // 选角: the build as it was, when it is none of the presets (the first card, 当前, takes it back after a preset)
     heroMoved_ = false;
     treeKeep_.reset(); treeKeepHero_ = -1;
-    if (select_ && yy_ && yy_->PresetOf(coreHero_) < 0) { treeKeep_ = std::make_shared<yongye::Build>(yy_->progress.build[coreHero_]); deckKeep_ = yy_->deckOut[coreHero_]; treeKeepHero_ = coreHero_; }
+    if (select_ && yy_ && yy_->PresetOf(coreHero_) < 0) { treeKeep_ = std::make_shared<yongye::Build>(yy_->progress.build[coreHero_]); treeKeepHero_ = coreHero_; }
     PollPeers(true);
     if (Picking()) { pickFocus_ = std::max(0, PickOn()); viewRow_ = -1; }   // 选角: on the cards
     tabFrom_ = ViewTabX(member_); tabT_ = 1;
@@ -5201,7 +5190,7 @@ void RelicUI::SetCoreHero(int core) {
 void RelicUI::ViewHeroMoved() {
     heroMoved_ = false;
     treeKeep_.reset(); treeKeepHero_ = -1;
-    if (select_ && yy_ && yy_->PresetOf(coreHero_) < 0) { treeKeep_ = std::make_shared<yongye::Build>(yy_->progress.build[coreHero_]); deckKeep_ = yy_->deckOut[coreHero_]; treeKeepHero_ = coreHero_; }
+    if (select_ && yy_ && yy_->PresetOf(coreHero_) < 0) { treeKeep_ = std::make_shared<yongye::Build>(yy_->progress.build[coreHero_]); treeKeepHero_ = coreHero_; }
     PollPeers(true);
     pickHover_ = -1;
     if (Picking()) { pickFocus_ = std::max(0, PickOn()); viewRow_ = -1; }

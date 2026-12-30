@@ -13,6 +13,7 @@
 #include "training_ui.h"
 #include "loading_tips.h"
 #include "reroll_ui.h"
+#include "toss_hint.h"
 
 struct OverlayRenderTiming {
     double uiBuildMs = 0, recordMs = 0, fenceWaitMs = 0, uploadMs = 0;
@@ -59,6 +60,10 @@ public:
     rerollui::State reroll;
     ability_reroll_abi::View rerollView{};
     bool rerollFresh = false;
+    // 深渊投掷: the ally on the sword is told to press (toss_hint.h); dll_main feeds Core's view each frame
+    tossui::State toss;
+    ally_toss_abi::View tossView{};
+    bool tossFresh = false;
     SrvHeap heap;
     SpriteBank sprites;
     // Destroy the credits backend before the SRV heap it frees descriptors into.

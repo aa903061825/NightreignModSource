@@ -6,6 +6,9 @@
 // 4. 深红烙印 (7034301): Soulblood Song 回复钩子 (0x43E373/8F/CC) 对延长烙印 (706101 / 1263629) 统一放大全队回血与回蓝 +25%。
 // 5. 鲜血咏唱 (1262936): SpellFP 检查 (0x6D15B1 + 7 HUD sites) 与扣蓝 (0x384A86 / 0x48F633) 转为消耗 3 倍血量代替专注、AddStamina 尾跳 (0x4261D6) 把扣精力换成等量扣血（均保底 1 HP），血量低于 35% 自动结束；选了此节点自己的鲜血烙印恢复 -90%。
 // 6. 苦修 (1262929) & 血棘爆发 (1262930): SpEffectMpTick (0x3DAE81) 降低异常专注损失 -20%（血棘爆发触发发狂时完全免除扣蓝）；每帧扫描本机玩家异常 stateInfo (6/260/2/5/437/436) 触发 6m 血棘波（CD 12s，不挂烙印）与四色异变。
+namespace mirror_return {
+inline bool DeferOrb(UP, std::uint64_t, const player_clone::Step&, const sinner_native::Position&, const sinner_native::Position&) noexcept;
+}
 namespace recluse_tree {
 namespace SN = sinner_native;
 namespace C = sinner_invasion::coop;
@@ -133,7 +136,7 @@ inline constexpr player_clone::Kit kCloneKit{
     1750u,
     150u,                                // fade 0.15 s after the last hit
     player_clone::kSourceTechnique,      // cocktail bullets carry the technique weapon's attack power
-    "RECLUSE"};
+    "RECLUSE", 0, 0.f, mirror_return::DeferOrb};
 // 虚拟混合魔法 (HKS EldenNRRecluseFireCocktail): SpEffect 1263646+i is only a signal; Core casts Magic kVirtualCocktailMagic[i]
 // slot 0 from the player's dmy 95 with the technique weapon as the source, i.e. the native cocktail's own shot.
 inline constexpr U32 kVirtualCocktailSig0 = 1263646u;
@@ -471,6 +474,7 @@ struct State {
     bool prevOverflowFill{};
     bool prevOverflowRefill{};
     bool prevPhantomClear{};
+    std::uint64_t mirrorCocktailAt{};
     std::uint16_t prevVirtualCocktail{};   // bit i = signal 1263646+i seen last tick
     bool prevCocktailTagAlly{};
     bool prevVowRefund{};
@@ -580,6 +584,7 @@ inline void ApplyCloneScene(const CloneScene& next) noexcept {
                 unsigned(g_peerClones[0].actor != 0) + unsigned(g_peerClones[1].actor != 0), g_pendingPeerCastN);
         }
         FlushCloneCasts();
+        g_st.mirrorCocktailAt = 0;
         if (!next.player || next.world != g_scene.world || !sinner_invasion::FieldArea(next.map)) g_st.lastFieldTile = 0;
     }
     const auto retire = [&](PC::Slot& c) {
@@ -989,6 +994,7 @@ inline void TriggerWaterMirrorReward(UP player, std::uint64_t now, bool fromNati
     const bool full = MirrorInCocktail(cm, now);
     const bool cocktail = MirrorCasts(full, HasActiveEffect(player, kNodeStill));
     const U8 elem = cocktail ? LatestCocktailElem(cm) : PopOneSlot(cm);
+    g_st.mirrorCocktailAt = cocktail && fromNativeParry ? now : 0;
     if (cocktail) {
         g_mirrorWinCocktail = false;
         ApplyLocal(player, kPhantomClearSig, "mirror_cocktail");
@@ -1464,7 +1470,8 @@ inline U8 __fastcall HookCocktailAbsorb(void* cocktailMod) {
             const UP act = SN::Resolve(world, e.handle);
             if (!act) continue;
             const U8 cur = Read<U8>(act + 0x23C, 0);
-            if (cur != 0 && snapN < kResCap) snaps[snapN++] = {e.handle, act, cur, e.owner};
+            if (cur != 0 && snapN < kResCap)
+                snaps[snapN++] = {e.handle, act, cur, e.elem == cur ? e.owner : ResOwner::Unknown};
         }
         ReleaseSRWLockShared(&g_resLock);
     }
@@ -1502,7 +1509,8 @@ inline U8 __fastcall HookCocktailAbsorb(void* cocktailMod) {
         std::uint64_t consumedHandle = 0;
         if (candActor && candResBefore == elem && Read<U8>(candActor + 0x23C, 0) == 0) {
             consumedHandle = candHandle;
-            owner = LookupEnemyResidue(candHandle).owner;
+            const auto e = LookupEnemyResidue(candHandle);
+            if (e.elem == elem) owner = e.owner;
         } else {
             for (std::size_t i = 0; i < snapN; ++i) {
                 if (snaps[i].before == elem && Read<U8>(snaps[i].actor + 0x23C, 0) == 0) {
@@ -1656,8 +1664,12 @@ inline void __fastcall HookNetSetResidue(void* chr, U8 elem) {
 }
 
 // Each observer invocation owns its frame, including nested ApplyDamage and exceptional exits.
+struct ShotSource { UP pair{}, victim{}; std::uint64_t owner{}; };
+inline thread_local ShotSource tl_shot{};
 struct HitResidueSnap {
     UP victim{}, attacker{};
+    std::uint64_t shotOwner{};
+    U8 nativeElem{};
     std::uint64_t handle{};
     U8 prevElem{}, acceptedElem{};
     int invaderHp{};
@@ -1680,6 +1692,19 @@ inline DamageSource DamageAttacker(UP info, UP site, UP victim, UP me, UP pactAc
     if (site == kApplyHitSite && tl_apply && tl_apply->victim == victim) {
         src.apply = tl_apply;
         src.actor = tl_apply->attacker;
+        // 0x33C218: BulletIns+0xB0 is a character handle (chr+8), not the
+        // network key (chr+0x78). Never borrow it on queue/network replays.
+        const auto h = tl_apply->shotOwner;
+        if (!src.actor && h && static_cast<U32>(h) != 0xFFFFFFFFu) {
+            if (me && Read<std::uint64_t>(me + 8) == h) src.actor = me;
+            else if (pactActor && Read<std::uint64_t>(pactActor + 8) == h) src.actor = pactActor;
+            else if (world) {
+                __try {
+                    const UP a = SN::Resolve(world, h);
+                    if (a && Read<std::uint64_t>(a + 8) == h) src.actor = a;
+                } __except (EXCEPTION_EXECUTE_HANDLER) {}
+            }
+        }
     }
     if (src.actor || (src.key >> 32) == 0xFFFFFFFFu) return src;  // 0x4E7BD0 validity check
     // Match the full local key even if the world lookup is temporarily unavailable. The native resolver
@@ -1699,6 +1724,63 @@ inline ResOwner DamageOwner(UP actor, UP me, std::uint64_t pactHandle) noexcept 
     if (actor == me) return ResOwner::Self;
     if (pactHandle && Read<std::uint64_t>(actor + 8, 0) == pactHandle) return ResOwner::Pact;
     return ResOwner::Other;
+}
+
+// A hit record may outlive the character lookup. 0x460870 -> 0x3864A0
+// reads these three summon keys, including their generation, before 0x519140.
+// Check the owner and module again, as in DmGame::CollectBuddies.
+inline bool ResidueKey(std::uint64_t key) noexcept { return key && (key >> 32) != 0xFFFFFFFFu; }
+inline bool BuddyKey(UP player, std::uint64_t key) noexcept {
+    if (!player || !ResidueKey(key)) return false;
+    const UP modules = Read<UP>(player + 0x1B8);
+    if (!modules) return false;
+    for (const UP off : {0x160u, 0x100u}) {
+        const UP mod = Read<UP>(modules + off);
+        if (!mod || Read<UP>(mod) != imageBase + 0x2C13618u || Read<UP>(mod + 8) != player) continue;
+        const UP list = Read<UP>(mod + 0x10);
+        if (!list) continue;
+        for (UP i = 0; i < 3; ++i) {
+            const UP ref = list + 0x10 + i * 0x60;
+            if (Read<std::uint64_t>(ref) == key && Read<UP>(mod + 0x10) == list &&
+                Read<UP>(mod + 8) == player && Read<std::uint64_t>(ref) == key) return true;
+        }
+        break;
+    }
+    return false;
+}
+inline bool OwnCloneKey(const PC::Slot& clone, UP me, UP actor, std::uint64_t key) noexcept {
+    return me && clone.bulletOwner == me && clone.actor && (!actor || actor == clone.actor) &&
+        clone.handle && Read<std::uint64_t>(clone.actor + 8) == clone.handle &&
+        (actor || (ResidueKey(key) && Read<std::uint64_t>(clone.actor + 0x78) == key));
+}
+inline ResOwner RosterOwner(std::uint64_t key, UP me, std::uint64_t pactHandle, const UP* mates, U32 n) noexcept {
+    if (!ResidueKey(key)) return ResOwner::Unknown;
+    for (U32 i = 0; i < n; ++i) {
+        const UP mate = mates[i];
+        if (!mate || mate == me) continue;
+        const auto h = Read<std::uint64_t>(mate + 8);
+        if (h && (Read<std::uint64_t>(mate + 0x78) == key || BuddyKey(mate, key)) &&
+            Read<std::uint64_t>(mate + 8) == h) return h == pactHandle ? ResOwner::Pact : ResOwner::Other;
+    }
+    return ResOwner::Unknown;
+}
+inline ResOwner SourceOwner(const DamageSource& src, UP me, UP pactActor, std::uint64_t pactHandle, UP world) noexcept {
+    const UP actor = src.actor;
+    const auto direct = DamageOwner(actor, me, pactHandle);
+    if (!me || direct == ResOwner::Self || direct == ResOwner::Pact) return direct;
+    const auto key = actor ? Read<std::uint64_t>(actor + 0x78) : src.key;
+    if (OwnCloneKey(g_localClone, me, actor, key)) return ResOwner::Self;
+    if (!ResidueKey(key) || (actor && Read<UP>(actor) == imageBase + SN::PlayerVtable)) return direct;
+    if (BuddyKey(me, key)) return ResOwner::Self;
+    if (pactActor && pactHandle && Read<std::uint64_t>(pactActor + 8) == pactHandle &&
+        BuddyKey(pactActor, key)) return ResOwner::Pact;
+    // Cold path only. Never infer ownership from spell ID, proximity or last hit.
+    if (!actor && world && SN::RosterAbi()) {
+        UP mates[6]{};
+        const U32 n = SN::Teammates(world, mates, 6);
+        return RosterOwner(key, me, pactHandle, mates, n);
+    }
+    return direct;
 }
 
 enum class DmgResidue : U8 { Native = 0, Self = 1, Pact = 2, Filter = 3 };
@@ -1734,10 +1816,12 @@ inline void __fastcall HookDamageResidue(void* chr, U8 elem, UP info, UP callerR
         if (p && elem >= 1u && elem <= 4u && ResidueEnemy(p)) {
             const UP me = LocalPlayer();
             const bool pure = me && HasActiveEffect(me, kNodePure);
+            const UP site = callerReturn - imageBase - 5u;
+            if (!pure && site == kApplyHitSite && tl_apply && tl_apply->victim == p)
+                tl_apply->nativeElem = elem;  // repeated genuine writes still tell a pact partner
             if (pure) {
-                const UP site = callerReturn - imageBase - 5u;
                 const auto src = DamageAttacker(info, site, p, me, g_st.pactActor, SN::World(), Fn<HitChrFn>(kHitChrRva));
-                const ResOwner owner = DamageOwner(src.actor, me, g_st.pactHandle);
+                const ResOwner owner = SourceOwner(src, me, g_st.pactActor, g_st.pactHandle, SN::World());
                 const bool pact = HasActiveEffect(me, kNodePact);
                 const DmgResidue v = JudgeDamageResidue(true, true, pact, TwoPlayerPact(pact), owner);
                 const std::uint64_t h = Read<std::uint64_t>(p + 8, 0);
@@ -1763,7 +1847,7 @@ inline void __fastcall HookDamageResidue(void* chr, U8 elem, UP info, UP callerR
 }
 
 // Called from ResolveHitObserver::Invoke around original ChrDamageModule::ApplyDamage
-inline void OnDamageBefore(HitResidueSnap& s, UP module, UP attacker) noexcept {
+inline void OnDamageBefore(HitResidueSnap& s, UP module, UP attacker, UP hitData = 0) noexcept {
     s.outer = tl_apply;
     tl_apply = &s;
     s.attacker = attacker;
@@ -1777,12 +1861,17 @@ inline void OnDamageBefore(HitResidueSnap& s, UP module, UP attacker) noexcept {
         if (!ReadHp(victim, s.invaderHp, cap) || s.invaderHp <= 0) return;
     }
     s.victim = victim;
+    if (!attacker && hitData && hitData == tl_shot.pair && victim == tl_shot.victim) s.shotOwner = tl_shot.owner;
     s.handle = Read<std::uint64_t>(victim + 8, 0);
     s.prevElem = Read<U8>(victim + 0x23C, 0);
     s.enemy = s.handle != 0;
 }
 
 inline void OnDamageLeave(const HitResidueSnap& s) noexcept { tl_apply = s.outer; }
+
+inline constexpr bool WroteResidue(const HitResidueSnap& s, U8 elem) noexcept {
+    return elem >= 1 && elem <= 4 && (elem != s.prevElem || elem == s.acceptedElem || elem == s.nativeElem);
+}
 
 inline void OnDamageAfter(const HitResidueSnap& snap, UP attacker, int hpBefore, int hpAfter, U32 atkId, std::uint64_t now) noexcept {
     if (!snap.enemy || !snap.victim) return;
@@ -1817,10 +1906,13 @@ inline void OnDamageAfter(const HitResidueSnap& snap, UP attacker, int hpBefore,
         }
     }
     const U8 newElem = Read<U8>(snap.victim + 0x23C, 0);
-    if (newElem >= 1 && newElem <= 4) {
+    // An unrelated hit must not claim the previous mark, send it to a partner
+    // or renew the 2s net exception. Death/brand checks below are independent.
+    if (WroteResidue(snap, newElem)) {
         const bool accepted = newElem == snap.acceptedElem;
-        const ResOwner owner = accepted ? snap.acceptedOwner : DamageOwner(attacker, me, g_st.pactHandle);
         const bool pure = me && HasActiveEffect(me, kNodePure);
+        const ResOwner owner = accepted ? snap.acceptedOwner :
+            SourceOwner({0, attacker, nullptr}, me, g_st.pactActor, g_st.pactHandle, 0);
         const bool pact = pure && HasActiveEffect(me, kNodePact);
         const bool restore = !accepted && JudgeDamageResidue(true, pure, pact, TwoPlayerPact(pact), owner) == DmgResidue::Filter;
 
@@ -1862,7 +1954,10 @@ inline bool PeerTake(std::uint64_t from, const U8* buf, int n) noexcept {
     if (m.sub == kSubResidueHit && m.enemyHandle && m.elem >= 1 && m.elem <= 4) {
         const ResOwner ow = (g_st.pactSteam && from == g_st.pactSteam) ? ResOwner::Pact : ResOwner::Other;
         const std::uint64_t now = GetTickCount64();
-        RecordEnemyResidue(m.enemyHandle, m.elem, ow, now);
+        // A foreign notification describes their hit, not the mark on our
+        // enemy. In Pure mode it must not relabel the player's retained mark.
+        if (!me || !HasActiveEffect(me, kNodePure) || ow == ResOwner::Pact)
+            RecordEnemyResidue(m.enemyHandle, m.elem, ow, now);
         int put = -1;   // -1 nothing held, 0 held but already on / gone, 1 put on
         if (ow == ResOwner::Pact && TakeHeldResidue(m.enemyHandle, m.elem, now)) {
             put = 0;
@@ -2150,7 +2245,7 @@ inline void Tick(UP player, std::uint64_t now) noexcept {
                 script = &g_localTail;
             }
             g_st.cocktailCommitMs = 0;
-            if (kind == 0 || kind == 7) (void)PC::FaceLockedEnemy(at, yaw);
+            if (script && PC::AimCocktailCast(*script)) (void)PC::FaceLockedEnemy(at, yaw, true);
             const bool shown = PC::Cast(kCloneKit, g_localClone, world, player, 0, player, script, at, yaw,
                                         keepLocalParked, cloneMap, now);
             U32 yawBits = 0;
@@ -2496,6 +2591,52 @@ inline int DamageResidueFixtures() {
     const auto resumed = source(kApplyHitSite, other[15]);
     OnDamageLeave(outer);
     if (nested.actor != peer || resumed.actor != me || tl_apply) return 376;
+    {
+        // Last child of a multi-generation bullet, no attacker pointer or key.
+        constexpr UP pair = 0xA101;
+        const auto saved = tl_shot;
+        tl_shot = {pair, target, self[1]};
+        HitResidueSnap shot{}, unrelated{};
+        OnDamageBefore(shot, mod, 0, pair);
+        const auto mine = source(kApplyHitSite, ~UP{0});
+        const auto replay = source(0x51F65Fu, ~UP{0});
+        OnDamageBefore(unrelated, mod, 0, pair + 1);
+        const auto child = source(kApplyHitSite, ~UP{0});
+        OnDamageLeave(unrelated); OnDamageLeave(shot);
+        tl_shot = {pair, target, mate[1]};
+        shot = {};
+        OnDamageBefore(shot, mod, 0, pair);
+        const auto theirs = source(kApplyHitSite, ~UP{0});
+        OnDamageLeave(shot); tl_shot = saved;
+        if (mine.actor != me || replay.actor || child.actor || judge(theirs,false,false) != D::Filter ||
+            judge(theirs,true,false) != D::Pact || tl_apply) return 483;
+        UP modules[48]{}, buddy[3]{imageBase + 0x2C13618u, me, 0}, family[40]{};
+        buddy[2] = reinterpret_cast<UP>(family);
+        modules[0x160 / 8] = reinterpret_cast<UP>(buddy);
+        self[0x1B8 / 8] = reinterpret_cast<UP>(modules);
+        family[0xD0 / 8] = enemy[15];
+        if (SourceOwner({0,target,nullptr},me,bound,mate[1],0) != O::Self ||
+            SourceOwner({enemy[15],0,nullptr},me,bound,mate[1],0) != O::Self ||
+            BuddyKey(me, other[15]) || BuddyKey(me, ~UP{0})) return 484;
+        self[0x1B8 / 8] = 0; buddy[1] = bound; mate[0x1B8 / 8] = reinterpret_cast<UP>(modules);
+        const UP peers[]{bound, peer};
+        if (SourceOwner({enemy[15],0,nullptr},me,bound,mate[1],0) != O::Pact ||
+            RosterOwner(enemy[15],me,0,peers,2) != O::Other || RosterOwner(other[15],me,mate[1],peers,2) != O::Other ||
+            RosterOwner(0x9999,me,mate[1],peers,2) != O::Unknown) return 485;
+        mate[0x1B8 / 8] = 0;
+        PC::Slot clone{}; clone.actor = target; clone.handle = enemy[1]; clone.bulletOwner = me;
+        if (!OwnCloneKey(clone,me,0,enemy[15]) || OwnCloneKey(clone,peer,target,0)) return 486;
+        ++clone.handle;
+        if (OwnCloneKey(clone,me,target,0)) return 487;
+        HitResidueSnap same{};
+        same.prevElem = 2;
+        if (WroteResidue(same,2) || !WroteResidue(same,3)) return 488;
+        same.nativeElem = 2;
+        if (!WroteResidue(same,2)) return 489;
+        same.nativeElem = 0; same.acceptedElem = 2;
+        if (!WroteResidue(same,2)) return 490;
+        puts("RECLUSE_PROJECTILE_PASS|same_hit|nested|replay|clone|buddy|other|pact|unknown|unrelated_hit");
+    }
     return 0;
 }
 
@@ -2808,6 +2949,17 @@ inline int Fixtures() {
                 hf.steps[i].ms >= 3733) return 333;
         if (PC::FadeAtMs(kCloneKit, hf) != 3683u) return 333;
         // the 魔火雷 probe = a535's frame-10 RefId2 event; 魔火圣 + 元素超载 = same volleys + storm slots 2..4 once
+        constexpr bool face[14]{true,true,false,false,true,true,false,true,false,false,true,true,true,false};
+        constexpr int aimed[14]{1,1,0,0,2,0,0,2,0,0,2,16,1,0};
+        for (unsigned kind = 0; kind < 14; ++kind) {
+            const auto& sc = kPhantomScripts[kind];
+            int shots = 0;
+            for (int j = 0; j < sc.stepN; ++j) shots += PC::AimCocktailStep(sc.steps[j]) ? 1 : 0;
+            if (face[kind] != PC::AimCocktailCast(sc) || aimed[kind] != shots) return 481;
+        }
+        if (PC::AimCocktailCast(kPhantomHolyFlameOverload) ||
+            PC::AimCocktailCast(RemainingCast(kPhantomScripts[12], 501u))) return 482;
+        puts("RECLUSE_AIM_PASS|14_casts|both_slots|overload_ring|spent_tail");
         const auto& gf = kPhantomScripts[10];
         if (gf.stepN != 2 || gf.steps[1].id != 8020u || gf.steps[1].slot != 1 || gf.steps[1].ms != 333 || gf.steps[1].dmy != 5007) return 334;
         const auto& ov = kPhantomHolyFlameOverload;

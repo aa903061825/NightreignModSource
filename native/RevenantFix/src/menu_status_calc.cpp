@@ -157,10 +157,19 @@ void* __fastcall EquipmentMember(uint8_t* party, void* result, int row, uint8_t*
 bool EquipmentAbi() {
   // R10 holds 'this' throughout the divide and the leaf accessor 6AF500.
   // Reject a changed accessor (or other mod's detour) instead of trusting R10.
+  // ReadCodeBytes takes 16 bytes at most and the origin block has 18: read in
+  // steps, or the check says no on every machine.
   auto match = [](uintptr_t rva, const uint8_t* bytes, size_t n) {
-    uint8_t data[32]{};
-    return n <= sizeof(data) && ReadCodeBytes(reinterpret_cast<void*>(g_game_base + rva), data, n) &&
-        std::memcmp(bytes, data, n) == 0;
+    for (size_t at = 0; at < n; at += 16) {
+      uint8_t data[16]{};
+      const size_t part = n - at < sizeof(data) ? n - at : sizeof(data);
+      if (!ReadCodeBytes(reinterpret_cast<void*>(g_game_base + rva + at), data, part) ||
+          std::memcmp(bytes + at, data, part) != 0) {
+        LogWarn("MENU_EQUIP_ROWS code_changed rva=%llx", static_cast<unsigned long long>(rva + at));
+        return false;
+      }
+    }
+    return true;
   };
   constexpr uint8_t view[] = {0x4c,0x8b,0xd1,0x44,0x8b,0x81,0x78,0x14,0,0};
   constexpr uint8_t lookup[] = {0xe8,0x3a,0xb0,0xc1,0xff,0x44,0x8b,0xc3,0x48,0x8d,0x54,0x24,0x30,0x48,0x8b,0xc8};
@@ -177,6 +186,23 @@ bool EquipmentAbi() {
 }
 
 }  // namespace
+
+// Keep the two coordinate conversions paired. Both call sites are
+// restored by the existing reverse-order g_hooks teardown.
+bool InstallEquipmentRows() {
+  if (!EquipmentAbi() ||
+      !InstallCallSiteRelay(191, 0xa944d1, 0xaed2a0, reinterpret_cast<void*>(EquipmentMember), "MENU_EQUIP_ROWS", true)) {
+    LogWarn("MENU_EQUIP_ROWS install outcome=unavailable reason=preflight_or_lookup");
+    return false;
+  }
+  if (!InstallCallSiteRelay(192, 0xa9a291, 0x77fa80, reinterpret_cast<void*>(SetEquipmentCursor), "MENU_EQUIP_ROWS")) {
+    RemoveInlineHook(g_hooks[191]);
+    LogWarn("MENU_EQUIP_ROWS install outcome=unavailable reason=cursor");
+    return false;
+  }
+  Log("MENU_EQUIP_ROWS install outcome=ready");
+  return true;
+}
 
 bool InstallCallSiteRelay(size_t slot, uintptr_t call, uintptr_t callee, void* detour,
     const char* tag, bool passView) {
@@ -301,19 +327,8 @@ bool InstallMenuStatusCalcHooks() {
   Log("MENU_STATUS_CALC install outcome=%s calls=%d/%llu update=1",
       installed == static_cast<int>(_countof(sites)) ? "ready" : "partial", installed,
       static_cast<unsigned long long>(_countof(sites)));
-  // Keep the two coordinate conversions paired. Both call sites are
-  // restored by the existing reverse-order g_hooks teardown.
-  if (installed == static_cast<int>(_countof(sites)) && EquipmentAbi() &&
-      InstallCallSiteRelay(191, 0xa944d1, 0xaed2a0, reinterpret_cast<void*>(EquipmentMember), "MENU_EQUIP_ROWS", true)) {
-    if (InstallCallSiteRelay(192, 0xa9a291, 0x77fa80, reinterpret_cast<void*>(SetEquipmentCursor), "MENU_EQUIP_ROWS")) {
-      Log("MENU_EQUIP_ROWS install outcome=ready");
-    } else {
-      RemoveInlineHook(g_hooks[191]);
-      LogWarn("MENU_EQUIP_ROWS install outcome=unavailable reason=cursor");
-    }
-  } else {
-    LogWarn("MENU_EQUIP_ROWS install outcome=unavailable reason=preflight_or_lookup");
-  }
+  if (installed == static_cast<int>(_countof(sites))) InstallEquipmentRows();
+  else LogWarn("MENU_EQUIP_ROWS install outcome=unavailable reason=status_calls");
   return installed > 0;
 }
 

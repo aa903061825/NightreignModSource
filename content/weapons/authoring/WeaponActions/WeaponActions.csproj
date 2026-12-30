@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SoulsFormats" HintPath="$(Lib)/SoulsFormats.dll" />
+    <Reference Include="HKLib" HintPath="$(HK)/HKLib.dll" />
+    <Reference Include="HKLib.Reflection" HintPath="$(HK)/HKLib.Reflection.dll" />
+    <Reference Include="HKLib.Serialization" HintPath="$(HK)/HKLib.Serialization.dll" />
+    <Content Include="$(HK)/Res/HavokTypeRegistry*.xml"
+             Link="Res/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

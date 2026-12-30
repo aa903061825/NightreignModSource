@@ -24,7 +24,7 @@ inline bool StoreId(void* output,unsigned id) noexcept {
     __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 inline constexpr unsigned kFirstEmblem=7800120,kLastLevel=11; // MENU_MenuIcon_7800120..7800131, SB_EternalNight_v11r13
-inline constexpr unsigned kFirstCurseEmblem=7800150,kLastCurseLevel=29; // 深渊 0..29, SB_Shenyuan_r3
+inline constexpr unsigned kFirstCurseEmblem=7800150,kLastCurseLevel=73; // 深渊 0..29 SB_Shenyuan_r3, 30..73 SB_Shenyuan_r4
 class Runtime {
 public:
     Factory original{};

@@ -7389,6 +7389,7 @@ void* __fastcall HookSixUiPartsCtor(void* parts, void* root);
 void* __fastcall HookSixUiPartsDtor(void* parts);
 void __fastcall HookSixUiPartsUpdate(void* parts, float dt, const uint8_t* data);
 void __fastcall HookSixUiHudMatchingUpdate(void* hud, float dt);
+bool InstallEquipmentRows();
 bool InstallSixPlayerUiHooks();
 
 // Number of a teammate who came back mid-run (rejoin_number.cpp).

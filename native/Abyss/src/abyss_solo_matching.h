@@ -13,7 +13,7 @@
 //    room may still be forming, and a teammate takes the owner's mode anyway.
 // Once per process, at the first Roundtable world generation (game thread; the save is loaded and
 // no expedition menu exists yet). Only with Seamless: without it 多人 is real public matchmaking.
-#include "abyss_native_menu.h"
+#include "abyss_native_entry.h"
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -38,7 +38,13 @@ inline constexpr Signature Signatures[] = {
 };
 
 inline bool Guard(Address base) {
-    if (!base || !abyss_menu::GuardGame(base)) return false;
+    // Runtime::Install checked the menu before replacing its getter (0x8DD300).
+    // Enabled publishes that result for this image only. Keep checking all five
+    // matchmaking sites at the time we touch the saved option.
+    const auto& entry = abyss_entry::runtime;
+    if (!base) return false;
+    const bool verifiedByEntry = entry.Enabled() && entry.image == base;
+    if (!verifiedByEntry && !abyss_menu::GuardGame(base)) return false;
     for (const auto& sig : Signatures) {
         std::array<unsigned char, 20> actual{};
         if (!sig.size || sig.size > actual.size() ||

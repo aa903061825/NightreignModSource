@@ -28,7 +28,40 @@ template<class T>static void Put(void* p,size_t off,T v){memcpy(static_cast<unsi
 #include "WylderEnchantTests.inc"
 #include "CoopSyncTests.inc"
 #include "BreakWindowTests.inc"
+static bool TestRelicBubble(){
+ std::array<unsigned char,512> owner{};
+ std::array<unsigned char,64> manager{};
+ std::array<unsigned char,128> node{};
+ BindManager(owner,manager);
+ Put(manager.data(),8,static_cast<void*>(node.data()));
+ auto oldApply=originalApply;
+ auto oldPacket=originalPacketAdd;
+ originalApply=[](void*,int,void*,void*,void*,bool,bool,bool,bool,bool,int){return true;};
+ originalPacketAdd=[](void*,int,unsigned,float)->std::uintptr_t{return 1;};
+ unsigned tested=0,failed=0;
+ for(auto vt:{kPlayerVtableRva,kEnemyVtableRva}){
+  Put(owner.data(),0,imageBase+vt);
+  for(int layer:{0,89795416,89795417,89795418,503500,708690})
+  for(unsigned flags:{0u,1u,0x80000000u})
+  for(int id:{503500,708690,503501,708691,708695,14405,89795416}){
+   Put(node.data(),8,layer);
+   Put(node.data(),0x68,flags);
+   const bool blocked=vt==kPlayerVtableRva && layer>=89795416 && layer<=89795418 &&
+                      !(flags&0x80000000u) && (id==503500 || id==708690);
+   const bool local=HookApply(owner.data(),id,nullptr,nullptr,nullptr,false,false,false,false,false,0);
+   const bool peer=HookPacketAdd(owner.data(),id,42,1.f)!=0;
+   tested+=2;
+   failed+=(local==blocked)+(peer==blocked);
+  }
+ }
+ originalApply=oldApply;
+ originalPacketAdd=oldPacket;
+ printf("RELIC_BUBBLE tested=%u failed=%u\n",tested,failed);
+ return !failed;
+}
 int main(){
+ imageBase=0x140000000;
+ if(!TestRelicBubble())return 31;
  imageBase=0x140000000;thisModule=GetModuleHandleW(nullptr);
  std::array<unsigned char,128> enemy{},unknown{},invader{};
  Put(player.data(),0,imageBase+kPlayerVtableRva);Put(enemy.data(),0,imageBase+kEnemyVtableRva);

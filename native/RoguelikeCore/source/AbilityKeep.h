@@ -77,7 +77,9 @@ inline bool Fewer(const Overflow& was,const Overflow& is) noexcept {
 // One row stands for all tiers of a repeat pick: a tier that is on already wins.
 inline bool DropTiers(Owner owner,Overflow& o) noexcept {
     bool on[ability_roots::slots]{};
-    if(!kill_stack::Nodes(owner,[&](UP,U32 id,bool gone,bool)noexcept{const unsigned k=ability_roots::Slot(id);if(!gone&&k<ability_roots::slots)on[k]=true;}))return false;
+    if(!kill_stack::Nodes(owner,[&](UP,U32 id,bool gone,bool worn)noexcept{
+        const unsigned k=ability_roots::Slot(id);
+        if(!gone&&k<ability_roots::slots&&!(worn&&ability_roots::Shared(id)))on[k]=true;}))return false;
     AcquireSRWLockShared(&ability_roots::recoveryLock);
     for(unsigned i=0;i<o.kinds;++i){
         const unsigned k=ability_roots::Slot(o.id[i]);

@@ -161,12 +161,15 @@ inline U8 __fastcall NetNpc(UP chr) noexcept {
 }
 inline void Unbind() noexcept {identity.store(0,std::memory_order_release);liveWorld.store(0);liveManager.store(0);reservedLow.store(0);reservedHigh.store(0);}
 // ---- per-world state (game thread)
-struct Runtime {UP world{},table{},manager{};U32 group{},alias{};bool host{},attached{},refused{},faulted{};U64 usedLow{},usedHigh{};U32 made{};
+struct Runtime {UP world{},table{},manager{};U32 group{},alias{};bool host{},attached{},refused{},faulted{};U64 usedLow{},usedHigh{},blankLow{},blankHigh{};U32 made{};
  U32 lastUse[Slots]{},clock{};U32 rebinds{},busyAlias{};bool busyHost{};};   // lastUse: clock of the slot's last character in this world (0 = never); used*: sinners only
+ // blank*: used by a creation that came back with nothing: nobody ever saw a character there.
 inline Runtime rt{};
 inline bool Used(U32 slot) noexcept {return slot<64?(rt.usedLow>>slot)&1:slot<Slots?(rt.usedHigh>>(slot-64))&1:true;}
 inline void Touch(U32 slot) noexcept {if(slot<Slots)rt.lastUse[slot]=++rt.clock;}
-inline void Mark(U32 slot) noexcept {if(slot>=Slots)return;if(slot<64)rt.usedLow|=U64{1}<<slot;else rt.usedHigh|=U64{1}<<(slot-64);Touch(slot);}
+inline bool Blank(U32 slot) noexcept {return slot<64?(rt.blankLow>>slot)&1:slot<Slots?(rt.blankHigh>>(slot-64))&1:false;}
+inline void SetBlank(U32 slot,bool on) noexcept {if(slot>=Slots)return;U64& bits=slot<64?rt.blankLow:rt.blankHigh;const U64 bit=U64{1}<<(slot&63);bits=on?bits|bit:bits&~bit;}
+inline void Mark(U32 slot) noexcept {if(slot>=Slots)return;if(slot<64)rt.usedLow|=U64{1}<<slot;else rt.usedHigh|=U64{1}<<(slot-64);SetBlank(slot,false);Touch(slot);}
 inline void Use(U32 slot) noexcept {Mark(slot);Reserve(slot);}
 // The free slot whose last sinner is the oldest: never used first, the highest index on a tie (the native creator fills
 // from the low end).
@@ -192,12 +195,16 @@ inline U32 NewAlias(U32 seed) noexcept {
  }
  return 0;
 }
-// The highest slot that is empty now and was never used in this world (the native creator fills from the low end).
-inline U32 NextSlot() noexcept {
- const auto v=Inspect(rt.world);if(!v.valid)return NoSlot;
+// The highest slot that is empty now and was never used in this world (the native creator fills from the low end). None
+// left: the blank one tried longest ago (if the game runs out of character slots,
+// failed attempts must not consume all slots permanently).
+inline U32 PickSlot(const View& v) noexcept {
+ if(!v.valid)return NoSlot;
  for(U32 i=Slots;i-->0;)if(Free(v,i)&&!Used(i))return i;
- return NoSlot;
+ U32 best=NoSlot,at=0xffffffffu;for(U32 i=Slots;i-->0;)if(Free(v,i)&&Blank(i)&&rt.lastUse[i]<at){best=i;at=rt.lastUse[i];}
+ return best;
 }
+inline U32 NextSlot() noexcept {return PickSlot(Inspect(rt.world));}
 inline bool Adapter(const View& v) noexcept {
  const UP a=Read<UP>(v.manager+0x10+v.group*8);
  return a&&Read<UP>(a+8)==v.world+GroupOffset&&Read<U32>(a+0x10)==Slots&&Read<UP>(a+0x18)&&Read<UP>(a+0x20)&&Read<UP>(a+0x28)&&Read<UP>(a+0x30)&&Read<UP>(a+0x38)&&Read<UP>(a+0x40);
@@ -384,12 +391,16 @@ inline UP Construct(const U8* init,U32 slot,U32 number,EnemyDelete enemyDelete=n
  fault_test::Disarm(forced,fault);
 #endif
  const bool bound=construction.idBound;construction={};
+ const bool fresh=!Used(slot)||Blank(slot);
  Use(slot);
  const UP inSlot=Read<UP>(rt.table+slot*16);
  const int at=actor?IdOffset(actor,rt.alias,High(rt.group,slot)):-1;
  Log("SINNER_SHARE_MADE|n=%u|slot=%u|chr=%p|in_slot=%u|id_bound=%u|id_at=%d|fault=%u|host=%u",number,slot,reinterpret_cast<void*>(actor),unsigned(actor&&inSlot==actor),unsigned(bound),at,unsigned(fault),unsigned(rt.host));
  if(fault){Abandon(slot,number,inSlot,thrown);return 0;}
- if(!actor)return 0;
+ if(!actor){   // nothing made and nothing left behind: the owner may take this slot again (never one that held a character)
+  if(fresh&&rt.host&&!enemyDelete&&!inSlot)SetBlank(slot,true);
+  return 0;
+ }
  if(!bound||inSlot!=actor||(enemyDelete&&(Read<U32>(actor+0x78)!=rt.alias||Read<U32>(actor+0x7c)!=High(rt.group,slot)))){
   const auto handle=Read<U64>(actor+8);
   if(!enemyDelete||!enemyDelete(rt.world,actor,handle))(void)sinner_native::Delete(rt.world,actor,handle);

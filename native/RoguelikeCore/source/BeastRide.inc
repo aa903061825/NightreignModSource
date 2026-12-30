@@ -338,7 +338,7 @@ struct Mate { U32 stopped{}, trying{}; Ms triedAt{}; Id id{}; UP chr{}; std::uin
 struct Local {
     UP world{}, me{}, data{}; Id self{1}; UP beast{}; bool open{}, wall{}; Ms nodeAt{};   // open: others may sit on this player's beast
     Rider rider{}; Owner own{}; Rig rig{}; Mate mates[6]{};
-    float actWas{}, jumpWas{}, rollWas{}; bool spoiled{}, pressed{}, offered{}; Ms wishAt{}; Ms scanAt{}, wireAt{}, grantAt{}, badSince{}, pressAt{}; U32 held{}; U32 seq{}; Kind said{}; bool up{};
+    float actWas{}, jumpWas{}, rollWas{}; bool spoiled{}, pressed{}, offered{}; Ms wishAt{}, wishSeen{}; Id wishOwner{}, wishMount{}; const char* wishFirst{}; Ms scanAt{}, wireAt{}, grantAt{}, badSince{}, pressAt{}; U32 held{}; U32 seq{}; Kind said{}; bool up{};
     bool shelter{}, spoke{}; int mostSent{}; shelter::Tally tally{}; shelter::Ledger ledger{}; shelter::Extra extra{}; Ms guardAt{}, offerAt{}; U32 due{}, borne{};
     carry::Keeper keep{}; carry::Haul haul{}; bool sword{}, tough{}, chew{}; U8 hasSent{}; Ms carryAt{}, swordAt{}, rowAt{}; Id preyWas{}; int moveWas{}; carry::Trigger roar{}; Ms keptAt{};   // 衔剑, 叼起倒地队友
       // 兽背庇护; due: health the beast still has to give
@@ -370,10 +370,82 @@ inline void Follow(UP beast, bool on, float dt) noexcept {
     cam.beast = beast; cam.handle = Read<std::uint64_t>(beast + 8);
     cam.weight = std::clamp(cam.weight.load() + dt / .35f, 0.f, 1.f); cam.on = true;
 }
+inline std::atomic<UP> sheltered{}; inline std::atomic<U32> bled{};
+// Ailment HP changes run outside ResolveHit. Observe only the local passenger's actual HP loss,
+// never the buildup or the whole periodic total (which also includes the rain and self costs).
+namespace ailment {
+struct Window { float rate{}, flat{}; };
+inline thread_local Window* current{};
+inline bool Protected(UP me) noexcept {
+    const UP mgr = Read<UP>(me + 0x190); if (!mgr || Read<UP>(mgr + 0x10) != me) return false;
+    unsigned guard{};
+    for (UP n = Read<UP>(mgr + 8); n && ++guard <= 4096; n = Read<UP>(n + 0x38)) {
+        if (Read<U32>(n + 8) != kGuard || (Read<U32>(n + 0x68, ~0u) & 0x800c0003u)) continue;
+        const UP row = Read<UP>(n); if (!row) return false;
+        // A Core-only update with the old parameter must not send nine times a full-damage tick.
+        for (int at : {0x147,0x15e,0x258,0x3dc,0x3dd}) if (Read<U8>(row + at) != 10) return false;
+        return true;
+    }
+    return false;
+}
+inline U8 Observe(UP node, float amount, bool rate) noexcept {
+    if (current && amount > 0 && std::isfinite(amount)) {
+        const UP row = Read<UP>(node);
+        switch (row ? Read<std::uint16_t>(row + 0x156) : 0) {
+        case 2: case 5: case 6: case 260: case 437:
+            (rate ? current->rate : current->flat) += amount;
+        }
+    }
+    return Fn<U8(__fastcall*)(UP)>(0xea0f70)(node);
+}
+inline U8 __fastcall Percent(UP node, float v) noexcept { return Observe(node,v,true); }
+inline U8 __fastcall Points(UP node, float v) noexcept { return Observe(node,v,false); }
+inline void __fastcall Tick(UP module) {
+    const UP me = sheltered.load(std::memory_order_acquire);
+    const UP mods = me && module && Read<UP>(module + 8) == me ? Read<UP>(me + 0x1b8) : 0;
+    const UP battle = mods ? Read<UP>(mods) : 0;
+    const U32 hp = battle && Read<UP>(battle + 8) == me && Protected(me) ? Read<U32>(battle + 0x140) : 0;
+    const U32 cap = hp ? Read<U32>(battle + 0x144) : 0;
+    Window local{}; Window* previous = current;
+    current = cap ? &local : nullptr;
+    __try { Fn<void(__fastcall*)(UP)>(0x431b30)(module); }
+    __finally { current = previous; }
+    if (!cap || !(local.rate > 0 || local.flat > 0) || me != sheltered.load() || Read<UP>(battle + 8) != me) return;
+    const U32 after = Read<U32>(battle + 0x140,hp);
+    const float charge = float(cap) * local.rate * .01f + local.flat;
+    if (after < hp && charge >= 1 && charge <= 1000000.f) bled.fetch_add(std::min(hp-after,U32(charge)));
+}
+// The original calls read only RCX (effect node) and return its attribute in AL.
+// At these two sites XMM6 and XMM7 hold the already scaled, positive HP percent / points.
+// Pass the corresponding float as the second argument, preserving both nonvolatile registers.
+inline bool Prepare(U8* page, std::vector<Patch>& hooks) {
+    constexpr U8 attr[] = {0x48,0x8b,0x01,0x48,0x85,0xc0,0x74,0x08,0x0f,0xb6,0x80,0x55,1,0,0,0xc3,0xb0,0xfe,0xc3};
+    constexpr U8 check[] = {0x41,0x0f,0x2f,0xf0,0x76,0x12,0x48,0x8b,0xce,0xe8,0xd9,0x4f,0x99,0,
+        0x48,0x8b,0x8c,0x24,0xc8,1,0,0,0x88,1,0x41,0x0f,0x2f,0xf8,0x76,0x12,0x48,0x8b,0xce,0xe8,0xc1,0x4f,0x99,0};
+    if (!ExactGuard(0xea0f70,attr,sizeof attr) || !ExactGuard(0x50bf89,check,sizeof check)) return false;
+    constexpr UP sites[] = {0x3dae57,0x3db0c1,0x50bf92,0x50bfaa};
+    constexpr U8 calls[][5] = {{0xe8,0xd4,0x6c,5,0},{0xe8,0x6a,0x6a,5,0},{0xe8,0xd9,0x4f,0x99,0},{0xe8,0xc1,0x4f,0x99,0}};
+    for (int i = 0; i < 4; ++i) {
+        if (!ExactGuard(sites[i],calls[i],5)) return false;
+        Code code;
+        if (i == 2) code.bytes({0x0f,0x28,0xce});
+        if (i == 3) code.bytes({0x0f,0x28,0xcf});
+        code.absolute(i < 2 ? reinterpret_cast<UP>(&Tick) : reinterpret_cast<UP>(i == 2 ? &Percent : &Points));
+        U8* target = page + 0x240 + i*0x40;
+        std::memcpy(target,code.b.data(),code.b.size());
+        auto hook = JumpPatch(imageBase + sites[i],calls[i],5,reinterpret_cast<UP>(target));
+        if (!hook.address) return false;
+        hook.after[0] = 0xe8; hooks.push_back(std::move(hook));
+    }
+    return true;
+}
+} // namespace ailment
+
 inline UP Prepare(std::vector<Patch>& patches) {
     if (const UP bad = FirstBad(kCameraGuards)) return bad;
     const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(imageBase); const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(imageBase + dos->e_lfanew);
     U8* page = static_cast<U8*>(NearMemory(imageBase, nt->OptionalHeader.SizeOfImage)); if (!page) return 2;
+    std::vector<Patch> statusHooks; const bool shareStatus = ailment::Prepare(page,statusHooks);
     Code far_, point; far_.absolute(reinterpret_cast<UP>(&CameraFar)); point.absolute(reinterpret_cast<UP>(&CameraPoint));
     memcpy(page, far_.b.data(), far_.b.size()); memcpy(page + 0x40, point.b.data(), point.b.size());
     Code env, hud; env.absolute(reinterpret_cast<UP>(&body::Env)); hud.absolute(reinterpret_cast<UP>(&body::Draw));
@@ -381,17 +453,26 @@ inline UP Prepare(std::vector<Patch>& patches) {
     memcpy(page + 0x80, env.b.data(), env.b.size()); memcpy(page + 0xC0, hud.b.data(), hud.b.size()); memcpy(page + 0x100, shot.b.data(), shot.b.size());
     Code blow, dart; blow.absolute(reinterpret_cast<UP>(&body::Blow)); dart.absolute(reinterpret_cast<UP>(&body::ShotHit)); memcpy(page + 0x140, blow.b.data(), blow.b.size()); memcpy(page + 0x180, dart.b.data(), dart.b.size());
     Code pace; pace.absolute(reinterpret_cast<UP>(&body::Pace)); memcpy(page + 0x1C0, pace.b.data(), pace.b.size());
+    Code grab; grab.absolute(reinterpret_cast<UP>(&body::CanBeGrabbed)); memcpy(page + 0x200, grab.b.data(), grab.b.size());
     DWORD old{}; if (!VirtualProtect(page, 0x10000, PAGE_EXECUTE_READ, &old)) return 3;
-    FlushInstructionCache(GetCurrentProcess(), page, 0x200);
+    FlushInstructionCache(GetCurrentProcess(), page, 0x240);
     auto a = JumpPatch(imageBase + kFarCallRva, kFarCall, 5, reinterpret_cast<UP>(page)), b = JumpPatch(imageBase + kPointCallRva, kPointCall, 5, reinterpret_cast<UP>(page) + 0x40);
     if (!a.address || !b.address) return 4;
     a.after[0] = b.after[0] = 0xE8; patches.push_back(std::move(a)); patches.push_back(std::move(b));
     // All optional: without the script answers the rider only holds on, without the prompt the key works unannounced, without the shots they fly level.
+    if (!FirstBad(body::kGrabGuards) && ExactGuard(body::kGrabCallRva, body::kGrabCall, sizeof body::kGrabCall)) {
+        auto h = JumpPatch(imageBase + body::kGrabCallRva, body::kGrabCall, 5, reinterpret_cast<UP>(page) + 0x200);
+        if (h.address) { h.after[0] = 0xE8; patches.push_back(std::move(h)); }
+    }
     if (ExactGuard(body::kShotCallRva, body::kShotCall, sizeof body::kShotCall) && !FirstBad(body::kShotGuards)) {
         auto p = JumpPatch(imageBase + body::kShotCallRva, body::kShotCall, 5, reinterpret_cast<UP>(page) + 0x100); if (p.address) { p.after[0] = 0xE8; patches.push_back(std::move(p)); body::shotOn = true; }
     }
     if (ExactGuard(body::kEnvEntryRva, body::kEnvEntry, sizeof body::kEnvEntry) && !FirstBad(body::kEnvGuards)) {
         auto p = JumpPatch(imageBase + body::kEnvEntryRva, body::kEnvEntry, 5, reinterpret_cast<UP>(page) + 0x80); if (p.address) { patches.push_back(std::move(p)); body::envOn = true; }
+    }
+    if (shareStatus) {
+        FlushInstructionCache(GetCurrentProcess(),page+0x240,0x100);
+        for (auto& hook : statusHooks) patches.push_back(std::move(hook));
     }
     if (::weapon_sell::lineOn.load() && ExactGuard(body::kHudCallRva, body::kHudCall, sizeof body::kHudCall) && !FirstBad(body::kHudGuards)) {
         auto p = JumpPatch(imageBase + body::kHudCallRva, body::kHudCall, 5, reinterpret_cast<UP>(page) + 0xC0); if (p.address) { p.after[0] = 0xE8; patches.push_back(std::move(p)); body::hudOn = true; }
@@ -612,19 +693,11 @@ inline bool Down(Id id, UP chr) noexcept {
 }
 inline bool Taken(Id id, Ms now) noexcept { for (const auto& m : s.mates) if (m.id && m.told.w.who == id && m.told.Shown(now)) return true; return false; }
 struct Prey { Id id{}; float m{99}, turn{}; Around at{}; };
-// A wall between the beast and the ally: the map only, nobody's body. Within NearM only one that hides the ally altogether counts (a kerb or a rail never stopped it there);
-// further off the beast walks over, so the way has to be free at its knee as well. A query that fails is no wall.
-inline bool Walled(const Position& feet, const Position& ally, float m) noexcept {
-    const safety::Map map(s.me); if (!map.radius) return false;
-    const auto hit = [&](float from, float to) { float t{}, up{}; return map.Ray(safety::Map::At(feet, 0, from, 0), safety::Map::At(ally, 0, to, 0), t, up) && t >= 0; };
-    const bool low = hit(.9f, .6f), high = hit(2.2f, 1.2f); return m > carry::NearM ? low || high : low && high;
-}
 inline void Nearer(Prey& best, Id id, UP chr, const Position& feet, float yaw, Ms now) noexcept {
     if (!chr || !Down(id, chr) || Taken(id, now) || toss::Holds(chr)) return;
     const Position p = SN::CurrentPoint(chr); const float face = Heading(chr); if (!SN::Finite(p) || std::fabs(p.y - feet.y) > carry::ReachUpM) return;
     const Position waist = carry::Place(p, carry::Mul(carry::WaistAt, -1), std::isfinite(face) ? face : 0.f); const Around a = From(feet, yaw, waist); const float m = carry::Reach(a.ahead, a.right);
     if (m > carry::ReachM || m >= best.m) return;
-    if (Walled(feet, p, m)) { static Ms at{}; static U32 said{}; if (now - at > 2000 && said < 40) { at = now; ++said; Log("BEAST_CARRY_WALL|ally=%llx|m=%.2f|ahead=%.2f|right=%.2f|up=%.2f", id, double(m), double(a.ahead), double(a.right), double(p.y - feet.y)); } return; }
     best = {id, m, std::remainder(std::atan2(waist.x - feet.x, waist.z - feet.z) - yaw, 2 * kPi), a};
     if (std::isfinite(face)) best.turn = std::remainder(face - (yaw + best.turn), 2 * kPi);                 // the ally's heading against the one the beast will have
 }
@@ -696,6 +769,7 @@ inline UP Hauls(UP world, Ms now) noexcept {
 inline constexpr Ms WishMs = 1200;
 inline const char* Unfit(const Rig& rig, UP beast, Id owner) noexcept;
 inline void Keys(const SN::Reading& me, Ms now) noexcept {
+    if (s.beast) s.wishAt = 0;
     if (s.beast) { if (king::Reigns()) { s.actWas = 0; s.spoiled = false; s.preyWas = 0; body::offer = 0; s.roar = {}; body::hound = 0; body::growl = 0; } else Mouthful(now); return; }   // merged: the mouths are for biting
     s.preyWas = 0; s.roar = {}; body::hound = 0; body::growl = 0;
     const Reach best = Best(me, now); body::offer = best.id ? body::kPromptText : 0;
@@ -706,13 +780,26 @@ inline void Keys(const SN::Reading& me, Ms now) noexcept {
     const bool tapped = Tapped(act, Struck(s.me)), getOff = (jump > 0 && s.jumpWas <= 0) || (roll > 0 && s.rollWas <= 0);
     s.jumpWas = jump; s.rollWas = roll; if (getOff && king::Inside()) { king::LeaveKey(); return; }   // the first press parts the heads, the next one gets off
     if (s.rider.kind == Kind::Seated && getOff && now - s.rig.start > 1800) { s.rider.Leave(Why::Key, s.rig.side, now); return; }
-    if (tapped && best.id && (!body::hudOn || shown)) s.wishAt = now;                   // the prompt speaks for the key: no prompt, the key is the game's
+    if (tapped) {
+        s.wishAt = 0;
+        if (best.id && (!body::hudOn || shown)) {
+            s.wishAt = s.wishSeen = now; s.wishOwner = best.id;
+            s.wishMount = Read<Id>(best.beast + 8); s.wishFirst = nullptr;
+        }
+    }
     if (!s.wishAt) return;
-    // A transfer of the game's keeps the character for 0.2 to 1 s (0x3c1e30). A ride asked for in there ended at once: wait for it.
-    const char* const wait = !best.id ? "gone" : safety::Pending(me.identity) ? "warp" : Unfit(Rig{}, best.beast, best.id);
-    if (wait && best.id && now - s.wishAt < WishMs) return;
-    const Ms since = now - s.wishAt; s.wishAt = 0;
-    if (wait) { static U32 said{}; if (++said <= 40) Log("BEAST_RIDE_NOT_ASKED|wait=%s|after_ms=%u", wait, unsigned(since)); return; }
+    const Ms since = now - s.wishAt;
+    // While waiting for a native hold to end, tolerate a gap shorter than the HUD tail.
+    // The same beast must be in reach again before we ask. Never buffer past a death or transfer to another beast.
+    const bool same = best.id == s.wishOwner && Read<Id>(best.beast + 8) == s.wishMount;
+    if (same) s.wishSeen = now;
+    const char* const wait = !same ? "gone" : safety::Pending(me.identity) ? "warp" : Unfit(Rig{}, best.beast, best.id);
+    if (wait && !s.wishFirst) s.wishFirst = wait;
+    if (wait && since < WishMs && (same || (!best.id && now - s.wishSeen < 200 && me.hp && !carry::Downed(s.me)
+        && !Lowered(me.identity) && s.rider.kind == Kind::None && !Full(s.wishOwner) && Open(s.wishOwner)
+        && BeastFor(s.wishOwner)))) return;
+    s.wishAt = 0;
+    if (wait) { static U32 said{}; if (++said <= 40) Log("BEAST_RIDE_NOT_ASKED|wait=%s|after_ms=%u|first=%s", wait, unsigned(since), s.wishFirst); return; }
     if (s.rider.Ask(best.id, best.seat, best.side, now)) Log("BEAST_RIDE_ASK|beast=%llx|seat=%d|side=%d|m=%.2f|ahead=%.1f|right=%.1f|serial=%u", best.id, best.seat, best.side, double(best.m), double(best.at.ahead), double(best.at.right), s.rider.serial);
 }
 // The camera's heading seen from above. Its own axis; which end of it looks forward is read off while the player stands well in front of it.
@@ -754,8 +841,7 @@ inline Order Theirs(const Wire& w, UP beast) noexcept {
     if (std::isfinite(yaw)) { o.turn = std::remainder(UnpackFace(w.face) - yaw, 2 * kPi); o.aimed = o.steady = true; } else { o.turn = Unpack(w.aim); o.aimed = std::fabs(o.turn) > .03f; }
     return o;
 }
-// ---- 兽背庇护. The guarded player's HP is read around every resolved hit (ResolveHitObserver.h), so poison, falls and the rain never count.
-inline std::atomic<UP> sheltered{}; inline std::atomic<U32> bled{};
+// ---- 兽背庇护. Direct hits here, periodic ailment loss in ailment::Tick. No rain or falls.
 inline U32 HitBefore(UP module) noexcept {
     const UP me = sheltered.load(std::memory_order_acquire); if (!me || !module || Read<UP>(module + 8) != me || !SN::HasEffect(me, kGuard)) return 0;
     const UP mods = Read<UP>(me + 0x1b8), battle = mods ? Read<UP>(mods) : 0; return battle ? Read<U32>(battle + 0x140) : 0;
@@ -966,6 +1052,7 @@ void Frame() noexcept {
         ++faults; body::offer = false; body::again = 0; body::shots.on = false; body::hound = 0; cam.weight = 0; cam.on = false; cam.beast = 0; toss::Calm();
         Log("BEAST_RIDE_FAULT|n=%u|off=%u", faults, unsigned(faults >= 3));
         __try { Travel("fault"); } __except (EXCEPTION_EXECUTE_HANDLER) {
+            for (auto& x : body::defended) x=0;
             for (auto& x : body::riders) x=0;
             body::riding=0; body::player=0; sheltered=0; s=Local{};
         }

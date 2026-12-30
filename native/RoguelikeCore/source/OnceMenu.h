@@ -86,26 +86,16 @@ inline bool Contains(Table& table,U32 id,U32 cls,void* flags,bool check) noexcep
  return false;
 }
 inline U32 Weight(U32,UP row) noexcept {
- return style::Weighted(Read<U32>(row+8),Read<std::uint16_t>(row+12),row);   // the recipient is the local player here
+ return style::Weighted(Read<U32>(row+8),Read<std::uint16_t>(row+12));   // the recipient is the local player here
 }
 struct Slot {
  U32 old{},pool{},choices[3]{},n{},poolMask{};
  const char* reason{};
 };
-struct DeckFilter {
- ability_deck::List list;
- U32 offer[3]{};
- bool Allows(U32 item) const noexcept {
-  return list.CanOffer(item)&&std::find(std::begin(offer),std::end(offer),item)==std::end(offer);
- }
-};
-inline void Options(const Group& g,U32 index,void* flags,U32 cls,Slot& slot,bool reroll=false,U32 salt=0,bool clean=false,const DeckFilter* deck=nullptr) noexcept {
+inline void Options(const Group& g,U32 index,void* flags,U32 cls,Slot& slot,bool reroll=false,U32 salt=0,bool clean=false) noexcept {
  const UP n=g.nodes[index];const U32 id=slot.old=Goods(n);
  if(id<8000000||Read<U8>(n+0x20)!=1||Read<std::uint16_t>(n+0x70)!=1)return;
  U32 originalMask=0;slot.pool=Known(n,g.me.player,g.me.slot,&originalMask);
- // With a missing private tag, 仿身 has its own exact lot. Other untagged ability cards
- // use only the intersection of their possible pools, as for received network records.
- if(deck&&!slot.pool&&!g.network&&ab10_policy::MimicDraw(g.lot))slot.pool=4200650;
  Table tables[std::size(Pools)]{};U32 count=0;
  if(reroll&&slot.pool&&!Standard(slot.pool))return;
  if(slot.pool){
@@ -114,7 +104,7 @@ inline void Options(const Group& g,U32 index,void* flags,U32 cls,Slot& slot,bool
  }else{
   // Native 574320 does not send packet+B8 (lot) or the table. Even where
   // several tables offer this card, a replacement in their intersection is safe.
-  if(!g.network&&!deck){Miss("no_origin",g.lot,id,0);return;}
+  if(!g.network){Miss("no_origin",g.lot,id,0);return;}
   // A later reroll must not add unrelated pools just because the replacement is more common.
   for(U32 k=0;k<std::size(Pools);++k){
    if(originalMask&&!(originalMask&(1u<<k)))continue;
@@ -130,9 +120,9 @@ inline void Options(const Group& g,U32 index,void* flags,U32 cls,Slot& slot,bool
  }
  bool duplicate=false;
  for(U32 j=0;j<index;++j)if(Goods(g.nodes[j])==id)duplicate=true;
- if(!deck&&!reroll&&!duplicate&&!clean)for(U32 t=0;t<count;++t)if(Contains(tables[t],id,cls,flags,true))return;
+ if(!reroll&&!duplicate&&!clean)for(U32 t=0;t<count;++t)if(Contains(tables[t],id,cls,flags,true))return;
  const U32 cap=Cap(id);
- slot.reason=deck?"deck":clean?"all_drawback":reroll?"reroll":duplicate?"same_group":IsUnique(id)&&Has(g.me.player,id)?"held":
+ slot.reason=clean?"all_drawback":reroll?"reroll":duplicate?"same_group":IsUnique(id)&&Has(g.me.player,id)?"held":
     ((cap&&Has(g.me.player,cap))||(id==repeat_choice::bloodRoot&&BloodFull(g.me.player)))?"cap":pending_rewards::Holds(id)?"pending":"ineligible";
  struct Candidate {U32 item,weight;};
  Candidate eligible[512];U32 size=0,total=0;
@@ -143,7 +133,7 @@ inline void Options(const Group& g,U32 index,void* flags,U32 cls,Slot& slot,bool
   const U32 candidate=Read<U32>(row+8);
   bool used=false;
   for(U32 k=0;k<g.count;++k)if(Goods(g.nodes[k])==candidate)used=true;
-  if(used||(deck&&!deck->Allows(candidate))||(clean&&Drawback(candidate))||!Allowed(row,cls,flags))continue;
+  if(used||(clean&&Drawback(candidate))||!Allowed(row,cls,flags))continue;
   for(U32 t=1;t<count&&!used;++t)used=!Contains(tables[t],candidate,cls,flags,true);
   if(used)continue;
   const U32 w=Weight(first.id,row);
@@ -189,14 +179,12 @@ inline void KeepOneClean(const Group& g,void* flags,U32 cls,Slot* slots,Plan& pl
  }
  Miss("no_clean_candidate",g.lot,Goods(g.nodes[0]),slots[0].pool);
 }
-#include "DeckDraw.inc"
 inline void Refresh(const Group& g,void* flags) noexcept {
  Slot slots[3]{};Plan best{};
  const U32 cls=Read<U8>(LocalData()+0xC7);
  for(U32 i=0;i<g.count;++i)Options(g,i,flags,cls,slots[i]);
  Match(slots,g.count,0,{},best);
  KeepOneClean(g,flags,cls,slots,best);
- ApplyDeck(g,flags,cls,slots,best);
  for(U32 i=0;i<g.count;++i){
   const Slot& slot=slots[i];if(!slot.reason)continue;
   const UP n=g.nodes[i];const U32 replacement=best.items[i];

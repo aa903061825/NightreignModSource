@@ -1,0 +1,18 @@
+{
+  "params": [
+    {"table":"ItemTableParam","id":4200600,"occurrence":37,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":4200600,"occurrence":38,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":4200600,"occurrence":39,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":4200600,"occurrence":40,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":4299040,"occurrence":30,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":4299040,"occurrence":31,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":4299040,"occurrence":32,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":4299050,"occurrence":125,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":4299050,"occurrence":127,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":4299050,"occurrence":129,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":16511002,"occurrence":34,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":16511002,"occurrence":35,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":16511002,"occurrence":36,"set":{"chanceWeight":100}},
+    {"table":"ItemTableParam","id":16511002,"occurrence":37,"set":{"chanceWeight":100}}
+  ]
+}

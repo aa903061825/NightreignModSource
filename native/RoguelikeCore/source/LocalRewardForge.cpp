@@ -709,6 +709,7 @@ DWORD WINAPI Install(void*) {
  (void)scholar_camera::Prepare(memory,start,patches);
  relic_sys::hero_a::Install(memory,start,patches);
  if(!ironeye_poison::Prepare(memory,start,patches)||!ironeye_triple::Prepare(memory,start,patches)){Log("INSTALL_REJECT|ironeye_native_damage_required");return 0;}
+ if(!ability_save::Prepare(memory,start,patches))Log("ABILITY_SAVE_SKIP|writer_guard");
  (void)native_choice_visual::Prepare(memory,start,patches);
  (void)object_choice_split::Prepare(memory,start,patches);   // optional: a guard miss keeps native grouping
  const bool sinnerUltIframes=sinner_invasion::PrepareUltIframes(memory,start,patches);   // optional: a guard miss keeps native i-frames
@@ -723,7 +724,11 @@ DWORD WINAPI Install(void*) {
  (void)echo_release::tint::Prepare(patches);   // 残影释放: optional, own page, no entry of GameplayFixes (a guard miss leaves its effects as bright as the player's)
  (void)weapon_sell::Prepare(memory,start,patches);   // optional: a guard miss keeps the native prompt
  (void)merchant_sell::Prepare(memory,start,patches);   // optional: a guard miss keeps the reinforce menu as it is
- if(ability_reroll::Prepare(memory,start,patches))ability_reroll::gear::Install(memory,start,patches);
+ if(ability_reroll::Prepare(memory,start,patches)){
+  ability_reroll::gear::Install(memory,start,patches);
+  relic_sys::peers::placeReady=ability_reroll::gear::place::Install(memory,start,patches);
+  Log("ABILITY_PLACE_PREPARED|wire_v1=%u",unsigned(relic_sys::peers::placeReady));
+ }
  (void)orb_marker::Prepare(memory,start,patches);   // optional: a guard miss keeps the native marker list
  U8* clientMemory=nullptr;
  if(nrsc){clientMemory=static_cast<U8*>(NearMemory(nrsc,seamless_compat::ImageSize(nrsc)));if(!clientMemory){Log("INSTALL_REJECT|client_scope_near_memory");return 0;}

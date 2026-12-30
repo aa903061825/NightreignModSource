@@ -3,10 +3,8 @@
 // tree and keeps its own 预设. Same canvas, sprites and palette as AbyssUI; the old
 // 永夜 screen stays untouched.
 #pragma once
-#include <algorithm>
 #include <functional>
 #include <string>
-#include <vector>
 #include "imgui.h"
 #include "abyss_ui.h"
 #include "yongye_model.h"
@@ -48,7 +46,7 @@ public:
     void ShowResult(int stage);
     // 预设: per hero, its whole tree
     static constexpr int kPresets = yongye::kPresets;
-    struct Preset { bool used = false; yongye::Build build; bool deckSet = false; std::vector<uint32_t> deck; };   //  deck: its 潜在能力卡池; not deckSet (older, imported) = using it leaves the pool alone
+    struct Preset { bool used = false; yongye::Build build; };
     Preset presets[yongye::kHeroCount][kPresets];
     //the 查看 panel (relic_ui) draws a
     // build's nodes and cards as this page does, and at 选角 makes a preset hero h's build.
@@ -75,8 +73,7 @@ public:
     static const char* PresetDefault(int i);   // 预设一 … 预设五
     void RenamePreset(int h, int i, const std::string& n);
     void RenameVessel(int h, int v, const std::string& n);
-    static bool SameDeck(std::vector<uint32_t> a, std::vector<uint32_t> b) { std::sort(a.begin(), a.end()); std::sort(b.begin(), b.end()); return a == b; }   // in any order
-    bool UseBuild(int h, const yongye::Build& b, const std::vector<uint32_t>* deck = nullptr);
+    bool UseBuild(int h, const yongye::Build& b);
     //  导入: a 方案码's 天赋 (Ctrl+V, the 预设 window's 导入) into the build in
     // use or over a 预设; the page turns to the plan's hero first
     void ImportText(const std::string& text);
@@ -97,6 +94,7 @@ public:
     void DebugImportDo() { if (imp_) ImportDo(); }
     void DebugImportPick(int sel, int col) { if (imp_ && sel >= 0) { ImportPick(sel, false); impCol_ = col; impT_ = 1; } }
     void DebugNaming(int row, const std::string& text) { if (fly_ == kFlyPreset && row >= 0 && row < kPresets) { nameRow_ = row; nameText_ = text; } }
+    void DebugDelArm(int row) { if (fly_ == kFlyPreset) { flyRow_ = row; flyCol_ = 3; flyDelArm_ = row; } }
     void DebugSkipIntro() { openT_ = 1; tabFade_ = 1; }
     //  新手引导 (ui_guide.h): on the 天赋树's first opening; [Guide] tree in this ini (the host's EldenNR-Abyss.ini)
     std::wstring guideIni;
@@ -127,16 +125,14 @@ public:
     void DebugTextStep(int s) { textStep = std::clamp(s, 0, kTextSteps - 1); }
     void DebugHero(int h);   // with that hero's own start view, as ViewHero gives it
     void DebugFly(int kind, int target, int row) { OpenFly(kind, target, true); flyRow_ = row; flyT_ = 1; }
-    void DebugDeck(int tab, int card) { DeckShow(tab); if (card >= 0) { deckRow_ = card; deckKeys_ = true; } }   // 潜在能力卡池: that tab, on that card
-    std::vector<uint32_t> deckOut[yongye::kHeroCount];   //  潜在能力卡池: the 潜在能力 each hero has taken out (goods)
+    void DebugLean(int card) { leanCat_ = flyRow_; leanRow_ = card; leanKeys_ = true; }   // 潜在能力倾向: that card described
 
     // kFlyDetail = a node's window (target = slot), kFlyDir = a direction's window (target = its index);
     // kFlyStats = the 属性 window off the map's middle
-    enum { kFlyNone = 0, kFlyChoice = 1, kFlyPreset = 2, kFlyDetail = 3, kFlyDir = 4, kFlyStats = 5, kFlyDeck = 6 };   //  kFlyDeck = 潜在能力卡池
+    enum { kFlyNone = 0, kFlyChoice = 1, kFlyPreset = 2, kFlyDetail = 3, kFlyDir = 4, kFlyStats = 5 };
     enum { kDialogSortie = 0, kDialogReset = 1, kDialogSwitch = 2 };
 
 private:
-    friend struct DeckFixture;   // tools/deck_test.cpp
     enum { kTabSetup = 0, kTabHero = 1, kTabAch = 2, kTabs = 3 };
 
     void Load(); void Save(); void Emit(AbyssUiCue c) { if (onCue) onCue(c); }
@@ -170,9 +166,10 @@ private:
     void ResetPage();
     // the flyout: a small panel that opens beside a 自选 node or the 预设 button; many options → a grid
     void OpenFly(int kind, int target, bool keys);
-    void CloseFly() { fly_ = kFlyNone; flyTarget_ = -1; nameRow_ = -1; }   // a pinned direction stays (the 方向 menu sets and clears it)
+    void CloseFly() { fly_ = kFlyNone; flyTarget_ = -1; nameRow_ = flyDelArm_ = -1; }   // a pinned direction stays (the 方向 menu sets and clears it)
     bool InputFly(const UiInput&, ImVec2 m);     // true = consumed
     void FlyAct(int row, int col);
+    void DeletePreset(int i);
     void FlyDrop(int row);   // one copy of a 多选 option back
     int FlyRows() const;
     struct FlyGeo { float x, y, w, h, rowY, rowH; int cols; float cellW, detailY, pane; float k = 1; };   // pane: the card right of a picker's rows; k: 字号 (drawn scaled by k about x, y)
@@ -180,21 +177,18 @@ private:
     FlyGeo FlyLayout() const;
     bool FlyOwnerHit(ImVec2 m) const;
     void DrawFly(float a);
-    //  潜在能力卡池 (yongye_deck.inc): tabs on the left, the tab's cards on the right (columns read downwards), one press
-    // takes a card out of this hero's orbs or puts it back; the card under the cursor is described below them
-    static constexpr int kDeckMax = 128;
-    bool DeckNode(int id) const;                                // the node that opens it
-    static int DeckTabCount();
-    bool DeckOut(uint32_t goods) const { for (uint32_t g : deckOut[heroView_]) if (g == goods) return true; return false; }
-    int DeckLeft(int gold) const;                               // how many more may go: 0 purple orbs, 1 gold orbs
-    int DeckCards(int tab, int* out) const;                     // indices into yongye_deck::kCards
-    void DeckShow(int row);
-    void DeckToggle(uint32_t goods);
-    ImVec4 DeckCell(const FlyGeo& L, int k, int n) const;       // where card k of n sits (x, y, w, h)
-    ImVec4 DeckAll(const FlyGeo& L) const;                      // the 全部放回 button
-    float DeckHeight() const;
-    bool InputDeck(const UiInput&, ImVec2 m, ImVec2 mo, const FlyGeo& L, bool inside);
-    void DrawDeck(float a);
+    // 潜在能力倾向: right of its options, every card of the one in view that
+    // this hero can draw, columns read downwards; the card under the cursor is described below them
+    static constexpr int kLeanMax = 64;
+    bool LeanFly() const;                                       // the window open is that node's picker
+    int LeanCards(int cat, int* out) const;                     // indices into yongye_lean::kCards
+    ImVec4 LeanCell(const FlyGeo& L, int k, int n) const;       // where card k of n sits (x, y, w, h)
+    static int LeanCols(int n) { return n > 22 ? 3 : 2; }
+    static int LeanDown(int n) { return std::max((n + LeanCols(n) - 1) / LeanCols(n), 1); }   // cards in a column
+    int LeanRows() const;                                       // rows of a column, the longest option's
+    float LeanHeight() const;                                   // the pane, the same for every option
+    bool InputLean(const UiInput&, ImVec2 m, const FlyGeo& L);  // true = consumed
+    void DrawLean(const FlyGeo& L, float y, float a);
     void SavePreset(int i);
     void LoadPreset(int i);
     std::string PresetSummary(const Preset& p) const { return PresetSummaryOf(heroView_, p); }
@@ -342,9 +336,9 @@ private:
     // flyout
     int fly_ = kFlyNone, flyTarget_ = -1, flyRow_ = 0, flyCol_ = 0, flyHover_ = -1, flyHoverCol_ = -1;
     bool flyKeys_ = false; float flyT_ = 0, flyGrace_ = 0, flyFx_ = 9; int flyFxRow_ = -1;
+    int flyDelArm_ = -1;   // 删除 a 预设: the row waiting for the second press
     mutable float flyCardH_ = 0, flyPaneH_ = -1;   // the card heights of a node's window / a picker's pane (measured when drawn)
-    int deckRow_ = 0, deckFullSide_ = 0; bool deckKeys_ = false, deckHot_ = false, deckAllHot_ = false; float deckFull_ = 9;   // the card described; the keys / the mouse are on the cards; it just said no
-    std::vector<int> deckGone_; mutable int deckLines_ = 1;   // 已移出 as it was when opened; the longest text
+    int leanCat_ = -1, leanRow_ = 0; bool leanKeys_ = false, leanHot_ = false;   // the option listed, the card described; the keys / the mouse are on the cards
     // 成就
     int achFocus_ = 0;
     // 结算

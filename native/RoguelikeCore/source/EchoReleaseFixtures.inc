@@ -1,5 +1,51 @@
 {
     namespace x=echo_release;
+    {   // A real SyncLook with separate live and saved equipment.
+        namespace pc06=player_clone;
+        struct alignas(16) Fake06 { U8 chr[0x800], data[0x500], eq[0x130], res[0x200]; };
+        static Fake06 src06{}, dst06{};
+        for (auto* f06 : {&src06,&dst06}) {
+            *reinterpret_cast<UP*>(f06->chr)=imageBase+sinner_native::PlayerVtable;
+            *reinterpret_cast<UP*>(f06->chr+0x5A0)=reinterpret_cast<UP>(f06->data);
+            *reinterpret_cast<UP*>(f06->chr+0x670)=reinterpret_cast<UP>(f06->eq);
+            *reinterpret_cast<UP*>(f06->chr+0x678)=reinterpret_cast<UP>(f06->res);
+        }
+        memset(dst06.eq,0x5a,sizeof dst06.eq); memset(dst06.data,0x5a,sizeof dst06.data);
+        pc06::Slot c06{}; c06.actor=reinterpret_cast<UP>(dst06.chr);
+        auto& eq06=src06.eq;
+        for(int i06=0;i06<6;++i06)*reinterpret_cast<int*>(eq06+0x9C+4*i06)=100000+i06;
+        bool ok06=true;
+        for (int grip06 : {1,2,3,1,0}) for(int right06=0;right06<3;++right06) for(int left06=0;left06<3;++left06) {
+            const int active06[3]={grip06,left06,right06}; memcpy(eq06,active06,sizeof active06);
+            ok06 &= pc06::SyncLook(c06,reinterpret_cast<UP>(src06.chr),false,-1);
+            for (auto* a06 : {dst06.eq,dst06.data+0x270}) {
+                ok06 &= memcmp(a06,eq06,12)==0 && memcmp(a06+0x9C,eq06+0x9C,24)==0;
+                ok06 &= a06[0x1c]==0x5a && a06[0x9b]==0x5a && a06[0xf0]==0xff;
+            }
+        }
+        memset(dst06.eq,0x5a,8);
+        for(int blade06 : {0,4567}) {
+            ok06 &= pc06::SyncLook(c06,reinterpret_cast<UP>(src06.chr),true,blade06);
+            ok06 &= dst06.eq[0]==0x5a && dst06.eq[4]==0x5a && *reinterpret_cast<int*>(dst06.eq+0x9C)==pc06::kUnarmed;
+            if(blade06)ok06 &= *reinterpret_cast<int*>(dst06.eq+0x9C+24)==blade06;
+        }
+        const UP owner06=reinterpret_cast<UP>(src06.chr);
+        for (int grip06 : {1,2,3}) for(int hand06 : {0,1}) {
+            *reinterpret_cast<int*>(src06.chr+0x704)=hand06;
+            const int act06[3]={grip06,2,1}; memcpy(eq06,act06,sizeof act06);
+            x::Watch watch06{};const x::Entry ev06[]={{620040000,0.f}};
+            watch06.Sample(ev06,1,900);
+            watch06.Of(0).weapons=x::WeaponsAt(owner06);
+            ok06 &= x::RightReference(owner06,12)==(grip06==3 || (grip06!=2 && hand06==1));
+            ok06 &= !x::RightReference(owner06,2) && x::RightReference(owner06,1);
+            memset(eq06,0,12);*reinterpret_cast<int*>(eq06+0xAC)=111111;
+            x::EquipCue(c06,owner06,watch06.Of(0).weapons);
+            ok06 &= !memcmp(dst06.eq,act06,12) && *reinterpret_cast<int*>(dst06.chr+0x704)==hand06
+                && *reinterpret_cast<int*>(dst06.eq+0xAC)==100004 && *reinterpret_cast<int*>(eq06+0xAC)==111111;
+            *reinterpret_cast<int*>(eq06+0xAC)=100004;
+        }
+        printf("ECHO06|echo06_hands|%s\n",ok06?"PASS":"FAIL");require(ok06,"echo06_hands");
+    }
     // tables
     for(std::size_t i=1;i<std::size(x::kClips);++i)require(x::kClips[i-1].id<x::kClips[i].id,"echo_clips_sorted");
     for(std::size_t i=1;i<std::size(x::kShots);++i)require(x::kShots[i-1].behavior<x::kShots[i].behavior,"echo_shots_sorted");
@@ -47,6 +93,32 @@
     require(x::ShotFor(300214925)>=0&&x::ShotFor(400000703)>=0&&x::ShotFor(300810907)>=0&&x::ShotFor(101720105)>=0,"echo_shot_first_test");   // fired in the first test without a copy
     require(heavy->last==1667&&x::Bodyless(871040010,2200)&&x::Bodyless(871040000,1500)&&!x::Bodyless(871040000,500)&&!x::Bodyless(25030500,1567),"echo_bodyless");
     for(float yaw:{0.f,.7f,-2.9f,3.1f}){const auto a=x::Ahead(yaw);require(std::fabs(std::sin(blind_sword::Facing(yaw,0)-blind_sword::AimBias[0])-a.x)<1e-4f&&std::fabs(std::cos(blind_sword::Facing(yaw,0)-blind_sword::AimBias[0])-a.z)<1e-4f,"echo_aim_ahead");}
+    {   // The player's early stop wins over the nominal end.
+        const auto* jori06=x::Find(956040000);
+        x::Watch w06{},other06{};
+        for(int i06=0;i06<=190;++i06) {
+            const x::Entry e06[]={{956040000,i06*.01f}}, side06[]={{25030000,i06*.01f}};
+            w06.Sample(e06,1,1000+10*i06); other06.Sample(side06,1,1000+10*i06);
+        }
+        w06.Sample(nullptr,0,3000);
+        bool ok06=jori06 && jori06->first==1000 && jori06->last==3333 && w06.n==1 && !other06.n &&
+            w06.Of(0).Cut() && !w06.Of(0).Missed() && w06.Of(0).Reached()==1900;
+        ok06 &= x::RepeatMs(601701850)==100 && x::RepeatMs(600000850)==100 && !x::RepeatMs(400000997);
+        for (int stop06 : {50,900,2333}) {
+            x::Pulse pulse06{};int count06=0;
+            for(int ms06=0;ms06<stop06;ms06+=10)
+                count06+=pulse06.Due(1,123,601701850,1000+ms06,ms06==0,100);
+            ok06 &= count06==(stop06+99)/100;
+        }
+        x::Forget();
+        ok06 &= x::DuePulse(1,9,601701850,1000,true,100) && !x::DuePulse(1,9,601701850,1000,true,100)
+             && !x::DuePulse(1,9,601701850,1050,false,100) && x::DuePulse(1,9,601701850,1100,false,100)
+             && x::DuePulse(1,9,601701850,1140,true,100) && x::DuePulse(1,10,601701850,1140,true,100);
+        x::Forget();
+        ok06 &= x::DuePulse(1,9,601701850,1150,false,100);
+        x::Forget();
+        printf("ECHO06|echo06_jori|%s\n",ok06?"PASS":"FAIL");require(ok06,"echo06_jori");
+    }
     // the stages of a skill that hit nothing : 永罚大剑 leaps, lands and lets the thorns out; a stance by itself is none
     for(std::size_t i=1;i<std::size(x::kStages);++i)require(x::kStages[i-1].id<x::kStages[i].id,"echo_stages_sorted");
     for(const auto& s:x::kStages)require(!x::Find(int(s.id))&&!s.first&&(s.id/1000000u==923?s.last>=300&&s.last<=3000:s.last>=300&&s.last<=900),"echo_stage_values");
@@ -149,6 +221,30 @@
         require(!x::Level(a,t),"echo_level_leap");x::Pose o{};require(a.path.At(t-x::DelayMs,o)&&!o.ground&&o.y==2.f,"echo_level_height");
         require(x::Grounded(0),"echo_ground_unreadable");
     }
+    {   // The private Wing clip and the normal skill share a single scaled copy.
+        const auto* wing06=x::Find(979056000); const auto* dry06=x::Find(979056005);
+        bool ok06=wing06 && dry06 && wing06->first==1033 && dry06->first==967 && x::IsSkill(wing06->id)
+            && x::ShotFor(400000997)==734 && x::ShotFor(800000878)==734 && x::ShotFor(209830734)<0;
+        const auto old06=x::localRank.load(); const bool gate06=x::gated.exchange(true);
+        alignas(16) U8 dummy06[0x400]{};dummy06[0x122]=12;
+        for(U32 n06=1;n06<=4;++n06) {
+            x::localRank=n06; U32 num06=0,den06=0;
+            ok06 &= x::ShotScale(209836194u,num06,den06) && num06==25*n06 && den06==30;
+            ok06 &= !x::Counts(reinterpret_cast<UP>(dummy06),300707902,9)
+                 && !x::Counts(reinterpret_cast<UP>(dummy06),209836194,9);
+        }
+        for (const auto& a06:x::kExtraSkills) {
+            ok06 &= x::ShotFor(int(a06.behavior))==a06.row && x::ShotFor(int(x::ShotRow)+a06.row)<0;
+            ok06 &= a06.row<1238 || (a06.row>=1241 && a06.row<1256);
+        }
+        for (U32 atk06=209836685;atk06<=209836695;++atk06) {
+            ok06 &= x::OwnShot(atk06) && !x::Counts(reinterpret_cast<UP>(dummy06),atk06,9);
+        }
+        ok06 &= x::Find(763040000) && x::Find(228040000) && x::Find(849050001)
+            && !x::Find(319040030) && !x::Find(319040031) && !x::Find(959060005);
+        x::localRank=old06;x::gated=gate06;
+        printf("ECHO06|echo06_nebula|%s\n",ok06?"PASS":"FAIL");require(ok06,"echo06_nebula");
+    }
     {   // the golden dragon: its fade is baked into the effect (scripts/build_dragon_fxr.mjs) from these clip times
         const x::Clip* drake=x::Find(871040010);require(drake&&drake->first==2100&&drake->last==2933&&x::ShowAt(*drake)==1100&&x::TwinOf(42652132)==41003401&&!x::TwinOf(42652117)&&!x::TwinOf(0),"echo_twin_times");
     }
@@ -184,11 +280,59 @@
         require(x::Own(p,h)&&!x::Own(0,h)&&!x::Own(p+8,h),"echo_own_strike");*reinterpret_cast<U32*>(hit+0x40)=x::ShotAtk+308;require(!x::IsStrike(p,h)&&x::Own(p,h)&&!x::Own(p+8,h),"echo_own_shot");
         *reinterpret_cast<U32*>(hit+0x40)=209786005;require(!x::Own(p,h)&&x::CopiedShot(209786005)&&!x::CopiedShot(209840000),"echo_own_not_barrage");
     }
+    {   // Mimic two resident effects on a copy plus a different effect.
+        static bool effects06[3]{};
+        static const auto has06=+[](void*,int id06)->bool {
+            return id06==41003331?effects06[0]:id06==41003332?effects06[1]:true;
+        };
+        static const auto drop06=+[](void*,int id06)->bool {
+            effects06[id06==41003331?0:id06==41003332?1:2]=false;return true;
+        };
+        std::array<U8,32> oldHas06{},oldDrop06{};
+        const UP pos06=imageBase+selection_abi::hasEffectRva,del06=imageBase+sinner_native::RemoveEffectRva;
+        memcpy(oldHas06.data(),reinterpret_cast<void*>(pos06),32);memcpy(oldDrop06.data(),reinterpret_cast<void*>(del06),32);
+        fixture::endpoint(selection_abi::hasEffectRva,reinterpret_cast<UP>(has06));
+        fixture::endpoint(sinner_native::RemoveEffectRva,reinterpret_cast<UP>(drop06));
+        alignas(16) static U8 body06[0x800]{};
+        *reinterpret_cast<UP*>(body06+0x190)=reinterpret_cast<UP>(effects06);
+        auto& g06=x::ghosts[5];g06={};g06.slot.actor=reinterpret_cast<UP>(body06);
+        effects06[0]=effects06[1]=effects06[2]=true;
+        x::Hidden(g06);
+        bool ok06=!effects06[0] && !effects06[1] && effects06[2] && g06.slot.phase==player_clone::Phase::Parked;
+        // Re-applied by the armor updater while parked, then reused after a skin switch.
+        static const auto put06=+[](void*,int id06,U32)->void {
+            if(id06==41003331 || id06==41003332) effects06[id06-41003331]=true;
+        };
+        std::array<U8,32> wasPut06{};const UP putPos06=imageBase+sinner_native::ReceivedApplyRva;
+        memcpy(wasPut06.data(),reinterpret_cast<void*>(putPos06),32);
+        fixture::endpoint(sinner_native::ReceivedApplyRva,reinterpret_cast<UP>(put06));
+        alignas(16) U8 equip06[0x130]{};
+        *reinterpret_cast<UP*>(body06+0x670)=reinterpret_cast<UP>(equip06);
+        for (int i06=0;i06<10;++i06) {
+            auto& row06=*reinterpret_cast<int*>(equip06+0xE0);
+            row06=99063600+i06*100000;
+            player_clone::DressEffects(g06.slot.actor,true);
+            ok06 &= effects06[0] && !effects06[1];
+            row06+=1500;
+            player_clone::DressEffects(g06.slot.actor,true);
+            ok06 &= !effects06[0] && effects06[1];
+            player_clone::DressEffects(g06.slot.actor,false);
+            ok06 &= !effects06[0] && !effects06[1] && effects06[2];
+            ++row06;player_clone::DressEffects(g06.slot.actor,true);
+            ok06 &= !effects06[0] && !effects06[1];
+        }
+        memcpy(reinterpret_cast<void*>(putPos06),wasPut06.data(),32);
+        FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(putPos06),32);
+        g06={};
+        memcpy(reinterpret_cast<void*>(pos06),oldHas06.data(),32);memcpy(reinterpret_cast<void*>(del06),oldDrop06.data(),32);
+        FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(pos06),32);FlushInstructionCache(GetCurrentProcess(),reinterpret_cast<void*>(del06),32);
+        printf("ECHO06|echo06_outfit|%s\n",ok06?"PASS":"FAIL");require(ok06,"echo06_outfit");
+    }
     {   // each strike pays the oldest hit sent at that enemy, once; a bystander pays nothing
         x::Forget();x::dues[0]={11,200,50,0,0,0,2};x::dues[1]={11,100,70,0,0,0,2};x::dues[2]={22,100,90,0,0,0,1};
         require(x::TakeStrike(11)==70&&x::TakeStrike(11)==50&&x::TakeStrike(11)==0&&x::TakeStrike(22)==0&&x::dues[2].state==1,"echo_strike_queue");
-        for(int i=0;i<40;++i)x::Queue({x::Time(100+i),i,0,0});
-        int n=0,low=99;for(const auto& s:x::shots)if(s.row>=0){++n;low=(std::min)(low,s.row);}require(n==32&&low==8,"echo_shot_queue");x::Forget();
+        for(int i=0;i<int(x::shots.size())+8;++i)x::Queue({x::Time(100+i),i,0,0});
+        int n=0,low=99;for(const auto& s:x::shots)if(s.row>=0){++n;low=(std::min)(low,s.row);}require(n==int(x::shots.size())&&low==8,"echo_shot_queue");x::Forget();
         for(const auto& s:x::shots)require(s.row<0,"echo_shot_forget");
         U32 num=0,den=0;x::localRank=4;require(x::ShotScale(x::ShotAtk+5,num,den)&&num==100&&den==30&&!x::ShotScale(209786005,num,den),"echo_shot_scale");
         x::localRank=1;require(x::ShotScale(x::ShotAtk,num,den)&&num==25,"echo_shot_scale_first");
@@ -304,7 +448,7 @@
         for(held=0;held<4;++held)require(personal_tier::Eligible(x::Card,true,has)&&personal_tier::Next(x::Card,has,was)==x::Tiers[held]&&was==held,"echo_next_step");
         require(!personal_tier::Eligible(x::Card,true,has)&&personal_tier::Eligible(x::Card,false,has),"echo_full");
         for(U32 tier:x::Tiers)require(ability_roots::Slot(tier)<ability_roots::slots,"echo_recovered");
-        require(style::Styles(x::Card)==(style::B(style::Charge)|style::B(style::Skill))&&std::binary_search(std::begin(training_catalog::kAbilities),std::end(training_catalog::kAbilities),x::Card),"echo_lists");
+        require(style::Styles(x::Card)&&style::Cats(x::Card)==1&&std::binary_search(std::begin(training_catalog::kAbilities),std::end(training_catalog::kAbilities),x::Card),"echo_lists");
     }
     printf("ECHO_RELEASE_PASS|clips=%zu|stages=%zu|shots=%zu|delay=600|share=25x4|gate|trail|queue|fade|offer\n",std::size(x::kClips),std::size(x::kStages),std::size(x::kShots));
 }

@@ -117,9 +117,52 @@ bool EmitBurst(UP p,U32 behavior,const Vec& at) noexcept;   // JumpCardsBurst.h,
 // Core's shockwaves are no swing, but 玛莲妮亚技艺's own hits (skill and counter by level) are in the same table: those are the skill's
 inline std::atomic<bool> daneSwings{};   // it is 落叶丹恩's empowered attack that runs, not only 神鸟's
 inline bool Swing(U32 attack,bool dane) noexcept {return !::ut_burst::Lookup(attack)||(dane&&attack>=9777440&&attack<=9777474);}
+// A flip's blade and landing wave can straddle Frame(). Only their JumpCards
+// notification is shared. HP, stance, style and other hit listeners stay per hit.
+// Reset on the next wind-up, not the passage of time: 500030 can become
+// FallLoop for seconds before 500031 releases the very same slash's wave.
+inline bool FlipPart(U32 id) noexcept {
+    return (id>=1267200&&id<=1267221)||(id>=1267060&&id<=1267062);
+}
+inline bool FlipWindup(int id,float t) noexcept {
+    return ((id>=318500020&&id<=318500023)||id==318500030)&&t>=0.f&&t<.5f;
+}
+inline std::atomic<Time> flipPaid{};
+// Same latest four layers as InRoll. 0 = no usable timeline, 1 = another
+// action, 2 = flip/landing, 3 = a new wind-up (before any of its hits).
+inline int FlipPhase(UP p) noexcept {
+    const UP ta=sinner_invasion::TimeAct(p);
+    const U32 w=ta?Read<U32>(ta+0xe8,99):99;
+    if(w>=10)return 0;
+    for(U32 back=1;back<=4;++back){
+        const UP slot=ta+0x20+((w+10-back)%10)*0x14;
+        const int id=Read<int>(slot,-1);
+        if(FlipWindup(id,Read<float>(slot+8,-1.f)))return 3;
+        if((id>=318500020&&id<=318500023)||id==318500030||id==318500031)return 2;
+    }
+    return 1;
+}
+inline void FlipFrame(UP p,Time now) noexcept {
+    const Time paid=flipPaid.load();if(!paid)return;
+    const int phase=FlipPhase(p);
+    // Keep the credit through FallLoop. Drop stale state if the timeline
+    // is missing; the ground blade and wave are at most .26 s apart.
+    if(phase==3||(!phase&&now>=paid+450)||now>=paid+12000)flipPaid=0;
+}
+inline bool CreditJump(U32 id,Time now,UP p=0) noexcept {
+    // A sunflower wave in this same flip (optional #16) shares its credit.
+    // Never merge ordinary jumping attacks or the weapon skill.
+    if(!FlipPart(id)&&!(id>=8492002&&id<=8492004&&p&&FlipPhase(p)==2))return true;
+    Time empty=0;
+    return flipPaid.compare_exchange_strong(empty,now?now:1);
+}
 inline void Hit(UP p,U32 attack,U32 domain,bool damaged,UP enemy,UP hit) noexcept {
     if(!damaged||domain!=1||!p||p!=owner.load())return;
-    if(p==hitter.load()&&JumpAttack(attack)){victim.store(enemy);struckAt.store(GetTickCount64());landed.store(p);return;}
+    if(p==hitter.load()&&JumpAttack(attack)){
+        const Time now=GetTickCount64();
+        if(CreditJump(attack,now,p)){victim.store(enemy);struckAt.store(now);landed.store(p);}
+        return; // a second part is not a separate Dane skill strike either
+    }
     if(p==swinging.load()&&Swing(attack,daneSwings.load())){Keep(p,enemy,hit);swung.store(p);}   // not a shockwave or a summon that lands while the swing lasts
 }
 
@@ -361,7 +404,7 @@ inline void Fly(UP p,bool on,U32 way) noexcept {
 struct Runtime {bool spent{},there{true};Blow blow{};Window leap{},raven{},airA{},airB{};bool ravenGone{};Cd stele{},hook{},duch{};};
 inline Runtime rt{};inline U32 session{};
 inline void Reset() noexcept {
-    owner=0;hitter=0;blocked=0;leapt=0;landed=0;victim=0;struckAt=0;boltPrey=0;swinging=0;swung=0;ward=false;voided=0;voidUntil=0;hero_a::swift=0;stone=0;guards=false;leapUntil=0;ravenUntil=0;steered=0;lifting=Carry::None;boltOn=false;daneSwings=false;(void)Take();rt.blow={};rt.there=true;diving=false;prey=0;
+    flipPaid=0;owner=0;hitter=0;blocked=0;leapt=0;landed=0;victim=0;struckAt=0;boltPrey=0;swinging=0;swung=0;ward=false;voided=0;voidUntil=0;hero_a::swift=0;stone=0;guards=false;leapUntil=0;ravenUntil=0;steered=0;lifting=Carry::None;boltOn=false;daneSwings=false;(void)Take();rt.blow={};rt.there=true;diving=false;prey=0;
 }
 inline void Signal(UP p,U32 id) noexcept {sinner_native::ApplyHere(p,id);}   // this machine only; the script takes it off
 inline void Burst(UP p,Time now) noexcept {
@@ -379,6 +422,8 @@ inline void Frame(UP p,Time now) noexcept {
     if(!Present(p,ids,N,have,nullptr,true)){Reset();return;}
     const bool exile=have[0]!=0,knight=have[1]!=0,godfrey=have[2]!=0,garg=have[3]!=0,hook=have[4]!=0,stele=have[5]!=0,raven=have[9]!=0,death=have[11]!=0,duch=have[16]!=0,dane=have[17]!=0,nest=have[20]!=0,bird=have[22]!=0,airA=garg&&have[23],airB=garg&&have[24];
     if(!(dane||bird||nest||duch||death||exile||knight||godfrey||garg||hook||stele||raven)){if(owner.load())Reset();return;}
+    if(p!=owner.load())flipPaid=0;
+    FlipFrame(p,now);
     owner=p;guards=exile;stone=garg?p:0;hitter=godfrey||hook||stele||death||duch||dane||bird||nest?p:0;
     swinging=(dane&&have[18])||(nest&&have[21])?p:0;daneSwings=dane&&have[18];hero_a::swift=dane&&have[19]?p:0;
     leapUntil=(std::max)({rt.leap.Sample(garg&&have[6],now,300),rt.airA.Sample(airA,now,300),rt.airB.Sample(airB,now,300)});ravenUntil=rt.raven.Sample(raven&&have[10],now,600);
@@ -434,6 +479,20 @@ inline bool TestBurst() noexcept {
     if(!ok)puts("JUMP_DANE_BURST_FAIL");return ok;
 }
 inline bool Test() noexcept {
+    {
+        flipPaid=0;
+        bool ok=CreditJump(1267200,1000)&&!CreditJump(1267060,1210)&&!CreditJump(1267060,1250);
+        ok=ok&&CreditJump(123456,1260)&&!CreditJump(1267060,8000);
+        for(int id:{318500020,318500021,318500022,318500023,318500030}){
+            ok=ok&&FlipWindup(id,.1f)&&!FlipWindup(id,.76f);
+            flipPaid=0;
+            ok=ok&&CreditJump(1267062,9000)&&!CreditJump(1267221,9001);
+        }
+        ok=ok&&!FlipWindup(318500031,.1f)&&!FlipWindup(318500025,.1f)&&!FlipWindup(318500042,.1f);
+        flipPaid=0;
+        if(!ok)return false;
+        puts("WY_14_PASS|blade_wave|wave_blade|multi_target|air_land|unrelated");
+    }
     if(!TestNegate()||!TestBurst())return false;
     Window w{};if(w.Sample(false,100,300)||w.Sample(true,200,300)!=500||w.Sample(true,500,300)!=500||w.Sample(false,510,300)||w.Sample(true,900,300)!=1200)return false;
     {Window a{},b{};const auto end=[&](bool x,bool y,Time t){const Time i=a.Sample(x,t,300),j=b.Sample(y,t,300);return (std::max)(i,j);};                 // extra jump after extra jump: each its own 0.3 s

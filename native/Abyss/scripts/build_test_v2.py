@@ -9,6 +9,7 @@ parser.add_argument('--raw', type=Path, help='Parent of v300 and v303 PARAM expo
 parser.add_argument('--reference', type=Path, help='Earlier PARAM export for the two-version comparison')
 parser.add_argument('--current', type=Path, help='Directory of current PARAM exports, including shop and world generation')
 parser.add_argument('--curse', type=Path, help='Curse PARAM export directory')
+parser.add_argument('--game', type=Path, help='Path to nightreign.exe (read as data)')
 parser.add_argument('--steam', type=Path, help='Path to steam_api64.dll (mapped as data)')
 parser.add_argument('--tests-only', action='store_true')
 args = parser.parse_args()
@@ -25,12 +26,13 @@ if args.reference:
         parser.error('--reference requires --current and replaces --raw')
     v300, v303 = args.reference.resolve(), current
 curse = args.curse.resolve() if args.curse else None
+game = args.game.resolve() if args.game else None
 steam = args.steam.resolve() if args.steam else None
 state = L / 'sessions'
 state.mkdir()
 TG = ('EldenNRAbyss,AbyssPreview,AbyssCurseParamTests,AbyssPartyRoomTests,AbyssCoopTests,AbyssLanTests,AbyssCoopBoundaryTests,AbyssCoopBridgeTests,'
       'AbyssHookChainTests,AbyssUiTests,AbyssFlagTests,AbyssCoreTests,AbyssEntryTests,AbyssSteamInputTests,AbyssBeluratTests,AbyssPhase2ParamTests,'
-      'AbyssPartyUploadTests,AbyssCoopResumeTests,AbyssPowerRecordTests,AbyssNativeTableTests,AbyssPlanPointsTests,AbyssDeckTests,AbyssPackTests,AbyssWorldGenerationTests,AbyssLocateLockTests,AbyssCarryGreaseTests')
+      'AbyssPartyUploadTests,AbyssCoopResumeTests,AbyssPowerRecordTests,AbyssNativeTableTests,AbyssPlanPointsTests,AbyssTreeTests,AbyssSoloMatchingTests,AbyssPackTests,AbyssWorldGenerationTests,AbyssLocateLockTests,AbyssCarryGreaseTests')
 if not args.tests_only:
     cmd = "& ./Build-Abyss.ps1 -WorkRoot $env:ABYSS_TEST_ROOT -Targets " + TG
     subprocess.run(['pwsh', '-NoProfile', '-Command', cmd], cwd=root,
@@ -45,7 +47,7 @@ for entry in build['outputs']:
 runs = {'native-table': ('NativeTable', current), 'worldgen': ('WorldGeneration', current),
         'locate-lock': ('LocateLock', current), 'core': ('Core', current), 'carry': ('CarryGrease',),
         'wronglord': ('CoopResume','wronglord'), 'matrix': ('CoopResume',state), 'odds': ('Entry','--odds-departure'),
-        'failed-departure': ('Entry','--failed-departure'), 'plan-points': ('PlanPoints', L), 'deck': ('Deck',), 'power-record': ('PowerRecord',), 'phase2-v300': ('Phase2Param', v300), 'phase2-v303': ('Phase2Param', v303), 'curse': ('CurseParam', curse),
+        'failed-departure': ('Entry','--failed-departure'), 'plan-points': ('PlanPoints', L), 'tree': ('Tree',), 'solo-matching': ('SoloMatching', game), 'power-record': ('PowerRecord',), 'phase2-v300': ('Phase2Param', v300), 'phase2-v303': ('Phase2Param', v303), 'curse': ('CurseParam', curse),
         'party': ('PartyRoom',), 'coop': ('Coop',), 'lan': ('Lan',), 'boundary': ('CoopBoundary',), 'bridge': ('CoopBridge',),
         'hook-legacy': ('HookChain', 'legacy-first'), 'hook-abyss': ('HookChain', 'abyss-first'), 'ui': ('Ui',), 'flag': ('Flag',),
         'belurat': ('Belurat',), 'window': ('Entry', '--window-input'), 'owner-load': ('Entry', '--owner-load'),

@@ -1,6 +1,5 @@
 #pragma once
 #include "RewardEligibility.generated.h"
-#include "AbilityDeck.h"
 #include "TarnishedFate.h"
 #include "RewardRouteTrace.h"
 #include "LocalRewardEligibilityAbi.generated.h"

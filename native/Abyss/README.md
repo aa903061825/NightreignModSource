@@ -14,16 +14,17 @@ pwsh -NoProfile -File .\Build-Abyss.ps1
 
 ## 离线验证
 
-另需 Python 3.10+ 和可创建设备的 D3D12 环境。以下命令会构建 DLL、预览程序和测试程序，运行 40 个场景，包括结算时读取潜在能力的测试。每个场景有独立日志，任一失败返回 1，仅缺输入返回 2。完整结果见构建目录下的 `offline-*/results.json`。可加 `--tests-only` 复用同一份测试构建。
+另需 Python 3.10+ 和可创建设备的 D3D12 环境。以下命令会构建 DLL、预览程序和测试程序，运行 41 个场景，包括结算时读取潜在能力的测试。每个场景有独立日志，任一失败返回 1，仅缺输入返回 2。完整结果见构建目录下的 `offline-*/results.json`。可加 `--tests-only` 复用同一份测试构建。
 
 ```powershell
-py -3 -B scripts/build_test_v2.py --reference .\inputs\previous --current .\inputs\current --curse .\inputs\curse --steam .\inputs\steam_api64.dll
+py -3 -B scripts/build_test_v2.py --reference .\inputs\previous --current .\inputs\current --curse .\inputs\curse --steam .\inputs\steam_api64.dll --game .\inputs\nightreign.exe
 ```
 
 | 自备输入 | 用途 |
 | --- | --- |
 | `previous`、`current` | 从两版参数分别导出 SpEffectParam、ChaosMatchingCorrectParam、ChaosMatchingMutationCategoryParam、ItemLotParam_enemy、LotResultPlayAreaParam、SessionRewardByModeRankParam、GameSystemCommonParam、NpcThinkParam 和 ShopLineupParam。 |
 | `curse` | 含诅咒行的 SpEffectParam，以及 ChaosMatchingCorrectParam、ShopLineupParam、GameSystemCommonParam，均为 `.param`。 |
+| `nightreign.exe` | 单人匹配回归测试只读本地游戏映像。 |
 | `steam_api64.dll` | 从自己的游戏目录取得。测试只映射文件以核对 Steam Input 接口。 |
 
 未提供表时，只运行不依赖参数的场景。测试使用内存副本，要求相符的表布局和 MOD 行号，任意版本的原版表可能无法通过。

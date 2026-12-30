@@ -315,6 +315,22 @@ void Panel::LayoutTab(const Host& host, U64 now, ImDrawList* d) {
     ImGuiIO& io = ImGui::GetIO();
     const float leftW = (panel_.max.x - panel_.min.x) * 0.58f;
     strip_ = {ImVec2(panel_.min.x + 14 * ui, header_.max.y + 8 * ui), ImVec2(panel_.min.x + leftW - 8 * ui, header_.max.y + 146 * ui)};
+    // Tabs that do not fit start another row, and the strip grows by it.
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float tabSize = 16 * ui, stripWidth = strip_.max.x - strip_.min.x - style.WindowPadding.x * 2;
+    float tabX = 0; int tabRows = 1;
+    const auto newRow = [&](const char* text) {
+        const float w = fonts_.bold->CalcTextSizeA(tabSize, FLT_MAX, 0, text).x + style.FramePadding.x * 2;
+        const bool wrap = tabX > 0 && tabX + w > stripWidth;
+        if (wrap) { tabX = 0; ++tabRows; }
+        tabX += w + style.ItemSpacing.x;
+        return wrap;
+    };
+    std::vector<bool> tabWraps;
+    for (const auto& p : layout.pages) tabWraps.push_back(newRow(ui::PageTitle(p.title).c_str()));
+    const bool roomForPage = layout.pages.size() < ui::MaximumPages;
+    tabWraps.push_back(roomForPage && newRow(T("+ 新页面")));
+    strip_.max.y += (tabRows - 1) * (tabSize + style.FramePadding.y * 2 + style.ItemSpacing.y);
     library_ = {ImVec2(panel_.min.x + leftW, header_.max.y + 1), ImVec2(panel_.max.x - 1, panel_.max.y - 1)};
     // Page strip.
     ImGui::SetNextWindowPos(strip_.min); ImGui::SetNextWindowSize(ImVec2(strip_.max.x - strip_.min.x, strip_.max.y - strip_.min.y));
@@ -322,14 +338,16 @@ void Panel::LayoutTab(const Host& host, U64 now, ImDrawList* d) {
     ImGui::PushFont(fonts_.bold, 16 * ui);
     for (int i = 0; i < static_cast<int>(layout.pages.size()); ++i) {
         const bool active = i == page;
+        if (i && !tabWraps[static_cast<std::size_t>(i)]) ImGui::SameLine();
         ImGui::PushID(i);
         ImGui::PushStyleColor(ImGuiCol_Button, active ? ImVec4(0.55f, 0.42f, 0.22f, 1) : ImVec4(0.2f, 0.18f, 0.15f, 1));
         if (ImGui::Button(ui::PageTitle(layout.pages[static_cast<std::size_t>(i)].title).c_str())) { page = i; selected = -1; }
         // While dragging, hovering a page tab switches to it.
         if (drag_.active && drag_.moved && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) page = i;
-        ImGui::PopStyleColor(); ImGui::PopID(); ImGui::SameLine();
+        ImGui::PopStyleColor(); ImGui::PopID();
     }
-    if (layout.pages.size() < ui::MaximumPages && ImGui::Button(T("+ 新页面"))) {
+    if (roomForPage && !tabWraps.back()) ImGui::SameLine();
+    if (roomForPage && ImGui::Button(T("+ 新页面"))) {
         layout.pages.push_back(ui::LayoutPage{T("新页面"), {}}); page = static_cast<int>(layout.pages.size()) - 1; selected = 0; LayoutChanged(host, now);
     }
     ImGui::PopFont();

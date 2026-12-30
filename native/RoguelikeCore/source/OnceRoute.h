@@ -134,7 +134,6 @@ inline bool BloodFull(UP actor) noexcept {
  return ValidRecipient(actor)&&(Has(actor,repeat_choice::BloodId(repeat_choice::bloodMax))||
          recluse_latent::BloodLevel(actor)>=repeat_choice::bloodMax);
 }
-inline U32 DeckDirect(quest_odds::Group& rows,U32 cls,U32 index) noexcept;
 using SelectFn=U32(__fastcall*)(quest_odds::Group*,U32,U32,void*);
 // Some imported ItemTable rows (e.g. 8973161) have no inclusion flag. The
 // selector has already excluded its pick. Reuse the same exclusion vector;
@@ -182,8 +181,6 @@ U32 __fastcall Select(quest_odds::Group* g,U32 cls,U32 discovery,void* taken) {
    }
   }
   if(pack_v1::Generation())index=CheckPick(g,cls,discovery,taken,index);
-  if(index<g->count&&generationLot>=6999590u&&generationLot<=6999610u)
-   index=DeckDirect(*g,cls,index);
  }
  __finally {Flush(*d);d->pool=prev;}
  auto& b=d->batch;

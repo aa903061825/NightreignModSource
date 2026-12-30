@@ -215,7 +215,7 @@ for ln in ((YY / 'hero-relic-lines.md')
 NODES = {   # (id, branch, name, AttachEffect, cost, {icon, text, more, sp, under})
     0: [('fire', SK, '火焰追斩', 7020000, 3, {'icon': 'C81000', 'text': '钩爪射击后按轻攻击，使出缠绕火焰的追斩，并放出炎击',
                                            'more': ['武器=不限', '追斩后 20秒内，{火}火属性攻击力=+20', '武器已附魔时=不加火属性']}),
-        ('toss', SK, '深渊投掷', 0, 1, {'sp': 1267020, 'icon': 'C81021', 'text': '钩爪射击拉近倒地的我方人物后按重攻击，以武器刺起并甩出，落地时引发爆炸；未能救起时会弹回身前', 'more': ['爆炸范围=4米', '爆炸伤害=250%', '救援=120', '对方连按攻击=救援 +6，至多 +60', '对方被救起时=血量恢复 30%，攻击力 +20%，10秒', '无敌时间=4秒']}),
+        ('toss', SK, '深渊投掷', 0, 1, {'sp': 1267020, 'icon': 'C81021', 'text': '钩爪射击拉近倒地的我方人物后按重攻击，以武器刺起并甩出，落地时引发爆炸；未能救起时会弹回身前', 'more': ['爆炸范围=4米', '爆炸伤害=250%', '刺中时=救援 +20，两次', '落地时=救援 +80', '爆炸范围内其他倒地的我方人物=救援 +30', '对方连按攻击=救援 +6，至多 +60', '对方被救起时=血量恢复 30%，攻击力 +20%，10秒', '无敌时间=4秒']}),
         ('flip', SK, '连翻重斩', 0, 3, {'sp': 1267001, 'icon': 'C80107', 'text': '钩爪射击后按重攻击，跃起翻身重斩，可连续使出三次', 'more': ['武器=不限', '视为=跳跃攻击、蓄力攻击', '三次伤害=100%／110%／120%', '落地时向四周放出冲击波', '冲击波范围=3.5米／4米／5米']}),
         ('rope', SK, '掠空钩索', 0, 0, {'sp': 1262518, 'icon': 'C81001', 'text': '钩中墙面时沿墙上拉，脱钩保留惯性',
                                   'more': ['空中出钩不会因下落中断', '每次出钩可在空中跳一次', '墙拉中可再次出钩']}),
@@ -726,16 +726,13 @@ def kit(h):
     PICK_ROWS.extend(rows)
     out.append(n)
     # 魔法学派、祷告信仰是十名角色共用的出击节点。设计=云舒赫
-    for k in ('sorc_school', 'inc_faith', 'deck'):
+    for k in ('sorc_school', 'inc_faith', 'lean'):
         src = next(x for x in U.nodes if x['id'] == 'ut_' + k)
-        so_ = src.get('options', [])
+        so_ = src['options'][:-1] + ([dict(name='大狗嚼嚼嚼', desc='出现权重 5 倍', icon='C86008', start=1263246, cost=0)] if (h, k) == (7, 'lean') else []) + src['options'][-1:]
         n = node(h, k, GE, src['name'], ['kit'], src['desc'], src['type'], opts=[(o['name'], '', 'n') for o in so_], icon=src.get('icon'))
-        for o, so in zip(n.get('options', []), so_, strict=True):
+        for o, so in zip(n['options'], so_, strict=True):
             o.update({x: so[x] for x in ('desc', 'icon', 'start', 'cost') if x in so})
         out.append(n)
-    if h == 7:
-        out.append(dict(node(h, 'chew', GE, '大狗嚼嚼嚼', ['kit'], U.card('提高同名潜在能力的出现概率', ['出现权重=5倍']), 'normal', 0, icon='C86008'), ae=-1263246))
-        NODE_FX.append((h, out[-1]['id'], out[-1]['ae']))
     # 初始武器: the hero's own (free, in hand while nothing is picked), then the pool (hero-flagged copies)
     wopts = [(own_name, '', 'w')] + [(OPT_NAME.get((h, o), o), '', 'w') for o in s['pool']]
     n = node(h, 'weapon', GE, '初始武器', ['kit'], '', 'pick1', opts=wopts)

@@ -499,6 +499,74 @@ template<class Require>void AbilityRootRecoveryFixtures(Require& require,UP d,UP
   }
   fixture::endpoint(selection_abi::effectApplyRva,reinterpret_cast<UP>(&ability_roots_fixture::Apply));
  }
+ // Run the game's category load before and after the guarded
+ // change, then feed its output into production Tick. No game or save file.
+ {
+  using namespace ability_roots;
+  using namespace ability_save;
+  const UP site=imageBase+Site;
+  auto* body=reinterpret_cast<U8*>(site-8);
+  const auto prior=Read<std::array<U8,sizeof Guard>>(site-8);
+  DWORD prot{};
+  require(VirtualProtect(body,sizeof Guard,PAGE_EXECUTE_READWRITE,&prot)!=FALSE,"ice_fixture_code");
+  memcpy(body,Guard,sizeof Guard);
+  const U8 ret[]={0x8B,0xC2,0xC3}; // return edx at the native cmp
+  U8 page[End-Relay]{};
+  // JumpPatch needs a nearby address, use the fixture's reserved 64 KiB.
+  auto* nearPage=reinterpret_cast<U8*>(imageBase+0x6D0000);
+  DWORD nearProt{};require(VirtualProtect(nearPage,0x10000,PAGE_EXECUTE_READWRITE,&nearProt)!=FALSE,"ice_fixture_near");
+  memcpy(page,nearPage+Relay,End-Relay);memset(nearPage+Relay,0,End-Relay);
+  alignas(8) U8 row[0x150]{},node[0x80]{};
+  *reinterpret_cast<UP*>(node)=reinterpret_cast<UP>(row);
+  auto category=[&](U32 id,U8 marks,U8 cat){
+    *reinterpret_cast<U32*>(node+8)=id;node[0x7C]=marks;row[0x141]=cat;
+    return reinterpret_cast<int(__fastcall*)(U8*)>(body)(node);
+  };
+  memcpy(body+16,ret,sizeof ret);FlushInstructionCache(GetCurrentProcess(),body,sizeof Guard);
+  require(category(8450100,0x10,10)==10,"ice_reproduce_native_writer");
+  const bool wasFiltered=filtered;
+  std::vector<Patch> change;
+  require(!Prepare(nearPage,reinterpret_cast<UP>(nearPage),change)&&change.empty(),"ice_changed_guard");
+  memcpy(body,Guard,sizeof Guard);
+  require(Prepare(nearPage,reinterpret_cast<UP>(nearPage),change)&&change.size()==1,"ice_install");
+  memcpy(body+8,change[0].after.data(),8);
+  memcpy(body+16,ret,sizeof ret);
+  FlushInstructionCache(GetCurrentProcess(),nullptr,0);
+  fixture::endpoint(selection_abi::effectApplyRva,reinterpret_cast<UP>(&ability_roots_fixture::FateApply));
+  constexpr U32 ice=8450100;
+  fixture::reset(1);recovery={};saved.fill(~0u);ClearLive();applies=0;Expedition(true);
+  FateApply(reinterpret_cast<void*>(p),ice,false);nodes[0][0x7c]=0x10;
+  if(category(ice,0x10,10)==10)saved[62]=ice;
+  Tick(p,at+=1000);ClearLive();applies=0;saved.fill(~0u);Tick(p,at+=1000);
+  printf("ICE_DROPPED|picked=%d|restored=%u\n",int(Selected(p,ice)),applies);fflush(stdout);
+  require(!Selected(p,ice)&&!applies,"ice_drop_never_restores_talisman");
+  for(U32 id:sharedWithGear)if(id){
+   require(category(id,0x10,10)==-1&&category(id,0x50,10)==-1&&category(id,4,10)==10&&
+           category(id,0x10,7)==7&&category(id,0x10,255)==-1,"ice_all_shared_distinguished");
+  }
+  require(category(8988200,0x10,10)==10&&category(8974102,0,10)==10,"ice_unrelated_unchanged");
+  for(int mode=0;mode<=1;++mode){
+   Expedition(false);Expedition(true);recovery={};saved.fill(~0u);ClearLive();applies=0;
+   FateApply(reinterpret_cast<void*>(p),ice,false);nodes[0][0x7c]=0x10;
+   if(mode)saved[62]=ice; // cold reconnect with the picked slot, equipment rebuilt first
+   else Acquired(p,ice,selection_abi::goodsCategoryBits|ice,1,false);
+   Tick(p,at+=1000);Tick(p,at+=1000);
+   require(applies==2&&Selected(p,ice)&&!Selected(peer,ice),"ice_picked_kept_separately");
+   *reinterpret_cast<UP*>(manager.data()+8)=reinterpret_cast<UP>(nodes[1].data());
+   *reinterpret_cast<UP*>(nodes[1].data()+0x38)=0;
+   Tick(p,at+=1000);require(applies==2&&HasAbility(p,ice),"ice_unequip_keeps_one");
+   ClearLive();applies=0;*reinterpret_cast<int*>(health.data()+0x140)=0;Tick(p,at+=1000);
+   require(!applies,"ice_dead");*reinterpret_cast<int*>(health.data()+0x140)=1000;
+   Tick(p,at+=1000);Tick(p,at+=1000);require(applies==1,"ice_after_death");
+   ExplicitlyRemoved(p,ice);ClearLive();applies=0;Tick(p,at+=1000);require(!applies,"ice_removed");
+  }
+  Expedition(false);saved.fill(~0u);ClearLive();applies=0;
+  fixture::endpoint(selection_abi::effectApplyRva,reinterpret_cast<UP>(&ability_roots_fixture::Apply));
+  filtered=wasFiltered;memcpy(body,prior.data(),prior.size());memcpy(nearPage+Relay,page,End-Relay);
+  VirtualProtect(body,sizeof Guard,prot,&prot);VirtualProtect(nearPage,0x10000,nearProt,&nearProt);
+  printf("GEAR_OWNERSHIP_PASS|44_roots|real_writer_branch|choice|unequip|cold_rejoin|death|remote|removal\n");
+ }
+ // The permanent quest was selected but the actor lost the marker at 31/50.
  {
   constexpr U32 card=ab10_policy::Perfumer;
   const auto oldUses=relic_sys::ab10::uses.exchange(31);

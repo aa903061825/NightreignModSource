@@ -43,12 +43,83 @@ inline constexpr U32 WolfOrbAtk = ShotAtk + 684u;      // 8 % a missile: ShotRat
 constexpr const Clip* Wolf(U32 id) noexcept { for (const auto& c : kWolf) if (c.id == id) return &c; return nullptr; }
 constexpr bool WolfRise(int row) noexcept { return row == 1239 || row == 1240; }      // they go straight up, wherever he aims
 constexpr bool WolfShot(U32 attack) noexcept { return attack == 1267050u || attack == 1267056u; }
+// Only override already eligible clips. No stance or cancellation
+// can start an echo through this table. Nominal upper bounds, Cue::Cut shortens them.
+inline constexpr Clip kSustained[] = {
+    {149040000u,533,867},
+    {149040030u,533,867},
+    {149040040u,533,867},
+    {152040000u,833,1233},
+    {152040003u,0,1300},
+    {152040030u,833,1233},
+    {152040033u,0,1300},
+    {152040040u,833,1233},
+    {152040043u,0,1300},
+    {228040000u,967,3333},
+    {299040000u,1000,6800},
+    {630040070u,533,2333},
+    {671040000u,967,3067},
+    {671040030u,967,3067},
+    {671040040u,967,3067},
+    {802040003u,0,1000},
+    {802040033u,0,1000},
+    {802040043u,0,1000},
+    {804040000u,1467,2600},
+    {806040003u,0,1433},
+    {806040004u,700,1667},
+    {847040000u,1533,1733},
+    {902040000u,867,3467},
+    {903040000u,1967,3600},
+    {910040000u,867,3467},
+    {918040070u,533,2333},
+    {956040000u,1000,3333},
+    {997040000u,1533,1733},
+};
+constexpr U32 RepeatMs(int behavior) noexcept {
+    switch (behavior) {
+    case 301301901:
+        return 10u;
+    case 300601107:
+        return 33u;
+    case 300000590: case 300000596: case 302003905: case 715603210:
+    case 717703540: case 800000723: case 802003723:
+        return 50u;
+    case 302106901: case 302106921: case 400000926: case 400213926:
+    case 600000885: case 600000898: case 600212898:
+        return 60u;
+    case 300601103:
+        return 66u;
+    case 300703906: case 800000879: case 800703879:
+        return 70u;
+    case 300601105: case 300601106: case 303216905: case 417804118:
+    case 417804119: case 600000850: case 601701850: case 800000730:
+    case 800000732: case 800000733: case 801216730:
+        return 100u;
+    case 400000927: case 400213927: case 600000880: case 618000000:
+    case 800000930:
+        return 150u;
+    case 300214906: case 300214907: case 618000002: case 618000003:
+    case 618000004: case 618000005: case 700000173:
+        return 200u;
+    case 618000006:
+        return 270u;
+    case 116901535: case 116901536: case 800000931:
+        return 300u;
+    case 300000300:
+        return 400u;
+    case 300214905:
+        return 1000u;
+    default: return 0;
+    }
+}
 inline const Clip* Find(int id) noexcept {
     if (const auto* c = HeldRelease(U32(id))) return c;
     if (const auto* c = Wolf(U32(id))) return c;
     if (id <= 0) return nullptr;
     const auto* at = std::lower_bound(std::begin(kClips), std::end(kClips), U32(id), [](const Clip& c, U32 v) { return c.id < v; });
-    return at != std::end(kClips) && at->id == U32(id) ? at : nullptr;
+    if (at == std::end(kClips) || at->id != U32(id)) return nullptr;
+    const auto* longer = std::lower_bound(std::begin(kSustained),std::end(kSustained),U32(id),[](const Clip& c,U32 v){return c.id<v;});
+    return longer!=std::end(kSustained) && longer->id==U32(id) ? longer : at;
 }
 inline const Clip* FindStage(int id) noexcept {
     if (id <= 0) return nullptr;
@@ -59,6 +130,7 @@ inline bool IsStage(const Clip* c) noexcept { return c >= std::begin(kStages) &&
 inline int ShotFor(int behavior) noexcept {
     if (behavior <= 0) return -1;
     for (const auto& s : kWolfShots) if (s.behavior == U32(behavior)) return int(s.row);
+    for (const auto& s : kExtraSkills) if (s.behavior == U32(behavior)) return int(s.row);
     const auto* at = std::lower_bound(std::begin(kShots), std::end(kShots), U32(behavior), [](const ShotOf& c, U32 v) { return c.behavior < v; });
     return at != std::end(kShots) && at->behavior == U32(behavior) ? int(at->row) : -1;
 }
@@ -175,15 +247,53 @@ inline bool RepeatedShot(U32 attack,Time now) noexcept {
     return firedAt && now>=firedAt && now-firedAt<=(wave?400u:(longJet?4500u:2300u));
 }
 inline bool Bodyless(U32 clip, Time ms) noexcept { for (const auto& x : kGone) if (x.id == clip && ms >= x.from && ms < x.to) return true; return false; }
-constexpr bool IsSkill(U32 clip) noexcept { const U32 n = clip % 1000000u; return (n >= 40000u && n < 45000u) || HeldRelease(clip) != nullptr || Wolf(clip) != nullptr; }
+constexpr bool IsSkill(U32 clip) noexcept { const U32 n = clip % 1000000u; return (n >= 40000u && n < 45000u) || PrivateArt(clip) || HeldRelease(clip) != nullptr || Wolf(clip) != nullptr; }
 // When the echo appears, clip ms: a charged heavy 0.62 s before the hit, a skill 1 s before it, so that it is there before the player leaves the ground.
 constexpr Time ShowAt(const Clip& c) noexcept { const Time lead = IsSkill(c.id) ? 1000u : 620u; return c.first > lead ? c.first - lead : 0u; }
 constexpr bool SameSkill(U32 a, U32 b) noexcept { return a / 1000000u == b / 1000000u && IsSkill(a) && IsSkill(b); }
 constexpr Time TailMs = 120u, FadeMs = 500u, RiseMs = 320u, StepMs = 340u, BridgeMs = 250u, ChainMs = 450u, LooseMs = 300u;      // ChainMs: it waits this long for the next blow of the same skill
 constexpr float Pi = 3.14159265f;
 
+// Snapshot each cue, not the owner 600 ms later (the next cast may
+// already have switched hands). TAE 712 selects the attachment by grip, whereas
+// the default attack reference is a separate PlayerIns integer (0x66B8C0).
+struct HeldWeapons {
+    int active[3]{}, ids[6]{}, hand{-1};
+    bool valid{};
+};
+inline HeldWeapons WeaponsAt(UP owner) noexcept {
+    HeldWeapons w{};
+    const UP a = owner ? Read<UP>(owner + 0x670) : 0;
+    if (!a) return w;
+    w.hand = Read<int>(owner + 0x704,-1);
+    for (int i=0;i<3;++i) w.active[i]=Read<int>(a+4*i,-1);
+    if (U32(w.active[0])>3 || U32(w.active[1])>2 || U32(w.active[2])>2) return w;
+    for (int i=0;i<6;++i) w.ids[i]=Read<int>(a+0x9C+4*i,-1);
+    w.valid=true;
+    return w;
+}
+inline void EquipCue(PC::Slot& slot, UP owner, const HeldWeapons& w) noexcept {
+    if (!w.valid || !owner || !slot.actor || slot.actor==owner) return;
+    __try {
+        const UP a=Read<UP>(slot.actor+0x670), pg=Read<UP>(slot.actor+0x5A0);
+        const UP oa=Read<UP>(owner+0x670), op=Read<UP>(owner+0x5A0);
+        if (!a || !pg || !oa || !op || a==oa || pg==op || a==op+0x270 || pg+0x270==oa) return;
+        for (const UP dst : {a,pg+0x270}) {
+            memcpy(reinterpret_cast<void*>(dst),w.active,sizeof w.active);
+            memcpy(reinterpret_cast<void*>(dst+0x9C),w.ids,sizeof w.ids);
+        }
+        if (U32(w.hand)<=5) *reinterpret_cast<int*>(slot.actor+0x704)=w.hand;
+        slot.lastLookHash=0;   // the parked sync may have seen a newer loadout
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+inline bool RightReference(UP chr, U8 kind) noexcept {
+    if (kind==1 || kind==2) return kind==1;
+    const UP a=Read<UP>(chr+0x670);
+    const int grip=a?Read<int>(a,-1):-1;
+    return grip==2 ? false : grip==3 || Read<int>(chr+0x704,1)!=0;
+}
 // ---- what the owner plays
-struct Cue { const Clip* clip{}; Time start{}, moved{}; float at{-1.f}; bool open{};
+struct Cue { const Clip* clip{}; Time start{}, moved{}; float at{-1.f}; bool open{}; HeldWeapons weapons{};
     Time Reached() const noexcept { return at > 0 ? Time(at * 1000.f) : 0u; }
     bool Cut() const noexcept { return !open && Reached() < clip->last; }        // dodged, staggered, released early
     bool Missed() const noexcept { return !open && Reached() < clip->first; }    // nothing hit, nothing to repeat
@@ -234,7 +344,7 @@ struct Watch {
             if (FarWeapon(owner, clip->id)) continue;
             if (e[i].at > 1.f) continue;                                                   // came in half way
             if (stage && (!n || !Follows(Of(n - 1), *stage, now))) continue;
-            Cue& c = Of(n++); c = {clip, now - Time((e[i].at > 0 ? e[i].at : 0.f) * 1000.f), now, e[i].at, true};
+            Cue& c = Of(n++); c = {clip, now - Time((e[i].at > 0 ? e[i].at : 0.f) * 1000.f), now, e[i].at, true, WeaponsAt(owner)};
         }
     }
 };
@@ -310,7 +420,7 @@ inline std::atomic<bool> gated{};
 struct Shot { Time due{}; int row{-1}, dmy{}, source{}; };
 struct Due { Time handle{}, at{}; int amount{}; float x{}, y{}, z{}; U8 state{}; };   // 0 free, 1 waiting, 2 sent
 inline SRWLOCK gate = SRWLOCK_INIT;
-inline std::array<Shot, 32> shots{};
+inline std::array<Shot, 128> shots{}; // 600 ms of several simultaneous streams
 inline std::array<Due, 64> dues{};
 // An airborne blade can touch the enemy before floor contact. Wait for the actual
 // landing clip. A fall loop between the two is possible; its duration is not fixed.
@@ -484,18 +594,55 @@ inline bool FirstFrame(UP params, Time now) noexcept {
     for (auto& f : fired) { if (f.params == params) { const bool first = now - f.seen > 80; f.seen = now; return first; } if (f.seen < to->seen) to = &f; }
     *to = {params, now}; return true;
 }
+// 0x40CDD4: on a sustained type 2 (+0xD == 1), dispatch continues every active
+// frame. Our requests are one-shot: replay at Bullet.shootInterval only while
+// those frames arrive. Never spawn an emitter that can outlive a release, pay
+// FP again or need a remote stop. A hitch does not dump missed shots at once.
+struct Pulse {
+    UP owner{}, params{}; int behavior{}; Time seen{}, next{};
+    bool Due(UP actor, UP p, int b, Time now, bool start, U32 rate) noexcept {
+        const bool same=actor==owner && p==params && b==behavior && now>=seen;
+        if (same && now==seen) return false;
+        if (!same || start || now-seen>300) {
+            *this={actor,p,b,now,now+rate};
+            return true;
+        }
+        seen=now;
+        if (!rate || now<next) return false;
+        next+=((now-next)/rate+1)*rate;
+        return true;
+    }
+};
+inline std::array<Pulse,48> streams{};
+inline bool DuePulse(UP owner, UP p, int b, Time now, bool start, U32 rate) noexcept {
+    AcquireSRWLockExclusive(&gate);
+    Pulse* slot=&streams.front();
+    for(auto& x:streams) {
+        if(x.owner==owner && x.params==p && x.behavior==b){slot=&x;break;}
+        if(x.seen<slot->seen)slot=&x;
+    }
+    const bool fire=slot->Due(owner,p,b,now,start,rate);
+    ReleaseSRWLockExclusive(&gate);
+    return fire;
+}
 // The owner's own shot (TAE type 2), read the way 0x40CD80 does: hand byte +0x13 -> attack source, judge +8 -> BehaviorParam_PC.
 inline void ShotSeen(UP self, UP ev, UP chr) noexcept {
     __try {
-        const UP p = Read<UP>(ev + 8); if (!p || !Read<U8>(ev + 0x18)) return;
+        const UP p = Read<UP>(ev + 8); if (!p) return;
+        const bool start=Read<U8>(ev+0x18)!=0, held=Read<U8>(p+0xD)==1;
+        if (!start && !held) return;
         if (const auto state = Read<std::uint16_t>(p + 0xE); state && !HasState(chr, state)) return;     // the extra of a relic or weapon effect he doesn't have
-        const Time now = Now(); if (!FirstFrame(p, now)) return;
+        const Time now = Now(); if (!held && !FirstFrame(p, now)) return;
         const int hand = Fn<int(__fastcall*)(UP, U8, UP)>(HandRva)(self, Read<U8>(p + 0x13), ev);
         const int source = Fn<int(__fastcall*)(UP, int)>(SourceRva)(chr, hand);
         const UP lookup = Read<UP>(Read<UP>(chr) + 0x328);
         const int behavior = reinterpret_cast<int(__fastcall*)(UP, int, int, int, U8)>(lookup)(chr, Read<int>(p + 8), source, 0, U8(Read<U8>(p + 0x10) == 1));
         const bool chase=localChase.load(std::memory_order_relaxed)!=0;
         const int row = ChaseShot(behavior,chase);
+        if (held) {
+            const U32 rate=RepeatMs(behavior);
+            if (row<0 || (!rate && !start) || !DuePulse(chr,p,behavior,now,start,rate)) return;
+        }
         if(chase && row>=0) MarkShot(behavior,now);
         static std::atomic<unsigned> lines{}; if (lines.fetch_add(1) < 160) Log("ECHO_SHOT_SEEN|judge=%d|behavior=%d|row=%d|dmy=%d|source=%d|state=%u", Read<int>(p + 8), behavior, row, Read<int>(p), source, unsigned(Read<std::uint16_t>(p + 0xE)));
         if (row >= 0) Queue({now + DelayMs, row, Read<int>(p), source});
@@ -631,7 +778,7 @@ inline void Record(UP module, UP attacker, UP hit) noexcept {
         if (Read<U32>(hit + 0x44, ~0u) != 1) return;
         const UP victim = Read<UP>(module + 8); if (!victim || Read<UP>(victim) != imageBase + SN::EnemyVtable) return;
         const U32 attack = Read<U32>(hit + 0x40); const int weapon = Read<int>(hit + 0x190, -1);
-        const int type = weapon > 0 ? recluse_latent::WeaponTypeOf(weapon) : recluse_latent::ActiveHandWeaponType(attacker, true);
+        const int type = weapon > 0 ? recluse_latent::WeaponTypeOf(weapon) : recluse_latent::ActiveHandWeaponType(attacker, RightReference(attacker, Read<U8>(hit + 0x122)));
         const int amount = Part(Read<int>(hit + 0x280), rank); const bool counts = amount > 0 && Counts(hit, attack, type);
         const auto at = SN::CurrentPoint(victim); if (!SN::Finite(at)) return;
         SN::Position p{Read<float>(hit + 0x1F0, NAN), Read<float>(hit + 0x1F4, NAN), Read<float>(hit + 0x1F8, NAN), 1.f};
@@ -732,6 +879,7 @@ inline void Hidden(Ghost& g) noexcept {
     { Veil& v = veils[Index(g)]; v.live = v.shown = v.fading = false; tint::Paint(v, 0.f); }      // those of its weapons stay with it, dark
     if (body::smooth) (void)body::Set(g.slot.actor, 0.f);      // stays gone until Reveal, whenever the hiding effect takes hold
     __try { if (g.alpha) SN::RemoveEffect(g.slot.actor, g.alpha); if (!SN::HasEffect(g.slot.actor, Kit().hideSp)) SN::ApplyHere(g.slot.actor, Kit().hideSp); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    PC::DressEffects(g.slot.actor,false);
     g.alpha = 0; g.seen = 0; g.shown = g.fading = false; g.slot.phase = PC::Phase::Parked;
 }
 inline bool Play(const SN::Identity& t, U32 id) noexcept {      // over whatever it plays now (beast_ride::Play)
@@ -772,6 +920,7 @@ inline void Begin(Ghost& g, const SN::Identity& id, Time t) noexcept {
         const U32 s = g.next++; Cue& c = g.watch.Of(s); if (c.Missed()) continue;
         if (t > c.start + DelayMs + 400) continue;          // too late to be in step
         const bool stage = IsStage(c.clip); if (stage && (!g.shown || g.fading)) continue;      // never out of nothing
+        EquipCue(g.slot,g.owner,c.weapons);
         const bool ok = Play(id, c.clip->id); g.action = c.clip->id;
         static std::atomic<unsigned> lines{};
         if (lines.fetch_add(1) < 240) Log("ECHO_PLAY|seat=%u|clip=%u|stage=%u|ok=%u|index=%d|first=%u|last=%u|late=%llu", Index(g), c.clip->id, unsigned(stage), unsigned(ok), id.behavior ? SN::ActionIndex(id.behavior, c.clip->id) : -2, unsigned(c.clip->first), unsigned(c.clip->last), t - c.start - DelayMs);
@@ -943,7 +1092,7 @@ inline void Frame(UP player) noexcept {
     ours.Add(Micros() - us);
 }
 inline recluse_tree::CloneScene previous{};
-inline void Forget() noexcept { AcquireSRWLockExclusive(&gate); shots = {}; dues = {}; StopChase(); ReleaseSRWLockExclusive(&gate); shooter = 0; localRank = 0; }
+inline void Forget() noexcept { AcquireSRWLockExclusive(&gate); shots = {}; dues = {}; streams = {}; StopChase(); ReleaseSRWLockExclusive(&gate); shooter = 0; localRank = 0; }
 inline void Watcher() noexcept {      // every tick, before the gameplay gates (as blind_sword::Watch)
     const auto& scene = recluse_tree::g_scene; const bool changed = scene.Changed(previous); previous = scene;
     if (changed) Forget();

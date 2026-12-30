@@ -60,7 +60,6 @@ enum Op : std::uint32_t {
     OpStart = 17,    // 天赋树 closed with other 出击 picks: in the roundtable Core runs the game's relic refresh 0x670070 on its next tick
     OpRecast = 18,   // 重铸: uid[0], a the line (0 特色, 1 / 2 the numbers), b its new variant; free, once per line (Rec.pad >> kRecastShift)
     OpGuard = 19,    //  流浪商人「防误卖」: a = this player's guard byte (kGuard*); the room's = the owner's, fixed 出击 .. hub
-    OpDeck = 20,     // 潜在能力卡池: a hero (-1 none), uid[0..n) the 潜在能力 (goods) taken out of that hero's orbs; not saved, Abyss sends it again (like OpTree)
 };
 // (→ 所有武器大类任选, 每件免费改一次):
 // a relic Core held before the 〈武器大类〉 regroup, whose line was 刀剑 / 拳爪 / 软鞭 then, may change that line to any variant once.

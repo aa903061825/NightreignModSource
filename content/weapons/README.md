@@ -40,3 +40,19 @@
 在 [weapon-master-link](authoring/weapon-master-link/) 中，`py -3 events.py` 将动作、起止帧和事件类型展开成 `plan.tsv`。先构建 [TaeEventDump](../../tools/TaeEventDump/)，再用 `pwsh -File tae.ps1 -SourcePath 路径 -Apply` 处理自备的 c0000.anibnd.dcx，输出在 `out/`。
 
 [gladius-charge-lost](authoring/gladius-charge-lost/) 需要原始 a267.tae 和对应的事件 JSON。在该目录运行 `py -3 tae_edit.py 导出文件.json`，用 [精确事件编辑器](../../tools/TaeExactEventEditTool/) 应用生成的 `tae-work/plan.json`。
+
+## 猎龙大盾和武器音效
+
+[WeaponActions](authoring/WeaponActions/) 使用 .NET 8、SoulsFormats 和 HKLib。许可与依赖见[工具说明](../../tools/README.md)。`Lib` 指向 SoulsFormats 及其依赖目录，`HK` 指向 HKLib、HKLib.Reflection、HKLib.Serialization 和 `Res` 注册表所在目录，需包含默认表和 Nightreign 表。
+
+从自己的 `c0000.anibnd.dcx` 提取 a284 和 a116，从 `c0000.behbnd.dcx` 提取成员 7000500。在本页目录执行后，用输出分别替换原成员。
+
+```powershell
+dotnet build authoring/WeaponActions -c Release "-p:Lib=$env:SF_DIR" "-p:HK=$env:HK_DIR"
+$editor = "authoring/WeaponActions/bin/Release/net8.0/WeaponActions.dll"
+dotnet $editor plunge a284.tae plunge.tae
+dotnet $editor torch a116.tae torch.tae
+dotnet $editor shield c0000.hkx shield.hkx
+```
+
+前两项补上太刀下落挥刀声并修正灵火火把的追击音号。第三项让大盾的六条剪辑指向 `a996_001140`。用 `py -3 authoring/needle_voices.py cs_main.bnk limited.bnk` 将贯刺针五层音效各限制为两路。输入需匹配原有容器和并发设置。

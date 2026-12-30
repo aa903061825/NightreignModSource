@@ -150,10 +150,11 @@ static bool ReadWylderEnchant(std::uintptr_t at,void* out,std::size_t n) noexcep
  __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 static size_t CountPresent(void* actor,int id) noexcept;
-// FB-3d153ef0: both shields replace category 159. All relic grades give one
-// charge (89795416). Keep it until hit and let the aromatic's 503501 apply.
+// Uplifting Aromatic: regular and Scholar II/III bubbles replace slot 159.
+// Only reject the shield itself. The separate attack buffs are still admitted.
 static bool KeepRelicBubble(void* actor,int id) noexcept {
- return id==503500 && actor && Actor(actor)==ActorKind::Player && CountPresent(actor,89795416)!=0;
+ if((id!=503500 && id!=708690) || Actor(actor)!=ActorKind::Player)return false;
+ return CountPresent(actor,89795416) || CountPresent(actor,89795417) || CountPresent(actor,89795418);
 }
 static bool HookApply(void* actor,int id,void* source,void* arg4,void* aux,bool b6,bool b7,bool b8,bool b9,bool b10,int i11) {
  if(KeepRelicBubble(actor,id))return false;

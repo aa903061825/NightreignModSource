@@ -12,7 +12,7 @@
 #include "plan_code.h"          //  导入: 方案码
 #include "name_text.h"          //  改名
 #include "training_ui.h"        //  潜在能力 names and texts
-#include "yongye_deck.generated.h"
+#include "yongye_lean.generated.h"
 #include <algorithm>
 #include <bitset>
 #include <cmath>
@@ -65,8 +65,8 @@ constexpr float kKitY = 300, kKitH = 60, kKitW = 520;
 // tools on the tab row, right of the tabs: hero switch, 预设, 重置本页
 constexpr float kHeroSwX = 790, kHeroSwW = 340,   /* r17: over the map's middle */ kPresetX = 1430, kPresetW = 183, kResetX = 1627, kResetW = 183;   // one width, the gap the pair's middle
 constexpr float kSizeW = 168, kSizeX = 1810 - kSizeW, kSizeY = 1001;   // 字号: the footer's right end, level with its hints
-//  潜在能力卡池: the tabs, the pane of cards right of them
-constexpr float kDeckListW = 290, kDeckW = 860, kDeckHead = 96, kDeckTabH = 50, kDeckRowH = 42, kDeckPx = 20, kDeckLine = 29, kDeckAllW = 150, kDeckAllH = 40;
+// 潜在能力倾向: the options, the pane of cards right of them
+constexpr float kLeanListW = 380, kLeanW = 800, kLeanHead = 104, kLeanRowH = 42, kLeanPx = 20, kLeanLine = 29;
 // 成就: 4 × 5 cards
 constexpr int kAchCols = 4;
 constexpr float kAchY = 240, kAchW = 416, kAchH = 128, kAchGapX = 12, kAchGapY = 10;
@@ -576,7 +576,7 @@ std::wstring BuildOut(const Build& b) {
 }
 // an ini build is read at the largest layout it may come from (tree 37 had more slots than now), then moved by
 // FromPrev / FromLast or copied; reading straight into a Build dropped the slots past kSlotTotal (送葬者's, the last hero)
-inline constexpr int kReadSlots = std::max({kSlotTotal, kLastSlotTotal, kPrevSlotTotal, kSlots52, kSlots53, kSlots54, kSlots55, kSlots56, kSlots57, kSlots58, kSlots59, kSlots60, kSlots61, kSlots62, kSlots63, kSlots64, kSlots65, kSlots66, kSlots67, kSlots68, kSlots69, kSlots70});
+inline constexpr int kReadSlots = std::max({kSlotTotal, kLastSlotTotal, kPrevSlotTotal, kSlots52, kSlots53, kSlots54, kSlots55, kSlots56, kSlots57, kSlots58, kSlots59, kSlots60, kSlots61, kSlots62, kSlots63, kSlots64, kSlots65, kSlots66, kSlots67, kSlots68, kSlots69, kSlots70, kSlots71});
 struct RawBuild { Rank v[kReadSlots]{}; };
 void BuildIn(const wchar_t* p, RawBuild& b) {
     b = RawBuild{};
@@ -627,31 +627,8 @@ void ReadBuild(const wchar_t* text, Build& b, int h, int level, bool moved, cons
     FitPicks(b, h);
     FitCarryLevel(b, h, level);
 }
-// ----  潜在能力卡池: the goods taken out, "id,id,"; an empty one in a preset is "-" (a preset saved without a pool has no key)
-void DeckKey(wchar_t (&key)[24], int h, int i) { if (i) swprintf_s(key, L"PresetDeck%d_%d", h, i); else swprintf_s(key, L"Deck%d", h); }
-std::wstring DeckText(const std::vector<uint32_t>& d, bool preset) {
-    std::wstring s;
-    for (uint32_t g : d) s += std::to_wstring(g) + L",";
-    return s.empty() && preset ? L"-" : s;
-}
-// what hero h may take out of it: cards that are gone or another hero's are dropped, and past the limit the later ones stay in
-std::vector<uint32_t> DeckIn(const wchar_t* p, int h) {
-    std::vector<uint32_t> d;
-    int left[2] = {-yongye_deck::kKeep[0], -yongye_deck::kKeep[1]};
-    for (const auto& c : yongye_deck::kCards) left[c.gold] += c.heroes >> h & 1;
-    while (*p) {
-        wchar_t* e = nullptr;
-        const unsigned long id = wcstoul(p, &e, 10);
-        if (e == p) break;
-        p = *e == L',' ? e + 1 : e;
-        for (const auto& c : yongye_deck::kCards)
-            if (c.goods == id && (c.heroes >> h & 1) && left[c.gold] > 0 && std::find(d.begin(), d.end(), c.goods) == d.end()) { d.push_back(c.goods); --left[c.gold]; }
-    }
-    return d;
-}
 constexpr int kIniBuf = 8192;
-constexpr int kSavedN = 2 * (1 + kPresets);   // a hero's Build and presets, then the 潜在能力卡池 of each
-std::wstring gSaved[kHeroCount * kSavedN];   // what the ini holds now, so Save() only writes what changed
+std::wstring gSaved[kHeroCount * (1 + kPresets)];   // what the ini holds now, so Save() only writes what changed
 bool gSavedKnown = false;
 
 }  // namespace
@@ -814,7 +791,7 @@ void YongyeUI::Load() {
     // builds only count when they were saved for this tree layout, and never past what the level allows
     const int savedTree = int(GetPrivateProfileIntW(sec, L"Tree", 0, f));
     const bool moved = savedTree == kPrevTreeVersion;   // the slots moved (kFromPrev)
-    const int16_t* last = savedTree == kTree70 ? kFrom70 : savedTree == kTree69 ? kFrom69 : savedTree == kTree68 ? kFrom68 : savedTree == kTree67 ? kFrom67 : savedTree == kTree66 ? kFrom66 : savedTree == kTree65 ? kFrom65 : savedTree == kTree64 ? kFrom64 : savedTree == kTree63 ? kFrom63 : savedTree == kTree62 ? kFrom62 : savedTree == kTree61 ? kFrom61 : savedTree == kTree60 ? kFrom60 : savedTree == kTree59 ? kFrom59 : savedTree == kTree58 ? kFrom58 : savedTree == kTree57 ? kFrom57 : savedTree == kTree56 ? kFrom56 : savedTree == kTree55 ? kFrom55 : savedTree == kTree54 ? kFrom54 : savedTree == kTree53 ? kFrom53 : savedTree == kTree52 ? kFrom52 : savedTree == kLastTreeVersion ? kFromLast : nullptr;
+    const int16_t* last = savedTree == kTree71 ? kFrom71 : savedTree == kTree70 ? kFrom70 : savedTree == kTree69 ? kFrom69 : savedTree == kTree68 ? kFrom68 : savedTree == kTree67 ? kFrom67 : savedTree == kTree66 ? kFrom66 : savedTree == kTree65 ? kFrom65 : savedTree == kTree64 ? kFrom64 : savedTree == kTree63 ? kFrom63 : savedTree == kTree62 ? kFrom62 : savedTree == kTree61 ? kFrom61 : savedTree == kTree60 ? kFrom60 : savedTree == kTree59 ? kFrom59 : savedTree == kTree58 ? kFrom58 : savedTree == kTree57 ? kFrom57 : savedTree == kTree56 ? kFrom56 : savedTree == kTree55 ? kFrom55 : savedTree == kTree54 ? kFrom54 : savedTree == kTree53 ? kFrom53 : savedTree == kTree52 ? kFrom52 : savedTree == kLastTreeVersion ? kFromLast : nullptr;
     const bool same = savedTree == kTreeVersion || moved || last;
     if (!same) {   // an older layout: its allocations mean nothing here
         WritePrivateProfileStringW(sec, L"Alloc", nullptr, f);
@@ -827,7 +804,7 @@ void YongyeUI::Load() {
         swprintf_s(key, L"Build%d", h);
         if (!same) WritePrivateProfileStringW(sec, key, nullptr, f);
         GetPrivateProfileStringW(sec, key, L"", v, kIniBuf, f);
-        gSaved[h * kSavedN] = same ? v : L"";
+        gSaved[h * (1 + kPresets)] = same ? v : L"";
         if (same) ReadBuild(v, progress.build[h], h, progress.Level(), moved, last);
         if (!Valid(progress, h)) progress.build[h] = Build{};
         for (int i = 0; i < kPresets; ++i) {
@@ -836,16 +813,9 @@ void YongyeUI::Load() {
             GetPrivateProfileStringW(sec, key, L"", v, kIniBuf, f);
             Preset& p = presets[h][i];
             p = Preset{};
-            gSaved[h * kSavedN + 1 + i] = same ? v : L"";
+            gSaved[h * (1 + kPresets) + 1 + i] = same ? v : L"";
             if (same && *v) { p.used = true; ReadBuild(v, p.build, h, progress.Level(), moved, last); }   // v26
             if (p.used && !ValidShape(p.build, h)) p = Preset{};   // a broken preset is dropped (the next Save clears it)
-        }
-        for (int i = 0; i <= kPresets; ++i) {   //  潜在能力卡池: goods ids, so another tree layout keeps them
-            DeckKey(key, h, i);
-            GetPrivateProfileStringW(sec, key, L"", v, kIniBuf, f);
-            gSaved[h * kSavedN + 1 + kPresets + i] = v;
-            if (!i) deckOut[h] = DeckIn(v, h);
-            else if (Preset& p = presets[h][i - 1]; p.used && *v) { p.deckSet = true; p.deck = DeckIn(v, h); }
         }
         for (int i = 0; i < kPresets; ++i) {   //  改名 (RenamePreset / RenameVessel write them)
             swprintf_s(key, L"PresetName%d_%d", h, i + 1);
@@ -886,18 +856,13 @@ void YongyeUI::Save() {
     for (int h = 0; h < kHeroCount; ++h) {
         wchar_t key[24];
         swprintf_s(key, L"Build%d", h);
-        keep(h * kSavedN, key, BuildOut(progress.build[h]));
+        keep(h * (1 + kPresets), key, BuildOut(progress.build[h]));
         for (int i = 0; i < kPresets; ++i) {
             swprintf_s(key, L"Preset%d_%d", h, i + 1);
             const Preset& p = presets[h][i];
             std::wstring s = p.used ? BuildOut(p.build) : L"";
             if (p.used && s.empty()) s = L"-";
-            keep(h * kSavedN + 1 + i, key, s);
-        }
-        for (int i = 0; i <= kPresets; ++i) {   //  潜在能力卡池
-            const Preset* p = i ? &presets[h][i - 1] : nullptr;
-            DeckKey(key, h, i);
-            keep(h * kSavedN + 1 + kPresets + i, key, !p ? DeckText(deckOut[h], false) : p->used && p->deckSet ? DeckText(p->deck, true) : L"");
+            keep(h * (1 + kPresets) + 1 + i, key, s);
         }
     }
     gSavedKnown = true;
@@ -912,7 +877,7 @@ void YongyeUI::Frame(const UiInput& raw, float dt, ImDrawList* dl, ImVec2 screen
     dt = std::min(dt, .1f); dt_ = dt; time_ += dt;
     openT_ = std::clamp(openT_ + (closing_ ? -dt / .22f : dt / .35f), 0.f, 1.f);
     if (closing_ && openT_ <= 0) { visible_ = closing_ = false; return; }
-    tabFade_ += dt; tabT_ += dt; toastT_ -= dt; litT_ += dt; levelPop_ += dt; heroT_ += dt; modeT_ += dt; tipT_ += dt; dirMenuT_ += dt; flyT_ += dt; flyFx_ += dt; deckFull_ += dt; statPop_ += dt;
+    tabFade_ += dt; tabT_ += dt; toastT_ -= dt; litT_ += dt; levelPop_ += dt; heroT_ += dt; modeT_ += dt; tipT_ += dt; dirMenuT_ += dt; flyT_ += dt; flyFx_ += dt; statPop_ += dt;
     if (result_) resT_ += dt;
     for (float& f : curseFx_) f += dt;
     dialogT_ = std::clamp(dialogT_ + (dialog_ ? dt / .18f : -dt / .15f), 0.f, 1.f);
@@ -1108,11 +1073,23 @@ void YongyeUI::ResetPage() {
 // ============================================================ presets (per hero)
 void YongyeUI::SavePreset(int i) {
     Preset& p = presets[heroView_][i];
-    p.used = true; p.build = B(); p.deckSet = true; p.deck = deckOut[heroView_];
+    p.used = true; p.build = B();
     Save();
     char b[96]; sprintf_s(b, "已保存至%s", PresetDefault(i)); Toast(b);
     flyFx_ = 0; flyFxRow_ = i;
     Emit(AbyssUiCue::Confirm);
+}
+
+void YongyeUI::DeletePreset(int i) {   // the slot is empty again, its name the default one
+    char b[96];
+    if (!presets[heroView_][i].used) { sprintf_s(b, "%s为空", PresetDefault(i)); Toast(b, true); Emit(AbyssUiCue::LayerLimit); return; }
+    if (flyDelArm_ != i) { flyDelArm_ = i; Emit(AbyssUiCue::LayerLimit); return; }   // a second press deletes
+    flyDelArm_ = -1;
+    presets[heroView_][i] = {};
+    RenamePreset(heroView_, i, "");
+    Save();
+    sprintf_s(b, "已删除「%s」", PresetDefault(i)); Toast(b);
+    Emit(AbyssUiCue::LayerChange);
 }
 
 void YongyeUI::LoadPreset(int i) {
@@ -1125,7 +1102,6 @@ void YongyeUI::LoadPreset(int i) {
         progress.build[heroView_] = old;
         Toast("夜烬等级不足", true); Emit(AbyssUiCue::LayerLimit); return;
     }
-    if (p.deckSet) deckOut[heroView_] = p.deck;
     litId_ = -1; Save();
     sprintf_s(b, "已读取%s", PresetDefault(i)); Toast(b);
     flyFx_ = 0; flyFxRow_ = i;
@@ -1143,10 +1119,9 @@ std::string YongyeUI::PresetSummaryOf(int h, const Preset& p) const {
         for (int j = HeroFrom(h); j < HeroTo(h) && !held; ++j) held = p.build.v[j] && Under(j, m);
         if (held) { out += std::string(" · 技艺「") + kLabelNames[kSlots[m].label] + "」"; break; }
     }
-    if (const int f = p.build.Form(h)) out += std::string(" · 技艺「") + PickOpt(kFormRoot[h], f).name + "」";
-    if (ult) out += std::string(" · 绝招「") + UltOption(h, ult).name + "」";
-    if (const int a = p.build.Pass(h)) out += std::string(" · 能力「") + PickOpt(kPassRoot[h], a).name + "」";
-    if (!p.deck.empty()) out += " · 移出 " + std::to_string(p.deck.size()) + " 张";
+    if (const int f = p.build.Form(h); kFormRoot[h] >= 0) out += std::string(" · 技艺「") + PickOpt(kFormRoot[h], f).name + "」";
+    if (kUltRoot[h] >= 0) out += std::string(" · 绝招「") + UltOption(h, ult).name + "」";
+    if (const int a = p.build.Pass(h); kPassRoot[h] >= 0) out += std::string(" · 能力「") + PickOpt(kPassRoot[h], a).name + "」";
     return out;
 }
 
@@ -1163,27 +1138,26 @@ static bool SameTree(int h, const Build& a, const Build& b) {
 }
 int YongyeUI::PresetOf(int h) const {
     if (h < 0 || h >= kHeroCount) return -1;
-    for (int i = 0; i < kPresets; ++i) if (const Preset& p = presets[h][i]; p.used && SameTree(h, p.build, progress.build[h]) && (!p.deckSet || SameDeck(p.deck, deckOut[h]))) return i;
+    for (int i = 0; i < kPresets; ++i) if (presets[h][i].used && SameTree(h, presets[h][i].build, progress.build[h])) return i;
     return -1;
 }
 std::string YongyeUI::PresetLine(int h, int i) const {
     return h >= 0 && h < kHeroCount && i >= 0 && i < kPresets ? PresetSummaryOf(h, presets[h][i]) : std::string();
 }
-bool YongyeUI::UseBuild(int h, const Build& b, const std::vector<uint32_t>* deck) {
+bool YongyeUI::UseBuild(int h, const Build& b) {
     if (h < 0 || h >= kHeroCount || lendHero_ >= 0) return false;
     const Build old = progress.build[h];
     progress.build[h] = b;
     if (!Valid(progress, h)) { progress.build[h] = old; return false; }
-    if (deck) deckOut[h] = *deck;
     litId_ = -1; Save();
     return true;
 }
 bool YongyeUI::UsePreset(int h, int i) {
-    return h >= 0 && h < kHeroCount && i >= 0 && i < kPresets && presets[h][i].used && UseBuild(h, presets[h][i].build, presets[h][i].deckSet ? &presets[h][i].deck : nullptr);
+    return h >= 0 && h < kHeroCount && i >= 0 && i < kPresets && presets[h][i].used && UseBuild(h, presets[h][i].build);
 }
 bool YongyeUI::PutPreset(int h, int i, const Build& b) {
     if (h < 0 || h >= kHeroCount || i < 0 || i >= kPresets || lendHero_ >= 0 || !ValidShape(b, h)) return false;
-    presets[h][i] = Preset{true, b};   // a 方案 carries no 潜在能力卡池
+    presets[h][i].used = true; presets[h][i].build = b;
     Save();
     return true;
 }
@@ -1431,11 +1405,11 @@ constexpr float kStStep = 64;   // ◀ to ▶
 void YongyeUI::OpenFly(int kind, int target, bool keys) {
     const bool same = fly_ == kind && flyTarget_ == target;
     if (!same) flyPaneH_ = -1;
-    fly_ = kind; flyTarget_ = target; flyKeys_ = keys; flyGrace_ = .25f; flyCol_ = 0;
+    fly_ = kind; flyTarget_ = target; flyKeys_ = keys; flyGrace_ = .25f; flyCol_ = 0; flyDelArm_ = -1;
     if (same) return;
     flyT_ = 0; flyHover_ = -1;
     flyRow_ = 0;
-    if (kind == kFlyDeck) { deckKeys_ = deckHot_ = deckAllHot_ = false; deckFull_ = 9; DeckShow(0); }
+    leanCat_ = -1; leanKeys_ = leanHot_ = false;
     if (kind == kFlyChoice) {
         const Choice* c = ChoiceIn(D(target));
         if (c && V(target)) flyRow_ = LowBit(V(target));
@@ -1446,7 +1420,6 @@ void YongyeUI::OpenFly(int kind, int target, bool keys) {
 int YongyeUI::FlyRows() const {
     if (fly_ == kFlyChoice) { const Choice* c = flyTarget_ >= 0 ? ChoiceIn(D(flyTarget_)) : nullptr; return c ? c->count : 0; }
     if (fly_ == kFlyDetail || fly_ == kFlyDir || fly_ == kFlyStats) return 1;
-    if (fly_ == kFlyDeck) return DeckTabCount();
     return fly_ == kFlyPreset ? kPresets : 0;
 }
 
@@ -1487,15 +1460,15 @@ YongyeUI::FlyGeo YongyeUI::FlyLayout() const {
         L.rowY = L.detailY = L.y;
         return L;
     }
-    const bool deck = fly_ == kFlyDeck, grid = fly_ == kFlyChoice && n > 10, paned = fly_ == kFlyChoice;   // r14: a picker carries its card
+    const bool lean = LeanFly(), grid = fly_ == kFlyChoice && n > 10, paned = fly_ == kFlyChoice;   // a picker carries its card
     L.cols = grid ? (n > 36 ? 10 : 6) : 1;   // r33: the ported 魔法／祷告 (50+) fit in six rows
-    L.w = fly_ == kFlyPreset ? 780.f : grid ? (L.cols > 6 ? 820.f : 640.f) : deck ? kDeckListW : paned ? 480.f : 600.f;
-    L.pane = deck ? kDeckW : paned ? kTipW : 0.f;
+    L.w = fly_ == kFlyPreset ? 860.f : grid ? (L.cols > 6 ? 820.f : 640.f) : lean ? kLeanListW : paned ? 480.f : 600.f;
+    L.pane = lean ? kLeanW : paned ? kTipW : 0.f;
     L.cellW = grid ? (L.w - 40) / L.cols : L.w;
-    L.rowH = fly_ == kFlyPreset ? 78.f : deck ? kDeckTabH : grid ? 80.f : paned ? 64.f : n > 6 ? 60.f : 92.f;   // paned rows: name and price only
-    const float head = fly_ == kFlyPreset ? 92.f : deck ? 12 + kDeckHead : 108.f, foot = fly_ == kFlyPreset ? 16.f : deck ? 14.f : 58.f, detail = grid && !paned ? 100.f : 0.f;
+    L.rowH = fly_ == kFlyPreset ? 78.f : grid ? 80.f : paned ? 64.f : n > 6 ? 60.f : 92.f;   // paned rows: name and price only
+    const float head = fly_ == kFlyPreset ? 92.f : 108.f, foot = fly_ == kFlyPreset ? 16.f : 58.f, detail = grid && !paned ? 100.f : 0.f;
     const int rows = (n + L.cols - 1) / L.cols;
-    L.h = std::max(head + rows * L.rowH + detail + foot, paned || deck ? flyPaneH_ + 24 : 0.f);
+    L.h = std::max(head + rows * L.rowH + detail + foot, paned ? flyPaneH_ + 24 : 0.f);
     L.k = fit(L.w + L.pane, L.h);
     const float W = L.w * L.k, H = L.h * L.k;
     ImVec2 bs; float bz;
@@ -1512,12 +1485,12 @@ YongyeUI::FlyGeo YongyeUI::FlyLayout() const {
     } else if (fly_ == kFlyChoice && InPanel(flyTarget_)) {   // right of its row in the list
         L.x = kSideX + kSideW + 16;
         L.y = std::clamp(PanelRowY(PanelIndex(flyTarget_)) - 40, kMapY0 + 6, kMapY1 - 6 - H);
-    } else if (fly_ == kFlyChoice || deck) {
+    } else if (fly_ == kFlyChoice) {
         const ImVec2 p = MapPos(flyTarget_), s = ToScreen(p.x, p.y);
         const float r = NodeSize(D(flyTarget_), flyTarget_) * zoom_ * NodeBoost() * .5f, tw = (L.w + L.pane) * L.k;
         L.x = s.x + r + 30;
         if (L.x + tw > kMapX1 - 6) L.x = s.x - r - 30 - tw;
-        if (deck && L.x < kMapX0 + 6) L.x = kMapX1 - 6 - tw;   // too wide for either side: over the map, not over its own node
+        if (lean && L.x < kMapX0 + 6) L.x = kMapX1 - 6 - tw;   // too wide for either side: over the map, not over its own node
         L.x = std::clamp(L.x, kMapX0 + 6, kMapX1 - 6 - tw);
         L.y = std::clamp(s.y - 60, kMapY0 + 6, kMapY1 - 6 - H);
     } else {
@@ -1539,7 +1512,7 @@ bool YongyeUI::FlyOwnerHit(ImVec2 m) const {
     }
     if (fly_ == kFlyChoice && InPanel(flyTarget_)) return Hit(m, kSideX - 8, PanelRowY(PanelIndex(flyTarget_)), kSideW + 24, kKitRowH);
     if (fly_ == kFlyDir) return Hit(m, kSideX - 8, DirRowY(flyTarget_) - 4, kSideW + 16, kDirH - 4);
-    if (fly_ == kFlyChoice || fly_ == kFlyDetail || fly_ == kFlyDeck) {
+    if (fly_ == kFlyChoice || fly_ == kFlyDetail) {
         const ImVec2 p = MapPos(flyTarget_), s = ToScreen(p.x, p.y);
         const float r = std::max(NodeSize(D(flyTarget_), flyTarget_) * zoom_ * NodeBoost() * .7f, 20.f), dx = m.x - s.x, dy = m.y - s.y;
         return dx * dx + dy * dy < r * r;
@@ -1547,8 +1520,8 @@ bool YongyeUI::FlyOwnerHit(ImVec2 m) const {
     return Hit(m, kPresetX - 8, kTabY - 8, kPresetW + 16, kTabH + 24);
 }
 
-// The preset rows carry two buttons, 读取 and 保存, on the right.
-namespace { constexpr float kPresetBtnW = 92, kPresetBtnH = 38, kImpBtnW = 156, kImpBtnH = 40, kSavBtnW = 184; }   // 保存为方案 / 导入 in the header
+// The preset rows carry four buttons, 读取 保存 改名 删除, on the right.
+namespace { constexpr int kPresetBtns = 4; constexpr float kPresetBtnW = 92, kPresetBtnH = 38, kImpBtnW = 156, kImpBtnH = 40, kSavBtnW = 184; }   // 保存为方案 / 导入 in the header
 
 bool YongyeUI::InputFly(const UiInput& in, ImVec2 m) {
     const FlyGeo L = FlyLayout();
@@ -1567,7 +1540,7 @@ bool YongyeUI::InputFly(const UiInput& in, ImVec2 m) {
     }
     if (fly_ == kFlyPreset && in.rename) { FlyAct(flyHover_ >= 0 ? flyHover_ : flyRow_, 2); return true; }   //  改名: F2
     if (fly_ == kFlyStats) return InputStats(in, m, mo, L, inside);   // r64b
-    if (fly_ == kFlyDeck) return InputDeck(in, m, mo, L, inside);
+    if (LeanFly() && InputLean(in, m, L)) return true;
     if (fly_ == kFlyChoice && flyTarget_ == ClassNode()) {   // r64b: the 转职 table's own ◀ 等级 ▶ (← →, the wheel)
         for (int s = 0; s < 2; ++s) if (Hit(m, clsStep_[s].x, clsStep_[s].y, clsStep_[s].z, clsStep_[s].w)) clsHot_ = s + 1;
         if (in.click && clsHot_) { SetStatLv(statLv_ + (clsHot_ == 2 ? 1 : -1)); return true; }
@@ -1607,10 +1580,11 @@ bool YongyeUI::InputFly(const UiInput& in, ImVec2 m) {
         flyHover_ = std::clamp(int((m.y - L.rowY) / L.rowH), 0, n - 1);
         if (fly_ == kFlyPreset) {
             const float by = L.rowY + flyHover_ * L.rowH + (L.rowH - kPresetBtnH) * .5f;
-            for (int c = 0; c < 3; ++c)   // 读取 保存 改名
-                if (Hit(m, L.x + L.w - 22 - (3 - c) * (kPresetBtnW + 8) + 8, by, kPresetBtnW, kPresetBtnH)) flyHoverCol_ = c;
+            for (int c = 0; c < kPresetBtns; ++c)   // 读取 保存 改名 删除
+                if (Hit(m, L.x + L.w - 22 - (kPresetBtns - c) * (kPresetBtnW + 8) + 8, by, kPresetBtnW, kPresetBtnH)) flyHoverCol_ = c;
         }
     }
+    if (in.mouseMoved && flyDelArm_ >= 0 && (flyHover_ != flyDelArm_ || flyHoverCol_ != 3)) flyDelArm_ = -1;   // off the button = not deleting
     if (in.mouseMoved && flyHover_ >= 0) {
         if (flyRow_ != flyHover_) Emit(AbyssUiCue::Navigate);
         flyRow_ = flyHover_; flyKeys_ = false;
@@ -1651,9 +1625,9 @@ bool YongyeUI::InputFly(const UiInput& in, ImVec2 m) {
         if (in.up) flyRow_ = (flyRow_ + n - 1) % n;
         if (in.down) flyRow_ = (flyRow_ + 1) % n;
         if (fly_ == kFlyPreset && in.left) flyCol_ = std::max(flyCol_ - 1, 0);
-        if (fly_ == kFlyPreset && in.right) flyCol_ = std::min(flyCol_ + 1, 2);
+        if (fly_ == kFlyPreset && in.right) flyCol_ = std::min(flyCol_ + 1, kPresetBtns - 1);
     }
-    if (flyRow_ != before || flyCol_ != colBefore) Emit(AbyssUiCue::Navigate);
+    if (flyRow_ != before || flyCol_ != colBefore) { flyDelArm_ = -1; Emit(AbyssUiCue::Navigate); }
     if (in.confirm) FlyAct(flyRow_, fly_ == kFlyPreset ? flyCol_ : 0);
     if (in.reset && fly_ == kFlyChoice && CanDrop(progress, heroView_, flyTarget_, flyRow_)) {
         const Choice* c = ChoiceIn(D(flyTarget_));
@@ -1664,6 +1638,8 @@ bool YongyeUI::InputFly(const UiInput& in, ImVec2 m) {
 
 void YongyeUI::FlyAct(int row, int col) {
     if (fly_ == kFlyPreset) {
+        if (col == 3) { DeletePreset(row); return; }
+        flyDelArm_ = -1;
         if (col == 2) { nameRow_ = row; nameText_ = presetName[heroView_][row]; Emit(AbyssUiCue::Confirm); }   //  改名
         else if (col == 1) SavePreset(row);
         else LoadPreset(row);
@@ -1755,7 +1731,7 @@ bool YongyeUI::Blocked(int id) const {
 }
 int YongyeUI::NodeStateOf(int id) const {
     const Def& d = D(id);
-    if (IsLit(id) || IsDefaultPick(id) || DeckNode(id)) return 3;   // always holds a 绝招 / an info node is always lit / r19: the weapon in hand
+    if (IsLit(id) || IsDefaultPick(id)) return 3;   // always holds a 绝招 / an info node is always lit / the weapon in hand
     if (const Rank v = V(id)) return ChoiceIn(d) || int(v) >= d.ranks ? 3 : 2;
     if (GearShut(B(), id)) return 0;   // 魔法 without a 手杖 …
     return Reachable(B(), id) ? 1 : 0;
@@ -1763,7 +1739,7 @@ int YongyeUI::NodeStateOf(int id) const {
 
 // Worth pointing at: it can take a point now (a 自选 node: nothing picked yet and something affordable).
 bool YongyeUI::AffordableOf(int id) const {
-    if (IsLit(id) || IsDefaultPick(id) || DeckNode(id)) return false;
+    if (IsLit(id) || IsDefaultPick(id)) return false;
     if (const Choice* c = ChoiceIn(D(id))) {
         if (c->kind == Pick::Borrow || (V(id) && !IsMany(*c))) return false;
         for (int k = 0; k < c->count; ++k) if (CanChoose(progress, heroView_, id, k) == Why::Ok) return !V(id);
@@ -1815,7 +1791,7 @@ std::string YongyeUI::StatusText(int id, ImU32* col) const {
         sprintf_s(b, "使用中：「%s」", PickNow(id).name);
         return b;
     }
-    if (IsInfo(id) || DeckNode(id)) { *col = C_ABYSS; return ""; }
+    if (IsInfo(id)) { *col = C_ABYSS; return ""; }
     if (const Choice* c = ChoiceIn(d)) {
         *col = V(id) ? C_ABYSS : C_GOLD;
         if (!V(id)) return c->kind == Pick::Multi ? "同一项最多 3 份" : "";
@@ -1858,7 +1834,6 @@ void YongyeUI::Refunded(const Build& before, int id) {
 }
 
 void YongyeUI::AddNode(int id) {
-    if (DeckNode(id)) { OpenFly(kFlyDeck, id, true); return; }
     if (ChoiceIn(D(id)) && !Blocked(id)) { OpenFly(kFlyChoice, id, true); return; }
     char b[200];
     auto refuse = [&](const char* text) { Toast(text, true); Emit(AbyssUiCue::LayerLimit); };
@@ -2029,8 +2004,7 @@ void YongyeUI::InputTree(const UiInput& in, ImVec2 m) {
     // open lights it. Enter does the same for the focused node.
     auto press = [&](int id, bool keys) {
         nodeFocus_ = id;
-        if (DeckNode(id)) OpenFly(kFlyDeck, id, keys);
-        else if (ChoiceIn(D(id)) && !Blocked(id) && (Reachable(B(), id) || V(id))) OpenFly(kFlyChoice, id, keys);
+        if (ChoiceIn(D(id)) && !Blocked(id) && (Reachable(B(), id) || V(id))) OpenFly(kFlyChoice, id, keys);
         else if (fly_ == kFlyDetail && flyTarget_ == id) AddNode(id);
         else { OpenFly(kFlyDetail, id, keys); Emit(AbyssUiCue::Navigate); }
     };
@@ -2406,12 +2380,11 @@ void YongyeUI::DrawFooter(float a, bool pad) {
         t = pad ? "方向键 移开    B 收起" : "方向键 移开    Esc 收起";
     else if ((fly_ == kFlyDetail || fly_ == kFlyDir) && flyKeys_)   // a node's window opened by the keys
         t = pad ? "A 点亮    Y 退回    方向键 移开    B 收起" : "Enter 点亮    R 退回    方向键 移开    Esc 收起";
-    else if (fly_ == kFlyDeck)
-        t = !flyKeys_ ? (pad ? "A 移出 / 放回    B 收起" : "点击 移出 / 放回    Esc 收起")
-            : deckKeys_ ? (pad ? "方向键 移动    A 移出 / 放回    B 返回" : "方向键 移动    Enter 移出 / 放回    Esc 返回")
-                        : (pad ? "方向键 选择    右 查看    B 收起" : "方向键 选择    → 查看    Esc 收起");
+    else if (LeanFly() && flyKeys_)
+        t = leanKeys_ ? (pad ? "方向键 移动    B 返回" : "方向键 移动    Esc 返回")
+                      : (pad ? "方向键 选择    右 查看    A 选择 / 取消    B 收起" : "方向键 选择    → 查看    Enter 选择 / 取消    Esc 收起");
     else if (fly_ != kFlyNone && flyKeys_)
-        t = fly_ == kFlyPreset ? (pad ? "方向键 选择    A 读取 / 保存 / 改名    X 导入    Y 保存为方案    B 收起" : "方向键 选择    Enter 读取 / 保存 / 改名    Ctrl+V 导入    Esc / P 收起")
+        t = fly_ == kFlyPreset ? (pad ? "方向键 选择    A 读取 / 保存 / 改名 / 删除    X 导入    Y 保存为方案    B 收起" : "方向键 选择    Enter 读取 / 保存 / 改名 / 删除    Ctrl+V 导入    Esc / P 收起")
                                : (pad ? "方向键 选择    A 选择 / 取消    Y 取消此项    B 收起" : "方向键 选择    Enter 选择 / 取消    R 取消此项    Esc 收起");
     else if (tab_ == kTabSetup)
         t = pad ? "方向键 选择    A 开关诅咒 / 切换    Y 关闭全部诅咒    LT / RT 分页    Start 出击    B 返回"
@@ -4499,7 +4472,7 @@ float YongyeUI::DrawCard(int id, int opt, int dir, float x, float y, float w, fl
         tint = NodeTint(id); big = BigKind(d);
         if (d.flags & kFlagAttr) sprintf_s(b, "等级 %d / %d · 每级 %d 点", int(V(id)), d.ranks, d.cost);
         else if (IsPickRoot(id)) sprintf_s(b, "不消耗点数");
-        else if (IsInfo(id) || DeckNode(id)) b[0] = 0;   // the state line already says it
+        else if (IsInfo(id)) b[0] = 0;   // the state line already says it
         else if (InPanel(id)) sprintf_s(b, ch && IsMany(*ch) ? "出击配装 · 可多选" : "出击配装");
         else if (ch) {
             const int unit = UnitCost(id);   // one price for all: say it (the hero's own free one aside)
@@ -5654,7 +5627,6 @@ void YongyeUI::DrawFly(float a) {
     if (fly_ == kFlyNone || !FlyRows()) return;
     if (fly_ != kFlyPreset && !TreeTab()) return;
     if (fly_ == kFlyStats) { DrawStats(a); return; }   // r64b
-    if (fly_ == kFlyDeck) { DrawDeck(a); return; }
     if (fly_ == kFlyDetail || fly_ == kFlyDir) {   // r14: a window beside its node / its row
         const int id = fly_ == kFlyDetail ? flyTarget_ : -1, dir = fly_ == kFlyDir ? flyTarget_ : -1;
         const float maxH = (kMapY1 - kMapY0 - 12) / TextScale() - (id >= 0 ? kBarH : 0.f);   // the map's height once scaled
@@ -5696,6 +5668,8 @@ void YongyeUI::DrawFly(float a) {
         }
         return;
     }
+    const bool lean = LeanFly();
+    if (lean && flyPaneH_ < 0) flyPaneH_ = LeanHeight();
     if (fly_ == kFlyChoice && flyPaneH_ < 0) {   // the pane as tall as its tallest card
         float most = 0;
         for (int r = 0, n = FlyRows(); r < n; ++r)
@@ -5709,7 +5683,8 @@ void YongyeUI::DrawFly(float a) {
     char b[200];
     const bool paned = L.pane > 0;
     MistPanel(x, y, w + L.pane, L.h, fa, fly_ == kFlyChoice ? NodeTint(flyTarget_) : Rgb{170, 140, 255}, time_, 1.3f);
-    if (paned) {   // the card of the option under the cursor (else the one in use), right of the rows
+    if (lean) DrawLean(L, y, fa);
+    else if (paned) {   // the card of the option under the cursor (else the one in use), right of the rows
         const Choice* pc = ChoiceIn(D(flyTarget_));
         int r = flyHover_ >= 0 ? flyHover_ : flyKeys_ ? flyRow_ : V(flyTarget_) ? LowBit(V(flyTarget_)) : IsPickRoot(flyTarget_) ? B().Pick(flyTarget_) : flyRow_;
         clsStep_[0] = clsStep_[1] = ImVec4{};   // DrawClassTable puts its ◀ ▶ here
@@ -5819,14 +5794,14 @@ void YongyeUI::DrawFly(float a) {
         }
     } else for (int r = 0; r < n; ++r) {
         const float ry = rowY + r * L.rowH, cyr = ry + L.rowH * .5f;
-        const bool hot = r == flyRow_ && (flyKeys_ || flyHover_ == r);
+        const bool hot = r == flyRow_ && (flyKeys_ || lean || flyHover_ == r);
         if (fly_ == kFlyPreset) {
             const Preset& p = presets[hv][r];
-            const bool same = p.used && !memcmp(&p.build, &B(), sizeof(Build)) && (!p.deckSet || SameDeck(p.deck, deckOut[hv]));
+            const bool same = p.used && !memcmp(&p.build, &B(), sizeof(Build));
             if (same) g.dl->AddRectFilledMultiColor(g.P(x + 10, ry + 4), g.P(x + w * .6f, ry + L.rowH - 4), Tint(110, 84, 190, .24f * fa),
                                                     Tint(110, 84, 190, 0), Tint(110, 84, 190, 0), Tint(110, 84, 190, .24f * fa));
             if (flyFxRow_ == r && flyFx_ < .45f) Img("ETERNAL_LIGHT_WASH", x + 6, ry, w - 12, L.rowH, Tint(200, 180, 255, (1 - flyFx_ / .45f) * .7f * fa));
-            const float nameW = w - 28 - 3 * (kPresetBtnW + 8) - 30;
+            const float nameW = w - 28 - kPresetBtns * (kPresetBtnW + 8) - 30;
             if (r == nameRow_) {   //  改名: the name being typed, a gold line under it, the caret
                 float tw = 0;
                 const std::string shown = nametext::Shown(nameText_);   // the IME's word after the name
@@ -5843,12 +5818,13 @@ void YongyeUI::DrawFly(float a) {
             }
             Text(body_, 20, x + 28, ry + 44, Alpha(C_DIM, fa), Clip(body_, 20, PresetSummary(p).c_str(), nameW).c_str());
             const float by = ry + (L.rowH - kPresetBtnH) * .5f;
-            for (int c = 0; c < 3; ++c) {
-                const float bx = x + w - 22 - (3 - c) * (kPresetBtnW + 8) + 8;
+            for (int c = 0; c < kPresetBtns; ++c) {
+                const float bx = x + w - 22 - (kPresetBtns - c) * (kPresetBtnW + 8) + 8;
                 const bool on = (flyHover_ == r && flyHoverCol_ == c) || (flyKeys_ && flyRow_ == r && flyCol_ == c);
                 Plate(bx, by, kPresetBtnW, kPresetBtnH, fa);
                 if (on) Cursor(bx - 3, by - 3, kPresetBtnW + 6, kPresetBtnH + 6, Tint(170, 140, 255, .9f * fa), 40);
-                TextMid(body_, 21, bx + kPresetBtnW * .5f, by + kPresetBtnH * .5f, Alpha(on ? C_TEXT : c == 0 && !p.used ? C_DIM : C_GOLD, fa), c == 2 ? "改名" : c ? "保存" : "读取", .5f);
+                TextMid(body_, 21, bx + kPresetBtnW * .5f, by + kPresetBtnH * .5f, Alpha(c == 3 && flyDelArm_ == r ? C_COST : on ? C_TEXT : (c == 0 || c == 3) && !p.used ? C_DIM : C_GOLD, fa),
+                        c == 3 ? (flyDelArm_ == r ? "确认" : "删除") : c == 2 ? "改名" : c ? "保存" : "读取", .5f);
             }
             continue;
         }
@@ -5893,6 +5869,14 @@ void YongyeUI::DrawFly(float a) {
         else if (designNotes && big && (*o.values || *o.src))
             TextMid(body_, 20, x + w - 26, ry + 52, Alpha(*o.values ? C_BLUE : SourceColor(o.src), .8f * fa), *o.values ? o.values : SourceShort(o.src), 1);
     }
+    if (lean) {   // what the node does and who suggested it, under the options
+        const ImU32 nc = Alpha(Col({170, 164, 190}, 1), fa), vc = Alpha(Col({242, 236, 224}, 1), fa);
+        float yy = rowY + n * L.rowH + 12;
+        Rule(x + 20, yy, w - 40, .8f * fa);
+        yy += 16;
+        yy += Text(body_, 20, x + 26, yy, Alpha(Col({212, 206, 224}, 1), fa), FirstLine(D(id).effect).c_str(), 0, w - 52) + 6;
+        for (const DetailRow& r : DetailRows(D(id).effect, hv, false)) yy += StatLine(body_, 20, x + 26, yy, w - 52, 5, r, nc, vc, fa, true);
+    }
     // footer: where it stands (not what a row already says, no key hints: the page's footer has them)
     ImU32 fc = C_DIM;
     std::string foot;
@@ -5916,7 +5900,100 @@ void YongyeUI::DrawFly(float a) {
     TextMid(body_, 20, x + w / 2, y + L.h - 30, Alpha(fc, fa), Clip(body_, 20, foot.c_str(), w - 30).c_str(), .5f);
 }
 
-#include "yongye_deck.inc"   //  潜在能力卡池
+// ============================================================ 潜在能力倾向: the cards of an option
+namespace {
+ImU32 LeanColour(uint8_t rarity) { return rarity == 3 ? IM_COL32(236, 196, 104, 255) : rarity == 9 ? IM_COL32(226, 84, 76, 255) : IM_COL32(176, 118, 240, 255); }
+const yongye_lean::Text* LeanMore(uint32_t goods) { for (const auto& t : yongye_lean::kMore) if (t.goods == goods) return &t; return nullptr; }
+const char* LeanName(uint32_t goods) { if (const auto* t = LeanMore(goods)) return t->name; const char* s = training::AbilityName(goods); return s ? s : ""; }
+const char* LeanInfo(uint32_t goods) { if (const auto* t = LeanMore(goods)) return t->info; const char* s = training::AbilityInfo(goods, nullptr); return s ? s : ""; }
+}
+bool YongyeUI::LeanFly() const {
+    const Choice* c = fly_ == kFlyChoice && flyTarget_ >= 0 ? ChoiceIn(D(flyTarget_)) : nullptr;
+    return c && IsFree(*c) && c->count >= yongye_lean::kShared && c->count <= yongye_lean::kCats;
+}
+int YongyeUI::LeanCards(int cat, int* out) const {
+    int n = 0;
+    for (int i = 0; i < int(std::size(yongye_lean::kCards)) && n < kLeanMax; ++i)
+        if (const auto& c = yongye_lean::kCards[i]; c.cats != yongye_lean::kGeneral && (c.cats >> cat & 1) && (c.heroes >> heroView_ & 1)) out[n++] = i;
+    return n;
+}
+ImVec4 YongyeUI::LeanCell(const FlyGeo& L, int k, int n) const {
+    const int rows = LeanDown(n);
+    const float w = (L.pane - 14 - 36) / LeanCols(n);
+    return {L.x + L.w + 18 + (k / rows) * w, L.y + 12 + kLeanHead + (k % rows) * kLeanRowH, w, kLeanRowH};
+}
+int YongyeUI::LeanRows() const {
+    int most = 0, ids[kLeanMax];
+    for (int cat = 0; cat < yongye_lean::kCats; ++cat) most = std::max(most, LeanDown(LeanCards(cat, ids)));
+    return most;
+}
+float YongyeUI::LeanHeight() const {
+    size_t lines = 1;
+    for (int cat = 0; cat < yongye_lean::kCats; ++cat) {
+        int ids[kLeanMax]; const int n = LeanCards(cat, ids);
+        for (int k = 0; k < n; ++k) if (const char* s = LeanInfo(yongye_lean::kCards[ids[k]].goods); *s) lines = std::max(lines, Wrap(body_, kLeanPx, s, kLeanW - 72).size());
+    }
+    const Def& d = D(flyTarget_);   // the left column: the options (108 + 64 each, FlyLayout) and the node's own lines (DrawFly)
+    float left = 108 + ChoiceIn(d)->count * 64.f + 28 + Wrap(body_, 20, FirstLine(d.effect).c_str(), kLeanListW - 52).size() * 29.f + 6;
+    for (const DetailRow& r : DetailRows(d.effect, heroView_, false)) left += StatLine(body_, 20, 0, 0, kLeanListW - 52, 5, r, 0, 0, 0, false);
+    return std::max(left, kLeanHead + LeanRows() * kLeanRowH + 60 + lines * kLeanLine + 12);
+}
+bool YongyeUI::InputLean(const UiInput& in, ImVec2 m, const FlyGeo& L) {
+    if (leanCat_ != flyRow_) { leanCat_ = flyRow_; leanRow_ = 0; leanKeys_ = false; }
+    int ids[kLeanMax]; const int n = LeanCards(yongye_lean::CatOf(leanCat_, ChoiceIn(D(flyTarget_))->count), ids);
+    leanHot_ = false;
+    for (int k = 0; k < n; ++k)
+        if (const ImVec4 c = LeanCell(L, k, n); Hit(m, c.x, c.y, c.z, c.w)) {
+            leanHot_ = true;
+            if (in.mouseMoved) { if (leanRow_ != k) Emit(AbyssUiCue::Navigate); leanRow_ = k; leanKeys_ = flyKeys_ = false; }
+        }
+    if (in.mouseMoved && !leanHot_) leanKeys_ = false;
+    if (!leanKeys_) {
+        if (!in.right || !n) return false;
+        leanKeys_ = flyKeys_ = true; Emit(AbyssUiCue::Navigate);
+        return true;
+    }
+    const int rows = LeanDown(n), was = leanRow_;
+    if (in.back || (in.left && leanRow_ < rows)) { leanKeys_ = false; Emit(in.back ? AbyssUiCue::Cancel : AbyssUiCue::Navigate); return true; }
+    if (in.up) leanRow_ = (leanRow_ + n - 1) % n;
+    if (in.down) leanRow_ = (leanRow_ + 1) % n;
+    if (in.left) leanRow_ -= rows;
+    if (in.right && leanRow_ / rows < (n - 1) / rows) leanRow_ = std::min(leanRow_ + rows, n - 1);
+    if (leanRow_ != was) Emit(AbyssUiCue::Navigate);
+    return in.up || in.down || in.left || in.right || in.confirm || in.reset;
+}
+void YongyeUI::DrawLean(const FlyGeo& L, float y, float a) {
+    const Choice* ch = ChoiceIn(D(flyTarget_));
+    const int cat = std::clamp(flyRow_, 0, int(ch->count) - 1);
+    int ids[kLeanMax]; const int n = LeanCards(yongye_lean::CatOf(cat, ch->count), ids), at = cat == leanCat_ ? std::clamp(leanRow_, 0, std::max(n - 1, 0)) : 0;
+    const float x = L.x + L.w + 2, w = L.pane - 14, dy = y - L.y;   // dy: the window sliding in
+    const Option& o = ch->opts[cat];
+    const Rgb tint = NodeTint(flyTarget_);
+    const float icx = x + 52, icy = y + 58;
+    g.dl->AddCircleFilled(g.P(icx, icy), 30 * g.s, Tint(5, 5, 12, a), 40);
+    ImgFit("MENU_FE_Magic_00", icx, icy, 70, Tint(255, 255, 255, a));
+    const std::string icon = IconName(o.icon, heroView_);
+    DrawIcon(icon, icx, icy, IconColour(icon) ? 48.f : 40.f, IconColour(icon) ? Tint(255, 255, 255, a) : Col(Mix(tint, {255, 255, 255}, .6f), a));
+    Text(bold_, 27, x + 100, y + 26, Alpha(C_TEXT, a), o.name);
+    Text(body_, 20, x + 100, y + 65, Alpha(C_DIM, a), Clip(body_, 20, o.effect, w - 126).c_str());
+    Rule(x + 16, y + 12 + kLeanHead - 8, w - 32, a);
+    for (int k = 0; k < n; ++k) {
+        const auto& c = yongye_lean::kCards[ids[k]];
+        const ImVec4 r = LeanCell(L, k, n);
+        const float cy = r.y + dy + r.w * .5f;
+        if (k == at) Cursor(r.x + 2, r.y + dy + 1, r.z - 4, r.w - 2, Tint(170, 140, 255, (leanKeys_ || leanHot_ ? .8f : .34f) * a), 36);
+        const ImU32 rc = LeanColour(c.rarity);
+        Diamond(r.x + 22, cy, 8, Alpha(rc, .28f * a)); Diamond(r.x + 22, cy, 5, Alpha(rc, a));
+        TextMid(body_, kLeanPx, r.x + 42, cy, Alpha(k == at ? C_TEXT : Col({206, 200, 190}, 1), a), Clip(body_, kLeanPx, LeanName(c.goods), r.z - 56).c_str());
+    }
+    if (!n) return;
+    const auto& c = yongye_lean::kCards[ids[at]];
+    float yy = y + 12 + kLeanHead + LeanRows() * kLeanRowH + 4;
+    Rule(x + 16, yy, w - 32, .8f * a);
+    TextMid(bold_, 23, x + 34, yy + 31, Alpha(LeanColour(c.rarity), a), Clip(bold_, 23, LeanName(c.goods), w - 68).c_str());
+    yy += 52;
+    for (const std::string& s : Wrap(body_, kLeanPx, LeanInfo(c.goods), kLeanW - 72)) { TextDraw(body_, kLeanPx, x + 34, yy, Alpha(Col({212, 206, 224}, 1), a), s.c_str()); yy += kLeanLine; }
+}
 
 // ============================================================ drawing: 成就
 void YongyeUI::DrawAch(float a) {

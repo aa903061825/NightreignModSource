@@ -115,7 +115,6 @@ template<class Require> void Check(Require& require) {
 }
 
 #include "StyleLeanFixtures.inc"
-#include "DeckFixtures.inc"
 template<class Require>void Run(Require& require,UP d,UP p){
  using namespace fixture;
  namespace re=reward_eligibility;
@@ -701,7 +700,6 @@ template<class Require>void Run(Require& require,UP d,UP p){
  reroll_test::Check(require,group,n,d,p,src);
  draw_save_test::Check(require);
  style_test::Check(require,group,n,d,p,src);
- deck_test::Check(require,group,n,d,p,src);
  re::originalFlag=reader;re::recipient=oldRecipient;re::generationLot=oldLot;re::pending_rewards::state=saved;
  route::generated=previous;route::grant=oldDirect;
  quest_odds::abi=oldAbi;Put(imageBase+quest_odds::FlagManRva,oldFlags);

@@ -116,7 +116,7 @@ inline int RunEmbers(int layers, int stage) { int e = 5; for (int s = 0; s < std
 // each other. Siblings of an exclusive set (a 技艺's forms) shut each other: while one of them, or anything under it,
 // holds points, the others stay closed. The 绝招 node (and a branch's info node) is lit from the start and holds the 绝招 in use; a node that only
 // works with some 绝招 (kUltNeed) stays closed under the others.
-inline constexpr int kTreeVersion = 71;   // kFrom70 maps builds saved before wall jumps became part of the ultimate.
+inline constexpr int kTreeVersion = 72;   // kFrom71 maps older builds to the manual focus options.
                                           // 28: 追踪者 飞索 (改# split); tree-27 test saves move by node name (kFromLast)
                                           // 29: + 铁之眼 毒矢、致命洞察 (28 never shipped: kFromLast still maps tree-27 saves)
                                           // 30: r66 + 技艺次数 (追踪者／铁之眼)、绝境桩击、女爵 长幕／连演／轻步; kFromLast maps tree-29 (v4) saves

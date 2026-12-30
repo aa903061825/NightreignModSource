@@ -141,7 +141,7 @@ try {
         # Windows-subsystem exe: wait explicitly for the scripted run.
         $run = Start-Process -FilePath $preview -ArgumentList @('--root',('"'+$fixture+'"'),'--shot',('"'+$shots+'"')) -Wait -PassThru -WindowStyle Hidden
         if ($run.ExitCode -ne 0) { throw ('Preview screenshots failed ('+$run.ExitCode+'). See '+(Join-Path $shots 'preview.log')) }
-        if (@(Get-ChildItem -LiteralPath $shots -Filter '*.png' -File).Count -ne 34) { throw 'Preview did not write all 34 screenshots (13 wheel/popup + wheel settings tab + 4 in-game settings panel + add menu + delete question + 4 quick phrase settings + 6 party chat + 4 point-to-mute).' }
+        if (@(Get-ChildItem -LiteralPath $shots -Filter '*.png' -File).Count -ne 35) { throw 'Preview did not write all 35 screenshots (13 wheel/popup + wheel settings tab + 4 in-game settings panel + add menu + delete question + 4 quick phrase settings + 6 party chat + 4 point-to-mute).' }
         # Same scripted run in the other UI languages (text overflow check): preview-shots-en / -zh-TW / -ja.
         foreach ($language in @('en','zh-TW','ja')) {
             $shotsOther = Join-Path $out ('preview-shots-'+$language)
@@ -149,7 +149,7 @@ try {
             $run = Start-Process -FilePath $preview -ArgumentList @('--root',('"'+$fixture+'"'),'--shot',('"'+$shotsOther+'"')) -Wait -PassThru -WindowStyle Hidden
             $env:ELDENNR_UI_LANGUAGE = 'zh'
             if ($run.ExitCode -ne 0) { throw ($language+' preview screenshots failed ('+$run.ExitCode+'). See '+(Join-Path $shotsOther 'preview.log')) }
-            if (@(Get-ChildItem -LiteralPath $shotsOther -Filter '*.png' -File).Count -ne 34) { throw ($language+' preview did not write all 34 screenshots.') }
+            if (@(Get-ChildItem -LiteralPath $shotsOther -Filter '*.png' -File).Count -ne 35) { throw ($language+' preview did not write all 35 screenshots.') }
         }
         $previewPassed = $true
     }

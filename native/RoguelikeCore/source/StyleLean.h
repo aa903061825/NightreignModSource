@@ -13,24 +13,25 @@
 //   致命一击 is a damage share too, so the small enemies executed early wash out;
 //   a style the equipped relics name (relic_sys::peers::StyleOfRelics) needs half the share, and starts at half the lean until the run has shown enough.
 // Shares forget: half of the weight is gone after 80 hits (40 attacks met), so a new weapon moves the lean.
-// Blue orbs and their cards have no lean.
+// Manual selections in 潜在能力倾向 double the weight of matching cards immediately.
+// Use the higher of the manual and automatic weights. Blue orbs are unaffected.
 //  (to ×3): 弹幕大师 weighs quest_master::Again times as much for a recipient who already holds it, on top of
 //   the lean, so the +2 to +4 of a build can be found. The first one is as rare as every other card.   ×2, and 残影释放
 //   (echo_release::Again) the same; holding one of the two does not raise the other.
-// The machine that rolls the orb uses the recipient's automatic levels (RelicPeers TStyle).
+// 执行者 has one more option there for a single card, 大狗嚼嚼嚼, which then weighs ×5 instead of ×2.
+// 跳跃攻击 is a category of its own; its cards left 近战.
+// A machine rolls the orbs of everyone it kills for, so each Core sends its levels and picks (RelicPeers TStyle, 21).
 namespace relic_sys::items { bool Goods(U32 id) noexcept; }
-namespace relic_sys::peers { bool RecipientStyle(UP actor, U8* out, bool& chew) noexcept; U32 StyleOfRelics() noexcept; }
+namespace relic_sys::peers { bool RecipientStyle(UP actor, U8* out, U8& pick) noexcept; U32 StyleOfRelics() noexcept; }
 namespace reward_eligibility { bool QuestMasterAgain(UP actor) noexcept; U32 HeldAgain(UP actor) noexcept; }   // HeldAgain: MasterHeld | EchoHeld
 namespace sinner_invasion { int AnimNewest(UP actor, U32* write) noexcept; }
 namespace style {
+#include "StylePick.generated.h"
 enum Kind : U8 { Melee, Charge, Skill, Spell, Arrow, Jump, Art, Ultimate, Ailment, Bleed, Frost, Rot, Crit, Guard, Evade, Item, Count };   // up to Crit: shares of the damage
 static_assert(Count == 16);
 constexpr U32 B(Kind k) noexcept { return 1u << k; }
-struct Level { U8 v[Count]{}; bool chew{}; };   // v: automatic levels only
-static_assert(sizeof(Level) == Count + 1);
-inline constexpr U32 ChewNode = 0x80000000u | 1263246u;
-inline constexpr U32 ChewCard = reward_eligibility::beastChewCard;
-inline std::atomic<bool> chewWanted{};   // local Executor's last OpTree, not a category
+struct Level { U8 v[Count]{}; U8 pick{}; };   // 0..100, 100 = the whole bonus; pick: the categories chosen by hand (bits, StylePick.generated.h)
+static_assert(sizeof(Level) == 17);
 inline constexpr U32 kBonus = 100;   // percent on top at level 100: ×2
 
 // ---- cards. Several styles: the strongest counts. Sorted by id.
@@ -103,15 +104,61 @@ constexpr U32 Best(const Level& l, U32 styles) noexcept {
     for (U32 k = 0; k < Count; ++k) if ((styles >> k & 1u) && l.v[k] > best) best = l.v[k];
     return best > 100 ? 100 : best;
 }
-static_assert(!Styles(8010100) && !Styles(8100000) && !Styles(8972030));
-static_assert(Styles(8974006) && Styles(8976020) && Styles(8974002));
+// ---- the categories picked by hand. The options' ids are only what Abyss hands over with the tree (OpTree): no such SpEffects exist.
+inline constexpr U32 kPickFirst = 1263240;   // reserved: SpEffectParam 1263240..1263247
+inline constexpr U8 kPickAll = static_cast<U8>((1u << kPickCats) - 1u);
+inline constexpr U8 kPickOwn = 64, kPickJump = 128, kPickShared = kPickAll & ~kPickOwn;   // kPickOwn: 执行者's option for 大狗嚼嚼嚼
+// To teammates: the first six in a byte of their own (kPickSent), 跳跃攻击 as this value of the Jump level. Levels go out in steps of 5, so it is no level; an older Core reads it as
+// one and gives the jump cards ×1.99, while a new bit or byte would make it drop all the picks.
+inline constexpr U8 kPickSent = 63, kJumpSent = 99;
+inline constexpr U32 kOwnLevel = 400;   // ×5
+constexpr U32 PickBit(U32 sp) noexcept { return sp >= kPickFirst && sp - kPickFirst < kPickCats ? 1u << (sp - kPickFirst) : 0u; }
+// as a teammate's Core sent it: the shared categories and, in a byte of its own, kPickOwn (an older Core drops a mask over 63 whole)
+constexpr U8 PickMask(U32 shared, U32 own) noexcept { return shared <= kPickSent && own <= 1 ? static_cast<U8>(shared | (own ? kPickOwn : 0u)) : U8{}; }
+constexpr bool PickSorted() noexcept {
+    for (std::size_t i = 0; i < std::size(PickCards); ++i)
+        if (!PickCards[i].cats || PickCards[i].cats > kPickAll || (i && PickCards[i - 1].id >= PickCards[i].id)) return false;
+    return true;
+}
+static_assert(kPickCats == 8 && kPickAll == 255 && PickSorted());
+constexpr U32 Cats(U32 goods) noexcept {
+    std::size_t lo = 0, hi = std::size(PickCards);
+    while (lo < hi) { const std::size_t m = (lo + hi) / 2; if (PickCards[m].id < goods) lo = m + 1; else hi = m; }
+    return lo < std::size(PickCards) && PickCards[lo].id == goods ? PickCards[lo].cats : 0u;
+}
+// the general stat cards weigh ×1.5 as soon as one of the seven categories is picked,
+// not for 执行者's own option; a play style that already leans further counts instead, never both.
+inline constexpr U8 kGeneral = kPickShared;
+inline constexpr U32 kGeneralLevel = 50;
+struct Fit { U32 styles, cats; };
+constexpr Fit FitOf(U32 goods) noexcept { return {Styles(goods), Cats(goods)}; }
+constexpr U32 Lean(const Level& l, Fit f) noexcept {
+    if (l.pick & f.cats & kPickOwn) return kOwnLevel;
+    const U32 play = Best(l, f.styles);
+    if (!(l.pick & f.cats)) return play;
+    return f.cats != kGeneral ? 100u : play > kGeneralLevel ? play : kGeneralLevel;
+}
+static_assert(PickBit(1263239) == 0 && PickBit(1263240) == 1 && PickBit(1263245) == 32 && PickBit(1263246) == kPickOwn && PickBit(1263247) == kPickJump && PickBit(1263248) == 0);
+static_assert(PickMask(63, 0) == 63 && PickMask(64, 0) == 0 && PickMask(0, 1) == kPickOwn && PickMask(63, 1) == 127 && PickMask(1, 2) == 0);
+static_assert([] { U32 n = 0; for (const PickCard& c : PickCards) n += (c.cats & kPickOwn) != 0; return n; }() == 1 && Cats(8975107) == (4u | kPickOwn));
+// every card that needs a jump, and only those; 风暴王的盟誓 is 额外特效 too
+static_assert([] { U32 n = 0; for (const PickCard& c : PickCards) if (c.cats != kGeneral && (c.cats & kPickJump)) { ++n; if ((c.cats & 1) || !(Styles(c.id) & B(Jump))) return 0u; } return n; }() == 12);
+static_assert(Cats(8600300) == (32u | kPickJump) && Cats(8974029) == kPickJump && Cats(8974036) == kPickJump && Cats(8974039) == kPickJump && kJumpSent % 5 != 0 && kJumpSent <= 100);
+static_assert(Cats(8972195) == 16 && Cats(8979010) == 17);   // both are 生存 too
+static_assert(Cats(8640100) == 36 && Cats(8972193) == 2 && Cats(8972454) == 2 && Cats(8974012) == 18 && Cats(8975700) == 18);   // 亮出你的剑 needs 40% ranged damage to be offered: 远程, not 近战
+// 芦苇的命运 hands every hero a sword: 近战
+static_assert([] { U32 n = 0; for (const PickCard& c : PickCards) n += c.cats == kGeneral; return n; }() == 16);
+static_assert(Cats(8000001) == kGeneral && Cats(8020001) == kGeneral && Cats(8100001) == kGeneral && Cats(8972311) == kGeneral && !(kGeneral & kPickOwn) && Cats(9778630) == 1);
+// blue orbs' cards; and the cards that work against a category's name (白狼战鬼: no 技艺, 米莉森: no normal guard) only lean by play; 回归基本功: no 绝招, but 生存 (血量上限)
+static_assert(!Styles(8010100) && !Cats(8010100) && !Styles(8100000) && !Cats(8100000) && !Styles(8972030) && !Cats(8972030));
+static_assert(Styles(8974006) && !Cats(8974006) && Styles(8976020) && Cats(8976020) == 16 && Styles(8974002) && !Cats(8974002));
 inline constexpr U32 MasterHeld = 1u, EchoHeld = 2u;
 constexpr U32 Repeat(U32 goods, U32 held) noexcept {
     return goods == quest_master::Card && (held & MasterHeld) ? quest_master::Again : goods == echo_release::Card && (held & EchoHeld) ? echo_release::Again : 1u;
 }
 static_assert(Repeat(quest_master::Card, MasterHeld) == 2 && Repeat(quest_master::Card, EchoHeld) == 1 && Repeat(echo_release::Card, EchoHeld) == 2 && Repeat(echo_release::Card, MasterHeld) == 1 && Repeat(8972193, 3) == 1);
-constexpr U32 Scale(U32 weight, U32 level) noexcept { return weight * (100 + kBonus * (level > 100 ? 100 : level) / 100) / 100; }
-static_assert(Scale(100, 0) == 100 && Scale(100, 50) == 150 && Scale(100, 100) == 200 && Scale(40, 100) == 80 && Scale(100, 999) == 200);
+constexpr U32 Scale(U32 weight, U32 level) noexcept { return weight * (100 + kBonus * (level > kOwnLevel ? kOwnLevel : level) / 100) / 100; }
+static_assert(Scale(100, 0) == 100 && Scale(100, 50) == 150 && Scale(100, 100) == 200 && Scale(40, 100) == 80 && Scale(100, kOwnLevel) == 500 && Scale(100, 999) == 500);
 
 // ---- what the local player did this run
 struct Range { U8 from, full; };   // share in percent: the lean starts / is whole
@@ -277,9 +324,10 @@ inline void Used(UP player, U32 goods) noexcept {
     lastItem = goods; lastItemAt = now;
     ReleaseSRWLockExclusive(&playLock);
 }
+inline std::atomic<U8> picked{};   // 潜在能力倾向 of the local tree (RelicSystem OpTree)
 inline Level Own() noexcept {
     AcquireSRWLockShared(&playLock); Level l = Levels(play, relicStyles.load(std::memory_order_relaxed)); ReleaseSRWLockShared(&playLock);
-    l.chew = chewWanted.load(std::memory_order_relaxed) && Read<U8>(LocalData() + 0xC7) == 8;
+    l.pick = picked.load(std::memory_order_relaxed);
     return l;
 }
 inline void Print(char* out, std::size_t size, const Level& l) noexcept {
@@ -287,8 +335,8 @@ inline void Print(char* out, std::size_t size, const Level& l) noexcept {
     std::size_t n = 0; out[0] = 0;
     for (U32 k = 0; k < Count && n + 14 < size; ++k)
         if (l.v[k]) n += static_cast<std::size_t>(sprintf_s(out + n, size - n, "%s%s=%u", n ? "," : "", names[k], unsigned(l.v[k])));
-    if (l.chew && n + 10 < size) strcpy_s(out + n, size - n, n ? ",chew=5" : "chew=5");
-    else if (!n) strcpy_s(out, size, "none");
+    if (l.pick && n + 10 < size) n += static_cast<std::size_t>(sprintf_s(out + n, size - n, "%spick=%u", n ? "," : "", unsigned(l.pick)));
+    if (!n) strcpy_s(out, size, "none");
 }
 // Relics can only be changed at the roundtable (OpEquip) and the room's rules are fixed at 出击: once a run is enough.
 // RelicSystem.h Tick, where the run is live (also after a reconnect).
@@ -329,13 +377,9 @@ inline void Tick(std::uint64_t now) noexcept {
 }
 
 // ---- weights
-// The only manual preference. Automatic levels stop at x2, so x5 always wins, even on an Ultimate build.
-constexpr U32 CardWeight(const Level& l, U32 goods, U32 styles, U32 weight) noexcept {
-    return l.chew && goods == ChewCard ? weight * 5u : Scale(weight, Best(l, styles));
-}
 inline constexpr U32 Pools[] = {4200600, 4200200, 4200220, 4200300, 4200680, 16511001, 16511002};   // not the blue 4200100 / 16511000
-struct Row { UP row; U32 goods, styles; std::uint16_t weight; };
-struct Table { UP param{}; bool tried{}; U32 n{}, regular{}; Row rows[768]{}; };
+struct Row { UP row; U32 goods; Fit fit; std::uint16_t weight; };
+struct Table { UP param{}; bool tried{}; U32 n{}; Row rows[768]{}; };
 inline Table table{};   // game thread (reward generation)
 struct Frame { bool on{}; };
 struct Saved { UP row; std::uint16_t weight; };
@@ -358,30 +402,14 @@ inline bool Load() noexcept {
         ++pools;
         for (U32 i = 0; i < h.count; ++i) {
             const UP row = quest_odds::RowAt(h, i); if (!row) continue;
-            const U32 goods = Read<U32>(row + quest_odds::ItemAt); const U32 styles = Styles(goods);
+            const U32 goods = Read<U32>(row + quest_odds::ItemAt); const Fit fit = FitOf(goods);
             const auto weight = Read<std::uint16_t>(row + quest_odds::WeightAt);
-            if ((!styles && goods != quest_master::Card && goods != echo_release::Card) || !weight || Read<U32>(row + quest_odds::CategoryAt) != quest_odds::GoodsCategory) continue;
+            if (!(fit.styles | fit.cats) || !weight || Read<U32>(row + quest_odds::CategoryAt) != quest_odds::GoodsCategory) continue;
             if (table.n == std::size(table.rows)) { ++full; continue; }
-            table.rows[table.n++] = {row, goods, styles, weight};
+            table.rows[table.n++] = {row, goods, fit, weight};
         }
     }
-    // The two transmutation tables never received the automatic lean at generation.
-    // Cache ONLY their Executor row, with no automatic styles. Use the same nested save/restore.
-    table.regular = table.n;
-    for (U32 pool : {4299040u, 4299050u}) {
-        quest_odds::Group h{};
-        if (!quest_odds::MakeGroup(h, pool) || h.param != table.param || h.count > 512) continue;
-        for (U32 i = 0; i < h.count; ++i) {
-            const UP row = quest_odds::RowAt(h, i);
-            if (!row || Read<U32>(row + quest_odds::ItemAt) != ChewCard ||
-                Read<U32>(row + quest_odds::CategoryAt) != quest_odds::GoodsCategory) continue;
-            const auto w = Read<std::uint16_t>(row + quest_odds::WeightAt);
-            if (!w || std::any_of(table.rows, table.rows + table.n, [row](const Row& r){return r.row == row;})) continue;
-            if (table.n == std::size(table.rows)) { ++full; continue; }
-            table.rows[table.n++] = {row, ChewCard, 0u, w};
-        }
-    }
-    Log("STYLE_ROWS|pools=%u|rows=%u|cards=%u|dropped=%u", pools, table.n, U32(std::size(Cards)), full);
+    Log("STYLE_ROWS|pools=%u|rows=%u|cards=%u|pick_cards=%u|dropped=%u", pools, table.n, U32(std::size(Cards)), U32(std::size(PickCards)), full);
     return table.n != 0;
 }
 // Every styled row = its own weight × this recipient's lean (an inner generation for somebody else must not inherit the
@@ -389,18 +417,17 @@ inline bool Load() noexcept {
 // again: which of the two cards the recipient holds (MasterHeld | EchoHeld)
 inline void Apply(const Level& l, U32 again, U32 lot, int source, Frame& f) noexcept {
     f.on = false;
-    U32 any = l.chew; for (const U8 v : l.v) any |= v;
+    U32 any = l.pick; for (const U8 v : l.v) any |= v;
     if ((!any && !again && !depth) || depth >= std::size(undoN) || !Load()) return;
     const U32 d = depth++; f.on = true; undoN[d] = 0;
     U32 raised = 0;
-    const U32 count = l.chew || d ? table.n : table.regular;
-    for (U32 i = 0; i < count; ++i) {
+    for (U32 i = 0; i < table.n; ++i) {
         const Row& r = table.rows[i];
         if (!Same(r)) {   // the table changed under us: take back what this pass wrote, find the rows again next time
             while (undoN[d]) { const Saved& s = undo[d][--undoN[d]]; quest_odds::Put(s.row, s.weight); }
             table.tried = false; break;
         }
-        const U32 want = CardWeight(l, r.goods, r.styles, r.weight) * Repeat(r.goods, again);
+        const U32 want = Scale(r.weight, Lean(l, r.fit)) * Repeat(r.goods, again);
         __try {
             auto* p = reinterpret_cast<volatile std::uint16_t*>(r.row + quest_odds::WeightAt);
             const std::uint16_t was = *p, to = static_cast<std::uint16_t>(want > 0xFFFFu ? 0xFFFFu : want);
@@ -426,16 +453,12 @@ inline int Of(UP actor, Level& l) noexcept {
     l = Level{};
     if (!actor) return 0;
     if (actor == LocalPlayer()) { l = Own(); return 1; }
-    return relic_sys::peers::RecipientStyle(actor, l.v, l.chew) ? 2 : 0;
+    return relic_sys::peers::RecipientStyle(actor, l.v, l.pick) ? 2 : 0;
 }
 // The pre-open replacement and 刷新 pick for the local player with the same lean.
-inline U32 Weighted(U32 goods, U32 weight, UP row = 0) noexcept {
-    // A transmutation replacement runs inside Apply. Start at the original weight there, not the boosted 500.
-    if (depth && goods == ChewCard && row)
-        for (U32 i = table.regular; i < table.n; ++i)
-            if (table.rows[i].row == row) { weight = table.rows[i].weight; break; }
-    const U32 styles = Styles(goods);
-    const bool repeat = goods == quest_master::Card || goods == echo_release::Card;
-    return (styles ? CardWeight(Own(), goods, styles, weight) : weight) * Repeat(goods, repeat ? reward_eligibility::HeldAgain(LocalPlayer()) : 0u);
+inline U32 Weighted(U32 goods, U32 weight) noexcept {
+    const Fit fit = FitOf(goods);
+    if (!(fit.styles | fit.cats)) return weight;
+    return Scale(weight, Lean(Own(), fit)) * Repeat(goods, goods == quest_master::Card || goods == echo_release::Card ? reward_eligibility::HeldAgain(LocalPlayer()) : 0u);
 }
 } // namespace style

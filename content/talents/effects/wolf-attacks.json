@@ -1,0 +1,14 @@
+{
+  "params": [
+    {"table":"AtkParam_Pc","id":1267050,"set":{"atkBehaviorId":0}},
+    {"table":"AtkParam_Pc","id":1267056,"set":{"atkBehaviorId":0,"atkDarkCorrection":4,"atkFireCorrection":4,"atkMagCorrection":4,"atkPhysCorrection":4,"atkThunCorrection":4}},
+    {"table":"AtkParam_Pc","id":9793000,"set":{"atkBehaviorId":0}},
+    {"table":"AtkParam_Pc","id":9793001,"set":{"atkBehaviorId":0}},
+    {"table":"AtkParam_Pc","id":9793002,"set":{"atkBehaviorId":0}},
+    {"table":"AtkParam_Pc","id":9793003,"set":{"atkBehaviorId":0}},
+    {"table":"AtkParam_Pc","id":9793004,"set":{"atkBehaviorId":0}},
+    {"table":"AtkParam_Pc","id":9793005,"set":{"atkBehaviorId":0}},
+    {"table":"AtkParam_Pc","id":209836683,"set":{"atkBehaviorId":0}},
+    {"table":"AtkParam_Pc","id":209836684,"set":{"atkBehaviorId":0,"atkDarkCorrection":4,"atkFireCorrection":4,"atkMagCorrection":4,"atkPhysCorrection":4,"atkThunCorrection":4}}
+  ]
+}

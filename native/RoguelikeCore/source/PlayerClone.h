@@ -194,6 +194,7 @@ struct Kit {
     const char* tag;
     int rightBlade{}; // optional visual override for a drawn skill blade; -1 = the hands as they are
     float swordTargetYaw{}; // attack axis, independent of the authored yaw offset
+    bool (*defer)(UP, std::uint64_t, const Step&, const SN::Position&, const SN::Position&) noexcept {};
 };
 
 enum class Phase : U8 { None = 0, Parked = 1, Casting = 2, Fading = 3, Orphan = 4, Retiring = 5 };
@@ -262,7 +263,8 @@ inline U32 ReadCharaInit(UP player, U32 fallback) noexcept {
 }
 
 // ChrAsm layout (0x130 bytes, verified in 0x3820F0 / 0x3817B0 / 0x3818C0 / 0xADA590):
-//   +0x08..+0x1B (0x14 B): plain POD grip / active slot indices
+//   +0x00 grip (0x66B060, TAE 712 at 0x412A95), +0x04 left and +0x08 right active slot (0x381220 -> 0x4CD79E).
+//   Copy the leading pair only for Echo Release. Bare and technique clones keep their own grip and left slot.
 //   +0x1C..+0x9B (0x80 B): 32 ref-counted CSItemHandle smart pointers (AddRef 0x69FA70 / Release 0x69FAF0) — NEVER raw-memcpy!
 //   +0x9C..+0x11B (0x80 B): plain POD weapon (+0x9C..+0xDB; L0 R0 L1 R1 L2 R2 first) & armor (+0xDC..+0xEB) param IDs
 //   +0x11C..+0x123 (8 B): plain POD HeadOverride / SetOverride
@@ -276,19 +278,20 @@ inline constexpr std::int32_t kUnarmed = 110000;
 inline constexpr std::size_t kTalismanOff = 0xF0u;
 inline constexpr int kTalismanSlots = 5;
 
-inline void CopyChrAsmVisualPod(UP dstAsm, const U8* asmBuf) noexcept {
+inline void CopyChrAsmVisualPod(UP dstAsm, const U8* asmBuf, bool echo=false) noexcept {
+    if (echo) memcpy(reinterpret_cast<void*>(dstAsm), asmBuf, kChrAsmPod1Off);
     memcpy(reinterpret_cast<void*>(dstAsm + kChrAsmPod1Off), asmBuf + kChrAsmPod1Off, kChrAsmPod1Len);
     memcpy(reinterpret_cast<void*>(dstAsm + kChrAsmPod2Off), asmBuf + kChrAsmPod2Off, kChrAsmPod2Len);
 }
 
-inline std::uint32_t HashLook(const U8* asmBuf, const std::int32_t eff[4], U8 sex, float hTarget) noexcept {
+inline std::uint32_t HashLook(const U8* asmBuf, const std::int32_t eff[4], U8 sex, float hTarget, bool echo=false) noexcept {
     std::uint32_t h = 2166136261u;
     auto mix = [&](U8 b) { h ^= b; h *= 16777619u; };
     for (int i = 0; i < 4; ++i) {
         const U32 v = static_cast<U32>(eff[i]);
         mix(U8(v)); mix(U8(v >> 8)); mix(U8(v >> 16)); mix(U8(v >> 24));
     }
-    for (std::size_t i = kChrAsmPod1Off; i < kChrAsmPod1Off + kChrAsmPod1Len; ++i) mix(asmBuf[i]);
+    for (std::size_t i = echo ? 0 : kChrAsmPod1Off; i < kChrAsmPod1Off + kChrAsmPod1Len; ++i) mix(asmBuf[i]);
     for (std::size_t i = 0x9Cu; i < 0xDCu; ++i) mix(asmBuf[i]);
     mix(sex);
     U32 hf = 0;
@@ -336,7 +339,7 @@ inline bool SyncLook(Slot& c, UP srcPlayer, bool force,int rightBlade=0) noexcep
         const float hTarget = Read<float>(srcPlayer + 0x6B8, 1.0f);
         const float hEff = Read<float>(srcPlayer + 0x6A4, 1.0f);
 
-        const std::uint32_t lookHash = HashLook(asmBuf, eff, sex, hTarget);
+        const std::uint32_t lookHash = HashLook(asmBuf, eff, sex, hTarget, rightBlade<0);
         if (!force && lookHash == c.lastLookHash) return true;
         if (validEff > 0) {
             memcpy(asmBuf + 0xDC, eff, sizeof eff);
@@ -344,8 +347,8 @@ inline bool SyncLook(Slot& c, UP srcPlayer, bool force,int rightBlade=0) noexcep
             memcpy(asmBuf + 0x11C, &off, 4);   // HeadOverride
             memcpy(asmBuf + 0x120, &off, 4);   // SetOverride
         }
-        CopyChrAsmVisualPod(dstPgd + 0x270u, asmBuf);
-        CopyChrAsmVisualPod(dstAsm, asmBuf);
+        CopyChrAsmVisualPod(dstPgd + 0x270u, asmBuf, rightBlade<0);
+        CopyChrAsmVisualPod(dstAsm, asmBuf, rightBlade<0);
         *reinterpret_cast<volatile U8*>(dstPgd + 0xBE) = sex;
         if (std::isfinite(hTarget) && hTarget >= 0.4f && hTarget <= 2.0f) *reinterpret_cast<volatile float*>(c.actor + 0x6B8) = hTarget;
         if (std::isfinite(hEff) && hEff >= 0.4f && hEff <= 2.0f) *reinterpret_cast<volatile float*>(c.actor + 0x6A4) = hEff;
@@ -354,10 +357,30 @@ inline bool SyncLook(Slot& c, UP srcPlayer, bool force,int rightBlade=0) noexcep
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
+// Only the two wardrobe body effects, not the other resident
+// passives. Each of the ten heroes has a different body row. Hidden copies
+// still run the native armor updater (0x5001D0), so check again while parked.
+inline constexpr U32 CostumeEffect(int body) noexcept {
+    if (body<99000000 || body>=100000000) return 0;
+    return body%100000==63600 ? 41003331u : body%100000==65100 ? 41003332u : 0u;
+}
+inline void DressEffects(UP actor, bool visible) noexcept {
+    if (!actor || actor==LocalPlayer()) return;
+    __try {
+        const UP a=visible?Read<UP>(actor+0x670):0;
+        const U32 wanted=a?CostumeEffect(Read<int>(a+0xE0,-1)):0;
+        for(U32 effect : {41003331u,41003332u}) {
+            const bool has=SN::HasEffect(actor,effect);
+            if(wanted==effect) { if(!has) SN::ApplyHere(actor,effect); }
+            else if(has) (void)SN::RemoveEffect(actor,effect);
+        }
+    } __except(EXCEPTION_EXECUTE_HANDLER) {}
+}
 // ---- Life ----
 inline void ClearHideAndFade(const Kit& k, UP actor) noexcept {
     if (!actor) return;
     (void)SN::RemoveEffect(actor, k.hideSp);
+    DressEffects(actor,true);
     (void)SN::RemoveEffect(actor, k.recallMistSp);
     for (U32 id = k.fadeFirst; id && id <= k.fadeLast; ++id) {
         if (SN::HasEffect(actor, id)) (void)SN::RemoveEffect(actor, id);
@@ -446,6 +469,7 @@ inline bool Spawn(const Kit& k, Slot& c, UP world, UP srcPlayer, std::uint64_t o
     const auto r = SN::ReadActor(world, chr);
     if (r.valid && r.aiKnown && r.aiEnabled) (void)SN::Ai(r.identity, false);
     (void)SyncLook(c, srcPlayer, true,k.rightBlade);
+    if (hidden) DressEffects(chr,false);
     Log("%s_CLONE_SPAWN|chr=%p|handle=%llx|profile=%u|map=%08x|hidden=%u|eph=%u|peer=%llx",
         k.tag, reinterpret_cast<void*>(chr), c.handle, profile, map, unsigned(hidden), unsigned(ephemeral), ownerSteam);
     return true;
@@ -563,13 +587,35 @@ inline bool FacePoint(const SN::Position& pos, const SN::Position& dst, float& y
     return true;
 }
 
-inline bool FaceLockedEnemy(const SN::Position& pos, float& yaw) noexcept {
+// Only hostile PlayerIns (invading sinners) are valid extra targets for cocktails.
+// Blind Sword and other callers retain the existing EnemyIns-only rule.
+inline bool FaceLockedEnemy(const SN::Position& pos, float& yaw, bool cocktail = false) noexcept {
     __try {
         const auto h = LocalLockHandle();
         const UP actor = h ? SN::Resolve(SN::World(), h) : 0;
-        if (!actor || Read<UP>(actor) != imageBase + SN::EnemyVtable || Read<std::uint64_t>(actor + 8) != h) return false;
+        if (!actor || Read<std::uint64_t>(actor + 8) != h) return false;
+        const UP vt = Read<UP>(actor);
+        if (vt != imageBase + SN::EnemyVtable && !(cocktail && vt == imageBase + SN::PlayerVtable &&
+            sinner_blight::IsSinner(SN::NpcRow(actor)))) return false;
         return FacePoint(pos, SN::CurrentPoint(actor), yaw);
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+// The 8020 slot 1 probe can become Lightning Rod under overload. The 1263593
+// ring and its storm are caster-centred. The 8011 dash moves the muzzle via its
+// animation, but neither of its instantaneous hit volumes needs a new yaw.
+inline constexpr bool AimCocktailStep(const Step& s) noexcept {
+    if (s.kind != kStepMagic) return false;
+    switch (s.id) {
+    case 8000u: case 8001u: case 8013u: case 1263591u: case 8022u: return s.slot == 0;
+    case 8010u: case 8020u: case 1263592u: return s.slot <= 1;
+    default: return false;
+    }
+}
+inline constexpr bool AimCocktailCast(const Script& sc) noexcept {
+    for (int i = 0; i < sc.stepN && i < kMaxSteps; ++i)
+        if (AimCocktailStep(sc.steps[i]) || (sc.steps[i].kind == kStepMagic && sc.steps[i].id == 1263590u)) return true;
+    return false;
 }
 
 inline void RunStep(const Kit& k, Slot& c, const Step& st, int index) noexcept {
@@ -585,11 +631,10 @@ inline void RunStep(const Kit& k, Slot& c, const Step& st, int index) noexcept {
     SN::Position pos{}, rot{};
     const int via = SourcePose(from, st.dmy, pos, rot);
     if (via < 0) { Log("%s_CLONE_STEP|i=%d|ms=%u|bpc=%u|via=none", k.tag, index, unsigned(st.ms), st.id); return; }
-    // Recluse magic + lightning. Neither the projectile nor its blade hitbox homes.
-    // Resolve the live lock before the blade's forward offset. Keep the authored pose if unlocked.
-    if (k.bulletSource == kSourceTechnique && !k.rightBlade && st.kind == kStepMagic &&
-        st.slot == 0 && (st.id == 8013u || st.id == 1263591u))
-        (void)FaceLockedEnemy(pos, rot.y);
+    // Re-read the live lock at the muzzle, before the blade offset. Keep pitch,
+    // projectile spread, origin and the full authored pose when the lock is lost.
+    const bool locked = k.bulletSource == kSourceTechnique && !k.rightBlade &&
+        AimCocktailStep(st) && FaceLockedEnemy(pos, rot.y, true);
     if (st.fwd != 0.0f) {
         // For the private sword clip the visual forward axis is -Z.
         const float yaw=k.rightBlade?k.swordTargetYaw:rot.y;
@@ -601,11 +646,12 @@ inline void RunStep(const Kit& k, Slot& c, const Step& st, int index) noexcept {
     // the fire lob has no homing. Aim from the clone's actual muzzle
     // at release, retaining its arc, origin, technique source and network owner.
     if (magic && st.id == 8000u && st.slot == 0) {
-        const bool locked = FaceLockedEnemy(pos, rot.y);
         static std::atomic<unsigned> lines{};
         if (lines.fetch_add(1, std::memory_order_relaxed) < 24)
             Log("%s_FIRE_AIM|locked=%u|yaw=%.3f", k.tag, unsigned(locked), double(rot.y));
     }
+    // RunSteps has already consumed this step. The receiver owns exactly one emission.
+    if (k.defer && k.defer(owner, c.castAtMs, st, pos, rot)) return;
     const bool ok = EmitAsPlayerEx(owner, st.id, magic ? int(st.slot) : -1, pos, rot, k.bulletSource, &si);
     if (ok) ++c.emitted;
     if (via) ++c.fellBack;
@@ -743,6 +789,7 @@ inline void Tick(const Kit& k, Slot& c, UP world, UP srcPlayer, bool keepParked,
             } else {
                 __try { if (!SN::HasEffect(c.actor, k.hideSp)) SN::ApplyHere(c.actor, k.hideSp); }
                 __except (EXCEPTION_EXECUTE_HANDLER) {}
+                DressEffects(c.actor,false);
                 c.phase = Phase::Parked;
                 c.phaseAtMs = now;
                 c.script = nullptr;
@@ -757,6 +804,7 @@ inline void Tick(const Kit& k, Slot& c, UP world, UP srcPlayer, bool keepParked,
             if (!SN::HasEffect(c.actor, k.hideSp)) SN::ApplyHere(c.actor, k.hideSp);
             if (!SN::HasEffect(c.actor, k.protectSp)) SN::ApplyHere(c.actor, k.protectSp);
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        DressEffects(c.actor,false);
         if (now >= c.lastSyncMs + 250u) {
             c.lastSyncMs = now;
             (void)SyncLook(c, srcPlayer, false,k.rightBlade);

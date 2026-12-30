@@ -115,6 +115,10 @@ struct Receipt {
   uint32_t balanceBefore = 0, balanceAfter = 0;
   bool applied = false;
 };
+// The item builder is shared with other rewards. This one call constructs the
+// expedition's Murk row, AFTER the caller has saved its unscaled 16-bit total.
+inline constexpr uint32_t kRowRva=0x8b99f0, kMurkRowCall=0x1fcb56;
+using RowFn=void*(__fastcall*)(void*,const uint32_t*,int32_t,const void*);
 class Adapter {
 public:
   // trampoline is the installed hook library's ORIGINAL entry, never the detoured address.
@@ -128,12 +132,12 @@ public:
     if (in.runGeneration <= lastGeneration_) return false;
     lastGeneration_ = in.runGeneration;
     lease_ = in;
-    armed_ = true; claimed_ = false; receipt_ = {};
+    armed_ = true; claimed_ = false; receipt_ = {}; display_ = {};
     return true;
   }
   void Clear() {
     std::lock_guard<std::mutex> lock(mu_);
-    armed_ = false; claimed_ = false; receipt_ = {};
+    armed_ = false; claimed_ = false; receipt_ = {}; display_ = {};
   }
   Receipt PollReceipt() const { std::lock_guard<std::mutex> lock(mu_); return receipt_; }
   // Called from Hook with the actual machine return PC. Public for isolated machine-code tests.
@@ -163,8 +167,9 @@ public:
     const int32_t actual = original_(profile,submitted);
     if (claimedRun) {
       uint32_t after = 0;
-      const bool consistent = TryRead32(profile,0xd0,after) && after >= before &&
-                              after-before == uint32_t(actual) && actual > 0;
+      const bool verified = TryRead32(profile,0xd0,after) && after >= before &&
+                            after-before == uint32_t(actual) && (actual > 0 || (actual == 0 && before == kMaxBalance));
+      const bool consistent = verified && actual > 0;
       // Counterfactual is the exact original 32-bit add and clamp on the
       // same before balance. A changed argument at the cap may change nothing.
       const uint32_t wrapped = before + uint32_t(amount);
@@ -172,12 +177,23 @@ public:
       std::memcpy(&signedSum,&wrapped,sizeof(signedSum));
       const int32_t unmodifiedDelta = std::clamp(signedSum,0,int32_t(kMaxBalance)) - int32_t(before);
       std::lock_guard<std::mutex> lock(mu_);
+      if (armed_ && lease_.runGeneration == claimedRun && verified)
+        display_ = {profile, GetCurrentThreadId(), GetTickCount64(), amount, actual};
       if (armed_ && lease_.runGeneration == claimedRun && consistent) {
         receipt_ = {claimedRun,amount,submitted,actual,before,after,
                     submitted != amount && actual != unmodifiedDelta};
       }
     }
     return actual;
+  }
+  // Only the native list construction on the awarding thread can consume it.
+  // A second Murk item from 1FCA9D (converted reward) must keep its own count.
+  static void SetRowOriginal(RowFn fn) { rowOriginal_.store(fn,std::memory_order_release); }
+  static __declspec(noinline) void* __fastcall RowHook(void* out,const uint32_t* item,int32_t n,const void* extra) {
+    auto* adapter=active_.load(std::memory_order_acquire);
+    if (adapter && reinterpret_cast<uintptr_t>(_ReturnAddress())==adapter->base_+kMurkRowCall+5 &&
+        item && *item==0x8000000au) n=adapter->DisplayCount(n);
+    return rowOriginal_.load(std::memory_order_acquire)(out,item,n,extra);
   }
   // Bind only after ValidateMappedImage, trampoline creation, and disabling the detour until ready.
   bool Bind() { Adapter* expected=nullptr; return active_.compare_exchange_strong(expected,this); }
@@ -203,6 +219,18 @@ private:
     if (!TryReadPointer(reinterpret_cast<const void*>(base_+kGameDataManRva),manager) || !manager) return nullptr;
     if (!TryReadPointer(static_cast<const uint8_t*>(manager)+8,profile)) return nullptr;
     return profile;
+  }
+  struct Display {
+    void* profile{}; DWORD thread{}; ULONGLONG tick{}; int32_t base{},actual{};
+  } display_;
+  inline static std::atomic<RowFn> rowOriginal_{nullptr};
+  int32_t DisplayCount(int32_t n) {
+    std::lock_guard<std::mutex> lock(mu_);
+    if (!armed_ || !display_.profile || display_.thread!=GetCurrentThreadId() ||
+        display_.base!=n || GetTickCount64()-display_.tick>5000 || display_.profile!=LocalProfile()) return n;
+    const auto actual=display_.actual;
+    display_={};
+    return actual;
   }
   uintptr_t base_;
   CreditFn original_;

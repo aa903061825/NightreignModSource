@@ -25,6 +25,19 @@ inline bool ExceptionPropagates() {
 }
 inline int Run() {
     checks=failures=0;
+    {
+        auto v=Baseline();v.domain=1;
+        for(unsigned id:{700000001u,700000006u,700000016u}){
+            v.attack=id;
+            Check(observer::SenseInvaderHit(true,true,v),"sinner_all_stake_blasts");
+            Check(!observer::SenseInvaderHit(false,true,v)&&!observer::SenseInvaderHit(true,false,v),"sinner_filters");
+        }
+        v.domain=0;Check(!observer::SenseInvaderHit(true,true,v),"sinner_domain");
+        v.domain=1;v.hitReadable=false;Check(!observer::SenseInvaderHit(true,true,v),"sinner_unreadable");
+        v.hitReadable=true;v.attack=1262767;Check(!observer::SenseInvaderHit(true,true,v),"sinner_no_auto_stake");
+        v.attack=1267050;Check(!observer::SenseInvaderHit(true,true,v),"sinner_no_wolf");
+        if(!failures)puts("WY_18B_PASS|charged|tap|air|not_auto|not_wolf|valid_owner");
+    }
     auto e=Baseline();Check(policy::Decide(e).eligible,"local_player_direct_hit");
     e=Baseline();e.after.hp=e.before.hp;Check(policy::Decide(e).eligible,"zero_damage_hit_including_full_guard");
     e=Baseline();e.domain=1;Check(policy::Decide(e).eligible,"second_direct_hit_domain");

@@ -1067,7 +1067,7 @@ struct Want {
 struct Tree { int hero{-1}; U32 ae[64]{}; U32 n{}; };   // 64 (the 出击 rows Abyss keeps on ride here too)
 inline Tree tree{};
 inline std::atomic<U32> treeSeq{};
-inline void Compute(int hero, Want& w) noexcept {
+inline void Compute(int hero, Want& w, bool weaponBound = false) noexcept {
     w = Want{};
     if (hero < 0 || hero >= kHeroes) return;
     const U32* e = store.equip[hero][store.active[hero] % kVessels];
@@ -1087,6 +1087,10 @@ inline void Compute(int hero, Want& w) noexcept {
     if (tree.hero == hero) for (U32 i = 0; i < tree.n; ++i) {
         if (tree.ae[i] >> 31) {
             const U32 sp = tree.ae[i] & 0x7fffffffu;
+            if (::style::PickBit(sp)) continue;   // 潜在能力倾向: no row behind it, OpTree gave it to StyleLean.h
+            // Keep the 2101 tree roots on the player only in legacy expeditions.
+            // Payloads belong to the equipment controllers. Do not touch the four elements.
+            if (weaponBound && sp >= 1262370u && sp <= 1262395u && (sp-1262370u)%5u == 0) continue;
             w.add(sp);
             if (const U32 child = school_odds::ChildEffect(sp)) w.add(child);
             if (const U32 first = school_odds::AllChildFirst(sp))
@@ -1440,6 +1444,65 @@ struct State {
 };
 inline State st{};
 #include "RelicRunSave.inc"
+
+// The weapon alone carries the ailments. Only the compatibility
+// decision for receiving an old client's weapon has to outlive the last drop.
+// Keep one local positive witness keyed like runsave::RerollTick. No loadout,
+// handles or talents in this record, no change to the v7 file or peer traffic.
+namespace starter_format {
+struct Witness { U32 magic{}, key{}; std::uint64_t stamp{}; };
+static_assert(sizeof(Witness)==16);
+inline bool bound{}, tried{}, saved{};
+inline ULONGLONG retry{};
+inline Witness Current(UP data) noexcept {
+    const UP rg=runsave::AscResult(data);
+    if (!rg) return {};
+    return {0x314d4153u, ::Read<U32>(rg+0x14), ::Read<std::uint64_t>(rg+0x18)};
+}
+inline bool Match(const Witness& current,const Witness& old) noexcept {
+    return current.stamp && current.magic==old.magic && current.stamp==old.stamp && current.key==old.key;
+}
+inline bool Evidence(Witness current, bool write) noexcept {
+    wchar_t p[1100]{};
+    if (!current.stamp || !runsave::Path(p)) return false;
+    wchar_t* q=wcsrchr(p,L'\\');
+    if (!q) return false;
+    wcscpy_s(q,1100u-static_cast<size_t>(q-p),L"\\EldenNR-StarterFormat.bin");
+    HANDLE h=CreateFileW(p,write?GENERIC_WRITE:GENERIC_READ,FILE_SHARE_READ,nullptr,
+                         write?CREATE_ALWAYS:OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+    if (h==INVALID_HANDLE_VALUE) return false;
+    DWORD n=0; Witness old{};
+    const BOOL ok=write?WriteFile(h,&current,sizeof(current),&n,nullptr):ReadFile(h,&old,sizeof(old),&n,nullptr);
+    CloseHandle(h);
+    return ok && n==sizeof(current) && (write || Match(current,old));
+}
+inline int Mode(UP data,int proof) noexcept {
+    const auto mod=GetModuleHandleW(L"EldenNR-Abyss.dll");
+    using Api=int(__cdecl*)(UP,int);
+    const auto fn=mod?reinterpret_cast<Api>(GetProcAddress(mod,"EldenNR_StarterRunV1")):nullptr;
+    return fn?fn(data,proof):0;
+}
+inline void Reset() noexcept {
+    Mode(0,-1);
+    if (bound) ++treeSeq;
+    bound=tried=saved=false; retry=0;
+}
+inline void Observe(UP data,ULONGLONG now) noexcept {
+    if (bound && saved) return;
+    const Witness current=Current(data);
+    if (!bound && !tried && current.stamp) { tried=true; saved=Evidence(current,false); }
+    if (!bound && Mode(data,saved?1:0)==1) {
+        bound=true; ++treeSeq;
+        Log("RELIC_STARTER_WEAPON|bound=1|resume=%u",unsigned(saved));
+    }
+    if (bound && !saved && current.stamp && now>=retry) {
+        saved=Evidence(current,true);
+        retry=now+5000;
+        if (!saved) Log("RELIC_STARTER_WEAPON|format_save_failed");
+    }
+}
+} // namespace starter_format
+
 // triggers with a cooldown (绝招命中回血 10 s, 出血连锁 3 s): the sentinel row (the heal / the bullet spawn) shows the
 // trigger fired; Core takes the trigger off at once (checked every frame) and puts it back when the cooldown is over.
 inline void TrigSync(UP chr, const Want& w) noexcept {
@@ -1599,6 +1662,7 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
     wlv::Refresh(chr, !quest::atHub.load() && run.on, now);   // 武器使用等级：等级上限低于它时按上限算
     if (hubNow) {
         if (!st.hub) {
+            starter_format::Reset();
             runsave::End();
             run.raiderCheck=0; RaiderFrame(chr,now,true);   // before the modules forget the run
             run_record::Hub();   // 记录: the list stays for the roundtable
@@ -1645,6 +1709,7 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
         run.live = true; run.liveAt = now; run.nlStart = NightlordMask(); run.tableStart = TableMask();
         Log("RELIC_LIVE|day=%d|hp=%d|after_ms=%llu|nightlord_flags=%x|table_flags=%x", dayNow, Hp(chr), now - st.sortieAt, run.nlStart, run.tableStart);
     }
+    starter_format::Observe(data, now);
     if (now - run.liveAt < 3000) return;
     if (!st.sortieChecked) { st.sortieChecked = true; NativeRelicsOff("sortie");
         {   // a client that comes back into a run has no st.want yet, and items::Start needs the 携带上限 grade
@@ -1674,7 +1739,7 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
     eng::Tick(chr, data, dayNow, now);   // 核心遗物
     levels::Tick(chr, data);             // 等级上限、执行者标记
     // what the equipped relics want (recomputed when the store changes)
-    { Shared l; const int hero = Hero(); if (st.seenSeq != store.seq || st.seenTree != treeSeq.load() || st.hero != hero || st.legal != legalRoom.load()) { st.seenSeq = store.seq; st.seenTree = treeSeq.load(); st.hero = hero; st.legal = legalRoom.load(); Compute(hero, st.want); st.wantNew = true; Log("RELIC_WANT|hero=%d|ids=%u|revive=%u|sortie=%u|triggers=%u|tree=%u", Hero(), st.want.n, unsigned(st.want.revive), st.want.sortieN, st.want.trigN, tree.hero == hero ? tree.n : 0u); IdList(false, st.want.ids, st.want.n); IdList(true, st.want.once, st.want.onceN); } }
+    { Shared l; const int hero = Hero(); if (st.seenSeq != store.seq || st.seenTree != treeSeq.load() || st.hero != hero || st.legal != legalRoom.load()) { st.seenSeq = store.seq; st.seenTree = treeSeq.load(); st.hero = hero; st.legal = legalRoom.load(); Compute(hero, st.want, starter_format::bound); st.wantNew = true; Log("RELIC_WANT|hero=%d|ids=%u|revive=%u|sortie=%u|triggers=%u|tree=%u", Hero(), st.want.n, unsigned(st.want.revive), st.want.sortieN, st.want.trigN, tree.hero == hero ? tree.n : 0u); IdList(false, st.want.ids, st.want.n); IdList(true, st.want.once, st.want.onceN); } }
     const Want& w = st.want;
     // Read the grace flag before buffs::Tick consumes it. This diagnostic never clears it or grants a heal.
     { static unsigned hpLogs = 0; static bool graceWasOn = false;
@@ -1804,7 +1869,6 @@ inline U32 PollImpl(void* out, U32 cap) noexcept {
 inline int32_t RequestImpl(const relic_api::Req* q) noexcept {
     using namespace relic_api;
     if (!q || q->size != sizeof(Req) || q->n > 100) return Bad;
-    if (q->op == OpDeck) return ::ability_deck::Set(*q);
     if (q->op == OpGuard) {   // the startup preference is independent of loading a relic save
         if (!ValidGuard(q->a)) return Bad;
         const U8 g = U8(q->a);
@@ -1949,20 +2013,13 @@ inline int32_t RequestImpl(const relic_api::Req* q) noexcept {
     }
     case OpTree: {
         Tree t{}; t.hero = q->a >= 0 && q->a < kHeroes ? q->a : -1; U32 unknown = 0;
-        bool chew = false;
-        for (U32 i = 0; i < q->n; ++i) {
-            const U32 u = q->uid[i];
-            if (u == ::style::ChewNode && t.hero == 7) { chew = true; continue; }
-            if (u >> 31 ? (!(u & 0x7fffffffu) || (u & 0x7fffffffu) - 1263240u < 8u) : CustomIndex(u) < 0) { ++unknown; continue; }
-            if (t.n < 64) t.ae[t.n++] = u;
-        }
-        // The switch has no SpEffect row. A switch-only update has the same list of real effects.
-        if (::style::chewWanted.exchange(chew, std::memory_order_relaxed) != chew)
-            Log("STYLE_CHEW|hero=%d|on=%d", t.hero, int(chew));
+        for (U32 i = 0; i < q->n; ++i) { const U32 u = q->uid[i]; if (u >> 31 ? !(u & 0x7fffffffu) : CustomIndex(u) < 0) { ++unknown; continue; } if (t.n < 64) t.ae[t.n++] = u; }
         if (t.hero == tree.hero && t.n == tree.n && !memcmp(t.ae, tree.ae, t.n * sizeof(U32))) return Ok;
         tree = t; ++treeSeq;
         { bool poison = false; for (U32 i = 0; i < t.n; ++i) poison |= t.ae[i] == (0x80000000u | ironeye_poison::InnateEffect); ironeye_poison::innateWanted.store(poison); }
-        Log("RELIC_TREE|hero=%d|nodes=%u|unknown=%u", t.hero, t.n, unknown);
+        U32 pick = 0; if (t.hero >= 0) for (U32 i = 0; i < t.n; ++i) if (t.ae[i] >> 31) pick |= ::style::PickBit(t.ae[i] & 0x7fffffffu);
+        ::style::picked.store(static_cast<U8>(pick), std::memory_order_relaxed);
+        Log("RELIC_TREE|hero=%d|nodes=%u|unknown=%u|pick=%u", t.hero, t.n, unknown, pick);
         return Ok;
     }
     case OpLegal: {

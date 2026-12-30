@@ -69,15 +69,33 @@ inline float Upright(const Bone* in) noexcept {
     }
     return all > 1e-4f ? up / all : 1.f;
 }
-inline bool Sane(const Bone* in) noexcept {
+inline bool FinitePose(const Bone* in) noexcept {
     for (int i = 0; i < FirstExtra; ++i) {
         const Q q = Rot(in[i]); const float n = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
         if (!(std::fabs(n - 1) < .02f) || !(std::fabs(in[i].t[0]) + std::fabs(in[i].t[1]) + std::fabs(in[i].t[2]) < 100)) return false;
     }
-    return std::fabs(in[Spine].t[1] - Reference[Spine * 7 + 1]) < .05f;   // this skeleton and no other
+    return true;
+}
+inline bool OriginalWaist(const Bone* in) noexcept {
+    return std::fabs(in[Spine].t[1] - Reference[Spine * 7 + 1]) < .05f;
+}
+inline bool Sane(const Bone* in) noexcept { return FinitePose(in) && OriginalWaist(in); }
+// For seated players only, with c0000 hierarchy and names checked by the caller.
+// Ratios use this pose's bones. RootPos moves during attacks, so don't use standing height.
+inline bool RiderProportions(const Bone* in) noexcept {
+    const auto length = [&](int i) { const float* p = in[i].t; return std::sqrt(p[0]*p[0] + p[1]*p[1] + p[2]*p[2]); };
+    const float left = length(11) + length(15), right = length(31) + length(35);
+    const float leg = (left + right) * .5f;
+    if (!(leg > .25f && leg < 2.f && std::fabs(left-right) < leg*.15f && in[10].t[1] > 0 && in[30].t[1] < 0)) return false;
+    for (int i : {11,15,31,35}) if (in[i].t[0] < .25f*leg || length(i) > .75f*leg) return false;
+    const float trunk = length(Spine1) + length(Spine2) + length(Neck);
+    const float arm = length(58) + length(61), other = length(99) + length(102);
+    return trunk > .2f*leg && trunk < .8f*leg && arm > .3f*leg && arm < .95f*leg
+        && std::fabs(arm-other) < .15f*leg && length(Spine) < .5f*leg && length(Pelvis) < .45f*leg;
 }
 inline void Compose(const Bone* in, const Want& w, Bone* out) noexcept {
     Seat s; Sit(w, s);
+    const bool retargeted = !OriginalWaist(in);
     const Q face = Mul(AboutY(-w.turn), AboutX(w.lean));
     // the spine: native directions, in the frame of the legs, turned by the part of the twist each bone carries
     Q native{0, 0, 0, 1}; for (const int i : {int(Master), int(RootPos), int(RootRotY), int(RootRotXZ)}) native = Mul(native, Rot(in[i]));
@@ -95,6 +113,8 @@ inline void Compose(const Bone* in, const Want& w, Bone* out) noexcept {
             r = Mix(r, own, w.act);
             if (i != Spine) t = {t.x + (in[i].t[0] - t.x) * w.act, t.y + (in[i].t[1] - t.y) * w.act, t.z + (in[i].t[2] - t.z) * w.act};
         } else if (i == Master) { r = Mul(face, r); t = Turn(face, t); }
+        // Keep local joint offsets of the retargeted frame. Only the seat anchor follows the clip.
+        if (retargeted && i != Master && i != RootPos) t = {in[i].t[0], in[i].t[1], in[i].t[2]};
         SetRot(out[i], w.w >= 1 ? Unit(r) : Mix(Rot(in[i]), r, w.w));
         out[i].t[0] += (t.x - in[i].t[0]) * w.w; out[i].t[1] += (t.y - in[i].t[1]) * w.w; out[i].t[2] += (t.z - in[i].t[2]) * w.w;
     }

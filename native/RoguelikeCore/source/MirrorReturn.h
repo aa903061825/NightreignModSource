@@ -328,7 +328,69 @@ inline void Finish(const char* why) noexcept {
     if (LogOk()) Log("MIRROR_RETURN_END|%s", why);
     g.phase = 0; g.target = 0; g.plan = {};
 }
+// Keep the fast critical. When its target is in the throw at the muzzle frame,
+// hold only the gravity shot, never the overload probe or a second copy of the spell.
+struct MirrorOrb {
+    UP player{};
+    std::uint64_t cast{}, target{}, captured{};
+    SN::Position pos{}, rot{};
+};
+inline MirrorOrb orb{};
+inline recluse_tree::CloneScene orbScene{};
+inline constexpr bool SameOrbCast(std::uint64_t trigger, std::uint64_t cast, std::uint64_t press) noexcept {
+    return trigger && cast >= trigger && cast - trigger <= 300u && press >= cast && press - trigger <= kAutoMs;
+}
+inline constexpr bool OrbStep(const PC::Step& st) noexcept {
+    return st.kind == PC::kStepMagic && st.id == 8020u && st.slot == 0;
+}
+inline void ArmOrb(UP player, std::uint64_t target, std::uint64_t now) noexcept {
+    const auto& clone = recluse_tree::g_localClone;
+    const auto trigger = recluse_tree::g_st.mirrorCocktailAt;
+    if (!orb.captured && target && clone.bulletOwner == player && clone.script == &recluse_tree::kPhantomScripts[10] &&
+        SameOrbCast(trigger, clone.castAtMs, now)) {
+        orb = {player, clone.castAtMs, target};
+        orbScene = recluse_tree::g_scene;
+    }
+}
+inline bool DeferOrb(UP player, std::uint64_t cast, const PC::Step& st, const SN::Position& pos, const SN::Position& rot) noexcept {
+    if (!OrbStep(st) || !cast || orb.cast != cast || orb.player != player || !orb.target || orb.captured) return false;
+    const UP victim = SN::Resolve(SN::World(), orb.target);
+    if (!victim || Read<std::uint64_t>(victim + 8) != orb.target || ThrowStateOf(player) <= 0 || ThrowStateOf(victim) <= 0) return false;
+    orb.pos = pos; orb.rot = rot; orb.captured = GetTickCount64();
+    if (LogOk()) Log("MIRROR_ORB_HOLD|cast=%llu|target=%llx", cast, orb.target);
+    return true;
+}
+enum class OrbAction { Wait, Cancel, Release };
+inline constexpr OrbAction OrbDue(bool sameScene, bool alive, bool throwing, std::uint64_t age) noexcept {
+    if (!sameScene || !alive) return OrbAction::Cancel;
+    return throwing && age < kVictimMs ? OrbAction::Wait : OrbAction::Release;
+}
+inline void TickOrb(UP player, std::uint64_t now) noexcept {
+    if (!orb.cast) return;
+    const auto& scene = recluse_tree::g_scene;
+    const bool same = orb.player == player && scene.player == player && scene.world == SN::World() &&
+        scene.Open() && scene.hero == 6 && !scene.Changed(orbScene);
+    if (!orb.captured) {
+        if (!same || now - orb.cast > kVictimMs) orb = {};
+        return;
+    }
+    int hp = 0, cap = 0;
+    const bool alive = same && recluse_tree::ReadHp(player, hp, cap) && hp > 0;
+    const UP victim = alive ? SN::Resolve(scene.world, orb.target) : 0;
+    const bool throwing = victim && Read<std::uint64_t>(victim + 8) == orb.target && ThrowStateOf(victim) > 0;
+    const auto age = now >= orb.captured ? now - orb.captured : 0u;
+    const auto action = OrbDue(same, alive, throwing, age);
+    if (action == OrbAction::Wait) return;
+    const auto shot = orb;
+    orb = {}; // consume before calling into the engine
+    const bool fired = action == OrbAction::Release &&
+        PC::EmitMagicAsPlayer(player, 8020u, 0, shot.pos, shot.rot, PC::kSourceTechnique);
+    if (LogOk()) Log("MIRROR_ORB_END|cast=%llu|held=%llu|release=%u|fired=%u", shot.cast, age,
+                     unsigned(action == OrbAction::Release), unsigned(fired));
+}
+
 inline void Tick(UP player, std::uint64_t now) noexcept {
+    TickOrb(player, now);
     if (g.owner != player) { const long seen = g.seen; g = {}; g.owner = player; g.seen = seen; }
     if (!SN::HasEffect(player, kNodeMirror)) { if (g.ready) Drop(player, "mirror_return_no_node"); g.phase = 0; return; }
     WatchParries(player, now);
@@ -374,6 +436,7 @@ inline void Tick(UP player, std::uint64_t now) noexcept {
         } else if (open && !SN::HasEffect(player, kReady)) recluse_tree::ApplyLocal(player, kReady, "mirror_return_ready_again");
         if (pressed) {
             if (!open) { if (LogOk()) Log("MIRROR_RETURN_LATE|the enemy closed between the press and this frame"); return; }
+            if (autoOpen) ArmOrb(player, handle, now);
             g.phase = 1; g.due = now + kHideMs; g.pressAt = now; g.from = me.point; g.opened = false;
             g.steps = StepCount(g.plan.gap); g.stepsDone = 0;
             Emit(player, kFxVanish, g.from);
@@ -425,6 +488,12 @@ inline void Tick(UP player, std::uint64_t now) noexcept {
 
 #ifdef NATIVE_SELFTEST
 inline int SelfTest() noexcept {
+    static_assert(SameOrbCast(1000, 1016, 1219) && !SameOrbCast(0, 16, 219) && !SameOrbCast(1000, 1500, 1700));
+    static_assert(OrbStep(recluse_tree::kPhantomScripts[10].steps[0]) && !OrbStep(recluse_tree::kPhantomScripts[10].steps[1]));
+    static_assert(OrbDue(true,true,true,1200) == OrbAction::Wait && OrbDue(true,true,false,1400) == OrbAction::Release);
+    static_assert(OrbDue(true,true,true,kVictimMs) == OrbAction::Release && OrbDue(false,true,false,50) == OrbAction::Cancel &&
+                  OrbDue(true,false,false,50) == OrbAction::Cancel);
+    puts("MIRROR_ORB_PASS|only_gravity_main|throw_end|timeout|map|death");
     // front-only rows are written (90,-90): facing each other = 180 passes, same way = 0 fails
     if (!AngleIn(180.f, 90.f, -90.f) || !AngleIn(-170.f, 90.f, -90.f) || AngleIn(0.f, 90.f, -90.f) || AngleIn(45.f, 90.f, -90.f)) return 1;
     if (!AngleIn(0.f, -90.f, 90.f) || AngleIn(120.f, -90.f, 90.f) || !AngleIn(-179.f, -180.f, 180.f)) return 2;

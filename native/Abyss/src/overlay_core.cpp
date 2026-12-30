@@ -385,7 +385,8 @@ bool OverlayCore::BuildFrame(const UiInput& inRaw, bool drawMouseCursor, ImVec2 
     const bool rerollOn = reroll.Update(rerollView, rerollFresh, rlOn || ui.Visible() || sy.Visible() || ui.LotteryOwnsInput() ||
                                         ui.LanPanelOpen() || sy.RunViewOwnsInput() || ui.DepartActive(), in,
                                         displaySize.x > 0 && displaySize.y > 0 ? displaySize : ImGui::GetIO().DisplaySize);
-    if (!tipsOn && !rerollOn && !rlOn && !keyHint && !ui.Visible() && !sy.Visible() && !sortieOn && !hudOn && !inviteOn && !lanOn && !questOn && !runOn && !ui.DepartActive() && !ui.ResultActive() && !ui.LotteryActive() && !rl.IntroOn()) {
+    const bool tossOn = toss.Update(tossView, tossFresh, rlOn || ui.Visible() || sy.Visible() || ui.LotteryOwnsInput() || ui.LanPanelOpen() || sy.RunViewOwnsInput() || ui.DepartActive(), in);   // 深渊投掷
+    if (!tipsOn && !rerollOn && !tossOn && !rlOn && !keyHint && !ui.Visible() && !sy.Visible() && !sortieOn && !hudOn && !inviteOn && !lanOn && !questOn && !runOn && !ui.DepartActive() && !ui.ResultActive() && !ui.LotteryActive() && !rl.IntroOn()) {
         if (sortie) ui.FrameSortie(*sortie, in, 0, nullptr, {});  // resets the entry's focus; draws nothing
         if (hud && hud->lan) ui.FrameLan(*hud->lan, lanIn, 0, nullptr, {});   // the list key opens it for the next frame
         if (hud) ui.FrameInvite(hud->invite, lanIn, 0, nullptr, {}); // follows the owner's screen; draws nothing
@@ -408,6 +409,7 @@ bool OverlayCore::BuildFrame(const UiInput& inRaw, bool drawMouseCursor, ImVec2 
     }
     if (tipsOn) tips.Draw(dl, &sprites, io.DisplaySize, body_, bold_);   // under all of ours
     if (rerollOn) reroll.Draw(dl, &sprites, io.DisplaySize, body_, bold_);
+    if (tossOn) toss.Draw(dl, &sprites, io.DisplaySize, body_);
     bool wasOpen = ui.Visible(), syWasOpen = sy.Visible();
     // The open LAN list owns the keys; the expedition list behind it gets none.
     if (sortie) ui.FrameSortie(*sortie, ui.LanPanelOpen() || ui.LotteryOwnsInput() ? UiInput{} : in, io.DeltaTime, dl, io.DisplaySize);

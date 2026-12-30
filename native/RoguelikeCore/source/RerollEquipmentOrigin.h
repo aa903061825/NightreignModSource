@@ -67,6 +67,7 @@ struct Record {
     UP node{}, source{}, player{};
     U32 serial{}, slot{}, handle{}, ordinal{}, flag{};
     Item last{};
+    U32 placeRun{},placeOriginal{}; // guest only, fixed at the first committed roll
 };
 inline Record records[2048]{};
 inline unsigned next{};

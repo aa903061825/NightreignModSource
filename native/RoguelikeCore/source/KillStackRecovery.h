@@ -3,6 +3,42 @@
 
 // Keep the snapshot on this one local respawn's stack. There is no run cache,
 // polling, save edit, or replay on character construction, load, or rescue.
+// Omit only the worn instance from the 50 category-10 slots. The original
+// instruction puts saveCategory into RDX. Return -1 (native "skip") for a
+// match, leaving the game's slot order, checks and copy code intact.
+namespace ability_save {
+inline constexpr UP Site=0x20B608, Relay=0xA00, End=0xB00;
+inline constexpr U8 Guard[]={0x48,0x8B,0x01,0x48,0x85,0xC0,0x74,0x5F,
+    0x48,0x0F,0xBE,0x90,0x41,0x01,0,0,0x80,0xFA,0xFF,0x74,0x52,0x4C,0x8B,0xC2};
+inline bool filtered{};
+inline bool Prepare(U8* page,UP base,std::vector<Patch>& patches) {
+    if(!ExactGuard(Site-8,Guard,sizeof Guard)||
+       !std::all_of(page+Relay,page+End,[](U8 x){return !x;}))return false;
+    Code c;
+    c.b.assign(Guard+8,Guard+16);                         // movsx rdx, byte ptr [rax+141h]
+    c.bytes({0x80,0xFA,10});const auto other=c.jcc(0x85);
+    c.bytes({0xF6,0x41,0x7C,0x10});const auto pick=c.jcc(0x84);
+    // This slow path runs only on a worn category-10 entry. The native
+    // code still needs RAX (row) and RDX (category), and recomputes flags.
+    c.bytes({0x8B,0x51,8,0x48,0xB8});                    // edx = node.id; rax = first
+    c.u64(reinterpret_cast<UP>(ability_roots::sharedWithGear));
+    const auto loop=c.b.size();
+    c.bytes({0x3B,0x10});const auto match=c.jcc(0x84);     // cmp edx,[rax]
+    c.bytes({0x48,0x83,0xC0,4,0x83,0x38,0});              // next, sentinel?
+    c.label(c.jcc(0x85),loop);
+    c.bytes({0xBA,10,0,0,0,0xEB,7});                      // edx = 10; skip mov
+    c.label(match,c.b.size());
+    c.bytes({0x48,0xC7,0xC2,0xFF,0xFF,0xFF,0xFF});        // rdx = -1
+    c.bytes({0x48,0x8B,0x01});                            // restore row
+    c.label(other,c.b.size());c.label(pick,c.b.size());
+    c.absolute(imageBase+Site+8);                         // native cmp dl,ff
+    auto patch=JumpPatch(imageBase+Site,Guard+8,8,base+Relay);
+    if(!patch.address||c.b.size()>End-Relay)return false;
+    memcpy(page+Relay,c.b.data(),c.b.size());patches.push_back(patch);
+    filtered=true;return true;
+}
+} // namespace ability_save
+
 namespace kill_stack {
 struct Chain { U32 first; const char* name; };
 inline constexpr Chain chains[]={{8988200,"marais"},{8998000,"grafted"},{89743100,"rykard"}};
@@ -156,7 +192,8 @@ template<class Each> inline bool Nodes(Owner owner,Each each) noexcept {
 inline bool Take(Owner owner,Overflow& o) noexcept {
     o={};
     const bool read=Nodes(owner,[&](UP row,U32 id,bool gone,bool worn)noexcept{
-        // The writer counts every listed row of the category, retired ones too.
+        // Keep the overflow boundary exactly aligned with the installed writer.
+        if(worn&&ability_save::filtered&&ability_roots::Shared(id))return;
         if(!row||Read<std::int8_t>(row+0x141,-1)!=10||++o.total<=ability_roots::savedCount)return;
         if(gone||worn||id>0x7fffffffu||!(Read<float>(row+8,0.f)<0.f)||Chained(id))return;
         int k=o.Find(id);

@@ -647,6 +647,14 @@ int RunShots(App& app, const std::wstring& dir) {
         if (tab == ew::settings::Tab::Mutes) app.panel.mutes.clear();
         ++next;
     }
+    {   // twelve pages: the tabs wrap, the name box and the page buttons stay under them
+        const ew::ui::Layout kept = app.panel.layout; const int keptPage = app.panel.page; app.panel.tab = ew::settings::Tab::Layout;
+        while (app.panel.layout.pages.size() < ew::ui::MaximumPages) { ew::ui::LayoutPage extra = app.panel.layout.pages.front(); extra.title = "表情 " + std::to_string(app.panel.layout.pages.size() + 1); app.panel.layout.pages.push_back(extra); } // i18n-ignore
+        app.panel.page = static_cast<int>(ew::ui::MaximumPages) - 1; ew::input::WheelInputs idle; const U64 at = t2 + 1610;
+        RenderFrame(app, at, &idle, false, nullptr);
+        std::wstring path = dir + L"\\40-settings-12-pages.png"; if (!RenderFrame(app, at + 10, &idle, false, &path)) ++failures; ++next;
+        app.panel.layout = kept; app.panel.page = keptPage;
+    }
     // Panel self-test: real ImGui mouse events drive the editor inside the panel.
     {
         auto& panel = app.panel;

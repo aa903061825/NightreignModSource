@@ -54,8 +54,6 @@ public:
     void Pump(int bestCleared, int runMode, int runLevel);
     // 天赋树: the local hero and the AttachEffect ids of its picked relic nodes; Pump hands them to Core (OpTree)
     void SetTree(int hero, const uint32_t* ae, uint32_t n);
-    //  潜在能力卡池: what the local hero took out of the orbs; Pump hands it to Core (OpDeck)
-    void SetDeck(int hero, const std::vector<uint32_t>& goods);
     // the tree closed with other 出击 picks; Pump asks Core (OpStart, after OpTree) to rerun the game's relic refresh at the hub
     void AskStart() { startAsk_ = true; }
     // at the hub, our screens closed: a line for the hub once (the last run's relics / the 旧遗物 sale), else nullptr
@@ -396,7 +394,6 @@ public:
     };
 
 private:
-    friend struct DeckFixture;   // tools/deck_test.cpp
     // Core
     bool Bind();                       // finds Core's exports (false: no relics)
     bool Sync(bool force);             // reads the header; the whole list when Core's sequence moved
@@ -615,7 +612,7 @@ private:
     float viewTabX_[3]{}, viewTabW_[3]{};   // 遗物 / 天赋 / 记录 as drawn (clicks)
     int viewTab_ = 0, pickFocus_ = 0, pickWant_ = -1, pickHover_ = -1;   // pickWant_: a card chosen this frame (used after the frame's swap)
     uint8_t vesselHas_[relic::kVesselCount]{};   // the 器皿 cards: socket bits that hold a relic (read before the frame's swap)
-    std::shared_ptr<yongye::Build> treeKeep_; std::vector<uint32_t> deckKeep_; int treeKeepHero_ = -1;   // 选角: the build before a preset was taken (当前)
+    std::shared_ptr<yongye::Build> treeKeep_; int treeKeepHero_ = -1;   // 选角: the build before a preset was taken (当前)
     std::vector<uint8_t> treeSent_; unsigned long long treeShareAt_ = 0;
     struct ArmRow { int arm = 0; std::string head; int pts = 0; };
     std::vector<ArmRow> arms_; std::vector<int> treeOrder_;   // the branches' heads; the lit nodes branch by branch (↑ ↓)
@@ -674,7 +671,6 @@ private:
     bool wasInRun_ = false, resultSent_ = false, settleDue_ = false, settleOnly_ = false;
     uint32_t runSettleSeq_ = 0;        // Core's settleSeq as this run began: a new one = this run's relics
     int coreHero_ = 0;
-    int deckHero_ = -1; std::vector<uint32_t> deck_; bool deckDirty_ = false;   // SetDeck, not yet taken by Core
     int coreRaw_ = 0, selectHero_ = -1;   // Core's hero; the one picked at 选角 (-1 unknown)
     bool heroMoved_ = false;              // coreHero_ changed: 查看 catches up on its next frame
     std::vector<uint8_t> buf_;

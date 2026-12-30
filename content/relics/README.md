@@ -18,3 +18,7 @@
 用 `py -3 gen/make_compat.py <附加效果表池.json> <附加效果表.json> <RelicShopWeapons.generated.h> <输出.h>` 读取 InspectParamRows 导出的 AttachEffectTableParam 和 AttachEffectParam，生成 Core 商店用的 RelicShopAeCompat.generated.h，避免同时抽中兼容编号相同的词条。
 
 强化射击与调律数据在 `design/r21_data.py`。`gen/emit_cpp.py` 用 `design/card_edits.json` 同步卡片文案。强化射击的距离递减只按最高品阶计算。
+
+## 仪式台和训练场
+
+用 [ESDLang](../../tools/ESDLang/) 构建本地命令行工具。`py -3 rite_timeout.py <EldenNR.EsdCli.exe> <原对话包> <新对话包>` 为 `m10_00_00_00.talkesdbnd.dcx` 的成员 70、73 增加超时出口。正常的状态转移保留。

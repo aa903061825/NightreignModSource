@@ -56,6 +56,7 @@
 #include "abyss_terrain_draw.h"   // 出征设置 特异地形 in the native map chooser
 #include "deep_night.h"
 #include "yongye_affix_weapons.h"   // 武器附加 魔力／火／雷／圣 = the starting weapon's 质变 row
+#include <intrin.h>
 #include "abyss_starter_stack.h"   // 出击武器附加 stacking (replaces NightreignStarterRelicStack.dll)
 #include "abyss_window_input.h"
 #include "steam_input_mute.h"
@@ -959,6 +960,25 @@ static void PollReroll(){
         lastDialog=v.dialog;lastLeft=v.left;++lines;
         Log("ABYSS_REROLL_SHOWN|dialog=%08X|left=%u|cards=%u|rolls=%u",v.dialog,v.left,v.cards,v.rolls);
     }
+}
+// 深渊投掷: Core says whether this player hangs on the Tracker's sword, and how many of its presses counted (toss_hint.h).
+static void PollToss(){
+    namespace T=ally_toss_abi;
+    static T::Poll poll=nullptr;static ULONGLONG retryAt=0;
+    if(!poll){
+        gCore.tossFresh=false;
+        if(GetTickCount64()<retryAt)return;
+        retryAt=GetTickCount64()+2000;
+        const auto core=GetModuleHandleW(L"NightreignRoguelikeCore.dll");
+        if(!core)return;
+        poll=reinterpret_cast<T::Poll>(GetProcAddress(core,T::PollName));
+        if(!poll)return;   // an older Core: no hint
+        Log("ABYSS_TOSS_ABI|ready=1");
+    }
+    T::View v{};
+    const bool was=gCore.tossFresh;gCore.tossFresh=poll(&v)!=0;
+    if(was!=gCore.tossFresh){static unsigned lines=0;if(++lines<=200)Log("ABYSS_TOSS_HINT|on=%u|pressed=%u/%u",unsigned(gCore.tossFresh),v.pressed,v.most);}
+    if(gCore.tossFresh)gCore.tossView=v;
 }
 static void PollLottery(){
     namespace L=abyss_lottery_abi;
@@ -2440,9 +2460,11 @@ static_assert(InStartBand(1262000)&&InStartBand(1263147)&&!InStartBand(1262500)&
 // Applied solely by RoguelikeCore via OpTree (synced 0x3C7FD0, isDisableNetSync=0); StartBeforeCarry (local 0x3C8A40) skips them.
 constexpr int32_t kSchoolBand0=1263200,kSchoolBand1=1263215;
 // Power-only picks also belong to Core. Only their primaries cross OpTree.
-constexpr bool IsSchoolSp(int32_t id){return (id>=kSchoolBand0&&id<kSchoolBand1)||id==1263222||id==1263223;}
+// 潜在能力倾向: 1263240 + option are no rows, only what Core reads (StyleLean.h PickBit); never added here.
+constexpr bool IsLeanPick(int32_t id){return id>=1263240&&id<1263248;}   // 1263246: 执行者's 大狗嚼嚼嚼; 1263247: 跳跃攻击
+constexpr bool IsSchoolSp(int32_t id){return (id>=kSchoolBand0&&id<kSchoolBand1)||id==1263222||id==1263223||IsLeanPick(id);}
 static_assert(IsSchoolSp(1263222)&&IsSchoolSp(1263223)&&!IsSchoolSp(1263221)&&!IsSchoolSp(1263224));
-static_assert(!IsSchoolSp(1263240)&&!IsSchoolSp(1263247));   //  ..  潜在能力倾向's ids
+static_assert(IsSchoolSp(1263240)&&IsSchoolSp(1263247)&&!IsSchoolSp(1263239)&&!IsSchoolSp(1263248)&&!InStartBand(1263240));
 static_assert(IsSchoolSp(1263200)&&IsSchoolSp(1263213)&&IsSchoolSp(1263214)&&!IsSchoolSp(1263199)&&!IsSchoolSp(1263215));
 // (tree 武器附加): option rows 1262350 + 5i are copies (stateInfo 2101). The game tags the
 // starting weapon with the row id and its modifier 0x4CBDB0 adds / removes id+1..+4 by the weapon's grade
@@ -2555,6 +2577,7 @@ inline StartResult StartApply(uintptr_t player,uintptr_t image){
         int32_t have[256];int h=0;
         for(uintptr_t node=*reinterpret_cast<const uintptr_t*>(mgr+8);node&&h<256;node=*reinterpret_cast<const uintptr_t*>(node+0x38)){
             const int32_t id=*reinterpret_cast<const int32_t*>(node+8);
+            if(abyss_starter_stack::boundRun.load() && abyss_starter_stack::Payload(id))continue;
             if(InStartBand(id))have[h++]=id;
         }
         r.had=h;
@@ -2565,7 +2588,7 @@ inline StartResult StartApply(uintptr_t player,uintptr_t image){
             if(!keep&&!seen){remove(reinterpret_cast<void*>(mgr),have[i]);++r.removed;}
         }
         for(int j=0;j<n;++j){
-            if(IsSchoolSp(want[j]))continue;
+            if(IsSchoolSp(want[j]) || (abyss_starter_stack::boundRun.load() && abyss_starter_stack::Bit(want[j])))continue;
             bool present=false;
             for(int i=0;i<h;++i)if(have[i]==want[j])present=true;
             if(!present){add(reinterpret_cast<void*>(player),want[j],0x10);++r.added;}
@@ -2859,7 +2882,7 @@ static void StartBeforeCarry(void* actor,uintptr_t caller){
     if(!abyss_menu::Read(abyss_menu::ReadProcess,nullptr,reinterpret_cast<uintptr_t>(actor)+0x5a0,data)||!data)return;
     const bool same=abyss_menu::Read(abyss_menu::ReadProcess,nullptr,image+abyss_native_contract::managerRva,manager)&&manager&&
         abyss_menu::Read(abyss_menu::ReadProcess,nullptr,manager+abyss_native_contract::managerDataOffset,mine)&&mine==data;
-    const nc_tree::GearResult gr=nc_tree::GearApply(image,data,same);
+    const nc_tree::GearResult gr=nc_tree::GearApply(image,data,same&&!abyss_starter_stack::liveRun.load());
     static int lastAction=-1,gearLogs=0;
     if(gr.action!=nc_tree::GearNone&&(gr.fault||gr.action!=nc_tree::GearSet||gr.action!=lastAction||gr.art<0||gr.magic<0||gearLogs<6)){++gearLogs;
         Log("ABYSS_NC_GEAR|action=%d|init=%d|slots=%d,%d,%d,%d,%d,%d|right=%d|extra=%d|art=%d:%d|magic=%d:%d|fault=%u",gr.action,gr.init,
@@ -2929,7 +2952,6 @@ static void PollTree(){
         for(int i=0;i<yongye::kNodeFxCount&&n<64;++i){
             const int id=yongye::kNodeFx[i].slot;
             if(id<yongye::HeroFrom(hero)||id>=yongye::HeroTo(hero))continue;
-            if(yongye::kNodeFx[i].ae==-1263246&&std::ranges::count(gCore.yy.deckOut[hero],8975107u))continue;   //  执行者 大狗嚼嚼嚼 x5: not while the card itself is out
             if(int(yongye::InUse(build,id))>=1&&yongye::FormOk(build,id)&&yongye::Reachable(build,id)){const int v=yongye::kNodeFx[i].ae;ae[n++]=v<0?0x80000000u|uint32_t(-v):uint32_t(v);}   // <0: a bare SpEffect
         }
         for(int i=0;i<yongye::kPickFxCount&&n<64;++i){   // a pick's option in use (执行者's 玛莲妮亚 picks)
@@ -2940,7 +2962,6 @@ static void PollTree(){
         {int32_t t[128];const int k=N::StartFx(build,hero,t,128);   // the 出击 rows that act for the whole run
          for(int i=0;i<k&&n<64;++i)if(N::StartKeep(t[i])||N::IsSchoolSp(t[i]))ae[n++]=0x80000000u|uint32_t(t[i]);}
         gCore.rl.SetTree(hero,ae,n);
-        gCore.rl.SetDeck(hero,gCore.yy.deckOut[hero]);   //  潜在能力卡池
     }
     {   // write the picks into the local hero's CharaInitParam row now, so a native equip (map load) already uses them
         N::Gear g;AcquireSRWLockShared(&N::startLock);g=N::startGear;ReleaseSRWLockShared(&N::startLock);
@@ -3607,6 +3628,7 @@ static void OnPresent(IDXGISwapChain3* sc) {
     }
     PollLottery();
     PollReroll();
+    PollToss();
     training::SyncPacks();
     hud.quests=PollQuests();
     power_record::Tick(atHub);   // battle records, including when the panel is closed
@@ -3724,6 +3746,7 @@ static void OnPresent(IDXGISwapChain3* sc) {
         Log("ABYSS_REROLL_CLICK|dialog=%08X|queued=%u",d,queued);
     }
     gRerollUp=gCore.reroll.Up();
+    gTossUp=gCore.toss.Up();
     if(const bool lot=gCore.ui.LotteryOwnsInput();lot!=gLotteryOwnsInput){   // the panel takes the keys and frees the mouse
         if(lot){gWindowInput.DiscardPresses();if(oClipCursor)oClipCursor(nullptr);}
         gLotteryOwnsInput=lot;
@@ -4489,8 +4512,32 @@ static void LoadConfig() {
 // (written before, at 0x673AF0) went back to the default. GearApply now also runs right after 0x673F40, writing only.
 using StartWeaponFn=void(*)(void*);
 static StartWeaponFn oStartWeapon=nullptr;
+extern "C" __declspec(dllexport) int __cdecl EldenNR_StarterRunV1(uintptr_t data,int proof){
+    return abyss_starter_stack::RunMode(data,proof);
+}
 static void StartWeaponDetour(void* actor){
+    namespace stack=abyss_starter_stack;
+    const uintptr_t caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const uintptr_t base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    // 670070 ends in a tail jump. Only actual initialization/re-equipping and
+    // the editable hub can create a new tag. A restore is never a new roll.
+    const bool opening=!stack::liveRun.load() && (caller==base+0x202d7f || caller==base+0x7fabb5 || AtHub());
+    uintptr_t keepData=0;
+    stack::Weapon kept[6]{};
+    if(!opening && stack::Ready()){
+        __try{
+            const uintptr_t pg=*reinterpret_cast<const uintptr_t*>(reinterpret_cast<uintptr_t>(actor)+0x5a0);
+            if(pg)for(int i=0;i<6;++i)kept[i]=stack::Slot(pg,i);
+            keepData=pg;
+        }__except(EXCEPTION_EXECUTE_HANDLER){}
+    }
     oStartWeapon(actor);
+    if(keepData){
+        __try{
+            if(keepData==*reinterpret_cast<const uintptr_t*>(reinterpret_cast<uintptr_t>(actor)+0x5a0))
+                for(const auto& w:kept)stack::Restore(keepData,w);
+        }__except(EXCEPTION_EXECUTE_HANDLER){}
+    }
     __try{
         const uintptr_t image=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
         uintptr_t data=0;
@@ -4500,6 +4547,16 @@ static void StartWeaponDetour(void* actor){
         uint8_t id=0;
         if(!abyss_menu::Read(abyss_menu::ReadProcess,nullptr,data+0xc7,id)||id<1||id!=nc_tree::startHero+1)return;
         const nc_tree::GearResult gr=nc_tree::GearApply(image,data,false);
+        if(opening && gr.action==nc_tree::GearSet && !gr.fault && stack::Ready()) {
+            int32_t chosen[128];int n=0;
+            AcquireSRWLockShared(&nc_tree::startLock);
+            if(id==nc_tree::startHero+1 && nc_tree::startCount>0){
+                n=nc_tree::startCount;
+                memcpy(chosen,nc_tree::startIds,sizeof(int32_t)*size_t(n));
+            }
+            ReleaseSRWLockShared(&nc_tree::startLock);
+            stack::Stamp(data,gr.slots[1],chosen,n);
+        }
         static int logs=0;
         if((gr.art||gr.magic||gr.fault)&&logs<12){++logs;
             Log("ABYSS_NC_GEAR_AFTER|action=%d|art=%d:%d|magic=%d:%d|fault=%u|after_673F40",gr.action,nc_tree::startGear.art,gr.art,

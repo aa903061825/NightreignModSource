@@ -112,7 +112,6 @@ inline const char* Plan(UP m,U32 id,Roll& r,U32 salt) noexcept {
         }
         once::Match(r.slots,g.count,0,{},r.best);
         once::KeepOneClean(g,flags,cls,r.slots,r.best,true,salt);
-        once::ApplyDeck(g,flags,cls,r.slots,r.best,true,salt);
     } __finally {re::recipient=prev;re::generationLot=lot;once::draw=parent;re::pending_rewards::state=pending;}
     if (!r.best.score) return "pool_exhausted";
     for (U32 i=0;i<g.count;++i) for (U32 j=0;j<i;++j)

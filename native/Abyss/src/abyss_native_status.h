@@ -24,7 +24,7 @@ inline constexpr std::uint32_t statusLayoutRva=0x9FF990,markSiteRva=0x9EF28D,aft
 inline constexpr std::uint32_t statusWidgetOffset=0x2010;
 inline constexpr int keyGauge=13100,keyPoints=13101,keyNext=13102,keyEmblem=13103,keyMaxRate=13104;
 inline constexpr unsigned firstEmblemId=7800110; // Ⅰ..Ⅹ, SB_EternalNight_v11r12
-inline constexpr unsigned firstCurseEmblemId=7800150,lastCurseLevel=29; // 深渊 0..29, SB_Shenyuan_r3
+inline constexpr unsigned firstCurseEmblemId=7800150,lastCurseLevel=73; // 深渊 0..29 SB_Shenyuan_r3, 30..73 SB_Shenyuan_r4
 inline constexpr abyss_menu_contract::Signature signatures[]={
 {0x9EF20Au,16u,{0xff,0x50,0x28,0xc7,0x44,0x24,0x28,0x0b,0x00,0x00,0x00,0xc6,0x44,0x24,0x2c,0x02}},
 {0x9EF22Eu,8u,{0x83,0x78,0x10,0x64,0x75,0x69,0x48,0x8d}},

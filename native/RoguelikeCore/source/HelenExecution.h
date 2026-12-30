@@ -91,7 +91,10 @@ struct State {
     bool back{}, letGo{};      // the throw she is in: from behind; taken back, for the log
     Mode mode{Mode::None};
     Plan plan{};
-    UP helen{};
+    UP helen{}, familySlot{};
+    std::uint64_t familyId{}, actorId{};
+    recluse_tree::CloneScene scene{};
+    bool stopping{};
     Seen mates[8]{};
     U32 told{~0u};                   // the last reason logged
     std::uint64_t pressedAt{}, landedAt{}, movedAt{}, thrownAt{};
@@ -130,6 +133,11 @@ inline constexpr UP kWayInRva = 0x460820;      // mov rcx,[rcx+10]; test rcx,rcx
 inline constexpr U8 kWayInBytes[] = {0x48,0x8b,0x49,0x10,0x48,0x85,0xc9,0x0f,0x85,0xa3,0x58,0xf2,0xff};
 inline constexpr UP kFamilyResolveRva = 0x519140;   // (WorldChrMan, handle of chr+78) -> chr
 inline constexpr U8 kFamilyResolveBytes[] = {0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x54,0x24,0x10,0x56,0x57,0x41,0x56,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa,0x48};
+// BuddyDisappear's act(2030): 3f64da -> 38b280 -> 3871f0(module, &entityId).
+// The same finalizer runs directly at 387ed2 on death. It removes the unit, resets
+// the slot and notifies peers. It does NOT erase the native redeploy flags of 16.
+inline constexpr UP kRecallDoneRva = 0x3871f0;
+inline constexpr U8 kRecallDoneBytes[] = {0x48,0x89,0x5c,0x24,0x10,0x55,0x56,0x57,0x41,0x54,0x41,0x55,0x41,0x56,0x41,0x57,0x48,0x8b,0xec,0x48,0x83,0xec,0x60};
 using SummonFn = void(__fastcall*)(UP module, int slot);
 inline SummonFn original{};
 inline bool hooked{};
@@ -149,7 +157,7 @@ inline bool EntryAt(UP rva, const U8* want, std::size_t n) noexcept {
 inline bool Abi() noexcept {
     if (abi < 0) {
         const bool mirror = MR::Abi(), take = EntryAt(kThrowRva, kThrowBytes, sizeof kThrowBytes) && EntryAt(kThrowStateRva, kThrowStateBytes, sizeof kThrowStateBytes),
-                   way = EntryAt(kWayInRva, kWayInBytes, sizeof kWayInBytes) && EntryAt(kFamilyResolveRva, kFamilyResolveBytes, sizeof kFamilyResolveBytes);
+                   way = ExactGuard(kRecallDoneRva, kRecallDoneBytes, sizeof kRecallDoneBytes) && EntryAt(kWayInRva, kWayInBytes, sizeof kWayInBytes) && EntryAt(kFamilyResolveRva, kFamilyResolveBytes, sizeof kFamilyResolveBytes);
         const bool calc = EntryAt(kPowerRva, kPowerBytes, sizeof kPowerBytes), init = EntryAt(kPowerInitRva, kPowerInitBytes, sizeof kPowerInitBytes),
                    fx = EntryAt(kPowerFxRva, kPowerFxBytes, sizeof kPowerFxBytes);
         calcOk = calc && init && fx;
@@ -453,13 +461,64 @@ inline void Pose(const SN::Reading& helen, const SN::Reading& foe, std::uint64_t
                      double(-std::cos(yaw) * dx + std::sin(yaw) * dz), double(foe.point.y - helen.point.y), double(MR::Deg(MR::Wrap(SN::Yaw(foe.identity.actor) - yaw))),
                      double(helen.point.x), double(helen.point.y), double(helen.point.z), double(foe.point.x), double(foe.point.y), double(foe.point.z));
 }
+inline constexpr bool Recalling(U8 state) noexcept { return state >= 0x14 && state <= 0x16; } // 387314; 63 belongs to death
+inline bool SameHelen(const Slot& s) noexcept {
+    return g.helen && s.actor == g.helen && s.base == g.familySlot && s.handle == g.familyId &&
+           Read<std::uint64_t>(s.actor + 8, ~g.actorId) == g.actorId;
+}
+inline bool LeavingScene() noexcept {
+    const auto& next = recluse_tree::g_scene;
+    // Crossing a field tile or reaching day two is not a load. Practice and the hall share a map.
+    return (next.map != g.scene.map && !(sinner_invasion::FieldArea(next.map) && sinner_invasion::FieldArea(g.scene.map))) ||
+           next.nonCombat != g.scene.nonCombat || next.hero != g.scene.hero || next.toHub != g.scene.toHub || next.toPrep != g.scene.toPrep;
+}
+inline bool FinishRecall(UP player, UP world) noexcept {
+    __try {
+        if (world != SN::World() || player != LocalPlayer()) return false;
+        const Slot check = SlotOf(player);
+        if (!SameHelen(check)) return false;
+        if (!Recalling(check.state)) return true;
+        auto id = check.handle; // chr+78, not the +8 handle used by ReadActor
+        Fn<void(__fastcall*)(UP, std::uint64_t*)>(kRecallDoneRva)(check.base - 0x10, &id);
+        const Slot after = SlotOf(player);
+        const bool done = SameHelen(after) && !Recalling(after.state);
+        if (LogOk()) Log("HELEN_EXEC_RECALL|from=%02X|to=%02X|done=%u", unsigned(check.state), unsigned(after.state), unsigned(done));
+        return done;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 inline void End(UP world, const char* why) noexcept {
-    if (g.helen) { const SN::Reading h = SN::ReadActor(world, g.helen); Mind(h, true); if (h.valid) Show(g.helen); }
+    if (g.helen && world && world == g.scene.world && g.owner == LocalPlayer()) {
+        const Slot s = SlotOf(g.owner);
+        if (SameHelen(s)) {
+            const SN::Reading h = SN::ReadActor(world, s.actor);
+            if (h.valid) { Mind(h, true); Show(s.actor); }
+        }
+    }
+    g.stopping = false; g.familySlot = 0; g.familyId = 0; g.actorId = 0;
     g.hide = 0;
     if (LogOk()) Log("HELEN_EXEC_END|%s|mode=%s", why, Name(g.mode));
     striker.store(0, std::memory_order_release);
     if (g.phase == 3) g.heldAt = g.thrownAt;
     g.phase = 0; g.target = 0; g.plan = {}; g.mode = Mode::None; g.helen = 0; g.farAt = 0; g.goneAt = 0; g.placed = false;
+}
+// A throw is not an AI cancel window. 387fcc / 38969e post 1840 just once.
+// Finish that request only for this execution. Never infer a recall from another
+// family member being present (the ultimate can deliberately summon all three).
+inline void Interrupt(UP player, UP world, const Slot& s, const SN::Reading& h, std::uint64_t now, const char* why) noexcept {
+    striker.store(0, std::memory_order_release);
+    g.stopping = true;
+    if (g.phase == 3 && Hers(MR::ThrowStateOf(s.actor))) LetGo(s.actor);
+    if (g.phase == 4 && h.currentAction == kStabs) StopAction(h);
+    Mind(h, true); Show(s.actor);
+    // The throw state can be zero a frame before the clip exits. A recall can
+    // arrive in that gap (owner down / changing map / the victim died first).
+    // Keep watching the same entity, without extending the original deadline.
+    if (s.state == 0x0B && h.hp && g.phase == 3 && now < g.due) {
+        const int anim = sinner_invasion::AnimNewest(s.actor);
+        if (anim == 4110 || anim == 4120) return;
+    }
+    if (Recalling(s.state) && !FinishRecall(player, world)) return;  // retry on the same binding
+    End(world, why);
 }
 // The family module's summon, called by the gesture. Ours when a press is waiting and a spot is ready; otherwise the game's own.
 // A waiting Helen is summoned by the game first (it wakes her, settles the ground and tells the session), then lands on our spot.
@@ -468,7 +527,8 @@ inline int Claim(UP module, int slot) noexcept {
     const UP player = LocalPlayer();
     if (slot != 0 || !player || module != Module(player)) return 0;      // another player's Revenant comes through here too
     const auto now = GetTickCount64();
-    if (g.phase >= 2 && now - g.landedAt < 600u) return 3;               // the same event again: it would call her back to the player
+    if (g.phase && (g.owner != player || g.scene.world != SN::World() || g.stopping)) return 0;
+    if (g.phase >= 2 && now - g.landedAt < 600u && (!g.helen || Read<U8>(module + 0x18) != 0)) return 3;               // the same event again: it would call her back to the player
     if (g.phase != 1) return 0;
     const U8 state = Read<U8>(module + 0x10 + 8);
     const bool ok = now <= g.due && g.plan.ok && (state == 0 || state == 0x0B);
@@ -593,10 +653,12 @@ inline void Step(UP player, std::uint64_t now) noexcept {
         if (!g.target) { if (LogOk()) Log("HELEN_EXEC_PRESS|no_target"); return; }
         if (LogOk()) Log("HELEN_EXEC_PRESS|mode=%s", Name(g.mode));
         Close(player);
+        g.scene = recluse_tree::g_scene;
         g.phase = 1; g.due = now + kArmMs; g.tryAt = 0; g.pressedAt = now; g.from = SlotOf(player).state;
     }
     const SN::Reading foe = Foe(world, g.target);
     if (g.phase == 1) {
+        if (LeavingScene()) { End(world, "scene"); return; }
         // the spot follows the enemy until the gesture calls for her; the enemy may have opened, closed or been taken meanwhile
         if (now > g.due) { End(world, g.due ? "gesture_never_called" : "plain_summon"); return; }
         if (!foe.valid) { g.plan = {}; End(world, "target_gone"); return; }
@@ -615,14 +677,28 @@ inline void Step(UP player, std::uint64_t now) noexcept {
         return;
     }
     const Slot s = SlotOf(player);
+    if (g.helen && s.actor && !SameHelen(s)) { End(world, "replaced"); g.heldAt = 0; return; }
     const SN::Reading helen = s.actor ? SN::ReadActor(world, s.actor) : SN::Reading{};
-    if (!helen.valid) {      // one failed reading says nothing, and in the throw it would skip taking her back out of it
+    if (!helen.valid) {
         if (!g.goneAt) g.goneAt = now;
-        if (now - g.goneAt > kGoneMs) End(world, "helen_gone");
-        return;
+        if (now - g.goneAt > kGoneMs) {
+            if (!g.helen) End(world, "helen_gone");
+            else { g.stopping = true; striker.store(0, std::memory_order_release); }
+        }
+        return; // retain identity through a transient unload; never write through a cached pointer
     }
     g.goneAt = 0;
-    g.helen = s.actor;
+    if (!g.helen) {
+        if (s.state != 0x0B) { // new summon: state 00 or 0A may precede arrival
+            if (now > g.due || (s.state != 0 && s.state != 0x0A) || LeavingScene() || Downed(player)) End(world, "no_landing");
+            return;
+        }
+        g.helen = s.actor; g.familySlot = s.base; g.familyId = s.handle; g.actorId = helen.identity.handle;
+    }
+    if (g.stopping || s.state != 0x0B || !helen.hp || LeavingScene() || Downed(player)) {
+        Interrupt(player, world, s, helen, now, Recalling(s.state) ? "recall" : "interrupted");
+        return;
+    }
     if (g.phase == 2) {
         if (now > g.due || !foe.valid || helen.hp == 0) { End(world, !foe.valid ? "target_gone" : !g.due ? "summon_refused" : "not_taken"); return; }
         if (g.hide == 1) { (void)SN::ApplyFrom(s.actor, kHide, player); g.hide = 2; Mind(helen, false); return; }     // unseen first, moved on the next frame
@@ -703,6 +779,7 @@ inline void Step(UP player, std::uint64_t now) noexcept {
                 LetGo(s.actor); held = MR::ThrowStateOf(s.actor);
             }
         }
+        if (g.letGo && held == 0 && now < g.due) { Interrupt(player, world, s, helen, now, "throw_done"); return; }
         if (now >= g.due || (now >= g.tryAt && held >= 0 && !Hers(held)) || helen.hp == 0) { Alone("LEFT", s.actor, foe, ms); End(world, "throw_done"); }
         return;
     }
@@ -714,13 +791,19 @@ inline void Step(UP player, std::uint64_t now) noexcept {
 inline void Tick(UP player, std::uint64_t now) noexcept {
     if (g.phase == 0 && !g.open && !asleep.actor && !SN::HasEffect(player, kNode)) return;
     if (!Abi()) return;
+    const UP world = SN::World();
+    if (!world) return;
     AcquireSRWLockExclusive(&gLock);
     __try {
-        if (g.owner != player) { const auto cooled = g.cooledAt; g = {}; g.owner = player; g.cooledAt = cooled; striker.store(0); }
+        if (g.owner != player || (g.phase && g.scene.world != world)) { const auto cooled = g.cooledAt; g = {}; g.owner = player; g.cooledAt = cooled; striker.store(0); }
         if (asleep.actor && (g.phase == 0 || g.phase == 3)) WakeLater(player, SN::World());
         if (g.phase == 0 && !SN::HasEffect(player, kNode)) Close(player);
         else Step(player, now);
-    } __except (EXCEPTION_EXECUTE_HANDLER) { g.phase = 0; g.mode = Mode::None; striker.store(0); Log("HELEN_EXEC_FAULT"); }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (g.helen) g.stopping = true;
+        else { g.phase = 0; g.mode = Mode::None; }
+        striker.store(0); Log("HELEN_EXEC_FAULT");
+    }
     ReleaseSRWLockExclusive(&gLock);
 }
 
@@ -760,6 +843,7 @@ inline bool Prepare(U8* memory, UP start, std::vector<Patch>& patches) {
 
 #ifdef NATIVE_SELFTEST
 inline int SelfTest() noexcept {
+    static_assert(Recalling(0x14) && Recalling(0x15) && Recalling(0x16) && !Recalling(0) && !Recalling(0x0B) && !Recalling(0x63));
     // broken, recent, throw, canCrit, canBack, cooled, mate
     static_assert(Decide(true, true, 0, true, true, true, false) == Mode::Execute && Decide(true, true, 0, true, true, false, false) == Mode::Execute);
     static_assert(Decide(true, true, 0, true, true, true, true) == Mode::Stabs && Decide(false, true, 4, true, true, true, false) == Mode::Stabs);

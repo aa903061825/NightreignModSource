@@ -25,6 +25,8 @@ inline constexpr NativeGuard kHudGuards[] = {
 
 // ---- who rides: read by the script threads on every env() call
 inline constexpr int kRiders = 12;
+// Only actors for which NoGrab actually ran. Mark is shared with carry, which must stay grabbable.
+inline std::atomic<UP> defended[kRiders]{};
 inline std::atomic<UP> riders[kRiders]{}; inline std::atomic<int> riding{}; inline std::atomic<UP> player{}; inline std::atomic<U32> again{};
 inline std::atomic<bool> seated[kRiders]{};   // on a seat: Mark is shared with 叼起 and 深渊投掷, whose ally hangs in the air
 inline std::atomic<bool> envOn{}, hudOn{}, poseOn{};
@@ -32,10 +34,10 @@ inline std::atomic<U32> answered{};
 inline void Mark(UP chr, bool on, bool seat = false) noexcept {
     int n{}, free = -1; bool in{};
     for (int i = 0; i < kRiders; ++i) {
-        UP x = riders[i].load(); if (x == chr) { if (on) { in = true; seated[i] = seat; } else { seated[i] = false; riders[i] = 0; x = 0; } }
+        UP x = riders[i].load(); if (x == chr) { if (on) { in = true; seated[i] = seat; } else { defended[i] = 0; seated[i] = false; riders[i] = 0; x = 0; } }
         if (x) ++n; else if (free < 0) free = i;
     }
-    if (on && !in && free >= 0) { seated[free] = seat; riders[free] = chr; ++n; }
+    if (on && !in && free >= 0) { defended[free] = 0; seated[free] = seat; riders[free] = chr; ++n; }
     riding = n;
 }
 // A fall is counted from the last ground the character stood on (physics +0x160, env 224; 0x468e61 copies +0x70 there while it stands). Placing it (0x468060) leaves that alone, so on the back
@@ -88,7 +90,16 @@ inline void Keep(UP ally, UP beast, std::uint64_t id, bool in, bool mine) noexce
     if (in && mine && lockOn.load(std::memory_order_relaxed)) __try { Fn<void(__fastcall*)(UP)>(kNoLockRva)(ally + kLockPoints); } __except (EXCEPTION_EXECUTE_HANDLER) { lockOn = false; Log("BEAST_MOUTH_LOCK_FAULT"); }
 }
 inline UP __fastcall Blow(UP pair, UP victim, UP striker) { if (const Bite* b = Bitten(victim); b && striker == b->beast.load(std::memory_order_relaxed)) { ++passed; return 0; } return Fn<UP(__fastcall*)(UP, UP, UP)>(kBlowRva)(pair, victim, striker); }
-inline UP __fastcall ShotHit(UP pair, UP victim, UP bullet) { if (const Bite* b = Bitten(victim); b && Same(Read<std::uint64_t>(bullet + kBulletLord), b->id.load(std::memory_order_relaxed))) { ++passed; return 0; } return Fn<UP(__fastcall*)(UP, UP, UP)>(kShotHitRva)(pair, victim, bullet); }
+inline UP __fastcall ShotHit(UP pair, UP victim, UP bullet) {
+    const auto owner = bullet ? Read<std::uint64_t>(bullet + kBulletLord) : 0;
+    if (const Bite* b = Bitten(victim); b && Same(owner, b->id.load(std::memory_order_relaxed))) { ++passed; return 0; }
+    // 0x3510A0 -> 0x33CA49 copies the shooter's handle at every split.
+    // Bind only this native hit, not another spell landing near it.
+    const auto saved = recluse_tree::tl_shot;
+    recluse_tree::tl_shot = {pair, victim, owner};
+    __try { return Fn<UP(__fastcall*)(UP, UP, UP)>(kShotHitRva)(pair, victim, bullet); }
+    __finally { recluse_tree::tl_shot = saved; }
+}
 inline UP Hooked(UP world, UP me, UP ally) noexcept {
     if (!hookOn.load(std::memory_order_relaxed)) return 0;
     __try {
@@ -151,9 +162,20 @@ inline constexpr NativeGuard kGrabGuards[] = {
     {0x3d3f48, 20, {0x48,0x8b,0x4b,0x60,0x48,0x8b,0x89,0xc8,0x00,0x00,0x00,0x48,0x83,0xc1,0x08,0xe8,0x64,0x40,0xfc,0xff}},
     {0x397f1a, 5, {0x66,0x44,0x89,0x41,0x18}},
 };
+inline constexpr UP kGrabCallRva = 0x3d3f57;
+inline constexpr U8 kGrabCall[] = {0xe8,0x64,0x40,0xfc,0xff};
+// Victim test only. 397f1a can have already cleared the one-frame byte.
+inline bool __fastcall CanBeGrabbed(UP context) noexcept {
+    if (context && riding.load(std::memory_order_acquire)) {
+        for (int i = 0; i < kRiders; ++i)
+            if (defended[i].load(std::memory_order_acquire) == context && riders[i].load(std::memory_order_acquire)) return false;
+    }
+    return Fn<bool(__fastcall*)(UP)>(0x397fc0)(context);
+}
 inline bool NoGrab(UP chr) noexcept {
     const UP ctrl = grabOn.load(std::memory_order_relaxed) ? Read<UP>(chr + 0x60) : 0, node = ctrl && Read<UP>(ctrl + 0x10) == chr ? Read<UP>(ctrl + kThrowNode) : 0;
     if (!node || Read<UP>(node) != ctrl) return false;
+    for (int i = 0; i < kRiders; ++i) if (riders[i] == chr) { defended[i] = node + 8; break; }
     *reinterpret_cast<U8*>(node + kThrowDefence) = 0xff; return true;
 }
 inline bool Dodges(UP chr) noexcept {
@@ -208,12 +230,31 @@ inline int Hush(const UP* ctx, int id, UP lua) noexcept {
     __try { for (int i = 0; i < 2; ++i) if (ctx[0] && ctx[0] == muted[i].load(std::memory_order_relaxed)) if (const U32 mask = mutes[i].load(std::memory_order_relaxed)) return Hushed(id, mask, [&] { return Fn<int(__fastcall*)(UP, int, int)>(kArgRva)(lua, 2, -1); }); return -1; }
     __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
 }
+// c9997 ExecUltEnd checks the owner (386), but IsDead / ExecLand_TDB also
+// treat the separate actor's immortality floor (1000 == 1) as a lethal hit.
+// Use the owner to disambiguate only that floor. Never set either health pool.
+inline bool LivingOwner(UP* ctx) noexcept {
+    __try {
+        const UP dog = ctx ? *ctx : 0;
+        if (!dog || Read<UP>(dog) != imageBase + SN::EnemyVtable || Read<U32>(dog + 0x68) != 100000u) return false;
+        const UP module = Module(dog), world = SN::World();
+        if (!module || !world) return false;
+        const UP owner = SN::Resolve(world,Read<Id>(module + 0x18));
+        if (!owner || Read<UP>(owner) != imageBase + SN::PlayerVtable || !Changed(owner) || Read<U8>(owner + 0x710)) return false;
+        const UP link = Module(owner);
+        if (!link || SN::Resolve(world,Read<Id>(link + 0x10)) != dog) return false;
+        const UP mods = Read<UP>(owner + 0x1b8), battle = mods ? Read<UP>(mods) : 0;
+        return battle && Read<UP>(battle + 8) == owner && Read<U32>(battle + 0x140) > 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 inline UP __fastcall Env(UP* ctx, int id, UP lua) {
     if ((id == 1106 || id == 1109) && (muted[0].load(std::memory_order_relaxed) || muted[1].load(std::memory_order_relaxed))) if (const int a = Hush(ctx, id, lua); a >= 0) return UP(a);
     if (id == 1106 && hound.load(std::memory_order_relaxed)) if (const int a = Kept(ctx, lua); a >= 0) return UP(a);
     if (id == 200 && floating.load(std::memory_order_relaxed) && Floats(ctx[0])) return 0;
     if (riding.load(std::memory_order_relaxed) && (id == 200 || id == 201 || id == 224 || id == 248 || id == 315 || id == 349 || id == 1106 || id == 1109 || id == 1116)) if (const int a = Asked(ctx, id, lua); a >= 0) return UP(a);
-    return Fn<UP(__fastcall*)(UP*, int, UP)>(kEnvRva)(ctx, id, lua);
+    const UP result = Fn<UP(__fastcall*)(UP*, int, UP)>(kEnvRva)(ctx, id, lua);
+    // The smallest live answer. Zero, real deaths, falls, and the owner's own check stay native.
+    return id == 1000 && result == 1 && LivingOwner(ctx) ? UP(2) : result;
 }
 // The requests the game holds for this character right now, one bit per ACTION_ARM.
 inline U32 Requests(UP chr) noexcept {
@@ -296,13 +337,44 @@ inline pose::Bone* PoseOf(UP chr, UP behavior, int want = pose::Bones, int* coun
     if (tracks < 3 || tracks > 64 || bones != want || at < 0x70 || at > 0x10000 || (at & 15) || (Read<U8>(p + 0x60) & 1)) return nullptr;
     return reinterpret_cast<pose::Bone*>(p + UP(at));
 }
+// The retargeter writes a 150-track player pose. Bone count alone cannot identify the rig.
+// Same setup chain as the pose plugin. Fail closed on a missing or changing allocation.
+inline bool RiderRig(UP chr, UP behavior) noexcept {
+    __try {
+        if (Read<UP>(chr) != imageBase + SN::PlayerVtable) return false;
+        const UP holder = Read<UP>(behavior + 0x10), hkb = holder ? Read<UP>(holder + 0x30) : 0;
+        const UP setup = hkb && Read<UP>(hkb) == imageBase + kHkbVtable ? Read<UP>(hkb + 0x90) : 0;
+        const UP sk = setup && Read<UP>(setup) == imageBase + 0x2df16d0 ? Read<UP>(setup + 0x28) : 0;
+        if (!sk || Read<UP>(sk) != imageBase + 0x2c7a858) return false;
+        for (UP off = 0x18; off <= 0x70; off += 8) {
+            const UP at = sk + off;
+            if (Read<int>(at + 8) != pose::Bones || Read<int>(at + 24) != pose::Bones) continue;
+            if ((Read<U32>(at + 12) & 0x3fffffffu) < pose::Bones || (Read<U32>(at + 28) & 0x3fffffffu) < pose::Bones) continue;
+            const UP parents = Read<UP>(at), names = Read<UP>(at + 16);
+            if (!parents || !names || std::memcmp(reinterpret_cast<const void*>(parents), pose::Parent, sizeof pose::Parent)) continue;
+            struct KeyBone { int index; const char* name; };
+            static constexpr KeyBone keys[] = {{7,"RootPos"},{8,"Pelvis"},{10,"L_Thigh"},{30,"R_Thigh"},
+                {15,"L_Foot"},{35,"R_Foot"},{47,"Spine"},{50,"Spine2"},{61,"L_Hand"},{102,"R_Hand"},{85,"Neck"}};
+            for (const auto& key : keys) {
+                const UP name = Read<UP>(names + 16 * key.index) & ~UP(1);
+                if (!name || std::memcmp(reinterpret_cast<const void*>(name), key.name, std::strlen(key.name)+1)) return false;
+            }
+            return true;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return false;
+}
 inline void Before(Slot& x) noexcept {
     x.put = false; const UP world = SN::World();
     if (!world || SN::Resolve(world, x.handle) != x.chr) { x.chr = 0; return; }
     if (x.hideAt) { x.W() = x.hideW * (1 - float(Clock() - x.hideAt) / 150.f); if (!(x.W() > 0)) x.W() = 0; }
     pose::Bone* p = PoseOf(x.chr, x.behavior); if (!p) { ++x.missed; x.have = false; if (x.hideAt) x.chr = 0; return; }
     const bool same = x.have && !memcmp(p, x.last, sizeof x.last);                      // the engine skipped this character's animation this frame
-    if (same) ++x.kept; else if (pose::Sane(p)) memcpy(x.native, p, sizeof x.native); else { ++x.missed; x.have = false; return; }
+    if (same) ++x.kept;
+    else if (x.hang ? pose::Sane(p) : (pose::FinitePose(p) && RiderRig(x.chr,x.behavior)
+        && (pose::OriginalWaist(p) || pose::RiderProportions(p))))
+        memcpy(x.native, p, sizeof x.native);
+    else { ++x.missed; x.have = false; return; }
     x.upright = pose::Upright(x.native);
     if (x.W() <= 0) { if (same) memcpy(p, x.native, sizeof x.native); x.have = false; if (x.hideAt) x.chr = 0; return; }
     // the turn as it is on screen now: the placing and this callback need not be in the same frame

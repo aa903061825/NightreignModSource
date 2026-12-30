@@ -6,6 +6,26 @@
 // cliff death while Dynast 8710002, already listed, stayed; Reeds 9778630 is the same kind.
 namespace ability_roots {
 inline constexpr std::array<U32,5> roots={8330700u,8640100u,8710002u,8700002u,9778630u};
+// The local writer (670FC6 -> 20B580) used to lose
+// node+7C bit 4. beta14 equipment overlaps: 9 from accessories, 35 from
+// custom weapon tables 100/1000000. Include the nameless records. A player
+// may have a picked AND a worn node. Only inspect the individual node.
+// Terminate the writer's scan with zero; zero is never an ability.
+inline constexpr U32 sharedWithGear[]={
+ 7010500,7010700,7010900,7011000,7011200,7011600,7012000,7020000,
+ 7030000,7031200,7031300,7032400,7032700,7032800,7032900,7033200,
+ 7034100,7034600,7034700,7036200,7036300,7036400,7036500,7036800,
+ 7036900,7037000,7037300,7090300,7270100,7280000,7290000,7310000,
+ 8000000,8000001,8020000,8100000,8200000,8370000,8410100,8450100,
+ 8660300,9200000,9200002,9200003,0
+};
+inline bool Shared(U32 id) noexcept {
+ for(U32 v:sharedWithGear)if(id==v)return v!=0;
+ return false;
+}
+inline bool Worn(UP n,U32 id) noexcept {
+ return Shared(id)&&(*reinterpret_cast<const U8*>(n+0x7C)&0x10);
+}
 inline constexpr unsigned savedFirst=31,savedCount=50;
 struct Owner {UP player{},data{},handle{};};
 struct State {Owner owner{};U32 removed{};std::uint64_t inspectedAt{};};
@@ -172,7 +192,7 @@ inline void RestoreChoices(Owner owner,const std::array<U32,savedCount*2>& entri
    if(++steps>4096||n<0x10000||n>0x00007fffffffff80ULL)return;
    if(*reinterpret_cast<const U32*>(n+0x68)&0x80000003u)continue;
    const U32 id=*reinterpret_cast<const U32*>(n+8);const unsigned k=Slot(id);
-   if(k<slots&&id>=want.id[k])++have[k];
+   if(k<slots&&id>=want.id[k]&&!Worn(n,id))++have[k];
   }
  }__except(EXCEPTION_EXECUTE_HANDLER){return;}
  if(head!=Read<UP>(m+8)||m!=Read<UP>(owner.player+0x190))return;

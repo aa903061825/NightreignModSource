@@ -75,6 +75,9 @@ inline void Notify(Address player,unsigned attack,unsigned domain,unsigned flags
 #endif
     resolve_hit::Observe(player,attack,domain,flags,at);
 }
+inline bool SenseInvaderHit(bool invader,bool valid,const policy::Evidence& e) noexcept {
+    return invader&&valid&&e.hitReadable&&e.domain==1&&relic_sys::hero_a::Stake(e.attack);
+}
 // The local player (or its body) was hit by an enemy character.
 inline bool HitOnMe(Address module,const policy::Evidence& evidence) noexcept {
     Address victim{},vt{};
@@ -112,7 +115,7 @@ inline void Invoke(Apply original,Address module,Address attacker,Address hitDat
     if(on&&relic_sys::jump_cards::Negate(module,attacker,hitData))return;   // 鸦山的庇护: this attack does nothing at all to the player
     if(on){evidence.before=ReadVictim(module);evidence.ownerBefore=ReadOwner();
         evidence.attacker=attacker;evidence.hitData=hitData;}
-    // Only the hawk and charged-stake Sense see the extra victim. Keep generic hit evidence unchanged.
+    // Only the hawk and stake Sense see the extra victim. Keep generic hit evidence unchanged.
     const bool hawkOwner=armed&&evidence.ownerBefore.valid&&attacker==evidence.ownerBefore.player;
     const bool invader=hawkOwner&&!evidence.before.valid&&evidence.before.actor&&
         evidence.before.actor!=attacker&&evidence.before.actor!=evidence.ownerBefore.body;
@@ -127,7 +130,7 @@ inline void Invoke(Apply original,Address module,Address attacker,Address hitDat
     const auto stake=armed&&evidence.before.enemy&&attacker&&attacker==evidence.ownerBefore.player?
         relic_sys::hero_a::StakeBefore(attacker,evidence.before.actor,hitData):relic_sys::hero_a::Stance{};
     recluse_tree::HitResidueSnap recluseSnap{};
-    if(armed)recluse_tree::OnDamageBefore(recluseSnap,module,attacker);
+    if(armed)recluse_tree::OnDamageBefore(recluseSnap,module,attacker,hitData);
     const auto gauges=armed&&evidence.before.enemy?style::Before(evidence.ownerBefore.player,evidence.before.actor):style::Gauges{};
     const unsigned rider=armed?beast_ride::HitBeforeHook(module):0u;
     ironeye_triple::Frame frame{};ironeye_triple::Enter(frame,module,attacker,hitData);
@@ -137,8 +140,7 @@ inline void Invoke(Apply original,Address module,Address attacker,Address hitDat
         if(armed)recluse_tree::OnDamageLeave(recluseSnap);
         if(rider&&evidence.returnedNormally&&!AbnormalTermination())beast_ride::HitAfterHook(module,rider);
         if(armed&&evidence.returnedNormally&&!AbnormalTermination())Complete(evidence,module,at,poison,recluseSnap,gauges);
-        const bool senseInvader=invader&&hawkBefore.valid&&evidence.hitReadable&&evidence.domain==1&&
-            evidence.attack==relic_sys::hero_a::ChargedStake;
+        const bool senseInvader=SenseInvaderHit(invader,hawkBefore.valid,evidence);
         if((hawk.valid||senseInvader)&&evidence.returnedNormally&&!AbnormalTermination()){
             auto strike=evidence;
             if(invader){strike.before=hawkBefore;strike.after=ReadVictim(module,true);}

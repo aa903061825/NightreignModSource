@@ -13,7 +13,7 @@ inline constexpr Ms UpMs = 1700, DownMs = 1950, OverMs = 2000, FreeMs = 1150, Lo
 inline constexpr U32 kUpClip = 303100u, kDownClip = 303101u;
 // Keep the approach distance consistent with the bite range. NoseM + ReachM - BiteAhead, so that the beast walks all the way and the ally is not dragged.
 // 4.1 m in 0.55 s is 11.2 m/s at the most, just under its run (11.4): further off it would slide.
-inline constexpr float ReachM = 4.f, NearM = 2.f, ReachUpM = 2.5f, ChestM = .2f, NoseM = 1.3f, StepBackM = 1.3f, StepOnM = 4.1f, MouthLow = 1.62f, MouthHigh = 1.95f;
+inline constexpr float ReachM = 4.f, ReachUpM = 2.5f, ChestM = .2f, NoseM = 1.3f, StepBackM = 1.3f, StepOnM = 4.1f, MouthLow = 1.62f, MouthHigh = 1.95f;
 #pragma pack(push, 1)
 struct Word { Id who; U32 serial; U8 phase, side, why, has; std::uint16_t ms; U8 chew, aim; };   // beast owner -> everyone; has: Blade | Hide; ms: into the phase, or into the stage of a launch; chew: bit 0 大狗嚼嚼嚼 held (not in has: an older Core drops a word with a bit there it does not know), 1-2 Stage, 3-7 how far it was charged; aim: where it was let go to, 256 steps a turn. An older Core reads bit 0 alone
 enum : U8 { Blade = 1, Hide = 2 };                             // 衔剑, 坚韧兽躯

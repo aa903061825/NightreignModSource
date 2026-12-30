@@ -8,7 +8,7 @@ inline int __fastcall KeepExact(UP p,int id,float ratio){
 }
 inline void Slots(const std::vector<Row>& rows){
     memset(reinterpret_cast<void*>(saved),0xff,0x300);unsigned n=0;
-    for(const auto& r:rows)if(r.category==10&&n<50){Set(saved+(31+n)*8,r.id);++n;}
+    for(const auto& r:rows)if(r.category==10&&n<50&&!(ability_save::filtered&&(r.marks&0x10)&&ability_roots::Shared(r.id))){Set(saved+(31+n)*8,r.id);++n;}
 }
 inline void Show(std::vector<Row> rows){kept=std::move(rows);Lay(kept);Slots(kept);}
 inline void NewObject(){Set(player+8,handle+(++keepObject));}
@@ -141,6 +141,18 @@ inline void KeepCases(){
             QueryPerformanceCounter(&end);
             printf("REVIEW65|snapshot|rows=%u|kinds=%u|cut=%u|avg_us=%.3f\n",size,snap.kinds,snap.cut,
                 1000.0*double(end.QuadPart-start.QuadPart)/double(hz.QuadPart));
+        }
+        {
+            const bool beforeFilter=ability_save::filtered;ability_save::filtered=true;
+            auto stacks=fifty;stacks.insert(stacks.begin(),{8450100,10,-1.f,4,0x10});
+            Restart(305);Show(stacks);Run(8000);
+            Check(!ability_keep::s.keep.kinds,"worn root takes no saved slot");
+            stacks.push_back({8450100,10,-1.f,4});
+            Show(stacks);Run(8000);
+            Check(ability_keep::s.keep.kinds==1&&ability_keep::s.keep.id[0]==8450100,"picked ice over 50");
+            stacks.pop_back();Restart(305);Show(stacks);Run(9000);
+            Check(put.size()==1&&Copies(8450100)==2,"a worn root does not suppress the extra pick after reconnect");
+            ability_save::filtered=beforeFilter;
         }
         Restart(207);Show(mixed);Run(8000);NewObject();Show(fifty);Run(8000);
     }

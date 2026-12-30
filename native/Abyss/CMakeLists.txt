@@ -128,9 +128,9 @@ target_include_directories(AbyssPhase2RewardTests PRIVATE src src/gen/nr core)
 # Supplied UI input routing, rendering-only model adapter and client boundaries.
 add_executable(AbyssUiTests EXCLUDE_FROM_ALL tools/ui_navigation_test.cpp)
 target_link_libraries(AbyssUiTests PRIVATE abyss_core abyss_params)
-# 潜在能力卡池: saved, in presets, sent to Core
-add_executable(AbyssDeckTests EXCLUDE_FROM_ALL tools/deck_test.cpp)
-target_link_libraries(AbyssDeckTests PRIVATE abyss_core abyss_params)
+# old saves -> tree 72
+add_executable(AbyssTreeTests EXCLUDE_FROM_ALL tools/tree_save_test.cpp)
+target_link_libraries(AbyssTreeTests PRIVATE abyss_core abyss_params)
 add_executable(AbyssPackTests EXCLUDE_FROM_ALL tools/pack_bridge_test.cpp)
 target_link_libraries(AbyssPackTests PRIVATE abyss_core abyss_params)
 
@@ -142,6 +142,9 @@ target_link_libraries(AbyssInviteTests PRIVATE abyss_core abyss_params)
 add_executable(AbyssNativeEntryTests EXCLUDE_FROM_ALL tools/native_entry_test.cpp)
 target_include_directories(AbyssNativeEntryTests PRIVATE src src/gen/nr)
 target_link_libraries(AbyssNativeEntryTests PRIVATE minhook)
+add_executable(AbyssSoloMatchingTests EXCLUDE_FROM_ALL tools/solo_matching_test.cpp)
+target_include_directories(AbyssSoloMatchingTests PRIVATE src src/gen/nr)
+target_link_libraries(AbyssSoloMatchingTests PRIVATE minhook)
 
 # Actual native detail visibility consumer and reserved-row boundaries.
 add_executable(AbyssNativeDetailTests EXCLUDE_FROM_ALL tools/native_detail_test.cpp)

@@ -323,35 +323,6 @@ template<class Require,class Group> void Check(Require& require,Group& group,UP 
         require(!passiveCalls&&!factoryCalls&&!remoteWrites&&!closeRequests,"reroll_client_no_callbacks");
         Put(imageBase+0x183018,oldPeers);sixPlayerNrscBase=0;sv::hubUsed=0;reset(1);
     }
-    // Deck enabled: exercise actual Press, transactional writes, rebuilt views and the three charges.
-    {
-        const auto savedHub=quest::atHub.exchange(true);const auto savedUsed=sv::hubUsed.load();
-        sv::hubUsed=0;reset(1);Put(pg+0xC7,U8(1));mixedCase=true;
-        const Row saved=drawbackRows[0];drawbackRows[0].item=8974009;
-        relic_api::Req q{};q.size=sizeof q;q.op=relic_api::OpDeck;q.a=0;q.n=1;q.uid[0]=8976210;
-        require(relic_sys::RequestImpl(&q)==0,"deck_roll_set");
-        group(18,0xD101,1,6200000);
-        for(U32 i=0;i<3;++i){
-            Put(nodes[i]+0x28,route::Bits|drawbackRows[i].item);
-            auto tag=route::Identity(nodes[i],playerPtr,1);tag.pool=Purple;route::Remember(tag);
-        }
-        open();
-        for(U32 i=0;i<3;++i){
-            const auto prevIds=ids();
-            require(Shown()&&rr::Left()==3-i,"deck_roll_charges");
-            Press();checkViews();const auto deckIds=ids();
-            require(rr::Left()==2-i&&deckIds[0]!=deckIds[1]&&deckIds[1]!=deckIds[2]&&deckIds[0]!=deckIds[2],"deck_roll_distinct");
-            bool clean=false;
-            for(U32 id:deckIds){
-                require(id&&id!=8976210&&std::find(prevIds.begin(),prevIds.end(),id)==prevIds.end(),"deck_roll_new_allowed");
-                clean|=!route::Drawback(id);
-            }
-            require(clean,"deck_roll_clean");
-        }
-        q.n=0;require(relic_sys::RequestImpl(&q)==0,"deck_roll_clear");
-        drawbackRows[0]=saved;mixedCase=false;sv::hubUsed=savedUsed;quest::atHub=savedHub;reset(1);
-        printf("ABILITY_DECK_REROLL_PASS|press=3|views|charges|clean|distinct\n");
-    }
     equipment_test::Run(require,group,open,nodes,m,pg,playerPtr,source);
     pack_fixture::Run(group,open,ids,nodes,pg,playerPtr,source,m);
     quest::atHub=false;
