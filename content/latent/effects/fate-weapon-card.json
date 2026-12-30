@@ -1,0 +1,43 @@
+{
+  "text": [
+    ["msg/araae/item_dlc01.msgbnd.dcx",8974300,0,"سلاح القدر",[10,44,51,409,411,419]],
+    ["msg/araae/item_dlc01.msgbnd.dcx",8974300,0,"يفتح طاولة حدادة ويكمل التأثيرات الكامنة لسلاح واحد حتى 3\nكل 3 دقائق من القتال به ترفع ندرته درجة واحدة حتى الأسطوري",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/deude/item_dlc01.msgbnd.dcx",8974300,0,"Schicksalswaffe",[10,44,51,409,411,419]],
+    ["msg/deude/item_dlc01.msgbnd.dcx",8974300,0,"Öffnet einen Schmiedetisch und füllt die Passiveffekte einer Waffe auf 3 auf\nJe 3 Minuten Kampf mit ihr steigt ihre Seltenheit um eine Stufe, bis legendär",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8974300,0,"Weapon of Fate",[10,44,51,409,411,419]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8974300,0,"Opens a smithing table to fill one weapon's passive effects up to 3\nEvery 3 minutes of combat with it raises its rarity one tier, up to legendary",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/frafr/item_dlc01.msgbnd.dcx",8974300,0,"Arme du destin",[10,44,51,409,411,419]],
+    ["msg/frafr/item_dlc01.msgbnd.dcx",8974300,0,"Ouvre une table de forge et complète les effets passifs d'une arme jusqu'à 3\nToutes les 3 minutes de combat avec elle, sa rareté monte d'un rang, jusqu'à légendaire",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/itait/item_dlc01.msgbnd.dcx",8974300,0,"Arma del destino",[10,44,51,409,411,419]],
+    ["msg/itait/item_dlc01.msgbnd.dcx",8974300,0,"Apre un banco da forgia e porta a 3 gli effetti passivi di un'arma\nOgni 3 minuti di combattimento con essa, la rarità sale di un grado, fino a leggendaria",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8974300,0,"運命の武器",[10,44,51,409,411,419]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8974300,0,"鍛冶台を開き、武器を一つ選んで付帯効果を３つまで補う\nその武器で３分戦うごとにレア度が一段階上昇する（最大レジェンド）",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/korkr/item_dlc01.msgbnd.dcx",8974300,0,"운명의 무기",[10,44,51,409,411,419]],
+    ["msg/korkr/item_dlc01.msgbnd.dcx",8974300,0,"작업대를 열어 무기 하나의 부가 효과를 3개까지 채운다\n그 무기로 3분 전투할 때마다 희귀도가 한 단계 상승한다(최대 레전드)",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/polpl/item_dlc01.msgbnd.dcx",8974300,0,"Oręż przeznaczenia",[10,44,51,409,411,419]],
+    ["msg/polpl/item_dlc01.msgbnd.dcx",8974300,0,"Otwiera stół kowalski i uzupełnia efekty pasywne jednego oręża do 3\nCo 3 minuty walki tym orężem jego rzadkość rośnie o jeden stopień, aż do legendarnej",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/porbr/item_dlc01.msgbnd.dcx",8974300,0,"Arma do destino",[10,44,51,409,411,419]],
+    ["msg/porbr/item_dlc01.msgbnd.dcx",8974300,0,"Abre uma mesa de forja e completa os efeitos passivos de uma arma até 3\nA cada 3 minutos de combate com ela, a raridade sobe um nível, até lendária",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/rusru/item_dlc01.msgbnd.dcx",8974300,0,"Оружие судьбы",[10,44,51,409,411,419]],
+    ["msg/rusru/item_dlc01.msgbnd.dcx",8974300,0,"Открывает кузнечный стол и дополняет пассивные эффекты одного оружия до 3\nКаждые 3 минуты боя с ним редкость повышается на ступень, вплоть до легендарной",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/spaar/item_dlc01.msgbnd.dcx",8974300,0,"Arma del destino",[10,44,51,409,411,419]],
+    ["msg/spaar/item_dlc01.msgbnd.dcx",8974300,0,"Abre una mesa de herrería y completa hasta 3 los efectos pasivos de un arma\nCada 3 minutos de combate con ella, su rareza sube un nivel, hasta legendaria",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/spaes/item_dlc01.msgbnd.dcx",8974300,0,"Arma del destino",[10,44,51,409,411,419]],
+    ["msg/spaes/item_dlc01.msgbnd.dcx",8974300,0,"Abre una mesa de herrería y completa hasta 3 los efectos pasivos de un arma\nCada 3 minutos de combate con ella, su rareza sube un nivel, hasta legendaria",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/thath/item_dlc01.msgbnd.dcx",8974300,0,"อาวุธแห่งโชคชะตา",[10,44,51,409,411,419]],
+    ["msg/thath/item_dlc01.msgbnd.dcx",8974300,0,"เปิดแท่นตีเหล็กเพื่อเติมคุณสมบัติพ่วงของอาวุธหนึ่งชิ้นให้ครบ 3\nต่อสู้ด้วยอาวุธนั้นทุก 3 นาที ความหายากเพิ่มขึ้นหนึ่งขั้น สูงสุดระดับตำนาน",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8974300,0,"命运武器",[10,44,51,409,411,419]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8974300,0,"打开锻造台，将一把武器的附加效果补满至3条\n使用该武器战斗，每3分钟提升一档品质，直至传说",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8974300,0,"命運武器",[10,44,51,409,411,419]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8974300,0,"開啟鍛造台，將一把武器的附加效果補滿至3條\n使用該武器戰鬥，每3分鐘提升一檔品質，直至傳說",[20,24,50,52,53,410,412,414,420,421]]
+  ],
+  "params": [
+    {"table":"EquipParamGoods","id":8974300,"copy":8972453,"set":{"vagrantItemLotId":8974300,"rarity":3,"iconId":20206},"name":"[Permanent Buff (L)] 命运武器"},
+    {"table":"PermanentBuffParam","id":8974300,"copy":8972453,"set":{"spEffectId":8974300},"name":"[Ability] 命运武器"},
+    {"table":"AttachEffectParam","id":8974300,"copy":8972453,"set":{"passiveSpEffectId_1":8974300,"attachTextId":8974300,"overrideBaseEffectId":8974300,"overrideEffectId":8974300},"name":"[Ability] 命运武器"},
+    {"table":"SpEffectParam","id":8974300,"copy":8972453,"set":{"spEffectTextId_1":8974300,"isDisableNetSync":0,"isContractSpEffectLife":0,"eraseOnBonfireRecover":0},"name":"[Ability] 命运武器"},
+    {"table":"ItemTableParam","id":4200600,"copy":4200600,"sourceMatch":{"itemId":8972120},"set":{"itemId":8974300,"chanceWeight":100,"quantity":1,"onlyForClass":0,"eventFlagId":19531900,"unknown_6":-1,"unknown_7":1},"name":"[Ability] 命运武器"},
+    {"table":"ItemTableParam","id":4299040,"copy":4299040,"sourceMatch":{"itemId":8972120},"set":{"itemId":8974300,"chanceWeight":100,"quantity":1,"onlyForClass":0,"eventFlagId":19531900,"unknown_6":-1,"unknown_7":1},"name":"[Ability] 命运武器"},
+    {"table":"ItemTableParam","id":16511002,"copy":16511002,"sourceMatch":{"itemId":8972120},"set":{"itemId":8974300,"chanceWeight":100,"quantity":1,"onlyForClass":0,"eventFlagId":19531900,"unknown_6":-1,"unknown_7":1},"name":"[Ability] 命运武器"}
+  ]
+}

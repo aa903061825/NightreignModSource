@@ -443,7 +443,7 @@ static void TestHistory() {
     CHECK(records::LiveJson(1, 10).find("\"hero\":-1}") != std::string::npos && records::LiveJson(1, -3).find("\"hero\":-1}") != std::string::npos);
 }
 
-// 没连上的队友：在队伍里但一次也没收到他的统计，行要标 synced=false（F9、战绩都显示「未连上」），历史和 JSON 都带上
+// 没连上的队友：在队伍里但一次也没收到他的统计，行要标 synced=false ，历史和 JSON 都带上
 static void TestUnsynced() {
     FightTracker t; FightRecord r; EndReason why;
     Sample mute = S(B, 0); mute.hasTotals = false;
@@ -915,8 +915,70 @@ static int PowerSample() {
     std::cout << records::Json(run);
     return 0;
 }
+// 本机伤害明细（DmDetail.h）：分类、每场切分、Boss 本体和小怪分开、满了也不丢总数
+static void TestSplit() {
+    using namespace detail;
+    const auto tags = [](std::uint8_t kind, std::initializer_list<unsigned> list) { Tags t; t.kind = kind; for (unsigned n : list) t.bits[n >> 5] |= 1U << (n & 31); return t; };
+    CHECK(Classify(tags(1, {130, 119})) == Normal && Classify(tags(1, {})) == Normal && Classify(tags(0, {105})) == Normal);
+    CHECK(Classify(tags(1, {130, 112})) == detail::Skill && Classify(tags(0, {111})) == detail::Skill && Classify(tags(12, {})) == detail::Skill);
+    CHECK(Classify(tags(1, {130, 122})) == Art && Classify(tags(3, {122})) == Art && Classify(tags(1, {122, 123, 130})) == Ult);
+    CHECK(Classify(tags(0, {108, 240})) == Item && Classify(tags(5, {})) == Item && Classify(tags(3, {110})) == Spell && Classify(tags(4, {})) == Spell && Classify(tags(0, {136})) == Spell);
+    CHECK(Classify(tags(0, {})) == Other && Classify(tags(0, {250})) == Other && !tags(0, {}).Has(300));
+
+    // 小怪 → 亮 Boss 血条 → 打完：明细跟着累计进同一场，每场加起来等于那场的伤害
+    FightTracker t; FightRecord r; EndReason why; constexpr U64 kBoss = 0x10000101, kPart = 0x10000102, kAdd = 0x10000201; constexpr std::uint32_t X = 9001;
+    Detail d; U64 total = 0; Counters c;
+    const auto step = [&](U64 now, std::uint32_t lane) { Sample s = S(A, 0, true); s.total = c; s.total[Damage] = total; t.Update(now, {s, S(B, 0)}, lane, lane ? 5000 : 0, false, &d); CHECK(d.Empty() && !d.Damage()); };
+    const auto hit = [&](U64 target, Source source, std::uint32_t attack, std::uint32_t amount) { d.Hit(target, source, attack, 7000000, amount, true); total += amount; };
+    step(0, 0);
+    hit(kAdd, Normal, 11, 100); step(1000, 0);
+    hit(kBoss, detail::Skill, 12, 900); step(1200, X);                         // 亮血条那一下算 Boss 场
+    t.NoteBossBody(X, kBoss); t.NoteBossBody(X, kPart); t.NoteBossBody(X, kPart | 0xFFFFFFFF00000000ULL); t.NoteBossBody(0, kAdd); t.NoteBossBody(X, 0);
+    hit(kPart, Ult, 13, 2500); hit(kAdd, Normal, 11, 300); d.Dot(kBoss, 400); d.Dot(kAdd, 50); total += 450; d.Proc(kBoss, 0, 2); d.Proc(kAdd, 0, 19); step(2000, X);
+    hit(kBoss, Normal, 11, 60); step(2100, 0);                         // 打死那一下仍算 Boss 场
+    step(6000, 0); step(20000, 0);
+    bool sawBoss = false, sawField = false;
+    while (t.TakeFinished(r, why)) {
+        CHECK(r.split); if (!r.split) continue;
+        U64 mine = 0; for (const auto& row : r.rows) if (row.local) mine = row.delta[Damage];
+        U64 targets = 0; for (const auto& x : r.split->all.targets) targets += x.part.damage;
+        CHECK(r.split->all.Damage() == mine && targets == mine);
+        if (r.boss) {
+            sawBoss = true; const auto& on = r.split->boss;
+            CHECK(mine == 4210 && r.split->bossKnown && on.damage == 900 + 2500 + 400 + 60 && on.dot == 400 && on.procs[0] == 2);
+            CHECK(r.split->all.sources[Normal].damage == 360 && r.split->all.sources[Normal].hits == 2 && r.split->all.sources[Normal].best == 300 && r.split->all.sources[DotTick].damage == 450);
+            CHECK(r.split->all.best.amount == 2500 && r.split->all.best.attack == 13 && r.split->all.best.source == Ult);
+        } else { sawField = true; CHECK(mine == 100 && !r.split->bossKnown); }
+    }
+    CHECK(sawBoss && sawField);
+    // 没场可记的那一拍（圆桌）照样清掉，不留到下一局
+    hit(kAdd, Normal, 11, 5); t.Discard(); step(30000, 0); t.Discard(); step(50000, 0); CHECK(!t.TakeFinished(r, why));
+    // 招式、目标多到放不下：总数不变，只剩上限那么多条
+    Detail many; U64 sum = 0;
+    for (std::uint32_t i = 1; i <= 500; ++i) { many.Hit(0x10000000ULL + i, Normal, i, 0, i, true); many.Proc(0x10000000ULL + i, 3, 1); sum += i; }
+    U64 byAttack = 0, byTarget = 0, procs = 0; for (const auto& a : many.attacks) byAttack += a.sum.damage; for (const auto& x : many.targets) { byTarget += x.part.damage; procs += x.part.procs[3]; }
+    CHECK(many.Damage() == sum && byAttack == sum && byTarget == sum && procs == 500 && many.attacks.size() <= Detail::kAttacks && many.targets.size() <= Detail::kTargets && many.best.amount == 500);
+    Detail twice = many; twice.Merge(many); byAttack = 0; for (const auto& a : twice.attacks) byAttack += a.sum.damage; CHECK(twice.Damage() == 2 * sum && byAttack == 2 * sum && twice.best.amount == 500);
+}
+static void TestSplitJson() {
+    RunRecord run; run.serial = 1; run.startMs = 1; run.endMs = 9;
+    const auto fight = [&](U64 amount, bool boss, bool split) {
+        FightRecord f; f.boss = boss; f.startMs = 1; f.endMs = 5; if (boss) CopyName(f.bossName, sizeof f.bossName, "Margit", 6);
+        Row mine; mine.id = A; mine.local = mine.inParty = true; mine.delta[Damage] = amount; Row mate = mine; mate.id = B; mate.local = false; f.rows = {mine, mate};
+        if (split) { auto s = std::make_shared<detail::Fight>(); s->all.Hit(0x10000101, detail::Ult, 700, 12530200, static_cast<std::uint32_t>(amount), true); s->bossKnown = boss; if (boss) s->boss = s->all.On({0x10000101}); f.split = s; }
+        run.fights.push_back(f);
+    };
+    fight(40, false, false); CHECK(records::Json(run).find("sources") == std::string::npos);   // 旧局：一个字段都不多
+    fight(300, true, true); fight(20, false, true);
+    const auto json = records::Json(run);
+    const auto count = [&](const char* key) { int n = 0; for (auto at = json.find(key); at != std::string::npos; at = json.find(key, at + 1)) ++n; return n; };
+    CHECK(count("\"sources\"") == 2 && count("\"onBoss\"") == 1);                              // 本机全局一份、Boss 场一份；队友和小怪场都没有
+    CHECK(json.find("\"sources\":{\"ult\":[320,2,300]},\"covered\":320,\"attacks\":[[700,12530200,\"ult\",320,2,300]],\"best\":{\"amount\":300,\"attack\":700,\"weapon\":12530200,\"source\":\"ult\",\"boss\":\"Margit\"}}") != std::string::npos);
+    CHECK(json.find("\"onBoss\":{\"damage\":300,\"dot\":0,\"procs\":[0,0,0,0,0,0,0]}}") != std::string::npos);
+}
 int main(int argc, char** argv) {
     if (argc == 2 && std::strcmp(argv[1],"--powers") == 0) return PowerSample();
+    TestSplit(); TestSplitJson();
     TestPowers();
     TestTeam(); TestNetLink(); TestEcho(); TestLoadout(); TestSegment(); TestWire(); TestPeers(); TestSolo(); TestBoss(); TestLanes(); TestLateJoin(); TestUnattributed(); TestFormat(); TestRun(); TestResume(); TestRunMode(); TestRunCurses(); TestHistory(); TestUnsynced(); TestPopups();
     for (unsigned seed = 1; seed <= 20; ++seed) TestConsistency(seed, 150, seed % 3 ? 0.2 : 0.0);

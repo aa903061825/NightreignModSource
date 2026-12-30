@@ -2,14 +2,21 @@
 // Runs the production overlay (real DXGI Present hooks, queue association,
 // renderer init, sticker GPU uploads, resize re-init) on a private swapchain.
 #include <windows.h>
+#include <atomic>
 namespace {
+// Use a fixed frame clock during the popup and input checks. The real GPU may take
+// longer than the entire popup lifetime to complete the readbacks on a busy host.
+std::atomic<ULONGLONG> fixtureTime{0};
+ULONGLONG FixtureTicks() noexcept { const auto now = fixtureTime.load(); return now ? now : GetTickCount64(); }
 HWND g_fixtureForeground = nullptr; // set while a test needs the game focused; the real foreground and mouse belong to whoever runs this
 HWND FixtureForegroundWindow() noexcept { return g_fixtureForeground != nullptr ? g_fixtureForeground : GetForegroundWindow(); }
 BOOL FixtureCursorPos(POINT* point) noexcept { if (g_fixtureForeground == nullptr) return GetCursorPos(point); *point = {100, 100}; return TRUE; }
 }
 #define GetForegroundWindow FixtureForegroundWindow
 #define GetCursorPos FixtureCursorPos
+#define GetTickCount64 FixtureTicks
 #include "../source/EmoteOverlay.cpp"
+#undef GetTickCount64
 #undef GetCursorPos
 #undef GetForegroundWindow
 #include <wincodec.h>
@@ -226,7 +233,7 @@ int RunFixture(const std::wstring& output, const std::wstring& root) {
     const auto initialPresent=(*reinterpret_cast<void***>(swap))[8];
     MethodEvidence(initialPresent,"real_swap_created");
     RequireHr(swap->Present(0,0),"first present before any direct queue capture");
-    Require(!g_ready&&g_initAttempts>0,"late queue discovery waits safely");
+    Require(g_ready && g_initAttempts>0 && g_queue==queue,"first present resolves the correct swapchain queue");
     ID3D12CommandQueue* noise=nullptr;
     ID3D12CommandAllocator* emptyAllocator=nullptr;
     ID3D12GraphicsCommandList* emptyList=nullptr;
@@ -235,6 +242,7 @@ int RunFixture(const std::wstring& output, const std::wstring& root) {
     RequireHr(device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,emptyAllocator,nullptr,IID_PPV_ARGS(&emptyList)),"empty list");
     RequireHr(emptyList->Close(),"empty list close");
     ID3D12CommandList* empty[]={emptyList};
+    const auto submissionsBefore = ecl_probe::calls.load();
     queue->ExecuteCommandLists(1,empty);
     noise->ExecuteCommandLists(1,empty);
     ID3D12Fence* noiseFence=nullptr;
@@ -247,8 +255,8 @@ int RunFixture(const std::wstring& output, const std::wstring& root) {
     CloseHandle(noiseEvent);Release(noiseFence);
     Sleep(1100); // the production retry gate is one attempt per second
     RequireHr(swap->Present(0,0),"real hooked present after two queues");
-    printf("HOOK_STATE ready=%u selected=%p expected=%p execute=%llu present=%llu attempts=%llu reason=%s\n",g_ready?1U:0U,static_cast<void*>(g_queue),static_cast<void*>(queue),g_executeCalls.load(),g_presentCalls.load(),g_initAttempts.load(),g_initReason.load());
-    Observe(g_ready&&g_queue==queue&&g_executeCalls>=2&&g_presentCalls>=2,"real Present reaches production render init after multiple queues");
+    printf("HOOK_STATE ready=%u selected=%p expected=%p execute=%llu present=%llu attempts=%llu reason=%s\n",g_ready?1U:0U,static_cast<void*>(g_queue),static_cast<void*>(queue),ecl_probe::calls.load(),g_presentCalls.load(),g_initAttempts.load(),g_initReason.load());
+    Observe(g_ready&&g_queue==queue&&!ecl_probe::recording.load()&&ecl_probe::calls.load()==submissionsBefore&&g_presentCalls>=2,"two direct queues preserve swapchain ownership after the queue probe stops");
     if(!g_ready)Require(InitializeRender(swap),"independent direct render init with same captured queues");
     const auto present1Before=g_present1Calls.load();
     DXGI_PRESENT_PARAMETERS parameters{};
@@ -298,6 +306,7 @@ int RunFixture(const std::wstring& output, const std::wstring& root) {
     const char* names[] = {"本机玩家", "队友甲", "队友乙", "队友丙"};
     for (UINT i = 0; i < 4; ++i) { s.members[i].id = 1001 + i; s.members[i].local = i == 0; strcpy_s(s.members[i].name, names[i]); }
     const UINT64 now = GetTickCount64();
+    fixtureTime = now;
     s.popupCount = 4;
     for (UINT i = 0; i < 4; ++i) {
         s.popups[i].member = s.members[i]; s.popups[i].serial = i + 1; s.popups[i].receivedAt = now; s.popups[i].expiresAt = now + 3000; s.popups[i].remote = i != 0;
@@ -307,7 +316,7 @@ int RunFixture(const std::wstring& output, const std::wstring& root) {
     s.popups[1].choice.sticker = stickers[1].hash;
     s.popups[2].choice.sticker = stickers[4].hash;
     s.popups[3].choice.sticker[0] = 0xAB; s.popups[3].choice.sticker[1] = 1; // unknown -> receiving
-    for (int i = 0; i < 40; ++i) { PrepareBackground(); RenderFrame(); Sleep(16); }
+    for (int i = 0; i < 40; ++i) { fixtureTime += 16; PrepareBackground(); RenderFrame(); Sleep(16); }
     Observe(g_live.size() == 4, "four live popups merged (gesture, two stickers, receiving)");
     const auto waiting = std::find_if(g_live.begin(), g_live.end(), [](const LivePopup& p) { return p.popup.memberId == 1004; });
     Observe(waiting != g_live.end() && waiting->popup.expiresAtMs <= waiting->popup.receivedAtMs + 15000 && !waiting->readySeen, "receiving sticker keeps its bubble without a ready texture");
@@ -315,11 +324,12 @@ int RunFixture(const std::wstring& output, const std::wstring& root) {
 
     // In-game settings panel (opened from the wheel's last tab) over the game frame.
     s.popupCount = 0; g_live.clear();
-    OpenPanel(GetTickCount64());
+    OpenPanel(fixtureTime);
     Observe(g_panelOpen.load() && SwallowKey('W', false) && SwallowKey(VK_ESCAPE, false), "settings panel owns the keyboard while open");
     XINPUT_STATE padState{}; padState.Gamepad.wButtons = XINPUT_GAMEPAD_A; padState.Gamepad.sThumbLX = 20000;
     MaskPad(0, ERROR_SUCCESS, &padState);
     Observe(padState.Gamepad.wButtons == 0 && padState.Gamepad.sThumbLX == 0, "settings panel hides the gamepad from the game");
+    fixtureTime = 0;
     for (int i = 0; i < 30; ++i) { PrepareBackground(); RenderFrame(); Sleep(16); }
     Observe(g_panel.IsOpen() && !g_panel.editPages.empty() && g_panel.stickers.size() == stickers.size(), "settings panel drawn in game with the wheel layout and every sticker");
     SaveBackbuffer(output + L"settings-panel-1280x720.png");
@@ -347,7 +357,8 @@ int RunFixture(const std::wstring& output, const std::wstring& root) {
     // A key or button the game got before one of our screens took the input is let go there: the release still
     // reaches the game (input_release_guard.h). Keys pressed while the screen is up stay ours, down and up.
     {
-        g_inputBeat.store(GetTickCount64());
+        fixtureTime = GetTickCount64();
+        g_inputBeat.store(fixtureTime.load());
         release_guard::g_messages.Clear();
         const auto realAsyncKey = g_asyncKey;
         g_asyncKey = FixtureMouseState;
@@ -396,6 +407,7 @@ int RunFixture(const std::wstring& output, const std::wstring& root) {
         g_capture.store(false);
         Observe(letGo && release_guard::g_report.wm.load() == passedBefore + 3, "wheel open: a press released outside the window is let go once");
         g_asyncKey = realAsyncKey;
+        fixtureTime = 0;
         release_guard::g_messages.Clear();
     }
 
@@ -551,7 +563,7 @@ int RunFixture(const std::wstring& output, const std::wstring& root) {
     UnregisterClassW(wc.lpszClassName, g_module);
     Require(MH_DisableHook(MH_ALL_HOOKS)==MH_OK,"disable fixture hooks");
     Require(MH_Uninitialize()==MH_OK,"fixture hook teardown");
-    for(auto& entry:g_queueCandidates){Release(entry.queue);entry={};}
+    // The production queue publisher owns its reference for the process lifetime.
     Release(emptyList);Release(emptyAllocator);Release(noise);
     Release(swap); Release(queue); Release(device); Release(factory);
     library::Stop();

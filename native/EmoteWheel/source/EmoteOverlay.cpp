@@ -16,11 +16,13 @@
 #include "EmoteUi.h"
 #include "EmoteWheelInput.h"
 #include "EmoteWords.h"
+#include "EmoteSilence.h"
 #include "InGameLobbyClient.h"
 #include "InGameLobbyReader.h"
 #include "input_release_guard.h"
 #include "key_capture.h"
 #include <d3d12.h>
+#include "ecl_probe.h"
 #include <dxgi1_4.h>
 #include <Xinput.h>
 #include <imm.h>
@@ -50,7 +52,6 @@ constexpr UINT kImGuiDescriptors = 16;   // only ImGui's font textures take thes
 using PresentFn = HRESULT(__stdcall*)(IDXGISwapChain*, UINT, UINT);
 using Present1Fn = HRESULT(__stdcall*)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
 using ResizeFn = HRESULT(__stdcall*)(IDXGISwapChain*, UINT, UINT, UINT, DXGI_FORMAT, UINT);
-using ExecuteFn = void(__stdcall*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
 using AsyncKeyFn = SHORT(WINAPI*)(int);
 using CursorFn = BOOL(WINAPI*)(int, int);
 using GetCursorFn = BOOL(WINAPI*)(LPPOINT);
@@ -85,7 +86,6 @@ HMODULE g_module = nullptr;
 std::wstring g_directory;
 Settings g_settings;
 SRWLOCK g_renderLock = SRWLOCK_INIT;
-SRWLOCK g_queueLock = SRWLOCK_INIT;
 std::atomic_bool g_capture{false};
 // Stamped by every input pass on the render thread. Everything that hides input
 // from the game (keys, mouse capture, pad buttons, the panel and the chat box)
@@ -95,7 +95,6 @@ std::atomic<UINT64> g_inputBeat{0};
 bool InputAlive() noexcept { return config::InputFresh(g_inputBeat.load(std::memory_order_relaxed), GetTickCount64()); }
 bool Capturing() noexcept { return g_capture.load(std::memory_order_acquire) && InputAlive(); }
 std::atomic_bool g_inputFocusLost{false};
-std::atomic_bool g_needQueue{true};
 volatile LONG g_started = 0;
 template<class Function> struct PresentPath {std::atomic<void*> target{nullptr};std::atomic<Function> original{nullptr};std::array<unsigned char,8> patch{},pristine{};logging::RepeatState rearmLog;};
 std::atomic<void*> g_presentEntry{nullptr},g_present1Entry{nullptr};   // dxgi Present/Present1 entries; the chain is re-walked from here
@@ -103,16 +102,13 @@ std::array<PresentPath<PresentFn>,8> g_presentPaths{};
 std::array<PresentPath<Present1Fn>,8> g_present1Paths{};
 SRWLOCK g_presentHookLock=SRWLOCK_INIT;
 ResizeFn g_resize = nullptr;
-ExecuteFn g_execute = nullptr;
 AsyncKeyFn g_asyncKey = nullptr;
 CursorFn g_cursor = nullptr;
 GetCursorFn g_getCursor = nullptr;
 ClipFn g_clip = nullptr;
 RawDataFn g_rawData = nullptr;
 RawBufferFn g_rawBuffer = nullptr;
-struct QueueCandidate { ID3D12CommandQueue* queue=nullptr; UINT64 seen=0; };
-std::array<QueueCandidate, 16> g_queueCandidates{};
-std::atomic<UINT64> g_executeCalls{0},g_presentCalls{0},g_present1Calls{0},g_initAttempts{0},g_inputChecks{0};
+std::atomic<UINT64> g_presentCalls{0},g_present1Calls{0},g_initAttempts{0},g_inputChecks{0};
 std::atomic_bool g_rendererReady{false};
 std::atomic<const char*> g_initReason{"waiting_for_present"};
 ID3D12CommandQueue* g_queue = nullptr;
@@ -138,6 +134,10 @@ UINT64 g_fenceValue = 0, g_submissions = 0;
 UINT64 g_skipped = 0, g_idleFrames = 0, g_fenceWaits = 0;
 std::atomic<UINT64> g_nestedPresents{0};
 bool g_prewarmDone = false; UINT64 g_prewarmNext = 0;
+//  (VRAM): 6 GiB or less of dedicated VRAM (the launcher's low-VRAM default line): no title-screen prewarm, and
+// stickers unseen for kIdleEvictMs leave the GPU; the wheel decodes and uploads them again when they are next drawn.
+bool g_lowVram = false; std::uint64_t g_vramMiB = 0; UINT64 g_idleEvictNext = 0;
+constexpr UINT64 kIdleEvictMs = 60000;
 ImGuiContext* g_context = nullptr;
 bool g_dx12 = false, g_win32 = false, g_ready = false, g_broken = false;
 HWND g_window = nullptr;
@@ -248,7 +248,7 @@ constexpr UINT64 kCameraMouseMs = 800;
 std::atomic<UINT64> g_cameraMouseAt{0};
 std::atomic_bool g_enterPressed{false}; // a fresh Enter reached the window with no text surface open
 // : the chat box or the settings panel (page names, key recording) take keys: the other MODs' hotkeys stand still
-// (key_capture.h). Another MOD's page taking keys (F7「按键」waiting for one, 遗物→设置) stops the lobby key, the wheel
+// (key_capture.h). Another MOD's page taking keys  stops the lobby key, the wheel
 // key and Enter-to-chat here the same way.
 key_capture::Holder g_keyHold;
 // IME while typing (window thread). The game calls ImmDisableIME(0) on its
@@ -1149,6 +1149,10 @@ void TraceForeground(const char* surface) noexcept {
             ui::Narrow(cls).c_str(), g_window != nullptr && IsIconic(g_window) ? 1U : 0U);
     } catch (...) {}
 }
+void ToastMuted(UINT64 now) {
+    char text[160]; std::snprintf(text, sizeof(text), T("你已被禁言，%s 解除"), silence::When().c_str());
+    g_renderer.Toast(text, now, true);
+}
 void SubmitChat(const std::string& raw, bool phrase, UINT64 now) {
     const std::string text = chat::Clean(raw.data(), raw.size());
     if (text.empty()) return;
@@ -1163,6 +1167,7 @@ void SubmitChat(const std::string& raw, bool phrase, UINT64 now) {
             g_renderer.Toast(!snapshot.rosterReady ? T("队伍未连接，消息只有自己看得到") : T("队友还没连上表情轮盘，这句只有自己看得到"), now);
         }
         break; }
+    case chat::SubmitResult::Muted: ToastMuted(now); break;
     case chat::SubmitResult::TooFast: g_renderer.Toast(T("发送太快了，请稍后再试"), now, true); break;
     default: g_renderer.Toast(T("这句话发不出去"), now, true); break;
     }
@@ -1184,17 +1189,18 @@ void Submit(int page, int slot, UINT64 now) {
     Choice choice; choice.durationMs = g_settings.durationMs;
     if (item.sticker) choice.sticker = item.hash; else choice.gesture = item.gesture;
     g_renderer.NotifySent(page, slot, now);
-    if (NetworkSubmit(choice)) { g_cooldownUntil = now + protocol::SendCooldownMs; return; }
+    if (NetworkSubmit(choice)) { g_cooldownUntil = now + protocol::SendIntervalMs; return; }
     Snapshot snapshot{};
     NetworkSnapshot(snapshot);
     switch (snapshot.lastSubmitFailure) {
     case SubmitFailure::RosterUnavailable:
         // Solo or party not bound yet: still play the gesture and show it locally.
         if (choice.gesture >= 0 && !QueueGesture(choice.gesture)) { g_renderer.Toast(T("人物动作暂不可用，请站稳后再试"), now, true); return; }
-        ShowOffline(choice, now); g_cooldownUntil = now + protocol::SendCooldownMs;
+        ShowOffline(choice, now); g_cooldownUntil = now + protocol::SendIntervalMs;
         if (!g_offlineNoticeShown) { g_offlineNoticeShown = true; g_renderer.Toast(T("队伍未连接，表情仅本地显示"), now); }
         Trace("EVENT_OFFLINE", "gesture=%d|sticker=%u|reason=roster_unavailable", choice.gesture, protocol::HasSticker(choice.sticker) ? 1U : 0U);
         break;
+    case SubmitFailure::Muted: ToastMuted(now); break;
     case SubmitFailure::Cooldown: g_renderer.Toast(T("发送太快了，请稍后再试"), now, true); break;
     case SubmitFailure::GestureUnavailable: g_renderer.Toast(T("人物动作暂不可用，请站稳后再试"), now, true); break;
     case SubmitFailure::StickerUnavailable: g_renderer.Toast(T("这个表情文件已不可用"), now, true); break;
@@ -1939,40 +1945,6 @@ void ApplyPointMute(const ui::MuteChange& change, UINT64 now) {
 void AllocateDescriptor(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* cpu, D3D12_GPU_DESCRIPTOR_HANDLE* gpu) noexcept { (void)g_pool.Allocate(cpu, gpu, true); }
 void FreeDescriptor(ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpu, D3D12_GPU_DESCRIPTOR_HANDLE) noexcept { g_pool.Free(cpu); }
 
-bool SameDevice(IUnknown* left, IUnknown* right) noexcept {
-    if (left == nullptr || right == nullptr) return false;
-    IUnknown* a = nullptr;
-    IUnknown* b = nullptr;
-    const bool okay = SUCCEEDED(left->QueryInterface(IID_PPV_ARGS(&a))) &&
-        SUCCEEDED(right->QueryInterface(IID_PPV_ARGS(&b))) && a == b;
-    Release(a);
-    Release(b);
-    return okay;
-}
-// Existing telemetry's bounded DXGI queue-association guard. No game offsets.
-// Runs only during renderer initialization (not per frame).
-bool ReferencesQueue(IDXGISwapChain3* swap, ID3D12CommandQueue* queue) noexcept {
-    IUnknown* identity = nullptr;
-    (void)queue->QueryInterface(IID_PPV_ARGS(&identity));
-    const auto base = reinterpret_cast<std::uintptr_t>(swap);
-    bool found = false;
-    for (SIZE_T offset = 0; offset < 512 * sizeof(void*); offset += sizeof(void*)) {
-        MEMORY_BASIC_INFORMATION info{};
-        const auto address = base + offset;
-        if (VirtualQuery(reinterpret_cast<LPCVOID>(address), &info, sizeof(info)) != sizeof(info) ||
-            info.State != MEM_COMMIT || (info.Protect & (PAGE_GUARD | PAGE_NOACCESS)) != 0 ||
-            reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize < address + sizeof(void*)) break;
-        const DWORD protection = info.Protect & 0xff;
-        if (protection != PAGE_READONLY && protection != PAGE_READWRITE && protection != PAGE_WRITECOPY &&
-            protection != PAGE_EXECUTE_READ && protection != PAGE_EXECUTE_READWRITE && protection != PAGE_EXECUTE_WRITECOPY) break;
-        const void* candidate = nullptr;
-        memcpy(&candidate, reinterpret_cast<LPCVOID>(address), sizeof(candidate));
-        if (candidate == queue || (identity != nullptr && candidate == identity)) { found = true; break; }
-    }
-    Release(identity);
-    return found;
-}
-
 bool WaitIdle() noexcept {
     if (g_queue == nullptr || g_fence == nullptr || g_device == nullptr) return true;
     if (FAILED(g_device->GetDeviceRemovedReason())) return true;
@@ -2020,43 +1992,32 @@ void ReleaseRender() noexcept {
     g_prewarmDone = false;
     g_ready = false;
     g_rendererReady.store(false,std::memory_order_release);
-    g_needQueue.store(true, std::memory_order_release);
 }
 
-void RememberQueue(ID3D12CommandQueue* queue) noexcept {
-    if(queue==nullptr||queue->GetDesc().Type!=D3D12_COMMAND_LIST_TYPE_DIRECT)return;
-    ID3D12CommandQueue* evicted=nullptr;
-    AcquireSRWLockExclusive(&g_queueLock);
-    QueueCandidate* target=nullptr;
-    for(auto& entry:g_queueCandidates)if(entry.queue==queue){target=&entry;break;}
-    if(target==nullptr)for(auto& entry:g_queueCandidates)if(entry.queue==nullptr){target=&entry;break;}
-    if(target==nullptr)target=&*std::min_element(g_queueCandidates.begin(),g_queueCandidates.end(),[](const auto& a,const auto& b){return a.seen<b.seen;});
-    if(target->queue!=queue){queue->AddRef();evicted=target->queue;target->queue=queue;}
-    target->seen=GetTickCount64();
-    ReleaseSRWLockExclusive(&g_queueLock);
-    Release(evicted);
-}
-ID3D12CommandQueue* AcquireAssociatedQueue(IDXGISwapChain3* swap,ID3D12Device* device) noexcept {
-    std::array<ID3D12CommandQueue*,16> candidates{};
-    AcquireSRWLockShared(&g_queueLock);
-    for(std::size_t i=0;i<candidates.size();++i){candidates[i]=g_queueCandidates[i].queue;if(candidates[i])candidates[i]->AddRef();}
-    ReleaseSRWLockShared(&g_queueLock);
-    ID3D12CommandQueue* selected=nullptr;
-    for(auto*& candidate:candidates){
-        if(candidate==nullptr)continue;
-        ID3D12Device* owner=nullptr;
-        const bool matches=selected==nullptr&&SUCCEEDED(candidate->GetDevice(IID_PPV_ARGS(&owner)))&&SameDevice(device,owner)&&ReferencesQueue(swap,candidate);
-        Release(owner);
-        if(matches){selected=candidate;candidate=nullptr;}
-        Release(candidate);
+void QueueLog(const char* line) { Trace("OVERLAY_ECL", "%s", line); }
+bool LowVramAdapter(IDXGISwapChain3* swap, ID3D12Device* device, std::uint64_t& mib) noexcept {
+    mib = 0;
+    IDXGIFactory4* factory = nullptr; IDXGIAdapter1* adapter = nullptr; bool low = false;
+    if (swap != nullptr && device != nullptr && SUCCEEDED(swap->GetParent(IID_PPV_ARGS(&factory))) &&
+        SUCCEEDED(factory->EnumAdapterByLuid(device->GetAdapterLuid(), IID_PPV_ARGS(&adapter)))) {
+        DXGI_ADAPTER_DESC1 desc{};
+        if (SUCCEEDED(adapter->GetDesc1(&desc)) && (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) == 0) {
+            mib = desc.DedicatedVideoMemory >> 20;
+            low = desc.DedicatedVideoMemory <= (6ull << 30);
+        }
     }
-    return selected;
+    if (adapter != nullptr) adapter->Release();
+    if (factory != nullptr) factory->Release();
+    // ELDENNR_LOW_VRAM=1/0 overrides (tests; the launcher's low-VRAM mode)
+    wchar_t force[4]{};
+    if (GetEnvironmentVariableW(L"ELDENNR_LOW_VRAM", force, 4) == 1 && (force[0] == L'1' || force[0] == L'0')) low = force[0] == L'1';
+    return low;
 }
 bool InitWait(const char* reason) noexcept {
     static UINT64 next=0;
     const char* previous=g_initReason.exchange(reason,std::memory_order_acq_rel);
     const UINT64 now=GetTickCount64();
-    if(std::strcmp(previous,reason)!=0||now>=next){next=now+5000;Trace("OVERLAY_INIT_WAIT","reason=%s|present=%llu|present1=%llu|execute=%llu|attempts=%llu",reason,g_presentCalls.load(),g_present1Calls.load(),g_executeCalls.load(),g_initAttempts.load());}
+    if(std::strcmp(previous,reason)!=0||now>=next){next=now+5000;Trace("OVERLAY_INIT_WAIT","reason=%s|present=%llu|present1=%llu|execute=%llu|attempts=%llu",reason,g_presentCalls.load(),g_present1Calls.load(),ecl_probe::calls.load(),g_initAttempts.load());}
     return false;
 }
 std::string FontPath(const wchar_t* file) {
@@ -2076,7 +2037,7 @@ bool InitializeRender(IDXGISwapChain* swap) {
         ReleaseRender();
         return InitWait("swapchain_query_or_buffer_count");
     }
-    g_queue=AcquireAssociatedQueue(g_swap,g_device);
+    g_queue=ecl_probe::RenderQueue(g_swap,g_device,QueueLog);
     if(g_queue==nullptr){ReleaseRender();return InitWait("matching_direct_queue");}
     if(g_probeQueue!=nullptr&&g_probeQueue!=g_queue)Trace("OVERLAY_PROBE_QUEUE","renderer_queue_differs=1|probe=%p|renderer=%p",static_cast<void*>(g_probeQueue),static_cast<void*>(g_queue));
     g_frameCount = desc.BufferCount;
@@ -2115,6 +2076,7 @@ bool InitializeRender(IDXGISwapChain* swap) {
         return InitWait("command_list");
     }
     g_cache.Attach(g_device, g_pool.Callbacks());
+    g_lowVram = LowVramAdapter(g_swap, g_device, g_vramMiB);
     if (g_context == nullptr) {
         IMGUI_CHECKVERSION();
         g_context = ImGui::CreateContext();
@@ -2169,8 +2131,7 @@ bool InitializeRender(IDXGISwapChain* swap) {
     g_ready = true;
     g_rendererReady.store(true,std::memory_order_release);
     g_initReason.store("ready",std::memory_order_release);
-    g_needQueue.store(false, std::memory_order_release);
-    Trace("OVERLAY_READY", "buffers=%u|ring=%u|format=%u|queue_association=1|idle_skip=1|descriptors=%u", g_frameCount, kRing, static_cast<UINT>(format), kDescriptorCount);
+    Trace("OVERLAY_READY", "buffers=%u|ring=%u|format=%u|queue_association=1|idle_skip=1|descriptors=%u|low_vram=%d|vram_mib=%llu", g_frameCount, kRing, static_cast<UINT>(format), kDescriptorCount, g_lowVram ? 1 : 0, static_cast<unsigned long long>(g_vramMiB));
     return true;
 }
 
@@ -2237,7 +2198,7 @@ void DrawUi(UINT64 now) {
     frame.wheel = &g_wheel; frame.pages = &g_pages; frame.members = &members; frame.popups = &popups;
     frame.lookup = [now](const ui::Hash& hash) { return LookupSticker(hash, now); };
     frame.hud = g_settings.hud; frame.showHudMarkers = g_settings.diagnostics;
-    frame.cooldown = now < g_cooldownUntil ? static_cast<float>(g_cooldownUntil - now) / protocol::SendCooldownMs : 0.0f;
+    frame.cooldown = now < g_cooldownUntil ? static_cast<float>(g_cooldownUntil - now) / protocol::SendIntervalMs : 0.0f;
     frame.chat = &g_chatLines; frame.chatExpanded = g_wheel.open || g_chatInput.IsOpen();
     // 指着屏蔽: the box's pointer (FeedPanelInput draws it); a button press counts once both were up since the box opened.
     if (g_chatInput.IsOpen() && Capturing()) {
@@ -2439,6 +2400,7 @@ bool NeedsFrame(UINT64 now) {
 constexpr std::uint64_t kPrewarmBudget = 128ull * 1024 * 1024;
 bool PrewarmWanted(UINT64 now) {
     if (g_prewarmDone || now < g_prewarmNext) return false;
+    if (g_lowVram) { g_prewarmDone = true; return false; }
     g_prewarmNext = now + 50;
     if (g_cache.Snapshot().bytes >= kPrewarmBudget) { g_prewarmDone = true; return false; }
     bool waiting = false;
@@ -2479,6 +2441,13 @@ void RenderFrame() {
     const bool warm = !visible && PrewarmWanted(now);
     if (!visible && !warm) {
         ++g_idleFrames;
+        if (g_lowVram && now >= g_idleEvictNext) {
+            g_idleEvictNext = now + 5000;
+            if (const unsigned gone = g_cache.EvictIdle(now, kIdleEvictMs)) {
+                const auto stats = g_cache.Snapshot();
+                Trace("STICKER_IDLE_EVICT", "gone=%u|textures=%u|gpu_mb=%.1f", gone, stats.textures, stats.bytes / 1048576.0);
+            }
+        }
         if (g_cache.HasGarbage()) g_cache.Retire(g_fence->GetCompletedValue());
         return;
     }
@@ -2537,11 +2506,6 @@ void RenderFrame() {
     ++g_submissions;
 }
 
-void __stdcall WheelExecute(ID3D12CommandQueue* queue, UINT count, ID3D12CommandList* const* lists) noexcept {
-    ++g_executeCalls;
-    if (g_needQueue.load(std::memory_order_acquire)) RememberQueue(queue);
-    if (g_execute != nullptr) g_execute(queue, count, lists);
-}
 // Hook probes (ours and other modules') present a 64x64 hidden swapchain on the
 // game's queue; the renderer must not bind to one.
 bool ProbeSwapchain(IDXGISwapChain* swap) noexcept {
@@ -2791,25 +2755,6 @@ bool InstallXInputHooks() noexcept {
 // dangling, and RTSS then crashes inside d3d11.dll. The
 // probe therefore uses the game's own queue: a DIRECT queue that has kept
 // executing for a second (startup queues the game drops do not).
-ID3D12CommandQueue* WaitForGameQueue(DWORD waitMs) noexcept {
-    std::array<ID3D12CommandQueue*,16> tracked{};
-    std::array<UINT64,16> since{};
-    const UINT64 start=GetTickCount64();
-    for(;;){
-        const UINT64 now=GetTickCount64();
-        ID3D12CommandQueue* pick=nullptr;
-        AcquireSRWLockShared(&g_queueLock);
-        for(std::size_t i=0;i<g_queueCandidates.size();++i){
-            const auto& entry=g_queueCandidates[i];
-            if(entry.queue==nullptr||entry.seen+250<now){tracked[i]=nullptr;continue;}
-            if(tracked[i]!=entry.queue){tracked[i]=entry.queue;since[i]=now;}
-            if(pick==nullptr&&now-since[i]>=1000){pick=entry.queue;pick->AddRef();}
-        }
-        ReleaseSRWLockShared(&g_queueLock);
-        if(pick!=nullptr||now-start>=waitMs)return pick;
-        Sleep(50);
-    }
-}
 bool InstallDx12Hooks() noexcept {
     const wchar_t* className = L"EldenNR_EmoteWheel_DX12_Probe";
     WNDCLASSEXW wc{};
@@ -2828,10 +2773,9 @@ bool InstallDx12Hooks() noexcept {
         SUCCEEDED(D3D12CreateDevice(nullptr, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)))) {
         D3D12_COMMAND_QUEUE_DESC q{};
         q.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-        if (SUCCEEDED(device->CreateCommandQueue(&q, IID_PPV_ARGS(&queue))) &&
-            Install((*reinterpret_cast<void***>(queue))[10], reinterpret_cast<void*>(WheelExecute), reinterpret_cast<void**>(&g_execute))) {
+        if (SUCCEEDED(device->CreateCommandQueue(&q, IID_PPV_ARGS(&queue)))) {
             const UINT64 waitStart = GetTickCount64();
-            ID3D12CommandQueue* game = WaitForGameQueue(g_probeQueueWaitMs);
+            ID3D12CommandQueue* game = ecl_probe::WaitForGameQueue(queue, device, factory, g_probeQueueWaitMs, QueueLog);
             // No game queue in time: the private queue and device stay alive instead.
             if (game == nullptr) { queue->AddRef(); device->AddRef(); g_probeDevice = device; }
             g_probeQueue = game != nullptr ? game : queue;
@@ -2852,6 +2796,7 @@ bool InstallDx12Hooks() noexcept {
             if (!composed) { swap = nullptr; made = factory->CreateSwapChainForHwnd(g_probeQueue, window, &d, nullptr, nullptr, &swap); }
             Trace("OVERLAY_PROBE_SWAPCHAIN", "kind=%s|hr=0x%08lX", composed ? "composition" : "hwnd", static_cast<unsigned long>(made));
             if (SUCCEEDED(made) && swap != nullptr) {
+                ecl_probe::Learn(swap, g_probeQueue, QueueLog);
                 // Let an existing graphics overlay finish installing its entry
                 // before attaching after its established unconditional jumps.
                 (void)swap->Present(0,0);
@@ -2963,7 +2908,7 @@ void OverlayTick() noexcept {
     if (now < nextHealth) return;
     nextHealth = now + 60000;
     const auto stats = g_cache.Snapshot();
-    Trace("OVERLAY_HEALTH","ready=%u|present=%llu|present1=%llu|nested=%llu|execute=%llu|init_attempts=%llu|input_checks=%llu|last_init=%s|gpu_textures=%u|gpu_mb=%.1f|drawn=%llu|idle=%llu|waits=%llu|skipped=%llu|descriptors=%u/%u|descriptor_waits=%u|imgui_full=%u",g_rendererReady.load()?1U:0U,g_presentCalls.load(),g_present1Calls.load(),g_nestedPresents.load(),g_executeCalls.load(),g_initAttempts.load(),g_inputChecks.load(),g_initReason.load(),stats.textures,stats.bytes/1048576.0,g_draws,g_idleFrames,g_fenceWaits,g_skipped,g_pool.Used(),g_pool.Capacity(),stats.descriptorWaits,g_descriptorFull);
+    Trace("OVERLAY_HEALTH","ready=%u|present=%llu|present1=%llu|nested=%llu|execute=%llu|init_attempts=%llu|input_checks=%llu|last_init=%s|gpu_textures=%u|gpu_mb=%.1f|drawn=%llu|idle=%llu|waits=%llu|skipped=%llu|descriptors=%u/%u|descriptor_waits=%u|imgui_full=%u",g_rendererReady.load()?1U:0U,g_presentCalls.load(),g_present1Calls.load(),g_nestedPresents.load(),ecl_probe::calls.load(),g_initAttempts.load(),g_inputChecks.load(),g_initReason.load(),stats.textures,stats.bytes/1048576.0,g_draws,g_idleFrames,g_fenceWaits,g_skipped,g_pool.Used(),g_pool.Capacity(),stats.descriptorWaits,g_descriptorFull);
     static UINT64 earlyLogged = 0;
     const UINT64 early = g_triggerEarly.load(std::memory_order_relaxed);
     if (early != earlyLogged) { earlyLogged = early; Trace("TRIGGER_QUICK_RELEASE", "early=%llu", static_cast<unsigned long long>(early)); }

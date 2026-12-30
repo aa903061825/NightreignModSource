@@ -32,11 +32,11 @@ constexpr U32 ReedsFateRewardLot=9778630u;
 //  能工巧匠: crossbow / ballista choice, every pick (ItemLotParam_enemy 6999640..642 -> 4200640).
 constexpr U32 Craftsman=8972170u;
 constexpr U32 CraftsmanRewardLot=6999640u;
-constexpr bool IsChoiceService(U32 effect) noexcept {return effect==8972080u||effect==8976080u||effect==TalismanScarab||effect==TalismanScarabSecond||effect==ReedsFate||effect==Craftsman||effect==ab10_policy::Mimic||effect==quest_master::Card;}   //  任务大师 (QuestJiahaoPolicy.h)
-constexpr U32 ChoiceServiceRewardLot(U32 effect) noexcept {return effect==quest_master::Card?quest_master::Lot:effect==ab10_policy::Mimic?ab10_policy::MimicLot:effect==ReedsFate?ReedsFateRewardLot:effect==Craftsman?CraftsmanRewardLot:(effect==8972080u?6999580u:6999630u);}
+constexpr bool IsChoiceService(U32 effect) noexcept {return effect==8972080u||effect==8976080u||effect==TalismanScarab||effect==TalismanScarabSecond||effect==ReedsFate||effect==Craftsman||effect==ab10_policy::Mimic;}
+constexpr U32 ChoiceServiceRewardLot(U32 effect) noexcept {return effect==ab10_policy::Mimic?ab10_policy::MimicLot:effect==ReedsFate?ReedsFateRewardLot:effect==Craftsman?CraftsmanRewardLot:(effect==8972080u?6999580u:6999630u);}
 constexpr bool IsScarabLot(U32 lot) noexcept {return lot==89762200u||lot==89762210u;}
 constexpr unsigned PrivateRewardCount(U32 lot) noexcept {return lot==89762200u||quest_policy::StoneLot(lot)?1u:3u;}
-constexpr bool IsLocalRewardLot(U32 lot) noexcept {return lot==6999580u||lot==6999630u||lot==ReedsFateRewardLot||lot==CraftsmanRewardLot||lot==ab10_policy::MimicLot||lot==quest_master::Lot||IsScarabLot(lot)||quest_policy::StoneLot(lot);}
+constexpr bool IsLocalRewardLot(U32 lot) noexcept {return lot==6999580u||lot==6999630u||lot==ReedsFateRewardLot||lot==CraftsmanRewardLot||lot==ab10_policy::MimicLot||IsScarabLot(lot)||quest_policy::StoneLot(lot);}
 inline bool IsScopedRewardLot(U32 lot) noexcept {return IsLocalRewardLot(lot)||IsAbyssRewardLot(lot)||core_services::ActiveLot(lot);}
 inline bool AuthorizedClientRewardLot(U32 lot) noexcept {return IsScopedRewardLot(lot);}
 inline U32 ScopedRewardPacketLot(U32 lot) noexcept {return core_services::PacketLot(lot);}

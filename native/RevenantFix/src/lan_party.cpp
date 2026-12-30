@@ -5,10 +5,12 @@
 #include "lan_party.hpp"
 #include "lan_party_protocol.hpp"
 #include "lan_join_readiness.hpp"
+#include "lan_guest_hall.hpp"
 #include "lan_hall_watch.hpp"
 #include "nrsc_user_join.hpp"
 #include "lan_party_abi.h"
 #include "coop_guard.hpp"
+#include "steam_lan_route.hpp"
 #include <sddl.h>
 #include <atomic>
 
@@ -19,6 +21,9 @@ namespace lanparty {
 using namespace eldennr::lan;
 SRWLOCK lock=SRWLOCK_INIT;
 Status published{};
+GuestHall publishedHall=GuestHall::Unknown;
+GuestEnter guestEnter{};
+GuestHallWatch guestWatch{}; // main thread only
 unsigned fixedBackend=0;
 Request pending{};
 bool hasPending=false;
@@ -168,13 +173,25 @@ DWORD WINAPI Serve(void*) {
                 if(GetTickCount64()-response.tick>2500)response.ready=0;
                 if(!SameToken(request.token,token)) {response=Status{};response.result=StaleIdentity;}
                 else if(!ValidRequest(request)) response.result=InvalidRequest;
+                else if(request.operation==1)SetGuestReply(response,publishedHall,guestEnter);
+                else if(request.operation==4 || request.operation==5) {
+                    // No join/open state (including its request id or last error) is consumed here.
+                    SetCoopGuardRoom(request.operation==4);
+                    response.result=response.error=None;
+                }
+                else if(request.operation==6 || request.operation==7) {
+                    if(fixedBackend!=Steam)response.result=BackendMismatch;
+                    else {SetSteamRoomOpen(request.operation==6);response.result=response.error=None;}
+                }
                 else if(request.operation==2) {
                     if(request.requestId==published.requestId && request.master==published.targetMaster &&
                        request.owner==published.targetOwner && request.expedition==published.targetExpedition) { /* idempotent readback */ }
                     else {
                         const Error error=Admission(request,response);
                         if(error!=None)response.result=error;
-                        else {pending=request;hasPending=true;pendingFromGame=false;published.joinState=Queued;published.error=None;
+                        else {guestEnter={request.expedition?0:request.requestId};
+                            publishedHall=GuestHall::Checking;
+                            pending=request;hasPending=true;pendingFromGame=false;published.joinState=Queued;published.error=None;
                             published.requestId=request.requestId;published.targetMaster=request.master;published.targetOwner=request.owner;
                             published.targetExpedition=request.expedition;response=published;}
                     }
@@ -203,6 +220,7 @@ void Tick() {
     Status state{};Request request{},open{};bool submit=false,opening=false;
     if(!TryAcquireSRWLockExclusive(&lock))return;
     state=published;if(hasPending){request=pending;hasPending=false;submit=true;activeFromGame=pendingFromGame;pendingFromGame=false;}
+    const auto enter=guestEnter;
     if(hasOpen){open=openRequest;hasOpen=false;opening=true;}
     ReleaseSRWLockExclusive(&lock);
     state.tick=now;state.backend=ActualBackend();state.scanGeneration=scans.load();
@@ -270,6 +288,7 @@ void Tick() {
         else {
             requestStarted=now;requestScanGeneration=state.scanGeneration;previousExpedition=state.expedition;
             activeRequest=request;userJoinDispatched=false;
+            lobbyRefreshAttempts=lobbyRefreshAccepted=lobbyMissingSeen=0;
             state.joinState=Requested;state.error=None;
             Log("LAN_PARTY join request=%llu source=%s master=%016llx owner=%016llx backend=%u",state.requestId,
                 activeFromGame?"in_game_invite":"launcher",
@@ -283,9 +302,10 @@ void Tick() {
         else if(result>=2 || now-requestStarted>15000) {
             state.joinState=Rejected;
             state.error=result==3?NativeException:result==0?HostLobbyUnseen:TargetChanged;
-            if(result==0)Log("LAN_PARTY host_lobby_unseen request=%llu master=%016llx owner=%016llx missing=%u",
+            if(result==0)Log("LAN_PARTY host_lobby_unseen request=%llu master=%016llx owner=%016llx missing=%u refresh=%u accepted=%u seenMask=%x elapsedMs=%llu",
                 static_cast<unsigned long long>(state.requestId),static_cast<unsigned long long>(activeRequest.master),
-                static_cast<unsigned long long>(activeRequest.owner),lobbyDataMissing);
+                static_cast<unsigned long long>(activeRequest.owner),lobbyDataMissing,
+                lobbyRefreshAttempts,lobbyRefreshAccepted,lobbyMissingSeen,now-requestStarted);
         }
     }
     if(Pending(state.joinState) && state.joinState!=Queued && userJoinDispatched) {
@@ -304,14 +324,37 @@ void Tick() {
         }
         else if(state.joinState==GameConfirmed || state.joinState==HallConfirmed)ownIntent={};
     }
+    GuestHall guest=GuestHall::Unknown;
+    if(!activeFromGame && enter.request==state.requestId && GuestHallTarget(state)) {
+        // A itself can be owned by the native manager. A different lobby,
+        // an operation, an unreadable manager or a load is not a settled hall.
+        const bool moving=!hall || !team || registry.read_fault || native.operation ||
+            (native.owned_lobby && native.owned_lobby!=state.master) ||
+            native.native_state==3 || (native.native_state==2 && !native.owned_lobby) ||
+            SnapshotNrscSteamControlState().expedition_lobby_id;
+        auto sight=GuestHall::Checking;
+        if(!moving && state.ready && !guestWatch.confirmed && !enter.stopped &&
+           state.joinState!=Rejected && now-requestStarted<=90000)
+            sight=hallMember?GuestHall::Present:ReadGuestHall(state,enter);
+        guest=guestWatch.Observe(state,sight,now);
+    } else guestWatch={};
     WatchHallGhosts(state,hall,live,departing,now);
     if(askPublished && !Pending(state.joinState)) {askPublished=false;PublishJoinAsk(nullptr);}
     if(TryAcquireSRWLockExclusive(&lock)) {
         // A new request may have arrived during the game-side reads. Preserve
         // its queued identity rather than overwriting it with an old snapshot.
         if(hasPending){state.requestId=published.requestId;state.targetMaster=published.targetMaster;state.targetOwner=published.targetOwner;
-            state.targetExpedition=published.targetExpedition;state.joinState=Queued;state.error=None;}
-        const auto old=published.joinState;published=state;ReleaseSRWLockExclusive(&lock);
+            state.targetExpedition=published.targetExpedition;state.joinState=Queued;state.error=None;guest=publishedHall;}
+        else if(guestEnter.request==state.requestId && GuestRequest(state)) {
+            if(guest==GuestHall::Stopped)guestEnter.stopped=true;
+            if(guestEnter.stopped)guest=GuestHall::Stopped;
+            else if(guest==GuestHall::Dropped && !guestEnter.Refused(state))guest=GuestHall::Checking;
+        }
+        const auto old=published.joinState;
+        const bool changed=publishedHall!=guest;
+        published=state;publishedHall=guest;ReleaseSRWLockExclusive(&lock);
+        if(changed)Log("LAN_PARTY guest_hall request=%llu lobby=%016llx view=%u enter=%u",state.requestId,state.master,
+            static_cast<unsigned>(guest),enter.request==state.requestId?enter.response:0u);
         if(old!=state.joinState)Log("LAN_PARTY result request=%llu state=%u error=%u gameplayConfirmed=%d",state.requestId,state.joinState,state.error,(state.joinState==GameConfirmed || state.joinState==HallConfirmed)?1:0);
     }
 }
@@ -342,17 +385,31 @@ std::uint32_t JoinFromGame(std::uint64_t master,std::uint64_t owner,std::uint64_
     AcquireSRWLockExclusive(&lock);
     Status check=published;
     if(GetTickCount64()-check.tick>2500)check.ready=0;
-    request=InGameRequest(check,master,owner,RequestTicks());
-    if(hasPending)error=Busy;
-    else error=Admission(request,check);
+    const auto ticks=RequestTicks();
+    // Only in a real-Steam room (steam_lan_route.hpp); on the emulator an open request is still answered Busy.
+    const Accept over=SteamRoomActive()?AcceptOver(check,!(hasPending?pendingFromGame:activeFromGame),master,owner,ticks):Accept::Admit;
+    if(over==Accept::Adopt && check.ready) {
+        ReleaseSRWLockExclusive(&lock);
+        if(requestId)*requestId=check.requestId;
+        Log("LAN_PARTY in_game_join request=%llu master=%016llx owner=%016llx admission=0 adopted=1 state=%u",
+            static_cast<unsigned long long>(check.requestId),static_cast<unsigned long long>(master),
+            static_cast<unsigned long long>(owner),check.joinState);
+        return None;
+    }
+    request=InGameRequest(check,master,owner,ticks);
+    if(over==Accept::Replace)check.joinState=Idle;
+    else if(hasPending)error=Busy;
+    if(error==None)error=Admission(request,check);
     if(error==None) {
+        guestEnter={};publishedHall=GuestHall::Unknown;
         pending=request;hasPending=true;pendingFromGame=true;published.joinState=Queued;published.error=None;
         published.requestId=request.requestId;published.targetMaster=master;published.targetOwner=owner;published.targetExpedition=0;
     }
     ReleaseSRWLockExclusive(&lock);
     if(requestId && error==None)*requestId=request.requestId;
-    Log("LAN_PARTY in_game_join request=%llu master=%016llx owner=%016llx admission=%u",
-        static_cast<unsigned long long>(request.requestId),static_cast<unsigned long long>(master),static_cast<unsigned long long>(owner),error);
+    Log("LAN_PARTY in_game_join request=%llu master=%016llx owner=%016llx admission=%u replaced=%d",
+        static_cast<unsigned long long>(request.requestId),static_cast<unsigned long long>(master),static_cast<unsigned long long>(owner),error,
+        over==Accept::Replace?1:0);
     return error;
 }
 }
@@ -385,24 +442,19 @@ void StopLanParty(){
     StopRoomCapture();
 #endif
 lanparty::enabled.store(false);lanparty::stopping.store(true);if(lanparty::stopEvent)SetEvent(lanparty::stopEvent);}
-// 联机修改器检测 (coop_guard.cpp), game thread: takes back nrsc's queued 333 join intent whatever
-// queued it (Steam invite, emulator invite, this module), in the state nrsc's own 505 failure path
-// leaves. The game's own 333 handler may still join; coop_guard then closes the game.
-bool WithdrawQueuedUserJoinIntent(const char* reason) noexcept {
-    __try {
-        const auto state=lanparty::CurrentUserJoinRoute().state;
-        if(!state)return false;
-        using eldennr::lan::IntentBit;
-        const auto queued=eldennr::lan::ReadQueuedIntent(state,lanparty::ReadGameU64);
-        if(!(queued.flags&IntentBit) || !queued.lobby)return false;
-        const bool ok=WriteU64(reinterpret_cast<void*>(state+0x130),0) && WriteU64(reinterpret_cast<void*>(state+0x138),0) &&
-            WriteU64(reinterpret_cast<void*>(state),queued.flags&~IntentBit);
-        Log("LAN_PARTY user_join_withdrawn reason=%s lobby=%016llx friend=%016llx ok=%d",reason,
-            static_cast<unsigned long long>(queued.lobby),static_cast<unsigned long long>(queued.friendId),ok?1:0);
-        return ok;
-    } __except(EXCEPTION_EXECUTE_HANDLER) {return false;}
-}
 void ObserveLanPartyLobbyScan(){lanparty::scans.fetch_add(1);}
+void ObserveLanPartyLobbyEnter(std::uint64_t lobby,unsigned response) {
+    if(!lanparty::enabled.load())return;
+    AcquireSRWLockExclusive(&lanparty::lock);
+    lanparty::guestEnter.Record(lanparty::published,lobby,response);
+    ReleaseSRWLockExclusive(&lanparty::lock);
+}
+void ObserveLanPartyMember(std::uint64_t lobby,std::uint64_t member,unsigned event) {
+    if(!lanparty::enabled.load())return;
+    AcquireSRWLockExclusive(&lanparty::lock);
+    lanparty::guestEnter.Member(lanparty::published,lobby,member,event);
+    ReleaseSRWLockExclusive(&lanparty::lock);
+}
 bool IsLanPartyEslBackend(){return lanparty::fixedBackend==eldennr::lan::Esl;}
 void TickLanPartyMainThread(){
 #ifdef ELDENNR_ROOM_OPEN_TEST

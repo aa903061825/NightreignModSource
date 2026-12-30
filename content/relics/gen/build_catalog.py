@@ -418,6 +418,7 @@ for _fid in ('NF-6260000', 'NF-6260300', 'NF-6260400'): LEGACY_VALUES[_fid] = [1
 # 〈武器大类〉 6..19; its sum blocks (laid out by reachable totals) keep the 5..15 layout, the block
 # at the end writes the new values over the copy rows (first values x 6 rows of each block, same ids)
 LEGACY_VALUES['NF-7330000'] = [5, 8, 10, 12, 13, 15]
+LEGACY_VALUES['NF-8340000'] = [5, 8, 10, 12, 13, 15]
 axis_vals = defaultdict(set)
 for L in LINES:
     s = SPEC[L['id']]
@@ -1210,6 +1211,29 @@ for _k in range(3):
 assert next_id[0] == V67_BASE + 3, next_id[0]
 V37_ROWS['〈武器大类〉 精力消耗 v67'] = 3
 CLASS_STAM_ROW, CLASS_STAM_N = V67_BASE, 3
+# Local player only. Use the native category-10 relic templates. Replace, do not multiply, the donor's 1.10 flask rate.
+assert next_id[0] == 89798566, next_id[0]
+eng_rows('stamina', '精力上限', 7610600, ['maxStaminaRate'], 101, 140, {'isDisableNetSync': 1})
+eng_rows('heal', '治疗效果', 7611400, ['changeHpEstusFlaskCorrectRate', 'hpRecoverRate'], 101, 120, {'isDisableNetSync': 1})
+assert ENGINE['heal']['base'] == 89798606 and next_id[0] == 89798626, next_id[0]
+# v71：原有行号不动。治疗 15 × 1.5% 四舍五入到 23%，余下 97 行给精力。
+eng_rows('stamina2', '精力上限', 7610600, ['maxStaminaRate'], 141, 237, {'isDisableNetSync': 1})
+eng_rows('heal2', '治疗效果', 7611400, ['changeHpEstusFlaskCorrectRate', 'hpRecoverRate'], 121, 123, {'isDisableNetSync': 1})
+assert ENGINE['heal2']['base'] == 89798723 and next_id[0] == 89798726, next_id[0]
+# distance: own copies of the weapon affix rows 8340100..102 (bowDistRate 30/40/50), so a weapon carrying the affix and the relic never share
+# an id. Core puts on one row for the best grade worn (RelicSystem.h). Allocated last, nothing above moves.
+_v74 = LINE['NF-8340000']['values']; _r = AXIS_ROWS['atk_shoot']; _ax = AXES['atk_shoot']
+assert _v74 == [6, 8, 12, 14, 16, 18] and _r['kind'] == 'copy' and _r['values'] == [5, 8, 10, 12, 13, 15], (_v74, _r)
+for _i, _v in enumerate(_v74):
+    for _k in range(6):
+        _over = dict(_ax['clear']); _over.update(_ax['fn'](_v))
+        reclone(_ax['template'], _r['base'] + _i * 6 + _k, f'[Relic] {_ax["label"]} {_v:g} #{_k + 1}', _over)
+AXIS_ROWS['atk_shoot'] = dict(kind='copy', values=list(_v74), base=_r['base']); axis_vals['atk_shoot'] = set(_v74)
+V37_ROWS['atk_shoot v74'] = 36
+SHOOT_DIST_ROW = alloc(3); assert SHOOT_DIST_ROW == 89798726, SHOOT_DIST_ROW
+for _k in range(3): clone(8340100 + _k, SHOOT_DIST_ROW + _k, f'[Relic] 射击 距离递减 -{30 + 10 * _k}%', {})
+assert next_id[0] == 89798729, next_id[0]
+V37_ROWS['射击 距离递减 v74'] = 3
 (OUT / 'hks_ids.json').write_text(json.dumps(HKS, ensure_ascii=False, indent=1), encoding='utf-8')
 total = next_id[0] - BASE
 summary = [f'base={BASE} next={next_id[0]} rows={len(rows)} span={total}']

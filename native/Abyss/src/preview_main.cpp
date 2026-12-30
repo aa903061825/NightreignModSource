@@ -124,7 +124,7 @@ static bool gInvitePreview=false;  // --party-invite: F9 is the invitation key, 
 //  修改器投票: --cheat-vote (a teammate found) / --cheat-vote-self; --vote-party N, --vote-cast-at S,
 // --vote-fail (nobody else votes), --vote-total S. The party sim gives the faces; no invitation.
 static struct VoteSim {
-    bool on=false,self=false,fail=false,notice=false; int party=6; float t=0,total=60,castAt=-1,otherAt=3.f;
+    bool on=false,self=false,fail=false,notice=false,silent=false; int party=6; float t=0,total=60,castAt=-1,otherAt=3.f;
     int votes=0,stage=0,others=0; bool voted=false; float stageT=0;
     int Need()const{return std::max(1,(party-1)/2);}
     void Reset(){t=0;votes=0;stage=0;voted=false;stageT=0;others=0;}
@@ -140,6 +140,8 @@ static std::string gSettleTeam; static int gSettleMarks=0;
 static bool gSettleIntro=false, gIntroPending=false; static RankResult gIntroResult{};
 //  --settle-wait S: 战绩 right after the shot, Core settles S s on (继续 waits); --settle-kudos: the teammates' 赞 come in
 static float gSettleWait=-1; static bool gSettleKudos=false; static ULONGLONG gTeamAt=0;
+//  --settle-give T: this player gives the first teammate one T s after 战绩 opens; --settle-kudos-off: the meter refuses it
+static float gSettleGive=-1; static bool gSettleKudosOff=false;
 static void PreviewOpenTeam(RelicUI& rl){ if(gSettleWait>=0){ rl.DebugSettleWait(gSettleWait); rl.OpenTeamNow(); } else rl.OpenSettle(); gTeamAt=GetTickCount64(); }
 static RelicUI::SettleRun PreviewSettleRun(const std::string& spec){
     RelicUI::SettleRun r; r.won=spec.find("loss")==std::string::npos;
@@ -153,6 +155,7 @@ static RelicUI::SettleRun PreviewSettleRun(const std::string& spec){
     else{if(spec.find("left")!=std::string::npos)c.left=true;r.mates={a,b,c};}
     return r;
 }
+std::string gDeck;   //  --deck
 static bool gTreePreview=false;     //  --tree: the 天赋树 page alone
 static int gTreeNode=-1, gTreeHero=9; static std::string gTreeLit, gTreeView, gTreeSwap; static yongye::Build gTreeKeep{};   //  raider preview (task copy only); --tree-view
 static bool gOddsPreview=false;     //  --odds: the 出征设置 page alone
@@ -162,6 +165,12 @@ static std::string gOddsSpec;     //  its spec
 // 词条 slot being picked (-1 none); AFF the 质变 index; A0..A2 词条 rows (-1 none); CNT / LVL 敌人; FILTER the chip; HELD how
 // many abilities held); --training-q TEXT its 搜索, --training-toast TEXT a toast
 static bool gTrainingPreview=false;
+//  --loading-tip N: 加载提示 N (loading_tips.h kTips), fully shown, over a black screen
+static int gLoadingTip=-1;
+static bool gLoadingSim=false;
+//  --reroll N [--reroll-cards K] [--reroll-pad xbox|ps]: 潜在能力 刷新's control with N charges under K cards
+static int gReroll=0,gRerollCards=3,gRerollPad=0;static unsigned gRerollPrice=0;   // --reroll-price N [--reroll-poor]: 一掷千金, no charges left
+static int gLoadingTipSize=loadtips::kSizeDefault;   //  --loading-tip-size N: 字号 percent
 static std::string gTrainingSpec, gTrainingQuery, gTrainingToast;
 //  --guide STEP[:SOLD:MURK]: 新手引导 on --relic / --tree at that step, settled (STEP -1: as a first opening, it comes
 // up after the page is in); SOLD / MURK: the 旧遗物 sale this save had (0: none, no 遗物已改版 step)
@@ -179,7 +188,7 @@ static int gSyBest=-2, gSyStep=-99, gSyPlans=-1; static float gSyStepAt=3.2f; st
 static std::string gSyTiers; static int gSyStill=0; static int gSyFocus=-99; static float gSyLoop=0; static int gSyBrave=0; static std::string gSyBans; static bool gSyBanPick=false;
 // --quest-board: the 任务 tracker and list with the relic-line quests, a stand-in for Core's view.
 // J opens the list; --quest-panel-at T opens it at T s (shots). 据点讨伐 moves at 0.5 s, 营地与沼泽 fills up at 0.9 s.
-// 如履薄冰: banks a 6th orb at 1.2 s, a death at 2 s takes 4 (任务失败), the first night pays the other 2 at 4.5 s.
+// v6 如履薄冰: banks a 6th orb at 1.2 s, first down protected at 2 s, second takes 3 at 3 s, night pays 3 at 4.5 s.
 
 // --record: the 记录 list with a made-up expedition, a stand-in for Core's view. L opens it (遗物 查看's 记录 page;
 // at the hub as here 记录 alone); --record-at T opens it at T s (shots), --record-tab N picks a tab (→), --record-scroll N
@@ -187,44 +196,32 @@ static std::string gSyTiers; static int gSyStill=0; static int gSyFocus=-99; sta
 static bool gRecordBoard=false;
 namespace preview_record {
 using K = RecordKind;
-static const RecordRow rows[] = {
-    {"长剑", K::Gear, 0, false, 0, 1, 38},
-    {"火焰壶", K::Item, -1, false, 0, 3, 95},
-    {"提升物理攻击力", K::Power, 1, false, 0, 1, 210},
-    {"猎犬长牙", K::Gear, 1, false, 0, 1, 302},
-    {"长剑", K::Gear, 0, true, 0, 1, 340},
-    {"苔药", K::Item, -1, false, 0, 2, 388},
-    {"强化闪避", K::Power, 1, false, 0, 1, 431},
-    {"提升让敌人失去平衡的能力 +10%", K::Power, 2, false, 0, 1, 512},
-    {"迅捷的赐福", K::Power, 2, false, 0, 1, 512},
-    {"雷电壶", K::Item, -1, false, 0, 2, 590},
-    {"陨石杖", K::Gear, 2, false, 0, 1, 655},
-    {"学者之学识", K::Power, 1, false, 0, 1, 702},
-    {"梅瑟莫的盟誓", K::Power, 3, false, 0, 1, 838},
-    {"锻造石【1】", K::Item, -1, false, 1, 2, 905},
-    {"猎犬长牙", K::Gear, 1, true, 1, 1, 960},
-    {"黑刀", K::Gear, 3, false, 1, 1, 960},
-    {"提升火焰攻击力", K::Power, 1, false, 1, 1, 1022},
-    {"受到攻击时恢复血量", K::Power, 2, false, 1, 1, 1090},
-    {"芳香剂", K::Item, -1, false, 1, 1, 1144},
-    {"终极形态", K::Power, 3, false, 1, 1, 1210},
-    {"白金之子的盟誓", K::Power, 1, false, 1, 1, 1326},
-    {"提升魔力攻击力", K::Power, 1, false, 1, 1, 1326},
-    {"提升精力上限", K::Power, 1, false, 1, 1, 1326},
-    {"强化防御反击", K::Power, 2, false, 1, 1, 1326},
-    {"减少专注值消耗", K::Power, 1, false, 1, 1, 1326},
-    {"击败敌人时恢复专注值", K::Power, 2, false, 1, 1, 1326},
-    {"提升出血异常状态", K::Power, 1, false, 1, 1, 1326},
-    {"迅捷的赐福", K::Power, 2, false, 1, 1, 1402},
-    {"月隐", K::Gear, 2, false, 1, 1, 1475},
-    {"火焰壶", K::Item, -1, false, 1, 2, 1530},
-    {"锻造石【2】", K::Item, -1, false, 1, 1, 1601},
-    {"荷莱·露的觉悟", K::Power, 3, false, 1, 1, 1688},
-    {"陨石杖", K::Gear, 2, true, 2, 1, 1745},
-    {"米凯拉的骑士剑", K::Gear, 3, false, 2, 1, 1745},
-    {"提升神圣攻击力", K::Power, 2, false, 2, 1, 1803},
-    {"苔药", K::Item, -1, false, 2, 1, 1850},
-    {"古龙岩锻造石", K::Item, -1, false, 2, 1, 1902},
+constexpr uint32_t kFavor = 0xE0000000u;
+static const RecordRow rows[] = {   // real cards (goods), so the names have their numbers
+    {"提升血量上限", K::Power, 1, false, 0, 1, 95, 0x407A1200u, 1},
+    {"玛丽卡的烙印", K::Power, 1, false, 0, 1, 210, 0x4088E6E0u, 1},
+    {"提升物理减伤率与强韧度", K::Power, 1, false, 0, 1, 302, 0x40000000u | 8200000, 1},
+    {"提升物理攻击力", K::Power, 1, false, 0, 1, 431, 0x407B98A0u, 1},
+    {"减少行动消耗的精力", K::Power, 1, false, 0, 1, 512, 0x4088EEB0u, 1},
+    {"白金之子的盟誓", K::Power, 2, false, 0, 1, 640, 0x40000000u | 9402000, 1},
+    {"白金之子的盟誓+1", K::Power, 2, false, 0, 1, 702, 0x40000000u | 9402001, 1},
+    {"提升近战攻击力", K::Power, 2, false, 0, 1, 838, 0x4088E80Du, 1},
+    {"死斗的赐福", K::Power, 2, false, 1, 1, 1022, 0x4088E7A0u, 1},
+    {"提升物理攻击力", K::Power, 2, false, 1, 1, 1090, 0x407B98A1u, 1},
+    {"提升精力上限", K::Power, 1, false, 1, 1, 1326, 0x407A6020u, 1},
+    {"调香师的赐福", K::Power, 2, false, 1, 2, 1402, 0x40000000u | 8972199, 1},
+    {"提升物理减伤率与强韧度", K::Power, 2, false, 1, 1, 1466, 0x40000000u | 8200001, 1},
+    {"提升让敌人失去平衡的能力", K::Power, 2, false, 1, 1, 1530, 0x407BE6C1u, 2},
+    {"恶兆王的盟誓", K::Power, 3, false, 1, 1, 1688, 0x4088F3C4u, 1},
+    {"蕾娜菈的觉悟", K::Power, 3, false, 2, 1, 1803, 0x4088EEB4u, 1},
+};
+static const bool longCards = std::getenv("ABYSS_PREVIEW_LONG_CARDS") != nullptr;   // the cards with the longest numbers, for the tip's wrapping in every language
+static const RecordRow longRows[] = {
+    {"维克的觉悟", K::Power, 3, false, 0, 1, 100, 0x40000000u | 8974005, 1}, {"黑刀的盟誓", K::Power, 3, false, 0, 1, 200, 0x40000000u | 8972180, 1},
+    {"鲜血贵族的命运", K::Power, 3, false, 0, 1, 300, 0x40000000u | 8710002, 1}, {"鲜血王朝的赐福", K::Power, 2, false, 0, 1, 400, 0x40000000u | 8660200, 1},
+    {"神鸟战士的盟誓", K::Power, 3, false, 0, 1, 500, 0x40000000u | 8974038, 1}, {"卡利亚的盟誓", K::Power, 2, false, 0, 1, 600, 0x40000000u | 8972241, 1},
+    {"石像鬼的觉悟", K::Power, 3, false, 0, 1, 700, 0x40000000u | 8974036, 1}, {"落叶丹恩的盟誓", K::Power, 3, false, 0, 1, 800, 0x40000000u | 8974033, 1},
+    {"增加异常抗性和圣杯瓶恢复量", K::Power, 1, false, 0, 2, 900, 0x40000000u | 8440000, 1}, {"血星的盟誓+1", K::Power, 2, false, 0, 1, 1000, 0x40000000u | 9402501, 1},
 };
 static const RecordRow mateA[] = {   // the 守护者
     {"大盾", K::Gear, 0, false, 0, 1, 52},
@@ -241,6 +238,8 @@ static const RecordRow mateA[] = {   // the 守护者
     {"锻造石【2】", K::Item, -1, false, 2, 2, 1760},
 };
 static const RecordRow mateB[] = {   // the 女爵
+    {"提升灵巧", K::Power, 1, false, 0, 1, 3},
+    {"提升魔力攻击力", K::Power, 1, false, 0, 1, 3},
     {"短刀", K::Gear, 0, false, 0, 1, 41},
     {"提升魔力攻击力", K::Power, 1, false, 0, 1, 300},
     {"夜与火之剑", K::Gear, 3, false, 1, 1, 1012},
@@ -250,15 +249,18 @@ static const RecordRow mateB[] = {   // the 女爵
 static RecordBoard board, boardA, boardB;
 static void Fill() {
     board.rows = rows; board.count = int(sizeof rows / sizeof rows[0]); board.key = "L"; board.serial = 1;
+    if (longCards) board.rows = longRows, board.count = int(sizeof longRows / sizeof longRows[0]);
     boardA.rows = mateA; boardA.count = int(sizeof mateA / sizeof mateA[0]); boardA.serial = 1;
     boardB.rows = mateB; boardB.count = int(sizeof mateB / sizeof mateB[0]); boardB.serial = 1;
 }
 static const RecordBoard* Peer(uint64_t s) { return s == 76561198000000001ull ? &boardA : s == 76561198000000002ull ? &boardB : nullptr; }
 }
 static bool gQuestBoard=false;
-static bool gQuestNew=false;   // --quest-new: only 射手大师 and 嘉豪之路, so the list shows their stage rows
+static bool gQuestThin=false;
+static int gQuestFate=0;       // --quest-fate N : 命运武器 alone, 1 white: a stage paid at 1 s, 2 the last one, 3 not forged, 4 red
+static bool gQuestNew=false;   // --quest-new : only 嘉豪之路, so the list shows its stage rows
 namespace preview_quest {
-static QuestView views[10];
+static QuestView views[9];
 static QuestBoard board;
 static void Fill(float t) {
     auto relic = [](QuestView& x, uint32_t id, const char* name, const char* rule, int count, int goal) {
@@ -282,25 +284,26 @@ static void Fill(float t) {
     for (int k = 0; k < u.tiers; ++k) { u.tier[k].goal = 360 * (k + 1); u.tier[k].reward = "出击道具"; u.tier[k].brief = "补给"; }
     u.done = grants;
     QuestView& b = views[7]; b = QuestView{}; b.id = 12; b.name = "如履薄冰"; b.measure = "积攒"; b.bank = true;
-    b.rule = "升级或击败强敌时积攒，击败夜晚首领后获得"; b.tag = "倒地失去 3"; b.tagCost = true;
+    b.rule = "升级或击败恐怖强敌时积攒，击败夜晚首领后获得"; b.tag = t < 2.f || t >= 4.5f ? "" : t < 3.f ? "倒地失去 3" : "倒地失去 2"; b.tagCost = true;
     b.tiers = 2; for (int k = 0; k < 2; ++k) { b.tier[k].goal = k + 1; b.tier[k].reward = "潜在能力或装备"; b.tier[k].look = QuestLook::Purple; }
-    b.count = t >= 4.5f ? 0 : t >= 2.f ? 2 : t >= 1.2f ? 6 : 5;
-    b.fails = t >= 2.f ? 1 : 0; b.lost = t >= 2.f ? 4 : 0; b.done = t >= 4.5f ? 1 : 0; b.paid = t >= 4.5f ? 2 : 0;
-    // 射手大师 five stages (two paid: +1 and +12%), 嘉豪之路 (one weapon given, the next at 24)
-    QuestView& a = views[8]; a = QuestView{}; a.id = 2; a.name = "射手大师"; a.measure = "弓箭命中";
-    a.rule = "用弓箭命中敌人，按次数增加射出的箭矢及其伤害"; a.tag = "箭矢 +1 伤害 +12%";
-    static const char* const ar[5] = {"射出的箭矢 +1", "额外箭矢伤害 +12%", "射出的箭矢 +2", "额外箭矢伤害 +24%", "射出的箭矢 +3"};
-    static const char* const ab[5] = {"箭矢 +1", "伤害 +12%", "箭矢 +2", "伤害 +24%", "箭矢 +3"};
-    static const int ag[5] = {30, 60, 90, 180, 270};
-    a.tiers = 5; a.everyStage = true; a.count = t >= .5f ? 74 : 71; a.done = 2;
-    for (int k = 0; k < 5; ++k) { a.tier[k].goal = ag[k]; a.tier[k].reward = ar[k]; a.tier[k].brief = ab[k]; a.tier[k].look = QuestLook::Boost; }
-    QuestView& j = views[9]; j = QuestView{}; j.id = 15; j.name = "嘉豪之路"; j.measure = "豪意值"; j.rule = "救援、弹反、空中施放绝招，按豪意值获得武器";
+    b.count = t >= 4.5f ? 0 : t >= 3.f ? 3 : t >= 1.2f ? 6 : 5;
+    b.fails = t >= 3.f ? 1 : 0; b.lost = t >= 3.f ? 3 : 0; b.done = t >= 4.5f ? 1 : 0; b.paid = t >= 4.5f ? 3 : 0;
+    QuestView& j = views[8]; j = QuestView{}; j.id = 15; j.name = "嘉豪之路"; j.measure = "豪意值"; j.rule = "救援、弹反、空中施放绝招，按豪意值获得武器";
     static const char* const jr[4] = {"嘉豪的小圆盾", "诺克斯仪式匕首", "阿史米之刃", "黑月大剑"};
     static const char* const jb[4] = {"小圆盾", "仪式匕首", "阿史米之刃", "黑月大剑"};
     static const QuestLook jl[4] = {QuestLook::Gold, QuestLook::Purple, QuestLook::Purple, QuestLook::Gold};
     j.tiers = 4; j.count = t >= .8f ? 700 : 600; j.done = 1;
     for (int k = 0; k < 4; ++k) { j.tier[k].goal = k == 0 ? 500 : k == 1 ? 1000 : k == 2 ? 3000 : 9000; j.tier[k].reward = jr[k]; j.tier[k].brief = jb[k]; j.tier[k].look = jl[k]; }
-    board.quests = gQuestNew ? views + 8 : views; board.count = gQuestNew ? 2 : 10; board.key = "J";
+    static QuestView fate; fate = QuestView{};
+    if (gQuestFate) {
+        const int n = gQuestFate >= 3 ? 1 : 3, paid = gQuestFate == 2 ? 2 : 0;
+        fate.id = 17; fate.tiers = n;
+        for (int k = 0; k < n; ++k) fate.tier[k].goal = 180 * (k + 1);
+        fate.count = gQuestFate == 3 ? 0 : gQuestFate == 4 ? 47 + int(t) : 180 * paid + 179 + std::min(int(t), 1 + (paid < 2 ? int(t) : 0)); fate.done = std::min(n, fate.count / 180);
+        FillFateQuest(fate, gQuestFate == 3, false, false);
+    }
+    if (gQuestFate) { board.quests = &fate; board.count = 1; board.key = "J"; return; }
+    board.quests = gQuestThin ? views + 7 : gQuestNew ? views + 8 : views; board.count = gQuestThin ? 1 : gQuestNew ? 1 : 9; board.key = "J";
 }
 }
 
@@ -417,6 +420,7 @@ static const RelicUI* gPadRelic = nullptr;   //  遗物 设置's pad column whil
 // Up Down Left Right joined by +, - none); a press is a frame with the button after one without it
 static std::vector<std::pair<int, XINPUT_STATE>> gPadScript;
 static int gPadFrame = 0;
+static std::string gMouseScript;
 static void ParsePadScript(const std::string& t) {
     static const struct { const char* n; WORD b; } kB[] = {{"A", XINPUT_GAMEPAD_A}, {"B", XINPUT_GAMEPAD_B}, {"X", XINPUT_GAMEPAD_X}, {"Y", XINPUT_GAMEPAD_Y},
         {"LB", XINPUT_GAMEPAD_LEFT_SHOULDER}, {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"Start", XINPUT_GAMEPAD_START}, {"View", XINPUT_GAMEPAD_BACK},
@@ -597,27 +601,39 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     float creditsSkip = 0;
     uint32_t lotRunes = 250000, lotSpins = 0, lotFree = 0, lotCoupon = 0; float lotSpinAt = -1, lotStopAt = -1, lotSkipAt = -1; bool lotQuick = false;
     // wWinMain only fills __wargv; the arguments are plain ASCII
-    auto arg = [](int i) { std::wstring w = __wargv[i]; return std::string(w.begin(), w.end()); };
+    auto arg = [](int i) { std::wstring w = __wargv[i]; std::string text;for(auto c:w)text.push_back(static_cast<char>(c));return text; };
     std::string treeSpec; bool planCodes = false;
     std::string relicPad;   //  --relic-pad Start,Y,View,X,R3: 遗物 设置's pad column (筛选 排序 喜爱 卖出 详情)
-    std::string relicQuery; bool relicTyping = false;   //  --relic-q TEXT / --relic-typing: the line list's 搜索 (with pick)
+    std::string relicQuery; bool relicTyping = false;   //  --relic-q TEXT / --relic-typing: the line list's 搜索 (with pick:)
     std::string relicLines, relicChips; std::wstring relicIme;   //  --relic-lines E,E:N / --relic-chips C:G / --relic-ime TEXT
-    std::string relicAuto;   //  --relic-auto E,E,E:N/E,E:N 抽取's 自动标记 喜爱 / 卖出 lines (kEffects ids) and 至少 N 条
+    std::string relicAuto;   //  --relic-auto E,E,E:N/E,E:N  抽取's 自动标记 喜爱 / 卖出 lines (kEffects ids) and 至少 N 条
                              //  several 组合 a side: E,E:N;E,E:N; * every pool line, -E one out
     int relicComboAt = -1;   //  --relic-combo-at KI: list K (0 喜爱 1 卖出), 组合 I edited
     bool relicKeep = false;  //  --relic-keep: 卖出's 每种留一件 on
     bool relicFavFilter = false;   //  --relic-fav-filter: 筛选's 自动喜爱 on (with --relic-auto)
-    std::string relicBan;    //  --relic-ban E,E,E 抽取's 排除 (kEffects ids, 简称 or text)
+    std::string relicBan;    //  --relic-ban E,E,E  抽取's 排除 (kEffects ids, 简称 or text)
+    std::string relicStar, relicStarTrip;   //  --relic-star E,E  the line list's 收藏 (as --relic-ban); --relic-star-roundtrip OUT.txt
+    std::string relicExport;   //  --relic-export OUT.txt: 导出's text of the page as set up, then exit
     std::string relicDrawTrip;   //  --relic-draw-roundtrip OUT.txt: 排除 / 自动标记 (set by --relic-ban / --relic-auto) through settings.ini's text; report to OUT, exit 0 / 1
     for (int i = 1; i < __argc; ++i) {
         std::string a = arg(i);
         auto next = [&]() { return i + 1 < __argc ? arg(++i) : std::string(); };
+        if (a == "--loading-tip") { gLoadingTip = atoi(next().c_str()); continue; }
+        if (a == "--loading-tip-size") { gLoadingTipSize = atoi(next().c_str()); continue; }
+        if (a == "--reroll") { gReroll = atoi(next().c_str()); continue; }
+        if (a == "--reroll-price") { gReroll = 1; gRerollPrice |= unsigned(atoi(next().c_str())); continue; }
+        if (a == "--reroll-poor") { gRerollPrice |= ability_reroll_abi::kPoor; continue; }
+        if (a == "--reroll-cards") { gRerollCards = atoi(next().c_str()); continue; }
+        if (a == "--reroll-pad") { gRerollPad = next() == "ps" ? 2 : 1; continue; }
+        if (a == "--loading-sim") { gLoadingSim = true; continue; }   //  轮换: a load from the start, never ending
         if (a == "--training") { gTrainingSpec = next(); gTrainingPreview = true; continue; }   //  训练场 (own if, as --odds)
         if (a == "--settle-team") { gSettleTeam = next(); continue; }   //  远征结算 (own ifs: the chain below is at the nesting limit)
         if (a == "--settle-marks") { gSettleMarks = atoi(next().c_str()); continue; }
         if (a == "--settle-intro") { gSettleIntro = true; continue; }
         if (a == "--settle-wait") { gSettleWait = (float)atof(next().c_str()); continue; }
         if (a == "--settle-kudos") { gSettleKudos = true; continue; }
+        if (a == "--settle-give") { gSettleGive = (float)atof(next().c_str()); continue; }
+        if (a == "--settle-kudos-off") { gSettleKudosOff = true; continue; }
         if ((a == "--training-q" || a == "--training-toast") && i + 1 < __argc) {   // UTF-8 from the wide argument
             const wchar_t* w = __wargv[++i]; char u[256] = {};
             WideCharToMultiByte(CP_UTF8, 0, w, -1, u, sizeof u - 1, nullptr, nullptr);
@@ -628,12 +644,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             char u[2048]{}; WideCharToMultiByte(CP_UTF8, 0, __wargv[++i], -1, u, sizeof u - 1, nullptr, nullptr); relicBan = u;
             continue;
         }
+        if (a == "--relic-export") { relicExport = next(); continue; }
         if (a == "--relic-draw-roundtrip") { relicDrawTrip = next(); continue; }
+        if (a == "--relic-star" && i + 1 < __argc) {   //  UTF-8, as --relic-ban
+            char u[2048]{}; WideCharToMultiByte(CP_UTF8, 0, __wargv[++i], -1, u, sizeof u - 1, nullptr, nullptr); relicStar = u;
+            continue;
+        }
+        if (a == "--relic-star-roundtrip") { relicStarTrip = next(); continue; }
         if (a == "--cheat-vote" || a == "--cheat-vote-self") { gVote.on = true; gVote.self = a == "--cheat-vote-self"; partyRoom = 2; gInvitePreview = true; continue; }
         if (a == "--vote-party") { gVote.party = std::clamp(std::atoi(next().c_str()), 2, 6); continue; }
         if (a == "--vote-cast-at") { gVote.castAt = (float)atof(next().c_str()); continue; }
         if (a == "--vote-total") { gVote.total = (float)atof(next().c_str()); continue; }
         if (a == "--vote-fail") { gVote.fail = true; continue; }
+        if (a == "--cheat-silent") { gVote.on = gVote.silent = true; partyRoom = 1; gInvitePreview = true; continue; }
         if (a == "--cheat-notice") { gVote.on = gVote.self = gVote.notice = true; partyRoom = 2; gInvitePreview = true; continue; }
         if (a == "--sy-still") { gSyStill = std::atoi(next().c_str()); continue; }   //  深渊 出击 hand-off: 1 the host waits for teammates, 2 solo past the veil's 30 s hold
         if (a == "--relic-combo-at") { relicComboAt = std::atoi(next().c_str()); continue; }   //  own ifs (nesting limit)
@@ -657,11 +680,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (a == "--client") client = true;  // guest: layers are read-only, follows the host
         else if (a == "--cursor-cap") cursorCap = (float)atof(next().c_str());  // focus-frame cap width in sprite px (default 120)
         else if (a == "--shot") shot = next();
-        else if (a == "--text-scale") textScaleArg = atoi(next().c_str());   // 字号 % (100–120)
+        else if (a == "--text-scale") textScaleArg = atoi(next().c_str());   // 字号 % (100–140)
         else if (a == "--drag") sscanf_s(next().c_str(), "%f,%f,%f,%f", &dragArg[0], &dragArg[1], &dragArg[2], &dragArg[3]);
         else if (a == "--font-scale") fontScaleArg = (float)atof(next().c_str());  // bake the font atlas for this window scale
         else if (a == "--quest-board") gQuestBoard = true;
-        else if (a == "--quest-new") gQuestBoard = gQuestNew = true;
+        else if (a == "--quest-fate" || a == "--quest-new" || a == "--quest-thin") { gQuestBoard = true; if (a == "--quest-fate") { gQuestFate = atoi(next().c_str()); continue; } gQuestThin = a == "--quest-thin"; gQuestNew = !gQuestThin; }
         else if (a == "--record") gRecordBoard = true;
         else if (a == "--record-at") gRecordBoard = true, recordAt = (float)atof(next().c_str());
         else if (a == "--record-tab") recordTab = atoi(next().c_str());
@@ -670,7 +693,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (a == "--quest-panel-at") gQuestBoard = true, questPanelAt = (float)atof(next().c_str());
         else if (a == "--shot-at") shotAt = (float)atof(next().c_str());  // seconds after start instead of --frames
         else if (a == "--party") party = true;
-        else if (a == "--party-auto") party = partyAuto = true;  // confirm at once (screenshots)
+        else if (a == "--party-auto") party = partyAuto = true;  // confirm at once
         else if (a == "--party-wait") partyWait = (float)atof(next().c_str());  // stand-in for teammates' receipts
         else if (a == "--screen") screenName=next();
         else if (a == "--party-room") partyRoom = 1;        // you host; teammates suggest and knock
@@ -698,15 +721,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         else if (a == "--relic-chips") relicChips = next();
         else if (a == "--relic-ime" && i + 1 < __argc) relicIme = __wargv[++i];
         else if (a == "--relic-pad") relicPad = next();
-        else if (a == "--pad-script") ParsePadScript(next());
+        else if (a == "--pad-script" || a == "--mouse-script") { const std::string t = next(); if (a == "--pad-script") ParsePadScript(t); else gMouseScript = t; }
         else if (a == "--guide") { gGuide = true; sscanf_s(next().c_str(), "%d:%u:%d", &gGuideStep, &gGuideSold, &gGuideMurk); }
-        else if (a == "--tree") { treeSpec = next(); gTreePreview = true; }   //  天赋树: H:IMP:TO:FLY:LOW:ACT (IMP 1..4: 导入 a preview plan, TO its row; FLY 1: the 预设 window; LOW 1: 夜烬等级 1)
+        else if (a == "--tree" || a == "--deck") { (a == "--deck" ? gDeck : treeSpec) = next(); gTreePreview = true; }   //  天赋树: H:IMP:TO:FLY:LOW:ACT (IMP 1..4: 导入 a preview plan, TO its row; FLY 1: the 预设 window; LOW 1: 夜烬等级 1)
         else if (a == "--tree-node") gTreeNode = atoi(next().c_str());   //  (task copy only): the node card
-        else if (a == "--tree-lit" || a == "--tree-view" || a == "--tree-swap") (a == "--tree-lit" ? gTreeLit : a == "--tree-view" ? gTreeView : gTreeSwap) = next();   // slot ids lit, comma list; --tree-view Z:FX:FY zoom on that point of the tree's bounds (one branch: C1061)
+        else if (a == "--tree-lit" || a == "--tree-view" || a == "--tree-swap") (a == "--tree-lit" ? gTreeLit : a == "--tree-view" ? gTreeView : gTreeSwap) = next();   // slot ids lit, comma list;  --tree-view Z:FX:FY zoom on that point of the tree's bounds (one branch: C1061)
         else if (a == "--plan-codes") planCodes = true;                       // print the preview plans' 方案码 and quit
         else if (a == "--relic-core") sscanf_s(next().c_str(), "%d:%d:%d:%d:%d", &preview_relic::wornEngine, &preview_relic::wornTunes, &preview_relic::wornTune[0], &preview_relic::wornTune[1], &preview_relic::wornTune[2]);   // the worn 核心遗物: engine, 调律 (yours and the first teammate's)
         else if (a == "--lottery") gLottery = 1;   // 命运轮盘 over the game frame, spinning again by itself
-        else if (a == "--lottery-prize") gLotteryKey = atoi(next().c_str());  // next spin: 0..7 (screenshots)
+        else if (a == "--lottery-prize") gLotteryKey = atoi(next().c_str());  // next spin: 0..7
         else if (a == "--lottery-runes") lotRunes = uint32_t(atof(next().c_str()));     // runes held (default 250000)
         else if (a == "--lottery-spins") lotSpins = uint32_t(atoi(next().c_str()));     // spins already made this expedition
         else if (a == "--lottery-coupon") { gLottery = 1; lotCoupon = lotFree = 1; }    // opened by a 轮盘券: one free spin, then only 离开
@@ -1043,6 +1066,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (settle) {
             if (!gSettleTeam.empty() || gSettleIntro) core.rl.SetSettleMode(0);   //  设置 结算动画 (off by default): these show it
             if (!gSettleTeam.empty()) { core.rl.SetSettleRun(PreviewSettleRun(gSettleTeam)); core.rl.onMeter_ = [] { OutputDebugStringA("SETTLE_METER\n"); }; }
+            if (!gSettleTeam.empty()) core.rl.onKudos_ = [](uint64_t) { return !gSettleKudosOff; };   //  the meter's answer
             if (gSettleIntro) core.rl.ShowMvpIntro();
             else PreviewOpenTeam(core.rl);
             core.rl.DebugSettleMarks(gSettleMarks); core.rl.DebugSettleScroll(setSc);
@@ -1052,10 +1076,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             if (gGuide && gGuideStep < 0) core.rl.DebugGuideDue(gGuideSold, gGuideMurk);
             core.rl.Open(); core.rl.DebugSkipIntro(); core.rl.DebugTab(gGuide ? 0 : 2);
             if (!relicRecord.empty()) { int tab = 0, rows = 0; float mx = -1, my = -1; sscanf_s(relicRecord.c_str(), "%d:%d:%f:%f", &tab, &rows, &mx, &my); core.rl.DebugRecord(tab, rows); if (mx >= 0) core.rl.DebugMouse(mx, my); }   //  TAB:ROWS[:MX:MY] (the 潜在能力 tip)
-            if (!relicAuto.empty() || !relicLines.empty() || !relicBan.empty()) {   //  --relic-auto (before pull: its draw is marked by them); --relic-lines; --relic-ban
-                std::vector<int> lists[4]; int need[4] = {1, 1, 1, 1};
+            if (!relicAuto.empty() || !relicLines.empty() || !relicBan.empty() || !relicStar.empty()) {   //  --relic-auto (before pull: its draw is marked by them);  --relic-lines;  --relic-ban
+                std::vector<int> lists[5]; int need[5] = {1, 1, 1, 1, 1};
                 std::vector<std::pair<std::vector<int>, int>> more[2];   //  組合 past the first: E,E:N;E,E:N
-                std::vector<int> must[4]; std::vector<std::vector<int>> moreMust[2];   //  E! = 必须
+                std::vector<int> must[5]; std::vector<std::vector<int>> moreMust[2];   //  E! = 必须
                 const size_t slash = relicAuto.find('/');
                 // one 组合: E,E,…:N (E: an id, a 简称 or text; * every pool line a 抽取 can roll, -E leaves one out)
                 auto parse = [&](const std::string& part, std::vector<int>& v, int& nd, std::vector<int>& mu) {
@@ -1088,8 +1112,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                         if (req && !drop) mu.push_back(found);
                     }
                 };
-                for (int s = 0; s < 4; ++s) {
-                    std::string part = s == 3 ? relicBan : s == 2 ? relicLines : s ? (slash == std::string::npos ? "" : relicAuto.substr(slash + 1)) : relicAuto.substr(0, slash);
+                for (int s = 0; s < 5; ++s) {
+                    std::string part = s == 4 ? relicStar : s == 3 ? relicBan : s == 2 ? relicLines : s ? (slash == std::string::npos ? "" : relicAuto.substr(slash + 1)) : relicAuto.substr(0, slash);
                     if (s < 2)
                         for (size_t semi = part.find(';'); semi != std::string::npos; semi = part.find(';')) {
                             const size_t next = part.find(';', semi + 1);
@@ -1111,6 +1135,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 if (relicFavFilter) core.rl.DebugFavFilter();
                 if (!relicLines.empty()) { core.rl.DebugLines(lists[2], need[2]); core.rl.DebugMust(0, 0, must[2]); }
                 if (!relicBan.empty()) core.rl.DebugBan(lists[3]);
+                if (!relicStar.empty()) core.rl.DebugStar(lists[4]);
+            }
+            if (!relicStarTrip.empty()) {   //  收藏 through settings.ini's text and back
+                relic::BuildEffects();
+                const std::string report = core.rl.DebugStarRoundTrip();
+                FILE* f = nullptr;
+                if (fopen_s(&f, relicStarTrip.c_str(), "wb") == 0 && f) { fwrite(report.data(), 1, report.size(), f); fclose(f); }
+                ExitProcess(report.size() >= 5 && report.compare(report.size() - 5, 5, "PASS\n") == 0 ? 0 : 1);
             }
             if (!relicDrawTrip.empty()) {   //  排除 / 自动标记 through settings.ini's text and back
                 relic::BuildEffects();
@@ -1122,8 +1154,18 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             if (!relicChips.empty()) { int c = -1, g = -1; sscanf_s(relicChips.c_str(), "%d:%d", &c, &g); core.rl.DebugPickChips(c, g); }
             if (!relicIme.empty()) nametext::Compose() = relicIme;
             if (relicKind == "pull") core.rl.DebugPull(10, 30.f, 0);
-            else if (relicKind.rfind("row:", 0) == 0) { int k = 0, tab = 0; sscanf_s(relicKind.c_str(), "row:%d:%d", &k, &tab); core.rl.DebugHero(9); core.rl.DebugTab(tab); core.rl.DebugRow(k); }   // row:K[:TAB] the k-th of the list chosen (its 详情 / 强化)
-            else if (relicKind == "clean") { core.rl.DebugTab(0); core.rl.DebugHero(9); core.rl.DebugClean(); }   // 清理非常规
+            else if (relicKind.rfind("row:", 0) == 0) { int k = 0, tab = 0; sscanf_s(relicKind.c_str(), "row:%d:%d", &k, &tab); core.rl.DebugHero(9); core.rl.DebugTab(tab); core.rl.DebugRow(k); }   // v40: row:K[:TAB] the k-th of the list chosen (its 详情 / 强化)
+            else if (relicKind == "export") {   //  导出: the page, its toast up; --relic-export: its text to a file (the clipboard is left alone)
+                core.rl.DebugTab(0); core.rl.DebugHero(9); core.rl.DebugMouse(4.f, 4.f); core.rl.DebugToast("已复制遗物列表"); core.rl.DebugHold(.6f, 8);
+                if (!relicExport.empty()) {
+                    core.rl.DebugFilterFav(false);
+                    const std::string text = core.rl.ExportText();
+                    FILE* f = nullptr;
+                    if (fopen_s(&f, relicExport.c_str(), "wb") == 0 && f) { fwrite(text.data(), 1, text.size(), f); fclose(f); }
+                    ExitProcess(text.empty() ? 1 : 0);
+                }
+            }
+            else if (relicKind == "clean") { core.rl.DebugTab(0); core.rl.DebugHero(9); core.rl.DebugClean(); }   // v40: 清理非常规
             else if (relicKind.rfind("favpick", 0) == 0) {   //  favpick:N[:DONE[:T[:FAVFILTER[:CORE]]]] 卖出's 喜爱 side, N chosen (-1 全选); DONE 1 喜爱 2 取消喜爱, T s in
                 int n = -1, done = 0, ff = 0, cm = 0; float t = 0; sscanf_s(relicKind.c_str(), "favpick:%d:%d:%f:%d:%d", &n, &done, &t, &ff, &cm);
                 core.rl.DebugTab(0); core.rl.DebugHero(9); if (ff) core.rl.DebugFilterFav(); if (cm) { core.rl.DebugSocket(6); core.rl.DebugCore(preview_relic::wornEngine, 0); }
@@ -1157,7 +1199,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             }
             else if (relicKind.rfind("look", 0) == 0) { core.rl.DebugTab(0); core.rl.DebugHero(9); if (lookSocket >= 0) core.rl.DebugSocket(lookSocket); core.rl.DebugMouse(lookX, lookY); }
             else if (relicKind.rfind("tip", 0) == 0) { int row = 0; sscanf_s(relicKind.c_str(), "tip:%d", &row); core.rl.DebugTab(0); core.rl.DebugHero(9); core.rl.DebugRow(0); core.rl.DebugMouse(1300.f, 841.f + 30.f * row); }
-            else if (relicKind.rfind("settings", 0) == 0) { int row = 0, cap = 0; sscanf_s(relicKind.c_str(), "settings:%d:%d", &row, &cap); core.rl.DebugHero(9); { const bool o[RelicUI::kPrefs] = {false, true, false, false}; core.rl.SetPrefs(o); } core.rl.DebugSetting(row, cap); core.rl.DebugMouse(4.f, 4.f); }
+            else if (relicKind.rfind("settings", 0) == 0) { int row = 0, cap = 0; sscanf_s(relicKind.c_str(), "settings:%d:%d", &row, &cap); core.rl.DebugHero(9); { const bool o[RelicUI::kPrefs] = {false, true, false, false}; core.rl.SetPrefs(o); } core.rl.DebugSetting(row, cap); core.rl.DebugMouse(4.f, 4.f); { char g[8]{}; if (GetEnvironmentVariableA("RELIC_GUARD_MINE", g, 8)) core.rl.SetGuardIni(atoi(g)); } }   //  防误卖 shots
             else if (relicKind.rfind("fx:", 0) == 0) {   // motion review: fx:WHAT:T
                 char what[24]{}; float t = 0;
                 sscanf_s(relicKind.c_str(), "fx:%23[^:]:%f", what, unsigned(sizeof what), &t);
@@ -1272,8 +1314,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         core.yy.progress.build[9] = low ? yongye::Build{} : PreviewTree(9, 6);
         if (emb >= 0) core.yy.progress.embers = emb;
         core.yy.DebugHero(th);
-        if (fly >= 100) core.yy.DebugFly(YongyeUI::kFlyChoice, fly - 100, std::max(to, 0));   // FLY 100+slot = that pick's option list, TO its row
+        if (fly >= 100) core.yy.DebugFly(gDeck.empty() ? YongyeUI::kFlyChoice : YongyeUI::kFlyDeck, fly - 100, std::max(to % 100, 0));   // TO 100 * (card + 1) + row; FLY 100+slot = that pick's option list, TO its row
         else if (fly) core.yy.DebugFly(YongyeUI::kFlyPreset, 0, 0);
+        if (!gDeck.empty()) {   //  潜在能力卡池: --deck TAB:CARD:goods,goods (with FLY = 100 + its slot; CARD -1 = on the tabs)
+            int tab = 0, card = -1, at = 0; sscanf_s(gDeck.c_str(), "%d:%d:%n", &tab, &card, &at);
+            for (const char* p = at ? gDeck.c_str() + at : ""; *p;) { char* e; const unsigned long v = strtoul(p, &e, 10); if (e == p) break; core.yy.deckOut[th].push_back(uint32_t(v)); p = *e ? e + 1 : e; }
+            core.yy.DebugDeck(tab, card);
+        }
         const std::vector<std::string> codes = PreviewPlans();
         {   // relic_ui's stand-in Core (保存为方案's relics) and the 方案 library (导入's list)
             preview_relic::Seed(false, 0);
@@ -1298,7 +1345,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         gTreeKeep = core.yy.progress.build[th];   //  --tree-swap T:* puts it back
         if (!gTreeLit.empty()) {   //  (task copy only)
             yongye::Build b{}; size_t at = 0;
-            while (at < gTreeLit.size()) { const int id = atoi(gTreeLit.c_str() + at); if (id >= 0 && id < yongye::kSlotTotal) b.v[id] = 1; const size_t k = gTreeLit.find(',', at); if (k == std::string::npos) break; at = k + 1; }
+            while (at < gTreeLit.size()) { const int id = atoi(gTreeLit.c_str() + at); { const size_t e = gTreeLit.find_first_of(",=", at); if (id >= 0 && id < yongye::kSlotTotal) b.v[id] = e != std::string::npos && gTreeLit[e] == '=' ? yongye::Rank(atoi(gTreeLit.c_str() + e + 1)) : 1; } const size_t k = gTreeLit.find(',', at); if (k == std::string::npos) break; at = k + 1; }
             core.yy.progress.build[th] = b;
         }
         if (gTreeNode >= 0) { core.yy.DebugNode(gTreeNode); core.yy.DebugHover(gTreeNode); }
@@ -1309,14 +1356,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         core.yy.vesselName[9][0] = "速攻流"; core.yy.vesselName[9][2] = "Tanky";
     }
     if (gNames & 2) { core.yy.DebugNaming(1, "夜王速"); core.rl.DebugVesselNaming("速攻"); }
-    if (!gShenyuanPage && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && syRun.empty() && !syRunBrave && !resultPreview && !gLottery && !credits && relicKind.empty() && !gTreePreview) core.ui.Open();
+    if (gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && syRun.empty() && !syRunBrave && !resultPreview && !gLottery && !credits && relicKind.empty() && !gTreePreview) core.ui.Open();
     if(haveLayers)core.ui.layers=requestedLayers;
     core.ui.DebugSetFocus(focus);
     if (!shot.empty()) core.ui.DebugSkipIntro();
     if (soloHint) core.ui.ShowSortieHint("房间里只有你一个人，多人模式会一直等队友。一个人玩请把无缝模式改成单人再出击。");
     if (dialog) core.ui.DebugOpenDialog();
     core.ui.onCommit = [](const abyss::Layers& value) { OutputDebugStringA(("EldenNR Abyss difficulty=" + std::to_string(abyss::DifficultyPoints(value)) + "\n").c_str()); return true; };
-    // Party host: the DLL's handoff with a fixed stand-in for the teammates' receipts; the game's
     // ready check (here the empty frame) takes over when it ends, then the settings reopen.
     uint64_t partyGeneration = 0; ULONGLONG partyCommitAt = 0, partyReleasedAt = 0;
     if (party) {
@@ -1356,7 +1402,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                            : gInvitePreview ? L"永夜预览 · 队友：房主打开永夜后右上方会出现，F9（手柄 L3+R3）打开，再按一次或 Esc 收起（深灰底＝游戏画面）"
                              : partyRoom == 2 ? L"永夜预览 · 联机队友：← → 给房主提建议，X 附议，R 撤回，F 催房主（房主和其他队友是脚本）"
                                               : L"永夜预览 · 联机房主：队友会提建议、催你出击；X 采纳，V 驳回（队友都是脚本）");
-        if (gVote.on) SetWindowTextW(hwnd, gVote.self ? L"修改器投票预览 · 被检测到的玩家（队友是脚本，看完会重播）"
+        if (gVote.on) SetWindowTextW(hwnd, gVote.silent ? L"作弊检测预览 · 房主" : gVote.self ? L"修改器投票预览 · 被检测到的玩家（队友是脚本，看完会重播）"
                                                       : L"修改器投票预览 · 队友：F9（手柄 L3+R3）或点卡片投「请离」，不投就是留下（其他队友是脚本，看完会重播）");
     }
     if(presetTab)core.ui.DebugPresetTab(focus);
@@ -1449,7 +1495,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             else core.ui.DebugResult(r,3.f);
         }else{
             sortie=1;sortieState.visible=true;sortieState.depart=1;
-            // A live window loops the loading screen with a 5 s handoff hold.
             if(scene==10&&shot.empty()&&departAt<0)core.ui.DebugDepartLoop(5.f);
             else core.ui.DebugDepart(departAt>=0?departAt:0.f);
         }
@@ -1561,6 +1606,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         }
         gIn.confirmHeld=GetForegroundWindow()==hwnd&&((GetAsyncKeyState(VK_SPACE)|GetAsyncKeyState(VK_RETURN))&0x8000)!=0;
         gPadRelic = &core.rl; gPadFrame = frame;
+        static ImVec2 scriptAt{-1, -1};
+        for (size_t p = 0; p < gMouseScript.size();) {
+            int f = 0; float mx = 0, my = 0; char c = 0;
+            if (sscanf_s(gMouseScript.c_str() + p, "%d:%f,%f%c", &f, &mx, &my, &c, 1) >= 3 && f == frame) { scriptAt = {mx, my}; gIn.mouseMoved = true; gIn.click = gIn.mouseHeld = c == 'c'; }
+            const size_t e = gMouseScript.find(';', p); if (e == std::string::npos) break; p = e + 1;
+        }
+        if (scriptAt.x >= 0) gIn.mouse = scriptAt;
         PollPad(padPrev);
         if (pad) {gIn.padActive = true;gIn.padSony=padSony;}  // force pad glyphs in screenshots (left = no-op on the list)
         if (gLottery) {
@@ -1599,6 +1651,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 if (k < .1f) sent = 0;
                 while (sent < 3 && k >= kKudos[sent].at) { core.rl.KudosIn(kKudos[sent].from, kKudos[sent].to); ++sent; }
             }
+            if (gSettleGive >= 0 && gTeamAt && float(GetTickCount64() - gTeamAt) / 1000.f >= gSettleGive) { core.rl.DebugKudosGive(); gSettleGive = -1; }
             gRelicReopen = gSettleReopen = false;
         }
         if (gLanPreview) {
@@ -1666,7 +1719,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 stepped = syOpenedAt; core.sy.DebugStep(gSyStep);
             } else if (gSyLoop > 0 && nowSy - syOpenedAt >= ULONGLONG(gSyLoop * 1000)) core.sy.Close();
         }
-        if (!gShenyuanPage && activeScene<0 && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && !runSpec.on && !resultPreview && !partyBusy && !gInvitePreview && !gLanPreview && !gLottery && !credits && !gSelectPreview && !gTreePreview && !core.ui.Visible()) core.ui.Open();
+        if (gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && activeScene<0 && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && !runSpec.on && !resultPreview && !partyBusy && !gInvitePreview && !gLanPreview && !gLottery && !credits && !gSelectPreview && !gTreePreview && !core.ui.Visible()) core.ui.Open();
 
         UINT bi = gSwap->GetCurrentBackBufferIndex();
         WaitFence(gFrameFence[bi]);
@@ -1736,8 +1789,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             const ULONGLONG nowTick = GetTickCount64();
             const float vdt = std::min(.1f, float(nowTick - voteTick) / 1000.f); voteTick = nowTick;
             auto& vs = gVote; vs.t += vdt;
-            if (vs.stage == 0 && vs.t >= .6f) vs.stage = vs.notice ? 4 : 1, vs.stageT = 0;
-            if (vs.stage == 4 && vs.stageT >= 9.f && shot.empty()) vs.Reset();
+            if (vs.stage == 0 && vs.t >= .6f) vs.stage = vs.silent ? 5 : vs.notice ? 4 : 1, vs.stageT = 0;
+            if (vs.stage >= 4 && vs.stageT >= 9.f && shot.empty()) vs.Reset();
             vs.stageT += vdt;
             if (vs.stage == 1) {
                 if (vs.castAt >= 0 && vs.t >= vs.castAt) { gIn.invite = true; vs.castAt = -1; }
@@ -1795,6 +1848,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             static ULONGLONG closedAt = 0;
             if (!closedAt) closedAt = GetTickCount64();
             else if (GetTickCount64() - closedAt > 600) { closedAt = 0; core.od.Open(); }
+        }
+        core.tips.force = gLoadingTip;
+        core.tips.simulate = gLoadingSim;
+        core.tips.size = loadtips::ClampSize(gLoadingTipSize);
+        if (gReroll > 0) {
+            core.rerollView = {sizeof(ability_reroll_abi::View), 1, 1, gRerollPrice ? 0u : unsigned(gReroll), unsigned(gRerollCards), 0x1234u, 0, gRerollPrice};
+            core.rerollFresh = true;
+            if (gRerollPad) { gIn.padUsed = true; gIn.padSony = gRerollPad == 2; }
         }
         nametext::TakeFrame();   // last frame's field (the game's host turns the IME on by it; here the window always has one)
         const bool built = core.BuildFrame(gIn, false, ImVec2(float(W), float(H)), sortie || party ? &sortieState : nullptr, &hudState);

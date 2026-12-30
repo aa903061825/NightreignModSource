@@ -92,7 +92,25 @@ static void TestRejoinGap(const std::filesystem::path& raw,bool victory){
     Check(gWorldGenerationToken==run.token&&gPatcher.Applied()&&quota(104),"world generation did not apply 104 x 5");
     PollSessionPermission(hub,testNow);
     Check(gCoopRejoinHeld&&gPatcher.Applied(),"late load hub discarded world");
+    if(victory){
+        // B is back, but the game still reports the loading hub. Stall the room pump only.
+        const auto back=client.Read();
+        Check(back.nativeLive&&(back.fresh||back.retained)&&!back.rejoinGap&&back.rejoinSerial==1,"late load poll precondition");
+        testNow+=3001;
+        const auto quiet=client.Read();
+        Check(!quiet.fresh&&!quiet.retained&&!quiet.nativeLive&&!ClientAllowed(quiet,run.token,true),"stale snapshot authorized play");
+        PollSessionPermission(hub,testNow);
+        Check(gRun.active&&gCoopRejoinHeld&&gCoopRejoinHeldAt==at&&!gBanner.settled&&!client.Read().terminal,
+              "stale room poll settled the same B as abandoned during loading");
+        Check(!gSessionAllowed&&!HoldForRejoin(quiet,run.token,0,true,0,at,at+RejoinRetryHoldMs),"stale hold granted play or extended deadline");
+        Check(!HoldForRejoin(quiet,run.token+1,0,true,0,at,testNow)&&!HoldForRejoin(quiet,run.token,0,true,1,at,testNow),
+              "stale hold accepted changed token or a consumed exit");
+        auto off=quiet;off.terminal=true;
+        Check(!HoldForRejoin(off,run.token,0,true,0,at,testNow),"stale hold overrode terminal");
+        std::cout<<"STALE_HOLD_PASS gap_ms=3001 session=0 abandoned=0 deadline_unchanged=1\n";
+    }
     flags.Outside();pump(1000);PollSessionPermission(day,testNow);
+    Check(gSessionAllowed&&gPatcher.Applied()&&quota(104)&&gRemoteSessionToken==run.token,"same day did not re-arm original run");
     Check(gRun.active&&!gCoopRejoinHeld&&!gCoopRejoinHeldAt&&gCoopRejoinResumedSerial==1,"day did not consume exit");
     // A real return drops B but keeps A. Without a result, wait just the
     // exit-count grace before treating it as a voluntary exit.

@@ -14,34 +14,34 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-
 import tree_v11_content as tc   # noqa: E402  (N / X / Lane / C / O, hero names and kits)
+import icon_pick
 import tree_v11_gen as g11      # noqa: E402  (icons, Emit, Flat, Layout)
 # the package's own menu art cut to data/icons-extra (build_yy_icons.py packs it) counts as an icon
 g11.HAVE |= {q.stem for q in (Path(__file__).resolve().parents[2] / 'data/icons-extra').glob('MENU_*.png')}
-# the other heroes' talent glyphs, C8xxxx count as generated glyphs too
+# r66 the other heroes' talent glyphs, C8xxxx (data/icons-r66/cut, slice_r66.py) count as generated glyphs too
 R66_CUT = Path(__file__).resolve().parents[2] / 'data/icons-r66/cut'
 _check_icon = g11.check_icon
-g11.check_icon = lambda tok, where: tok if tok and re.fullmatch(r'C8\d{4}', tok) and (R66_CUT / f'{tok}.png').exists() else _check_icon(tok, where)
+g11.check_icon = lambda tok, where: tok if tok in icon_pick.cells else _check_icon(tok, where)
 # the ERR pots' item art (红狮子火焰壶, 大壶…) is cut from the merged menu atlas to data/icons-extra too
 EXTRA_ITEMS = Path(__file__).resolve().parents[2] / 'data/icons-extra'
 _check_icon2 = g11.check_icon
 g11.check_icon = lambda tok, where: tok if tok and re.fullmatch(r'I\d{5}', tok) and (EXTRA_ITEMS / f'MENU_ItemIcon_{tok[1:]}.png').exists() else _check_icon2(tok, where)
-R0_MAX = 230     # how far out the branch roots sit at most
-g11.STEM = 24   # a stem passing a node keeps clearly off it (at 9 px it read as hanging on that node)
-g11.CLEAR = 30   # room between neighbouring subtrees (names and rank pills of neighbours touched at 16)
-g11.GEO['hero']['gap_arm'] = 110   # and more between branches
+R0_MAX = 230     # r18: how far out the branch roots sit at most
+g11.STEM = 24   # r18: a stem passing a node keeps clearly off it (at 9 px it read as hanging on that node)
+g11.CLEAR = 30   # r18: room between neighbouring subtrees (names and rank pills of neighbours touched at 16)
+g11.GEO['hero']['gap_arm'] = 110   # r18: and more between branches
 g11.R1_MIN = 270   # hero trees are small: the inner ring closer in (roots still clear the hub)
 
 HERE = Path(__file__).resolve().parent
 W = HERE.parent.parent
 OUT = W / 'out/yongye_tree.h'
 BRANCHES = ['绝招', '技艺', '能力', '属性']
-SHOW = ['绝招', '技艺', '能力', '出击']   # was 通用 # the 4th branch holds the common layer (转职, weapons, 战技, spells)
+SHOW = ['绝招', '技艺', '能力', '出击']   # r16: was 通用   # the 4th branch holds the common layer (转职, weapons, 战技, spells)
 FALLBACK = ['U', 'T', 'E', 'M40331']
 STAT_ICON = {'生命力': 'M40103', '集中力': 'P32002', '耐力': 'S20022', '力气': 'P34100', '灵巧': 'M40417', '智力': 'M40066',
              '信仰': 'M40067', '感应': 'P30002'}
-# classrename dedicated engraved glyphs C80200..C80214 per 能力倾向 option name
+# classrename dedicated engraved glyphs C80200..C80214 (data/icons-r66/sheet0c.png) per 能力倾向 option name
 CLASS_ICON = {'集中': 'C80200', '智力': 'C80201', '信仰': 'C80202', '感应': 'C80203',
               '力气': 'C80204', '敏捷': 'C80205', '智信': 'C80206', '集信': 'C80207',
               '集智': 'C80208', '力敏': 'C80209', '生力': 'C80210', '生耐': 'C80211',
@@ -97,7 +97,7 @@ def hero_trees(h, hd):
     nodes, mask, by_id = {'ult': pick}, {}, {}
     fmask, form_ix = {}, {}   # per node: the forms it works with (bit k = option k of the form node; 0 = any)
     pmask, pass_ix = {}, {}   # the same for the 能力 pick (执行者: 不屈／玛莲妮亚的意志)
-    panel = any(nd['branch'] == '通用' for nd in hd['nodes'])   # the common layer is a list beside the map
+    panel = any(nd['branch'] == '通用' for nd in hd['nodes'])   # r12: the common layer is a list beside the map
     for nd in hd['nodes']:
         if nd['branch'] == '通用':
             nd = dict(nd, branch='属性')
@@ -109,7 +109,7 @@ def hero_trees(h, hd):
         typ, cost, ranks = nd['type'], int(nd.get('cost', 1)), int(nd.get('ranks', 1))
         src = SRC.get(nd.get('src', 'new'), nd.get('src', 'n'))
         statpick = nd['branch'] == '属性' and nd['name'] in ('属性倾向', '转职', '能力倾向')
-        if typ in ('pick1', 'pickN', 'pickSet'):   # pickSet = several options, each once
+        if typ in ('pick1', 'pickN', 'pickSet'):   # r62: pickSet = several options, each once
             opts = []
             for o in nd.get('options') or []:
                 ic = o.get('icon') or ((CLASS_ICON.get(o['name']) or stat_icon(o['desc'])) if statpick else g11.guess_icon(tc.N(o['name'], o['desc']), nd.get('icon') or FALLBACK[BRANCHES.index(nd['branch'])]))
@@ -118,12 +118,12 @@ def hero_trees(h, hd):
                 raise SystemExit(f'{name}/{nd["name"]}: a pick needs options')
             n = tc.C(nd['name'], nd['desc'], opts, multi=typ == 'pickN', kind='set' if typ == 'pickSet' else None,
                      icon=nd.get('icon') or (stat_icon(opts[0].eff) if statpick else None))
-            # 出击 gear: what an option puts in hand / needs in hand (one of) / says while out of reach
+            # r19: 出击 gear: what an option puts in hand / needs in hand (one of) / says while out of reach
             n.gear = [(o.get('gives') or [], o.get('needs') or [], o.get('why', '')) for o in nd.get('options') or []]
             n.default = bool(nd.get('default'))   # option 0 is in hand while nothing is picked (free)
-            n.view = [o.get('view') for o in nd.get('options') or []]   # the game-style item preview
-            n.start = [o.get('start') for o in nd.get('options') or []]   # the relic SpEffect the option applies
-            n.gearid = [o.get('gearId') for o in nd.get('options') or []]   # (kind, id) the DLL writes in game
+            n.view = [o.get('view') for o in nd.get('options') or []]   # r25: the game-style item preview
+            n.start = [o.get('start') for o in nd.get('options') or []]   # r34: the relic SpEffect the option applies
+            n.gearid = [o.get('gearId') for o in nd.get('options') or []]   # r35: (kind, id) the DLL writes in game
             if n.default and int(nd['options'][0].get('cost', 1)):
                 raise SystemExit(f'{name}/{nd["name"]}: a default pick needs a free option 0')
         elif typ == 'tier':
@@ -147,7 +147,7 @@ def hero_trees(h, hd):
                 form_ix.update({o['name']: k for k, o in enumerate(nd['options'])})
             n.pickfx = [(k, int(o['fx'])) for k, o in enumerate(nd['options']) if o.get('fx')]   # the SpEffect option k puts on
         elif typ == 'info':   # a branch's start node: says what the branch is, always lit, no points
-            # with parents it is a free hub inside the 出击 branch (送葬者 携带道具: the carry categories fork from it)
+            # r23: with parents it is a free hub inside the 出击 branch (送葬者 携带道具: the carry categories fork from it)
             if nd.get('parents') and nd['branch'] != '属性':
                 raise SystemExit(f'{name}/{nd["name"]}: an info hub only goes in the 出击 branch')
             n = tc.N(nd['name'], nd['desc'], src, cost=0, icon=nd.get('icon'))
@@ -175,12 +175,12 @@ def hero_trees(h, hd):
                 raise SystemExit(f'{name}/{nd["name"]}: onlyPass {u} is not a 能力 option (the pick node comes first)')
             pm |= 1 << pass_ix[u]
         pmask[id(n)] = pm
-        n.alt = []   # (form mask, name, card, icon) as another 技艺 shows it
+        n.alt = []   # r53: (form mask, name, card, icon) as another 技艺 shows it
         for a in nd.get('alt') or []:
             bad = [f for f in a['forms'] if f not in form_ix]
             if bad:
                 raise SystemExit(f'{name}/{nd["name"]}: alt form {bad} is not a form (the form node comes first)')
-            # an alt with 'need' shows once that node is taken, under every 技艺 (圣枪 → 猩红枪 with 血染穿刺)
+            # v27: an alt with 'need' shows once that node is taken, under every 技艺 (圣枪 → 猩红枪 with 血染穿刺)
             fm_ = sum(1 << form_ix[f] for f in a['forms']) if a['forms'] else 0xFFFFFFFF
             n.alt.append((fm_, a['name'], a['desc'], a.get('icon'), a.get('need')))
         by_id[nid] = (n, nd)
@@ -237,7 +237,6 @@ class Layout(g11.Layout):
                 if self.fneed.get(t):
                     forms.setdefault(self.fneed[t], []).append(t)
             parts = [self.lay_group(ts) for ts in forms.values()]
-            # every form starts at the same edge (next to the 技艺's other
             # groups), so a smaller form leaves its spare room at the far end, not a gap on both sides
             los = [min(x - self.size(s) / 2 for s, (x, y) in pp['P'].items()) for pp in parts]
             for pp, lo in zip(parts, los):
@@ -292,7 +291,7 @@ class Layout(g11.Layout):
         O, OS = np.zeros((0, 3)), []
         for ri, grs in enumerate(self.local):
             if ri:
-                # a branch starts past everything of the branches before it: its stems never run past their nodes
+                # r18: a branch starts past everything of the branches before it: its stems never run past their nodes
                 cursor = max([cursor] + [self.reach(pts, b) for pts, _, b in placed]) + self.g['gap_arm'] / self.rb
             if not grs:   # a root alone: it takes its own width on the bus
                 w = (g11.NODE['root'] + 40) / (self.rb - g11.HUB_GAP)   # roots sit on the inner ring
@@ -301,7 +300,7 @@ class Layout(g11.Layout):
                 continue
             for gl in grs:
                 best = None
-                for rho in (r1,):   # one ring: every subtree hangs straight off its branch's arc (a stem out to a
+                for rho in (r1,):   # r18: one ring: every subtree hangs straight off its branch's arc (a stem out to a
                     # second ring ran past the first ring's nodes and their names and read as hanging on them)
                     th = self.search(gl, rho, cursor, O, OS, cursor + 1.6)
                     if th is not None and (best is None or th < best[0] - 2 / rho):
@@ -325,7 +324,7 @@ class Layout(g11.Layout):
         th = self.search(gl0, first[2][1], cursor, O2, OS2, cursor + 2 * math.pi)
         if th is None:
             return None
-        slack = first[2][0] + 2 * math.pi - th - self.g['gap_arm'] / self.rb   # the last branch and the first keep the same gap
+        slack = first[2][0] + 2 * math.pi - th - self.g['gap_arm'] / self.rb   # r18: the last branch and the first keep the same gap
         return (placed, slack) if slack >= 0 else None
 
     def finish(self, placed, slack, r1, gap):
@@ -356,7 +355,7 @@ class Layout(g11.Layout):
                 self.members[-1] += list(gl['P'])
                 k += 1
             heads.append(hs)
-        r0 = min(self.rb - g11.HUB_GAP, R0_MAX)   # the branch roots stay near the middle, a stem runs out to their arc
+        r0 = min(self.rb - g11.HUB_GAP, R0_MAX)   # r18: the branch roots stay near the middle, a stem runs out to their arc
         for ri, (root, hs) in enumerate(zip(self.roots, heads)):
             self.pos[root] = ((min(hs) + max(hs)) / 2, r0)
             if self.local[ri]:
@@ -390,21 +389,21 @@ def main():
         raise SystemExit(f'tree data: no tree for {", ".join(missing)}')
     em = g11.Emit()
     slots, defs, where, labels, label_names, sets = [], [], [], [], [], []
-    alt_rows = []
+    alt_rows = []   # r53
     hero_from, ult_root, branch_root, skill_set, outer, branch_geo, trays, ult_need, slot_hero = [], [], [], [], [], [], [], [], []
     ult_counts, slot_pars, slot_excl = [], [], []
     form_root, form_need = [], []
-    pass_root, pass_need, pick_fx = [], [], []   #
+    pass_root, pass_need, pick_fx = [], [], []
     panel_of, dir_count, dir_rows, dir_mask = [], [], [], []
-    gear_rows, gear_tags, slot_default = [], [], []
-    view_rows = []
-    start_rows = []
-    carry_rows = []   # carry_slots.py -> data/carry-slots.json
+    gear_rows, gear_tags, slot_default = [], [], []   # r19
+    view_rows = []   # r25
+    start_rows = []   # r34
+    carry_rows = []   # v23: carry_slots.py -> data/carry-slots.json
     CARRY = json.loads((W / 'data/carry-slots.json').read_text(encoding='utf-8'))
-    stat_rows = []   # class_stats.py -> data/class-stats.json
+    stat_rows = []   # v24: class_stats.py -> data/class-stats.json
     CLASS = json.loads((W / 'data/class-stats.json').read_text(encoding='utf-8'))
-    gear_id_rows = []
-    fx_rows = []   #
+    gear_id_rows = []   # r35
+    fx_rows = []
     for h, hero in enumerate(tc.HEROES):
         hd = by_name[hero.name]
         broots, mask, nults, fmask, panel, pmask = hero_trees(h, hd)
@@ -412,11 +411,10 @@ def main():
         panel_of.append(1 if panel else 0)
         base = len(slots)
         f = g11.Flat(base, len(sets))
-        # the 通用 layer (a list beside the map, not on it) is walked after the map is laid out
+        # r12: the 通用 layer (a list beside the map, not on it) is walked after the map is laid out
         present = [(b, r) for b, r in enumerate(broots) if r is not None and not (panel and b == 3)]
         roots = [f.walk(r, -1, b, 255) for b, r in present]
         chars = {i: len(lab['name']) for i, lab in enumerate(f.labels)}
-        # a branch root with one
         # child that forks (a generic trunk: 恍惚延绵, 骨触愈合, 感知共鸣) lays out with the trunk as its root, so the
         # fork keeps the bus (stem, ring, straight out); afterwards the trunk moves in onto the stem and the root further in.
         kids = {s['sid']: [] for s in f.slots}
@@ -428,7 +426,7 @@ def main():
         L.solve()
         if trunk:
             r_trunk = L.rb - g11.HUB_GAP            # the trunk: a node's gap inside the bus ring
-            r_root = max(150.0, r_trunk - 95)       # every root of this hero further in (the middle is small)
+            r_root = max(150.0, r_trunk - 95)       # every root of this hero further in (the middle is small since r29)
             for r in roots:
                 t = trunk.get(r)
                 a = L.pos[t if t is not None else r][0]
@@ -453,7 +451,7 @@ def main():
             n0 = len(f.slots)
             f.walk(broots[3], -1, 3, 255)
             panel_sids = {s['sid'] for s in f.slots[n0:]}
-        # the hero's directions (方向): name + a card, and per slot the directions it belongs to (bit k)
+        # r12: the hero's directions (方向): name + a card, and per slot the directions it belongs to (bit k)
         dirs = hd.get('dirs') or []
         if len(dirs) > 6:
             raise SystemExit(f'{hero.name}: more than six directions')
@@ -496,12 +494,12 @@ def main():
             lab = s['label'] + lab_base if s['label'] != 255 else 255
             slots.append(f'    {{{fmt(x)}, {fmt(y)}, {fmt(L.bus.get(s["sid"], 0))}, {{{pars[0]}, {pars[1]}, {pars[2]}}}, {s["excl"]}, {lab}, {s["arm"]}}}')
             defs.append(em.defn(n, FALLBACK[s['arm']], f'{hero.name}/{BRANCHES[s["arm"]]}'))
-            for fm_, an, ad, ai, need in getattr(n, 'alt', None) or []:
+            for fm_, an, ad, ai, need in getattr(n, 'alt', None) or []:   # r53
                 m = copy.copy(n)
                 m.name, m.eff = an, ad
                 if ai:
                     m.icon = ai
-                ns = -1   # the slot that has to be taken
+                ns = -1   # v27: the slot that has to be taken
                 if need:
                     ns = next((t['sid'] for t in f.slots if t['node'].name == need), None)
                     if ns is None:
@@ -602,14 +600,14 @@ def main():
     slot_rows = ',\n'.join(slots)
     head_text = ',\n'.join('    {' + ', '.join(str(x) for x in (r + [-1, -1, -1])[:3]) + '}' for r in head_rows)
     def_rows = ',\n'.join('    ' + t for t in defs)
-    alt_text = ',\n'.join(alt_rows) or '    {-1, 0u, -1, {"", "", "", "", 0, 1, 0, "", 0}}'
+    alt_text = ',\n'.join(alt_rows) or '    {-1, 0u, -1, {"", "", "", "", 0, 1, 0, "", 0}}'   # r53
     hero_info = ',\n'.join(f'    {{{q(x.name)}, {q(x.weapon)}, {q(x.weapon_icon)}, {q(x.skill[0])}, {q(x.skill[1])}, {q(x.passive[0])}, '
                            f'{q(x.passive[1])}, {q(x.ult0[0])}, {q(x.ult0[1])}}}' for x in tc.HEROES)
     geo_rows = ',\n'.join('    {' + ', '.join(f'{{{q(n)}, {q(s)}, {a:.4f}f, {b:.4f}f, {c:.4f}f}}' for n, s, a, b, c in geo) + '}' for geo in branch_geo)
     tray_rows = ',\n'.join(f'    {{{s}, {a0:.4f}f, {a1:.4f}f, {fmt(r0)}, {fmt(r1)}}}' for s, a0, a1, r0, r1 in trays) or '    {-1, 0, 0, 0, 0}'
     dir_text = ',\n'.join('    {' + ', '.join(f'{{{q(a)}, {q(b)}}}' for a, b in rows) + '}' for rows in dir_rows)
     label_rows = ',\n'.join(f'    {{{fmt(l["x"])}, {fmt(l["y"])}, {l["phi"]:.4f}f, {l["arm"]}, {l["head"]}}}' for l in labels) or '    {0, 0, 0, 0, -1}'
-    text = f"""// Generated by scripts/tree/tree_gen.py from {src.name} - do not edit.
+    text = f"""// Generated by scripts/tree_v12_gen.py from {src.name} - do not edit.
 // 夜咒 talent data: every hero's own tree (绝招 / 技艺 / 能力 / 属性), each laid out on its own round map (map units, the
 // hub at 0,0). All heroes' slots share one table: hero h owns kHeroFrom[h] .. kHeroFrom[h + 1]. Rules: yongye_model.h.
 #pragma once
@@ -623,7 +621,7 @@ namespace yongye {{
 // art ("U3" = hero 3's), "~v" etc. = a recoloured copy.
 struct Option {{ const char* name; const char* effect; const char* values; const char* src; uint8_t cost; const char* icon; }};
 // Multi: any number, each costs its points. Single / Borrow: one at a time (switching refunds).
-// Set: several options at once, each once; one bit per option like Single.
+// Set (r62): several options at once, each once; one bit per option like Single.
 // Ult: the 绝招 node, one pick at a time, free; option 0 (the hero's own) counts as picked while nothing else is.
 enum class Pick : uint8_t {{ None, Multi, Single, Borrow, Ult, Set }};
 struct Choice {{ Pick kind; uint8_t count; const Option* opts; }};
@@ -685,8 +683,8 @@ inline constexpr const char* kLabelNames[kLabels] = {{{', '.join(q(n) for n in l
 inline constexpr Def kDefs[kSlotTotal] = {{
 {def_rows}}};
 inline constexpr const char* kWhere[kSlotTotal] = {{{', '.join(q(w) for w in where)}}};
-// a node as another 技艺 shows it: same slot, points and effect flag; its own name, card and glyph (DefIn)
-// need >= 0 = only while that slot is taken (圣枪 → 猩红枪 with 血染穿刺)
+// r53: a node as another 技艺 shows it: same slot, points and effect flag; its own name, card and glyph (DefIn)
+// v27: need >= 0 = only while that slot is taken (圣枪 → 猩红枪 with 血染穿刺)
 struct FormAlt {{ int16_t slot; uint32_t forms; int16_t need; Def def; }};
 inline constexpr int kFormAltCount = {len(alt_rows)};
 inline constexpr FormAlt kFormAlt[] = {{
@@ -700,40 +698,42 @@ inline constexpr uint8_t kDirCount[kHeroCount] = {{{', '.join(map(str, dir_count
 inline constexpr DirInfo kDirs[kHeroCount][kDirMax] = {{
 {dir_text}}};
 inline constexpr uint8_t kDirMask[kSlotTotal] = {{{', '.join(map(str, dir_mask))}}};
-// 出击 gear. An option of a pick may give gear (the weapon in hand, a 手杖 / 圣印记: bit k = kGearName[k]) and may
+// r19: 出击 gear. An option of a pick may give gear (the weapon in hand, a 手杖 / 圣印记: bit k = kGearName[k]) and may
 // need one of a set of it (the 战技 a weapon can take, 魔法 needs a 手杖); why = what the picker says while out of reach.
 struct GearRule {{ int16_t slot; uint8_t opt; uint32_t gives, needs; const char* why; }};
 inline constexpr int kGearRules = {len(gear_rows)};
 inline constexpr GearRule kGear[{max(1, len(gear_rows))}] = {{
 {gear_text}}};
 inline constexpr const char* kGearName[{max(1, len(gear_tags))}] = {{{', '.join(q(x) for x in gear_tags) or 'nullptr'}}};
-// the relic SpEffect a 出击 pick applies in game (stateInfo 2102 start goods / 2105 start skill / 2128 start spell;
-// the 「出击时…」 relic lines, vanilla and custom RelicExpansion ones).
+// r34: the relic SpEffect a 出击 pick applies in game (stateInfo 2102 start goods / 2105 start skill / 2128 start spell;
+// the 「出击时…」 relic lines, vanilla and the user's own RelicExpansion ones).
 struct StartFx {{ int16_t slot; uint8_t opt; int32_t sp; }};
 inline constexpr int kStartFxCount = {len(start_rows)};
 inline constexpr StartFx kStartFx[{max(1, len(start_rows))}] = {{
 {start_text}}};
-// the item-bar slots a carried option takes at counts 1..3 (stacks of its goods' maxNum; the pouch
+// v23 (feedback fd0b7182): the item-bar slots a carried option takes at counts 1..3 (stacks of its goods' maxNum; the pouch
 // takes none and opens one per count). scripts/tree/carry_slots.py.
 struct CarryUse {{ int16_t slot; uint8_t opt; uint8_t used[3]; uint8_t pouch; }};
 inline constexpr int kCarryCount = {len(carry_rows)};
-inline constexpr CarryUse kCarry[{max(1, len(carry_rows))}] = {{
+inline constexpr CarryUse kCarry[kCarryCount] = {{
 {carry_text}}};
+// v24 : the stats a 转职 option raises / lowers (bits 生命力
 // 集中力 耐力 力气 灵巧 智力 信仰 感应, its HeroStatusParam Lv12 row; scripts/tree/class_stats.py). Two clash when one raises
 // a stat the other raises or lowers; a node with these rows takes at most kStatPickMax of them.
 struct OptStat {{ int16_t slot; uint8_t opt, up, down; }};
 inline constexpr int kOptStatCount = {len(stat_rows)}, kStatPickMax = 2;
 inline constexpr OptStat kOptStat[{max(1, len(stat_rows))}] = {{
 {stat_text}}};
-// what a 出击 gear pick writes in game (Abyss nc_tree::GearOf): kind 1 = right hand 1 weapon (CharaInitParam), 2 = left
+// r35: what a 出击 gear pick writes in game (Abyss nc_tree::GearOf): kind 1 = right hand 1 weapon (CharaInitParam), 2 = left
 // hand 2 weapon (额外初始武器), 3 = the 战技 on the replaced weapon (SwordArtsParam id), 4 = the sorcery on the 手杖 (Magic id).
 struct StartGear {{ int16_t slot; uint8_t opt, kind; int32_t id; }};
 inline constexpr int kStartGearCount = {len(gear_id_rows)};
 inline constexpr StartGear kStartGear[{max(1, len(gear_id_rows))}] = {{
 {gear_id_text}}};
+// r25: the game's own item preview of a 出击 pick's options . role 1 = the weapon in hand (its
 // 战技 row shows a picked 战技 it can take), 2 = an extra weapon (its row shows a picked spell it casts), 3 = a 战技 (shown on
 // the weapon in hand), 4 = a spell (shown on the 手杖 / 圣印记). icon / artIcon "I<id>" = the game's item icon; atk = the number under
-// stat (base attack 攻击; 魔法加成 / 祷告加成 for a 手杖 / 圣印记, 防御强度 for a shield).
+// stat (base attack 攻击; r26: 魔法加成 / 祷告加成 for a 手杖 / 圣印记, 防御强度 for a shield).
 struct GearView {{ int16_t slot; uint8_t opt, role, rarity; int16_t atk; const char* stat; const char* name; const char* icon; const char* status; const char* art; const char* artIcon; }};
 inline constexpr int kGearViews = {len(view_rows)};
 inline constexpr GearView kGearView[{max(1, len(view_rows))}] = {{
@@ -742,7 +742,7 @@ inline constexpr GearView kGearView[{max(1, len(view_rows))}] = {{
 inline constexpr uint8_t kSlotDefault[kSlotTotal] = {{{', '.join(map(str, slot_default))}}};
 inline constexpr const char* kHeroIdea[kHeroCount] = {{{', '.join(q(by_name[x.name].get('idea', '')) for x in tc.HEROES)}}};
 
-// A node that hangs a hero relic's effect (AttachEffect id; Abyss sends the picked ones to Core, OpTree)
+// (merged line): a node that hangs a hero relic's effect (AttachEffect id; Abyss sends the picked ones to Core, OpTree)
 struct NodeFx {{ int16_t slot; int32_t ae; }};
 inline constexpr int kNodeFxCount = {len(fx_rows)};
 inline constexpr NodeFx kNodeFx[{max(1, len(fx_rows))}] = {{{', '.join(f'{{{a}, {b}}}' for a, b in fx_rows) or '{-1, 0}'}}};
@@ -751,12 +751,15 @@ inline constexpr int32_t kOwnWeapon[kHeroCount] = {{{', '.join(str(OWN[str(h)]) 
 
 }}  // namespace yongye
 """
-    OUT.parent.mkdir(parents=True, exist_ok=True)
+    # Apply the card edits made after layout. Custom inputs keep their own copy.
+    if src.resolve() == (W / 'data/hero_trees.json').resolve():
+        for old, new in json.loads((W / 'data/card_edits.json').read_text(encoding='utf-8')):
+            text = text.replace(old, new, 1)
+    OUT.parent.mkdir(exist_ok=True, parents=True)
     OUT.write_text(text, encoding='utf-8', newline='\n')
     print('heroes', len(tc.HEROES), 'slots', total, 'labels', len(labels), 'sets', len(sets), 'choices', len(em.choices) - 1,
           'outer', [round(o) for o in outer])
     print(OUT, text.count('\n'), 'lines')
-    # every stat row has to fit one line wherever its card shows it
     import card_fit
     bad = card_fit.misfits(card_fit.header_texts(OUT))
     if bad:
@@ -766,3 +769,4 @@ inline constexpr int32_t kOwnWeapon[kHeroCount] = {{{', '.join(str(OWN[str(h)]) 
 
 if __name__ == '__main__':
     main()
+

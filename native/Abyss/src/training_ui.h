@@ -19,6 +19,7 @@ struct ImFont;
 struct ImDrawList;
 
 namespace training {
+void SyncPacks();
 enum class Do : uint8_t { Weapon, Talisman, AbilityAdd, AbilityRemove, AbilityClear, EnemySpawn, EnemyClear, NativeMenu };
 struct Command {
     Do kind = Do::Weapon;
@@ -37,6 +38,7 @@ EnemyRow Enemy(int i);
 bool EnemyIds(int row, uint32_t& chr, uint32_t& npc, uint32_t& think);   // Enemy(row)'s rows (夜王: training_lords.generated.h)
 uint32_t AbilityEffect(uint32_t goods);    // the SpEffect a 潜在能力 is, 0 = not in the catalog
 uint32_t AbilityGoods(uint32_t effect);    // back again
+const char* AbilityName(uint32_t goods);   //  天赋树's card list; nullptr = not in the catalog
 int AbilityLine(uint32_t goods);           // its row in the list (the levels of one ability), -1 = none
 // 记录: a 潜在能力's line of text by goods (else by its name), nullptr = not in the catalog or the text only
 // says the name again (提升血量上限 +10% / 提升血量的上限)
@@ -153,6 +155,7 @@ private:
     int pick_ = -1;                      // 0..2: 词条 slot, 3 (kArtPick): 战技
     // 潜在能力: each row's 等级, the held list's scroll
     std::vector<uint8_t> lvl_;
+    uint32_t packSeen_{};
     int heldScroll_ = 0;
     // 敌人
     int count_ = 1, level_ = 0;

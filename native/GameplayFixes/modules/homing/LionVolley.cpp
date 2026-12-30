@@ -9,12 +9,14 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <bcrypt.h>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
 #include "MinHook.h"
+#include "../WM6Trace.h"
 
 namespace {
 // nightreign.exe 1.3.3.0 (SHA-256 9545e873...). Static evidence:
@@ -193,14 +195,15 @@ void Retarget(uint8_t* request,int id) noexcept {
     Trace(line);
 }
 
+#include "WolfOrbs.h"
 #include "Craftsman.h"   // 能工巧匠
 #include "WeaponMaster.h"   // 武器大师
 namespace recluse_latent_gf { void OnSpawn(const uint8_t* emitter, float* m, int index) noexcept; }
 #include "MultiShot.h"
-#include "RecluseLatentGf.h"   // Recluse-derived latent abilities
-#include "AllyForce.h"   // a player's force field never pushes a player's bullet
-// Sinner steles:
-// the Raider stele's enhancement roots (Travel Upwards 9489703 normal / 9489706 relic, whose children are the
+#include "RecluseLatentGf.h"
+#include "RecluseOverload.h"
+#include "AllyForce.h"
+// 也是站在石碑上的」): the Raider stele's enhancement roots (Travel Upwards 9489703 normal / 9489706 relic, whose children are the
 // team heal 9489704/7 and the AoE damage 9489705/8) are skipped when the stele belongs to an invading sinner. The debug runtime
 // registers each sinner's handle through SetSinnerSteleOwner; players' steles are untouched. A null return is what a failed
 // creation returns; every caller checks it.
@@ -282,6 +285,8 @@ void* __fastcall HookCreate(void* manager,uint8_t* request,int* error) {
         if(recluse_latent_gf::OnCreate(request,id,partners))return nullptr;   // Recluse latent abilities: 7A enlarge, Carian wave/enchant, Overload partners
         if(id==weaponmaster::kWave||id==weaponmaster::kGround){if(weaponmaster::OnCreate(request,id))return nullptr;}
         else if(id==kMainArrow||id==kSideArrow){Retarget(request,id);SinnerLion(request,id);}
+        else if(wolf_orbs::Rise(id))wolf_orbs::OnRise(request);
+        else if(wolf_orbs::Home(id))wolf_orbs::OnHome(request);
         else {
             if((id==kRainRoot||id==kRainWave)&&SinnerRainCut(request,id))return nullptr;
             if(id==kStelaBurst||id==kStelaBurstRelic)SinnerUltBurst(request,id);
@@ -294,6 +299,13 @@ void* __fastcall HookCreate(void* manager,uint8_t* request,int* error) {
         static volatile LONG reported=0;if(InterlockedExchange(&reported,1)==0)ModuleLog("RETARGET_EXCEPTION_SKIPPED",GetExceptionCode());
     }
     void* made=originalCreate(manager,request,error);
+    // A dedicated one-shot slot on the ten cast actions. No ordinary root or clone enters this branch.
+    if(made&&request&&recluse_overload::ready){
+        __try {
+            const int probeId=Read<int>(request,kReqBulletId);
+            if(recluse_overload::Probe(probeId))recluse_overload::Dispatch(probeId,request);
+        } __except(EXCEPTION_EXECUTE_HANDLER){InterlockedIncrement(&recluse_latent_gf::overloadFailed);}
+    }
     if(pellet.family>=0&&made)multishot::CreatePellets(manager,request,pellet,made);   // the shot first; pellets only beside a real shot
     if(made&&(partners.count||partners.guard)){__try{recluse_latent_gf::AfterCreate(manager,request,made,partners);}__except(EXCEPTION_EXECUTE_HANDLER){InterlockedIncrement(&recluse_latent_gf::overloadFailed);}}   // 元素超载: partner cocktail beside the cast
     if(made){__try{craftsman::AfterCreate(manager,request,made);}__except(EXCEPTION_EXECUTE_HANDLER){InterlockedIncrement(&craftsman::faults);}}   // 能工巧匠: the item of a bolt
@@ -304,8 +316,14 @@ void* __fastcall HookCreate(void* manager,uint8_t* request,int* error) {
 using BehaviorFn=int(__fastcall*)(void*,uint64_t,uint64_t,uint64_t,uint64_t);
 BehaviorFn originalBehavior=nullptr;
 int __fastcall HookBehavior(void* chr,uint64_t judge,uint64_t hand,uint64_t flags,uint64_t offset) {
+    if(judge>=9720 && judge<=9749){
+        const int token=static_cast<int>(judge);
+        const int route=weaponmaster::LinkedJudge(chr,token);
+        if(route) return weaponmaster::LinkedRow(route,originalBehavior(chr,static_cast<uint64_t>(route),hand,flags,offset));
+        return 900000000+token-9000;
+    }
     const int id=originalBehavior(chr,judge,hand,flags,offset);
-    return weaponmaster::OnBehavior(chr,id);
+    return weaponmaster::OnBehavior(chr,weaponmaster::InternalMove(chr,static_cast<int>(judge),id));
 }
 template<size_t N> bool Match(uintptr_t rva,const uint8_t (&bytes)[N]) noexcept {
     return memcmp(reinterpret_cast<void*>(gameBase+rva),bytes,N)==0;
@@ -326,6 +344,7 @@ DWORD WINAPI Stats(void*) {
     LONG last=-1;
     for(;;){
         Sleep(10000);
+        wolf_orbs::Report();
         LONG multi=multishot::failed+multishot::sideShifted+multishot::sideSkipped+multishot::aimed+multishot::aimMissed+
                    multishot::netDetached+multishot::fpRefunds+multishot::heldCapped+multishot::noCopy+multishot::halfSkipped+multishot::heldStopped+multishot::heldLive;
         for(const auto& f:multishot::pellets)for(const auto& n:f)multi+=n;
@@ -338,13 +357,17 @@ DWORD WINAPI Stats(void*) {
         if(total==last)continue;last=total;
         char line[800]{};
         const auto& a=multishot::pellets[0];const auto& s=multishot::pellets[1];const auto& m=multishot::pellets[2];
-        sprintf_s(line,"STATS|main=%ld|side_other=%ld|side_ground=%ld|untouched=%ld|pellets=%ld,%ld,%ld|skill_pellets=%ld,%ld,%ld|spell_pellets=%ld,%ld,%ld|remote=%ld|echo=%ld|pellet_failed=%ld|held=%ld,%ld,%ld,%ld,%ld,%ld|held_cap=%ld|net_detached=%ld|fp_refund=%ld,%ld|no_copy=%ld|half_skip=%ld|side=%ld,%ld|aimed=%ld,%ld|sinner_stele_skipped=%ld|sinner_lion_swapped=%ld|sinner_rain_cut=%ld|sinner_ult_swapped=%ld",
-            stats[0],stats[1],stats[2],stats[3],a[0],a[1],a[2],s[0],s[1],s[2],m[0],m[1],m[2],
+        sprintf_s(line,"STATS|main=%ld|side_other=%ld|side_ground=%ld|untouched=%ld|pellets=%ld,%ld,%ld,%ld|skill_pellets=%ld,%ld,%ld,%ld|spell_pellets=%ld,%ld,%ld,%ld|remote=%ld|echo=%ld|pellet_failed=%ld|held=%ld,%ld,%ld,%ld,%ld,%ld|held_cap=%ld|net_detached=%ld|fp_refund=%ld,%ld|no_copy=%ld|half_skip=%ld|side=%ld,%ld|aimed=%ld,%ld|sinner_stele_skipped=%ld|sinner_lion_swapped=%ld|sinner_rain_cut=%ld|sinner_ult_swapped=%ld",
+            stats[0],stats[1],stats[2],stats[3],a[0],a[1],a[2],a[3],s[0],s[1],s[2],s[3],m[0],m[1],m[2],m[3],
             multishot::remotePellets,multishot::remoteEcho,multishot::failed,
             multishot::heldTracked,multishot::heldStopped,multishot::heldLive,multishot::heldReclaimed,multishot::heldSkipped,multishot::heldLost,
             multishot::heldCapped,multishot::netDetached,multishot::fpRefunds,multishot::fpRefunded,multishot::noCopy,multishot::halfSkipped,
             multishot::sideShifted,multishot::sideSkipped,multishot::aimed,multishot::aimMissed,sinnerSkipped,sinnerLionSwapped,sinnerRainCut,sinnerUltSwapped);
         ModuleLog(line);
+        {   // v15: what the afterimage's shots got beside them
+            const auto& e=multishot::pellets[3];static LONG said=0;const LONG sum=e[0]+e[1]+e[2]+e[3];
+            if(sum!=said){said=sum;char echo[96]{};sprintf_s(echo,"AFTERIMAGE_PELLETS|%ld,%ld,%ld,%ld",e[0],e[1],e[2],e[3]);ModuleLog(echo);}
+        }
         if(weaponmaster::ready){
             char wm[160]{};
             sprintf_s(wm,"WEAPON_MASTER_STATS|slash=%ld|thrust=%ld|strike=%ld|dropped=%ld|foreign=%ld|rolled=%ld|unrolled=%ld|moves=%ld",
@@ -391,6 +414,9 @@ DWORD WINAPI Install(void*) {
     chrPosition=reinterpret_cast<PositionFn>(gameBase+kChrPositionRva);
     craftsman::ready=craftsman::Guard();   // a mismatch: no items, bolts as they are
     weaponmaster::ready=weaponmaster::Guard();   // a mismatch leaves 9790001 / 9790002 as they are (physical slash, inert ground wave)
+    recluse_overload::ready=weaponmaster::ready&&recluse_overload::Check();
+    ModuleLog(recluse_overload::ready?"COCKTAIL_OVERLOAD_READY":"COCKTAIL_OVERLOAD_OFF|abi_guard_failed");
+    wolf_orbs::Guard();   // a mismatch: only the game's own lock-on candidates
     multishot::ready=multishot::Guard();   // a mismatch only turns the extra arrows off; the volley hook stays
     if(multishot::ready)multishot::GuardFixes();   // copies' network id, FP refund
     void* create=reinterpret_cast<void*>(gameBase+kCreateRva);
@@ -459,11 +485,12 @@ DWORD WINAPI Install(void*) {
                   craftsman::shootReady?1:0,craftsman::chrShootReady?1:0,craftsman::levelReady?1:0,craftsman::heroTestPatched?"core":"native",craftsman::takeReady?1:0);
         ModuleLog(cm);
     }
+    ModuleLog(wolf_orbs::ready?"READY_WOLF_ORBS|rise=1267056,1267058|home=1267057,1267059|echo=209831239,209831240|behind=1":"READY_WOLF_ORBS|rise=1267056,1267058|home=1267057,1267059|echo=209831239,209831240|behind=0");
     ModuleLog("READY_LION_VOLLEY|main=12008004|side=12008003|range=30|sinner_stele_skip=9489703,9489706|sinner_ult_swap=30904001>1261210,30904201>1261213");
     if(multishot::ready){
         for(const auto& f:multishot::kFamilies){
-            char line[160]{};sprintf_s(line,"READY_MULTISHOT|family=%s|sources=%d|markers=%d..%d|pellets=%d..|row_slots=%d|fan=%d",f.name,f.count,f.markerFirst,
-                f.markerFirst+f.markerCount-1,f.cloneBase,f.rowSlots,f.fan?1:0);ModuleLog(line);
+            char line[160]{};sprintf_s(line,"READY_MULTISHOT|family=%s|sources=%d|line=%d|cards=%d,%d..%d|pellets=%d..|row_slots=%d|fan=%d",f.name,f.count,f.line,multishot::kMaster[0],multishot::kMaster[1],
+                multishot::kMaster[multishot::kTiers-1],f.cloneBase,f.rowSlots,f.fan?1:0);ModuleLog(line);
         }
         for(const auto& f:multishot::kFamilies){
             if(!f.kinds)continue;
@@ -493,6 +520,11 @@ extern "C" __declspec(dllexport) int SetSinnerSteleOwner(unsigned long long hand
     for(auto& slot:sinnerOwners)if(slot==h)return hookReady?1:0;
     for(auto& slot:sinnerOwners)if(InterlockedCompareExchange64(&slot,h,0)==0)return hookReady?1:0;
     return -2;
+}
+
+// The effects module sees every effect a projectile makes; a homing orb of 狼之猛袭 only makes one where it hits something.
+void WolfOrbEnded(const void* bullet) noexcept {
+    __try {wolf_orbs::OnEnd(static_cast<const uint8_t*>(bullet));} __except(EXCEPTION_EXECUTE_HANDLER){}
 }
 
 BOOL WINAPI DllMain(HINSTANCE,DWORD reason,LPVOID) {

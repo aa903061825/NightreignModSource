@@ -1,0 +1,35 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"RoguelikeV56SkillHitArmUpdate/executor-drawn","lines":5,"match":"8277f5a58bea41bdd28505855084601b53507c3f29bd05b8dc79faa075e1115d","edits":[[3,1,[]],[1,1,["    local variant = 0","    if hero == HERO_TECHNICAL then","        if not ExecutorMindAuthority() then return end","        -- Context 1 includes the native mind follow-through while the stance blend drops.","        -- Malenia's forced stance owns its packets even with the native skill equipped.","        allow_hit = FALSE","        if EldenNRIsNativeExecutorVariant() == TRUE and MALENIA_FORCE_DEMON_SWORD_MODE ~= TRUE","          and env(GetHP) > 0 and ExecutorMindBeastActive() ~= TRUE and ExecutorMindContext() == 1 then","            allow_hit = TRUE","            variant = 1","        end","    end"]]]}
+  ],
+  "params": [
+    {"table":"AtkParam_Pc","id":16481000,"copy":9778620,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778620"},
+    {"table":"Bullet","id":16481000,"copy":9778632,"sourceMatch":{"atkId_Bullet":9778620,"HitBulletID":9778634},"afterGroup":true,"set":{"atkId_Bullet":16481000,"HitBulletID":16481001},"name":"[Executor V960] Skill Bullet 9778632"},
+    {"table":"AtkParam_Pc","id":16481001,"copy":9778632,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778632"},
+    {"table":"Bullet","id":16481001,"copy":9778634,"sourceMatch":{"atkId_Bullet":9778632,"HitBulletID":-1},"afterGroup":true,"set":{"atkId_Bullet":16481001},"name":"[Executor V960] Skill Bullet 9778634"},
+    {"table":"BehaviorParam_PC","id":100960720,"set":{"refId":16481000}},
+    {"table":"AtkParam_Pc","id":16481002,"copy":9778631,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778631"},
+    {"table":"Bullet","id":16481002,"copy":9778636,"sourceMatch":{"atkId_Bullet":9778631,"HitBulletID":-1},"afterGroup":true,"set":{"atkId_Bullet":16481002},"name":"[Executor V960] Skill Bullet 9778636"},
+    {"table":"BehaviorParam_PC","id":100960722,"set":{"refId":16481002}},
+    {"table":"AtkParam_Pc","id":16481003,"copy":9778625,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778625"},
+    {"table":"Bullet","id":16481003,"copy":9778620,"sourceMatch":{"atkId_Bullet":9778625,"HitBulletID":9778621},"afterGroup":true,"set":{"atkId_Bullet":16481003,"HitBulletID":16481004},"name":"[Executor V960] Skill Bullet 9778620"},
+    {"table":"AtkParam_Pc","id":16481004,"copy":9778626,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778626"},
+    {"table":"Bullet","id":16481004,"copy":9778621,"sourceMatch":{"atkId_Bullet":9778626,"HitBulletID":9778622},"afterGroup":true,"set":{"atkId_Bullet":16481004,"HitBulletID":16481005},"name":"[Executor V960] Skill Bullet 9778621"},
+    {"table":"AtkParam_Pc","id":16481005,"copy":9778627,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778627"},
+    {"table":"Bullet","id":16481005,"copy":9778622,"sourceMatch":{"atkId_Bullet":9778627,"HitBulletID":-1},"afterGroup":true,"set":{"atkId_Bullet":16481005},"name":"[Executor V960] Skill Bullet 9778622"},
+    {"table":"BehaviorParam_PC","id":100960713,"set":{"refId":16481003}},
+    {"table":"AtkParam_Pc","id":16481006,"copy":9778628,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778628"},
+    {"table":"Bullet","id":16481006,"copy":9778623,"sourceMatch":{"atkId_Bullet":9778628,"HitBulletID":9778624},"afterGroup":true,"set":{"atkId_Bullet":16481006,"HitBulletID":16481007},"name":"[Executor V960] Skill Bullet 9778623"},
+    {"table":"AtkParam_Pc","id":16481007,"copy":9778629,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778629"},
+    {"table":"Bullet","id":16481007,"copy":9778624,"sourceMatch":{"atkId_Bullet":9778629,"HitBulletID":9778625},"afterGroup":true,"set":{"atkId_Bullet":16481007,"HitBulletID":16481008},"name":"[Executor V960] Skill Bullet 9778624"},
+    {"table":"AtkParam_Pc","id":16481008,"copy":9778630,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778630"},
+    {"table":"Bullet","id":16481008,"copy":9778625,"sourceMatch":{"atkId_Bullet":9778630,"HitBulletID":-1},"afterGroup":true,"set":{"atkId_Bullet":16481008},"name":"[Executor V960] Skill Bullet 9778625"},
+    {"table":"BehaviorParam_PC","id":100960714,"set":{"refId":16481006}},
+    {"table":"AtkParam_Pc","id":16481009,"copy":9778702,"sourceMatch":{"subCategory1":112,"subCategory2":230,"subCategory3":0,"unknown_9":1},"afterGroup":true,"set":{"subCategory3":122},"name":"[Executor V960] Skill AtkParam_Pc 9778702"},
+    {"table":"Bullet","id":16481009,"copy":9778730,"sourceMatch":{"atkId_Bullet":9778702,"HitBulletID":-1},"afterGroup":true,"set":{"atkId_Bullet":16481009},"name":"[Executor V960] Skill Bullet 9778730"},
+    {"table":"BehaviorParam_PC","id":100960794,"set":{"refId":16481009}},
+    {"table":"AtkParam_Pc","id":9778633,"set":{"subCategory3":122}},
+    {"table":"AtkParam_Pc","id":16481010,"copy":900180,"sourceMatch":{"subCategory1":103,"subCategory2":0,"subCategory5":130,"unknown_9":1},"afterGroup":true,"set":{"subCategory2":122},"name":"[Executor V960] Skill AtkParam_Pc 900180"},
+    {"table":"BehaviorParam_PC","id":100960180,"copy":100900180,"sourceMatch":{"variationId":900,"behaviorJudgeId":180,"refType":0,"refId":900180},"afterGroup":true,"set":{"variationId":960,"refId":16481010},"name":"[Executor V960] Skill BehaviorParam_PC 100900180"}
+  ]
+}

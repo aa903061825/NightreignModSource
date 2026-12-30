@@ -1,10 +1,12 @@
 #include "DmGame.h"
 #include "DmNative.h"
+#include "DmShrinkSpeed.h"
 #include "DmBounded.h"
 #include "DmRosterAdapter.h"
 #include "DmRuntime.h"
 #include "AcquisitionContract.generated.h"
 #include "BuddyContract.generated.h"
+#include "DmFatalHp.h"
 #include "ExpansionContract.generated.h"
 #include "abyss_flag_api.h"
 #include "DmNightlordEntry.h"
@@ -13,6 +15,7 @@
 #include "DmNightlordRead.h"
 #include "DmRestage.h"
 #include "DmMarks.h"
+#include "DmHitGap.h"
 #include "MinHook.h"
 #include <atomic>
 #include <algorithm>
@@ -317,6 +320,15 @@ Resistance ReadResistance(const native::Victim& victim) noexcept {
     for (std::size_t i = 0; i < 7; ++i) out.valid[i] = out.maximum[i] > 0 && out.maximum[i] < 1000000 && out.remaining[i] >= 0 && out.remaining[i] <= out.maximum[i];
     return out;
 }
+// 这一下是什么招：命中数据 +0x40 AtkParam 编号、+0x122 种类、+0x124..0x143 标签位、+0x190 武器。
+// 0xE70350 造命中数据时写好，0x50F230 拿同一份去比词条的「战技」「技艺」等条件。只读四小段，不调游戏函数
+void ReadSource(U64 hit,Event& event) noexcept {
+    if (!native::Pointer(hit)) return;
+    detail::Tags tags; std::uint32_t attack = 0, weapon = 0;
+    if (!native::Read(hit + 0x40,attack) || !native::Read(hit + 0x122,tags.kind) || !native::Read(hit + 0x124,tags.bits)) return;
+    event.source = detail::Classify(tags); event.attack = attack;
+    if (native::Read(hit + 0x190,weapon) && weapon != UINT32_MAX) event.weapon = weapon;
+}
 struct Split {
     std::uint32_t total = 0;
     std::array<std::uint32_t,5> parts{};
@@ -341,6 +353,18 @@ void Classify(const Split& split,std::uint32_t amount,U64 nested,std::array<std:
     unsigned nonzero = 0, last = 0;
     for (unsigned i = 0; i < 5; ++i) if (split.parts[i]) { ++nonzero; last = i; }
     if (nonzero == 1) out[last] = amount; // a mixed overkill has no uniquely observed split
+}
+// 致命一击附带的最大生命值伤害（Core 的 CritVital.inc）加在同一下命中里：问 Core 这一下原来多少、多加了多少。问过就清掉；旧 Core 没有这个导出就不拆
+struct CritShare { std::uint32_t raw = 0, extra = 0; };
+CritShare TakeCritShare(U64 hit) noexcept {
+    using Query = std::uint32_t(__cdecl*)(U64,std::uint32_t*) noexcept;
+    std::uint8_t thrown = 0; CritShare share;
+    if (!hit || !native::Read(hit + 0x121,thrown) || thrown != 2) return share;
+    const HMODULE core = GetModuleHandleW(L"NightreignRoguelikeCore.dll");
+    const auto query = core ? reinterpret_cast<Query>(reinterpret_cast<void*>(GetProcAddress(core,"EldenNR_CritShareV1"))) : nullptr;
+    if (!query) return share;
+    __try { share.extra = query(hit,&share.raw); } __except(EXCEPTION_EXECUTE_HANDLER) { return {}; }
+    return share.raw && share.extra ? share : CritShare{};
 }
 struct Capture {
     const void* stackBase = reinterpret_cast<const NT_TIB*>(NtCurrentTeb())->StackBase;
@@ -606,13 +630,15 @@ void Complete(Capture& frame,U64 module,bool abnormal) noexcept {
         frame.source = PeriodicOwner(after,*frame.owners,frame.dotShares,silent);
         if (silent) { periodicSilentLoss.fetch_add(1,std::memory_order_relaxed); return; }
     }
+    const CritShare crit = frame.kind == HookApply ? TakeCritShare(frame.hit) : CritShare{};
     U64 loss = rawLoss; bool rescued = false;
     if (!uncontended) {
         ++overlap; overlapBy[frame.kind].fetch_add(1,std::memory_order_relaxed);
         // 别的线程同时改了这个敌人的血，实测掉血里混着别人的。单独一层的直接命中改用游戏自己算好的这一下伤害（HitData+0x280），
         // 只在它不超过实测掉血时采用；持续伤害和嵌套命中没有可靠的单独数值，照旧作废。
         const auto split = !clean || frame.dot || frame.nested || ValidFrame(frame.parent) ? Split{} : ReadSplit(frame.hit);
-        if (split.valid && split.total <= rawLoss) { loss = split.total; rescued = true; ++recovered; }
+        const U64 whole = split.total + (split.total == crit.raw ? crit.extra : 0);   // Core 已把命中数据还原成没加之前的
+        if (split.valid && whole <= rawLoss) { loss = whole; rescued = true; ++recovered; }
         if (!rescued) return;
     } else if (!clean) { ++invalid; return; }
     if (rescued) { rawBuild = {}; rawProc = {}; poise = 0; broke = false; }   // 异常积累、削韧同样分不清是谁的，不记
@@ -643,9 +669,26 @@ void Complete(Capture& frame,U64 module,bool abnormal) noexcept {
         U64 sourceHandle = 0;
         if (frame.dot || !frame.hit || frame.attacker == after.actor || !native::Actor(base,frame.attacker,sourceHandle) || !event.amount) return;
         event.kind = EventKind::Incoming;
+        if (!after.hp && !rescued && !frame.nested && !estimated && frame.kind==HookApply) {
+            static fatal::Trace trace;
+            trace.Observe(event.beforeHp,event.afterHp,after.maximum,event.amount,unsigned(after.actor==frame.owners->body),
+                [&](unsigned& attack) { return native::Read(frame.hit+0x40,attack); },app::Log);
+        }
     } else if (after.enemy && frame.source.kind == Owner::Local) {
         event.kind = EventKind::Owned;
-        if (!frame.dot) Classify(ReadSplit(frame.hit),event.amount,frame.nested,event.types);
+        event.critShare = CritShareOf(event.amount,crit.raw,crit.extra);
+        if (!frame.dot) {
+            const auto split=ReadSplit(frame.hit);
+            Classify(split,event.amount - event.critShare,frame.nested,event.types);
+            ReadSource(frame.hit,event);
+            // Existing clean interval, top-level local application, no additional game reads.
+            if (frame.kind==HookApply && !frame.parent && !frame.nested && !rescued && !skill && !event.summon) {
+                static std::atomic<unsigned> budget{8};
+                static thread_local hitgap::Trace trace;
+                trace.Observe(frame.at,event.target,event.attack,event.weapon,split.valid?split.total:0,
+                    event.beforeHp,event.afterHp,budget,app::Log);
+            }
+        }
         else { event.amount = dotSplit.local; event.kill = event.kill && event.amount; SplitAilments(frame.dotShares.local,event.amount,event.ailmentDamage); }
         constexpr unsigned indexMap[]{2,3,0,6,1,4,5};
         bool statusChanged = false;
@@ -669,7 +712,7 @@ void Complete(Capture& frame,U64 module,bool abnormal) noexcept {
             if (!event.amount) { foreign.fetch_add(1,std::memory_order_relaxed); return; }
         }
     }
-    else { if (event.amount) foreign.fetch_add(1,std::memory_order_relaxed); return; } // foreign players report their own totals; never mirror them locally
+    else { if (event.amount) foreign.fetch_add(1,std::memory_order_relaxed); return; }
     if (frame.mark && event.kind == EventKind::Owned) {
         markTrace->credited += event.amount;
         if (event.amount) {
@@ -797,7 +840,7 @@ void __fastcall MarkPlaceHook(U64 module,std::uint8_t part,U64 attackerHandle,st
 void NoteResistSync(U64 module,std::uint8_t kind,std::uint8_t index,std::int32_t before) noexcept {
     U64 vt = 0, actor = 0, actorVt = 0, handle = 0; std::int32_t after = 0;
     if (!ready.load(std::memory_order_acquire) || kind > 1 || index >= 7 || !native::Pointer(module) || !native::Read(module,vt) || vt != base + 0x02C113C8 ||
-        !native::Read(module + 8,actor) || !native::Actor(base,actor,handle) || !native::Read(actor,actorVt) || actorVt != base + 0x02C18120 ||
+        !native::Read(module + 8,actor) || !native::Actor(base,actor,handle) || !native::Read(actor,actorVt) || !native::MeterEnemy(base,actor,actorVt) ||
         !native::Read(module + 0x10 + 4 * U64(index),after)) return;
     constexpr unsigned indexMap[]{2,3,0,6,1,4,5};
     Event event; event.kind = EventKind::Synced; event.at = GetTickCount64(); event.target = handle; event.targetActor = actor;
@@ -925,6 +968,7 @@ void TraceBossHp(unsigned slot,U64 now,U64 handle,std::uint32_t lane,std::int32_
             U64 next = 0, row = 0; std::int32_t id = 0; float rate = 1.0f;
             if (visited >= 512 || !native::Pointer(node) || !native::Read(node + 0x38,next) || next == node ||
                 !native::Read(node,row) || !native::Pointer(row) || !native::Read(node + 8,id) || !native::Read(row + 0x10,rate)) { ok = false; break; }
+            if (std::isfinite(rate)) s.SeeRate(id,rate);
             if (std::isfinite(rate) && std::fabs(rate - 1.0f) > 1e-5f) {
                 if (s.count < bosshp::kEffects) s.effects[s.count++] = bosshp::Effect{id,rate};
                 ++s.total; s.product *= rate;
@@ -935,6 +979,13 @@ void TraceBossHp(unsigned slot,U64 now,U64 handle,std::uint32_t lane,std::int32_
     }
     if (!s.effectsValid && bossHpTrace.Knows(slot,handle)) return;
     if (!s.effectsValid) { s.count = s.total = 0; s.product = 1.0f; }
+    // Same session table as PeerNetworkIdentity. Never traverse records or load player IDs.
+    U64 mgr=0,first=0,last=0,a=0,b=0,again=0;
+    if (native::Read(base+kSessionRva,mgr) && native::Pointer(mgr) &&
+        native::Read(mgr+0x78,first) && native::Pointer(first) && native::Read(mgr+0x80,last) &&
+        native::Read(mgr+0x78,a) && a==first && native::Read(mgr+0x80,b) && b==last &&
+        native::Read(base+kSessionRva,again) && again==mgr)
+        s.members=bosshp::SessionSize(first,last);
     bossHpTrace.Observe(slot,s,[](const char* text) { app::Log("%s",text); });
 }
 // Boss 本体状态记录（DmBossBodyTrace.h／DmBossBodyRead.h）。工作线程，每条血条每秒读一次本体，只读。
@@ -994,6 +1045,27 @@ void TraceBossBody(unsigned slot,U64 now,U64 handle,std::uint32_t lane,U64 body,
     if (!c.probes) c.windowAt = now;
     ++c.probes; c.lastAt = now; c.ticks += spent; c.maxTicks = std::max(c.maxTicks,spent);
 }
+// 破韧破免窗口（native::BreakWindow）：0..2 Boss 血条显示韧性的那个部位，3 锁定的敌人。工作线程，20 次/秒；
+// 没读成就重读，还不行就先沿用 0.3 秒内的上一次，免得颜色跳。
+struct BreakSeen { bool open = false; float left = 0, total = 0; U64 handle = 0, readAt = 0; };
+std::array<BreakSeen,4> breakLast{};
+unsigned breakLines = 0;
+void SeeBreak(std::size_t at,U64 actor,U64 now,ui::LockedPoise& bar) noexcept {
+    float left = 0, total = 0; int read = -1;
+    for (int i = 0; i < 3 && read < 0; ++i) read = native::BreakWindow(actor,left,total);
+    auto& last = breakLast[at];
+    const bool same = native::SameHandle(last.handle,bar.handle);
+    if (read < 0) {
+        if (same && last.open && now - last.readAt < 300) { bar.breakLeft = std::max(0.0f,last.left - float(now - last.readAt)/1000.0f); bar.breakTotal = last.total; }
+        return;
+    }
+    if (read > 0 && (!same || !last.open || left > last.left + 0.5f) && breakLines < 200) {
+        ++breakLines;
+        app::Log("BREAK_BAR at=%u handle=0x%llX left=%.2f total=%.1f",static_cast<unsigned>(at),bar.handle,left,total);
+    }
+    last = {read > 0,left,total,bar.handle,now};
+    if (read > 0) { bar.breakLeft = left; bar.breakTotal = total; }
+}
 void PollBoss(State& state,U64 now,bool poise) noexcept {
     const auto stamp = hudAt.load(std::memory_order_acquire);
     const auto root = hudRoot.load(std::memory_order_relaxed);
@@ -1009,12 +1081,14 @@ void PollBoss(State& state,U64 now,bool poise) noexcept {
         const auto victim = native::ActorHp(base,native::Resolve(base,state.world,handle));
         bool alive = victim.valid && victim.enemy && native::SameHandle(victim.handle,handle) && victim.hp;
         U64 body = alive ? victim.actor : 0;   // 这条血条显示谁的韧性：血条本体，死了就取同组第一个活着的部位
+        const auto noteBody = [&](U64 h) { if (native::ValidHandle(h) && state.bossHandleCount < state.bossHandles.size()) state.bossHandles[state.bossHandleCount++] = h; };
+        noteBody(handle);
         const U64 lock = state.lockedPoise.Valid() ? state.lockedPoise.handle : 0;
         bool locked = native::SameHandle(handle,lock);
         // A registered multi-body bar can outlive its first body, and the locked part
         // may be another body of the same bar. Only inspect the validated native vector;
         // no arbitrary enemy scan or HP-size heuristic.
-        if ((!alive || (lock && !locked)) && native::Pointer(manager)) for (unsigned group = 0; group < 3; ++group) {
+        if (native::Pointer(manager)) for (unsigned group = 0; group < 3; ++group) {   // 每拍都走一遍：伤害明细要认同组的其他身体
             const U64 at = manager + 0xCDF0 + group*0x68; U64 begin = 0, end = 0, first = 0;
             if (!native::Read(at,begin) || !native::Read(at + 8,end) || !native::Pointer(begin) || end <= begin || (end - begin)%8 || end - begin > 16*8 ||
                 !native::Read(begin,first) || !native::SameHandle(first,handle)) continue;
@@ -1023,6 +1097,7 @@ void PollBoss(State& state,U64 now,bool poise) noexcept {
             U64 beginAgain = 0, endAgain = 0;
             if (!native::Read(at,beginAgain) || beginAgain != begin || !native::Read(at + 8,endAgain) || endAgain != end) continue;
             for (std::size_t i = 0; i < (end - begin)/8; ++i) {
+                if (i) noteBody(handles[i]);
                 if (native::SameHandle(handles[i],lock)) locked = true;
                 if (alive) continue;
                 const auto part = native::ActorHp(base,native::Resolve(base,state.world,handles[i]));
@@ -1044,7 +1119,7 @@ void PollBoss(State& state,U64 now,bool poise) noexcept {
             ui::LockedPoise bar; U64 bodyHandle = 0, bodyAgain = 0;
             if (poise && native::Read(body + 8,bodyHandle) && native::ActorPoise(base,body,bar.remaining,bar.maximum) &&
                 native::Read(body + 8,bodyAgain) && bodyAgain == bodyHandle) {
-                bar.valid = true; bar.handle = bodyHandle; bar.bossSlot = static_cast<int>(slot);
+                bar.valid = true; bar.handle = bodyHandle; bar.bossSlot = static_cast<int>(slot); SeeBreak(slot,body,now,bar);
                 if (bar.Valid()) state.bossPoise[slot] = bar;
             }
         }
@@ -1070,6 +1145,11 @@ void PollFlags(State& state) noexcept {
     state.victory = abyss_flag_abi::Bit(snapshot,7512) == 1;
     state.shot = abyss_flag_abi::Bit(snapshot,7513) == 1;
     state.defeat = abyss_flag_abi::Bit(snapshot,7516) == 1;
+    if (!state.nightlordPhase && !state.victory && !state.defeat && abyss_flag_abi::Bit(snapshot,7515) == 0 &&
+        abyss_flag_abi::Bit(snapshot,7508) == 0) {
+        if (abyss_flag_abi::Bit(snapshot,7505) == 1) state.ringDay = 2;
+        else if (abyss_flag_abi::Bit(snapshot,7500) == 1) state.ringDay = 1;
+    }
     flagManager = snapshot.manager; dayBank = snapshot.bytes; dayValid = true;
 }
 // 只读旗标记录（大空洞首领开局就出来、打死不出火）：出发后每秒一次，只读不写，变化才写日志。
@@ -1447,8 +1527,37 @@ void Poll(State& state,int poiseBars) noexcept {
     if (native::Read(base + 0x3C123F8,mapObject) && native::Pointer(mapObject)) (void)native::Read(mapObject + 0x2C,state.mapRaw);
     state.place = ClassifyMap(state.mapFamily,state.mapRaw);
     if (poiseBars) state.lockedPoise = native::LockedPoise(base);
+    if (auto& lock = state.lockedPoise; lock.Valid()) SeeBreak(3,native::Resolve(base,state.world,lock.handle),now,lock);
     PollBoss(state,now,poiseBars == 2); PollAggro(state,*owners,now); owners.Release();
     PollPanels(state,now); PollFlags(state); ++polls;
+}
+bool ClockReady() noexcept {
+    static int matched = -1;
+    if (!ImageAccepted()) return false;
+    if (matched < 0) matched = native::Bytes(base + speed::kLoadRva,speed::kLoadBytes) && native::Bytes(base + speed::kAdvanceRva,speed::kAdvanceBytes) &&
+        native::Bytes(base + speed::kResyncRva,speed::kResyncBytes) ? 1 : 0;
+    return matched == 1;
+}
+U64 ClockObject() noexcept {
+    U64 clock = 0;
+    return ClockReady() && native::Read(base + speed::kClockRva,clock) && native::Pointer(clock) ? clock : 0;
+}
+// stop：位 0–1 = 游戏的两个停钟开关（0x3C12C00／01），位 2–4 = 时钟的 +0x130（这一帧走不走）、+0x131、+0x132
+ClockProbe ProbeClock() noexcept {
+    ClockProbe out;
+    const U64 clock = ClockObject();
+    U64 packed = 0; unsigned char freeze[2]{}, step[3]{};
+    if (!clock || !native::Read(clock + speed::kRate,out.rate) || !native::Read(clock + speed::kBaseRate,out.base) || !native::Read(clock + 0x100,packed) ||
+        !native::Copy(base + 0x3C12C00,freeze,2) || !native::Copy(clock + 0x130,step,3)) return out;
+    out.stop = (freeze[0] ? 1U : 0U) | (freeze[1] ? 2U : 0U) | (step[0] ? 4U : 0U) | (step[1] ? 8U : 0U) | (step[2] ? 16U : 0U);
+    out.seconds = std::uint32_t((((packed >> 34) & 31) * 60 + ((packed >> 39) & 63)) * 60 + ((packed >> 45) & 63));
+    const unsigned subsec = unsigned((packed >> 12) & 1023);
+    if (subsec > 999 || ((packed >> 45) & 63) > 59 || ((packed >> 39) & 63) > 59 ||
+        out.seconds >= 86400 || ClockObject() != clock) return out;
+    out.ms = out.seconds * 1000 + subsec;
+    out.object = clock;
+    out.valid = true;
+    return out;
 }
 AggroStats TakeAggroStats() noexcept { const AggroStats out = aggro; aggro = {}; return out; }
 bool Pop(Event& event) noexcept { return events.Pop(event); }
@@ -1469,7 +1578,7 @@ void PollResist(U64 now,std::vector<ResistObservation>& out) noexcept {
     constexpr unsigned indexMap[]{2,3,0,6,1,4,5};
     for (auto& w : watched) {
         if (!w.actor) continue;
-        const auto victim = native::ActorHp(base,w.actor);
+        const auto victim = native::MeterHp(base,w.actor);
         if (now < w.lastHit || now - w.lastHit > 90000 || !victim.valid || !victim.enemy || !native::SameHandle(victim.handle,w.handle)) { w = {}; continue; }
         const auto next = ReadResistance(victim);
         if (!next.module) { w.resistance = {}; continue; }

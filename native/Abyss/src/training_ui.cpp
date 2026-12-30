@@ -15,7 +15,10 @@
 #include <cstring>
 
 using namespace uidraw;
+#include <span>
+#include "pack_bridge.h"
 namespace tc = training_cat;
+#include "pack_training.inc"
 
 namespace training {
 int EnemyCount() { return lords::kPlain + int(std::size(tc::kEnemies)); }
@@ -31,15 +34,16 @@ bool EnemyIds(int row, uint32_t& chr, uint32_t& npc, uint32_t& think) {
     const auto& e = tc::kEnemies[row - lords::kPlain];
     chr = e.chr; npc = e.npc; think = e.think; return true;
 }
-uint32_t AbilityEffect(uint32_t goods) { for (const auto& a : tc::kAbilities) if (a.goods == goods) return a.effect; return 0; }
-uint32_t AbilityGoods(uint32_t effect) { for (const auto& a : tc::kAbilities) if (a.effect == effect) return a.goods; return 0; }
+uint32_t AbilityEffect(uint32_t goods) { for (const auto& a : pack_training::abilities) if (a.goods == goods) return a.effect; return 0; }
+uint32_t AbilityGoods(uint32_t effect) { for (const auto& a : pack_training::abilities) if (a.effect == effect) return a.goods; return 0; }
+const char* AbilityName(uint32_t goods) { for (const auto& a : pack_training::abilities) if (a.goods == goods) return a.name; return nullptr; }
 const char* AbilityInfo(uint32_t goods, const char* name) {
     const tc::Ability* hit = nullptr;
-    if (goods) for (const auto& a : tc::kAbilities) if (a.goods == goods) { hit = &a; break; }
+    if (goods) for (const auto& a : pack_training::abilities) if (a.goods == goods) { hit = &a; break; }
     if (!hit && name && *name) {   // the preview's rows: the name, or the name with its +N% after it
         const size_t n = strlen(name);
-        for (const auto& a : tc::kAbilities) if (!strcmp(a.name, name)) { hit = &a; break; }
-        if (!hit) for (const auto& a : tc::kAbilities) if (!strncmp(a.name, name, n) && a.name[n] == ' ') { hit = &a; break; }
+        for (const auto& a : pack_training::abilities) if (!strcmp(a.name, name)) { hit = &a; break; }
+        if (!hit) for (const auto& a : pack_training::abilities) if (!strncmp(a.name, name, n) && a.name[n] == ' ') { hit = &a; break; }
     }
     if (!hit || !hit->info || !*hit->info) return nullptr;
     // says nothing new: every character of the text (bar 的 能 了 and punctuation) is in the name already
@@ -63,9 +67,9 @@ const char* AbilityInfo(uint32_t goods, const char* name) {
     return nullptr;
 }
 int AbilityLine(uint32_t goods) {
-    for (int l = 0; l < int(std::size(tc::kAbilityLines)); ++l)
-        for (int k = tc::kAbilityLines[l].at; k < tc::kAbilityLines[l].at + tc::kAbilityLines[l].n; ++k)
-            if (tc::kAbilities[tc::kLevelRow[k]].goods == goods) return l;
+    for (int l = 0; l < int(std::size(pack_training::lines)); ++l)
+        for (int k = pack_training::lines[l].at; k < pack_training::lines[l].at + pack_training::lines[l].n; ++k)
+            if (pack_training::abilities[pack_training::order[k]].goods == goods) return l;
     return -1;
 }
 }  // namespace training
@@ -79,8 +83,28 @@ constexpr nri::Entry kBloodInfo[] = {
     {"发动绝招后，攻击或施法会唤出8颗追踪血星\n血星命中敌人会累积出血量", "After using an Ultimate Art, attacks and spells summon 8 homing blood stars\nBlood stars build up blood loss on hit", "發動絕活後，攻擊或施法會喚出8顆追蹤血星\n血星命中敵人會累積出血量", "アーツ発動後、攻撃や魔術・祈祷で追尾する血の星を8発呼び出す\n血の星は命中した敵に出血を蓄積させる"},
     {"发动绝招后，攻击或施法会唤出10颗追踪血星\n血星命中敌人会累积出血量", "After using an Ultimate Art, attacks and spells summon 10 homing blood stars\nBlood stars build up blood loss on hit", "發動絕活後，攻擊或施法會喚出10顆追蹤血星\n血星命中敵人會累積出血量", "アーツ発動後、攻撃や魔術・祈祷で追尾する血の星を10発呼び出す\n血の星は命中した敵に出血を蓄積させる"},
 };
+// 弹幕大师 ( Core quest_master::Tiers): the first card, held up to four times, +1 to +4
+constexpr uint32_t kMaster = 8972454u;
+constexpr nri::Entry kMasterInfo[4] = {
+    {"射出箭、弩箭，或战技、魔法、祷告射出投射物时，额外射出1发", "Arrows, bolts, and projectiles from skills, sorceries, and incantations fire 1 more", "射出箭、弩箭，或戰技、魔法、禱告射出投射物時，額外射出1發", "矢、ボルト、戦技・魔術・祈祷の投射物を放つ時、追加で1発放つ"},
+    {"射出箭、弩箭，或战技、魔法、祷告射出投射物时，额外射出2发", "Arrows, bolts, and projectiles from skills, sorceries, and incantations fire 2 more", "射出箭、弩箭，或戰技、魔法、禱告射出投射物時，額外射出2發", "矢、ボルト、戦技・魔術・祈祷の投射物を放つ時、追加で2発放つ"},
+    {"射出箭、弩箭，或战技、魔法、祷告射出投射物时，额外射出2发，并提升其威力", "Arrows, bolts, and projectiles from skills, sorceries, and incantations fire 2 more, with increased power", "射出箭、弩箭，或戰技、魔法、禱告射出投射物時，額外射出2發，並提升其威力", "矢、ボルト、戦技・魔術・祈祷の投射物を放つ時、追加で2発放ち、その威力を高める"},
+    {"射出箭、弩箭，或战技、魔法、祷告射出投射物时，额外射出2发，并大幅提升其威力", "Arrows, bolts, and projectiles from skills, sorceries, and incantations fire 2 more, with greatly increased power", "射出箭、弩箭，或戰技、魔法、禱告射出投射物時，額外射出2發，並大幅提升其威力", "矢、ボルト、戦技・魔術・祈祷の投射物を放つ時、追加で2発放ち、その威力を大きく高める"}};
+// 残影释放 ( Core echo_release::Tiers): the first card, held up to four times, +1 to +4
+constexpr uint32_t kEcho = 8974500u;
+constexpr nri::Entry kEchoInfo[2] = {
+    {"使出蓄力攻击与战技后，残影能再次上演相同的攻击", "After charged attacks and weapon skills, an afterimage repeats the attack", "使出蓄力攻擊與戰技後，殘影能再次上演相同的攻擊", "タメ攻撃や戦技の後、残像が同じ攻撃を繰り返す"},
+    {"使出蓄力攻击与战技后，残影能再次上演相同的攻击，并提升残影的攻击力", "After charged attacks and weapon skills, an afterimage repeats the attack with increased power", "使出蓄力攻擊與戰技後，殘影能再次上演相同的攻擊，並提升殘影的攻擊力", "タメ攻撃や戦技の後、残像が同じ攻撃を繰り返す\n残像の攻撃力が高まる"}};
+constexpr nri::Entry kMorgottInfo = {
+    "换类出兵器，各冷却6秒，6秒内三把都中降剑雨\n圣伤／削韧　飞刀90／2　巨槌115／4\n长枪135／3　剑雨每次10／0　冷却12秒\n巨槌半径2米，长枪与剑雨半径1.5米\n圣伤随等级成长\n剑雨每次另减最大血量0.05%，受多人减免影响",
+    "Switch types, 6s each. 3 hit in 6s: sword rain\nHoly / poise   Knife 90/2   Hammer 115/4\nSpear 135/3   Rain 10/0 a hit   Cooldown 12s\nRadius   Hammer 2m   Spear and rain 1.5m\nHoly scales with level\nRain adds 0.05% max HP a hit, less in co-op",
+    "換類出兵器，各冷卻6秒，6秒內三把都中降劍雨\n聖傷／削韌　飛刀90／2　巨槌115／4\n長槍135／3　劍雨每次10／0　冷卻12秒\n巨槌半徑2米，長槍與劍雨半徑1.5米\n聖傷隨等級成長\n劍雨每次另減最大血量0.05%，受多人減免影響",
+    "攻撃を変えて各6秒間隔。6秒内に3本命中で剣雨\n聖／体勢削り　投げ刃90／2　大槌115／4\n槍135／3　剣雨1回10／0　間隔12秒\n大槌は半径2m、槍と剣雨は半径1.5m\n聖はレベルで強化\n剣雨1回に最大HPの0.05%を加算。協力時は軽減"
+};
 std::string TrainingStackLabel(uint32_t id, int count) {
     if (id == kBloodOath) return count > 1 ? "+" + std::to_string(std::min(count,5) - 1) : std::string();
+    if (id == kMaster) return count > 0 ? "+" + std::to_string(std::min(count, 4)) : std::string();
+    if (id == kEcho) return count > 0 ? "+" + std::to_string(std::min(count, 4)) : std::string();
     return count > 0 ? "×" + std::to_string(count) : std::string();
 }
 constexpr const char* kPageName[TrainingUI::kPages] = {"武器", "护符", "潜在能力", "敌人"};
@@ -348,7 +372,9 @@ void TrainingUI::Open() {
     if (pick_ >= 0) pick_ = -1;
     tabFrom_ = TabX(page_); tabT_ = tabFade_ = 1;
     toastT_ = 9;
-    lvl_.resize(std::size(tc::kAbilityLines));
+    training::SyncPacks();
+    sel_[Abilities]=std::clamp(sel_[Abilities],0,int(pack_training::lines.size())-1);
+    lvl_.resize(std::size(pack_training::lines));
     Requery();
     Emit(AbyssUiCue::PanelOpen);
 }
@@ -364,7 +390,7 @@ int TrainingUI::ListSize(int kind) const {
     switch (kind) {
     case LWeapons: return int(std::size(tc::kWeapons));
     case LTalismans: return int(std::size(tc::kTalismans));
-    case LAbilities: return int(std::size(tc::kAbilityLines));
+    case LAbilities: return int(std::size(pack_training::lines));
     case LEnemies: return training::EnemyCount();
     case LArts: return int(std::size(tc::kArts));
     default: return int(std::size(tc::kAffixes));
@@ -374,7 +400,7 @@ const char* TrainingUI::RowName(int kind, int i) const {
     switch (kind) {
     case LWeapons: return tc::kWeapons[i].name;
     case LTalismans: return tc::kTalismans[i].name;
-    case LAbilities: return tc::kAbilityLines[i].name;
+    case LAbilities: return pack_training::lines[i].name;
     case LEnemies: return training::Enemy(i).name;
     case LArts: return tc::kArts[i].name;
     default: return tc::kAffixes[i].name;
@@ -385,16 +411,16 @@ int TrainingUI::HeldCount(uint32_t goods) const {
     return 0;
 }
 int TrainingUI::LineHeld(int line) const {
-    const auto& l = tc::kAbilityLines[line];
+    const auto& l = pack_training::lines[line];
     int n = 0;
-    for (int k = 0; k < l.n; ++k) n += HeldCount(tc::kAbilities[tc::kLevelRow[l.at + k]].goods);
+    for (int k = 0; k < l.n; ++k) n += HeldCount(pack_training::abilities[pack_training::order[l.at + k]].goods);
     return n;
 }
-int TrainingUI::Levels() const { return tc::kAbilityLines[sel_[Abilities]].n; }
+int TrainingUI::Levels() const { return pack_training::lines[sel_[Abilities]].n; }
 int TrainingUI::AbilityAt() const {
-    const auto& l = tc::kAbilityLines[sel_[Abilities]];
+    const auto& l = pack_training::lines[sel_[Abilities]];
     const int k = size_t(sel_[Abilities]) < lvl_.size() ? std::min(int(lvl_[size_t(sel_[Abilities])]), l.n - 1) : 0;
-    return tc::kLevelRow[l.at + k];
+    return pack_training::order[l.at + k];
 }
 void TrainingUI::StepLevel(int d) {
     if (size_t(sel_[Abilities]) >= lvl_.size()) return;
@@ -460,7 +486,7 @@ bool TrainingUI::Pass(int kind, int i) const {
     }
     case LTalismans: return f == 0 || tc::kTalismans[i].cat == f - 1;
     case LAbilities: {
-        const auto& l = tc::kAbilityLines[i];
+        const auto& l = pack_training::lines[i];
         if (f == int(std::size(tc::kAbilityCat)) + 1) return LineHeld(i) > 0;
         if (f > 0 && l.cat != f - 1) return false;
         return s <= 0 || f != 2 || l.sub == s - 1;
@@ -516,7 +542,7 @@ uint32_t TrainingUI::AddedDay(int kind, int i) const {
     switch (kind) {
     case LWeapons: return DayOf(tc::kWeaponAdded, tc::kWeapons[i].id);
     case LTalismans: return DayOf(tc::kTalismanAdded, tc::kTalismans[i].id);
-    case LAbilities: return DayOf(tc::kAbilityAdded, tc::kAbilities[tc::kLevelRow[tc::kAbilityLines[i].at]].effect);
+    case LAbilities: return DayOf(tc::kAbilityAdded, pack_training::abilities[pack_training::order[pack_training::lines[i].at]].effect);
     case LEnemies: return i < lords::kPlain ? 0 : DayOf(tc::kEnemyAdded, tc::kEnemies[i - lords::kPlain].npc);
     case LArts: return DayOf(tc::kArtAdded, tc::kArts[i].id);
     default: return DayOf(tc::kAffixAdded, tc::kAffixes[i].effect);
@@ -673,7 +699,7 @@ void TrainingUI::PanelEnter() {
         Send(c, "已放在脚边");
         return;
     case Abilities:
-        if (prow_ <= 1) { c.kind = Do::AbilityAdd; c.id = tc::kAbilities[AbilityAt()].goods; Send(c, "已获得"); }
+        if (prow_ <= 1) { c.kind = Do::AbilityAdd; c.id = pack_training::abilities[AbilityAt()].goods; Send(c, "已获得"); }
         else if (prow_ == 2) { if (held.empty()) { Emit(AbyssUiCue::Cancel); return; } c.kind = Do::AbilityClear; Send(c, "已全部清除"); }
         else if (prow_ - 3 < int(held.size())) { c.kind = Do::AbilityRemove; c.id = held[size_t(prow_ - 3)].goods; Send(c, "已移除"); }
         prow_ = std::min(prow_, PanelRows() - 1);
@@ -728,7 +754,7 @@ void TrainingUI::Input(const UiInput& in0) {
     hoverRow_ = hoverTab_ = hoverChip_ = hoverP_ = hoverHeld_ = -1;
     hoverNative_ = hoverSearch_ = false;
     for (int p = 0; p < kPages; ++p) if (Hit(m, TabX(p), kHeadCY - 26, kTabW, 52)) hoverTab_ = p;
-    //no  any more: the page opens from the game's own menu (its row 「更多」),
+    //no  any more: the page opens from the game's own menu  ,
     hoverSearch_ = Hit(m, kLX, kSearchY, SearchW(), kSearchH);
     hoverSort_ = Sortable() && Hit(m, kLX + kLW - SortW(), kSearchY, SortW(), kSearchH);
     for (int i = 0; i < RowsShown() && scroll_[kind] + i < int(rows_.size()); ++i)
@@ -900,13 +926,18 @@ void TrainingUI::DebugWeapon(int affinity, int a0, int a1, int a2, int art) {
 }
 void TrainingUI::DebugHeld(int n) {
     held.clear();
-    const int all = int(std::size(tc::kAbilities));
-    for (int k = 0; k < n && k < all; ++k) held.push_back({tc::kAbilities[(k * 37 + 5) % all].goods, 1 + (k % 4 == 1)});
+    const int all = int(std::size(pack_training::abilities));
+    for (int k = 0; k < n && k < all; ++k) held.push_back({pack_training::abilities[(k * 37 + 5) % all].goods, 1 + (k % 4 == 1)});
 }
 
 // ---- drawing ----
 void TrainingUI::Frame(const UiInput& raw, float dt, ImDrawList* dl, ImVec2 screen) {
     if (!visible_) return;
+    if(packSeen_!=pack_training::current){
+        packSeen_=pack_training::current;
+        sel_[Abilities]=std::clamp(sel_[Abilities],0,int(pack_training::lines.size())-1);
+        lvl_.resize(pack_training::lines.size());Requery();
+    }
     dt = std::min(dt, .1f); time_ += dt; gClock = time_;
     openT_ = std::clamp(openT_ + std::min(dt, 1.f / 30) * (closing_ ? -1 / .16f : 1 / .24f), 0.f, 1.f);
     if (closing_ && openT_ <= 0) { visible_ = closing_ = false; return; }
@@ -1061,7 +1092,7 @@ void TrainingUI::DrawList(float a) {
         bool marked = false;
         switch (kind) {
         case LWeapons: right = tc::kClassName[tc::kWeapons[item].cls]; break;
-        case LAbilities: if (const int n = LineHeld(item)) { rbuf = TrainingStackLabel(tc::kAbilities[tc::kLevelRow[tc::kAbilityLines[item].at]].goods, n); rcol = Col(kGold, a); } break;
+        case LAbilities: if (const int n = LineHeld(item)) { rbuf = TrainingStackLabel(pack_training::abilities[pack_training::order[pack_training::lines[item].at]].goods, n); rcol = Col(kGold, a); } break;
         case LEnemies: { const auto e = training::Enemy(item); mark = kKindRgb[e.kind]; marked = true; if (filter_[LEnemies] == 0) { right = kKindName[e.kind]; rcol = Col(kKindRgb[e.kind], .75f * a); } break; }
         case LAffixes: for (int sl = 0; sl < 3; ++sl) if (affix_[sl] == item) { rbuf = kSlotName[sl]; rcol = sl == pick_ ? Col(kGold, a) : Alpha(C_DIM, .7f * a); } break;
         case LArts: if (filter_[LArts] == 0) { right = tc::kArtCat[tc::kArts[item].cat]; } break;
@@ -1155,7 +1186,7 @@ void TrainingUI::DrawTalisman(float a) {
 }
 
 void TrainingUI::DrawAbility(float a) {
-    const auto& ab = tc::kAbilities[AbilityAt()];
+    const auto& ab = pack_training::abilities[AbilityAt()];
     const bool kp = keys_ && zone_ == 1;
     const float gx = kRX + kRW - 8 - kGetW;
     const int have = HeldCount(ab.goods);
@@ -1176,16 +1207,20 @@ void TrainingUI::DrawAbility(float a) {
     Hair(kRX, kRLineY - 18, kRW, Tint(200, 190, 230, .26f * a));
     // 等级: a series' +N, a stat's steps
     if (Levels() > 1) {
-        const auto& l = tc::kAbilityLines[sel_[Abilities]];
-        const int at = int(std::find(tc::kLevelRow + l.at, tc::kLevelRow + l.at + l.n, AbilityAt()) - tc::kLevelRow) - l.at;
-        OptRow(bold_, body_, kLvlY, "等级", tc::kLevelName[l.at + at], Col(kGold, a), at > 0, at + 1 < l.n, kp && prow_ == 1, hoverP_ == 1 && !keys_, mouse_, a);
+        const auto& l = pack_training::lines[sel_[Abilities]];
+        const int at = int(std::find(pack_training::order.data() + l.at, pack_training::order.data() + l.at + l.n, AbilityAt()) - pack_training::order.data()) - l.at;
+        OptRow(bold_, body_, kLvlY, "等级", pack_training::levels[l.at + at], Col(kGold, a), at > 0, at + 1 < l.n, kp && prow_ == 1, hoverP_ == 1 && !keys_, mouse_, a);
     }
-    {   // what it does: 3 lines, or 4 smaller
-        float px = 20, lh = 28;
-        const char* info = ab.goods == kBloodOath ? nri::Pick(kBloodInfo[std::clamp(have,1,5)-1]) : ab.info;
+    {   // what it does: 3 lines, or more, closer together (20 px is the smallest that is drawn: wrapped at that size)
+        constexpr float px = 20;
+        const bool omen = ab.goods == 8975300u;
+        const char* info = omen ? nri::Pick(kMorgottInfo) : ab.goods == kBloodOath ? nri::Pick(kBloodInfo[std::clamp(have,1,5)-1])
+            : ab.goods == kEcho ? nri::Pick(kEchoInfo[have > 1])
+            : ab.goods == kMaster ? nri::Pick(kMasterInfo[std::clamp(have, 1, 4) - 1]) : ab.info;
         auto lines = Wrap(body_, px, info, kRW - 32);
-        if (lines.size() > 3) { px = 18; lh = 24; lines = Wrap(body_, px, info, kRW - 32); }
-        if (lines.size() > 4) lines.resize(4);
+        const float lh = lines.size() > 3 ? 24.f : 28.f;
+        const size_t cap = Levels() > 1 ? 4u : 6u;
+        if (lines.size() > cap) lines.resize(cap);
         const float y0 = Levels() > 1 ? kDescLvlY : kDescY;
         for (size_t i = 0; i < lines.size(); ++i)
             TextMid(body_, px, kRX + 16, y0 + lh * (i + .5f), Alpha(Col(kPlain, 1), .92f * a), lines[i].c_str());
@@ -1203,7 +1238,7 @@ void TrainingUI::DrawAbility(float a) {
         const int k = heldScroll_ + i;
         const auto& h = held[size_t(k)];
         const char* hn = "";
-        for (const auto& e : tc::kAbilities) if (e.goods == h.goods) { hn = e.name; break; }
+        for (const auto& e : pack_training::abilities) if (e.goods == h.goods) { hn = e.name; break; }
         const float x = kRX, y = kHeldY + i * kHeldRowH, cy = y + kHeldRowH * .5f;
         const bool hov = hoverHeld_ == k && !keys_, focus = kp && prow_ == 3 + k;
         if (i > 0) Rect(x + 10, y, x + kRW - 10, y + 1, Tint(190, 180, 230, .07f * a));
@@ -1211,7 +1246,7 @@ void TrainingUI::DrawAbility(float a) {
         if (focus) Cursor(x - 4, y, kRW + 8, kHeldRowH, a);
         const std::string s = Clip(body_, 19, hn, kRW - 120);
         TextMid(body_, 19, x + 16, cy, Alpha(Col(kPlain, 1), a), s.c_str());
-        if (h.count > 1) TextMid(body_, 18, x + kRW - 50, cy, Col(kGold, .9f * a), TrainingStackLabel(h.goods, h.count).c_str(), 1);
+        if (h.count > 1 || h.goods == kMaster || h.goods == kEcho) TextMid(body_, 18, x + kRW - 50, cy, Col(kGold, .9f * a), TrainingStackLabel(h.goods, h.count).c_str(), 1);
         if (hov || focus) Cross(x + kRW - 20, cy, 5, Alpha(hov ? C_TEXT : C_DIM, a), 1.6f);
     }
     if (int(held.size()) > kHeldVisible) {

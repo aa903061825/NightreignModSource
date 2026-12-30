@@ -1,0 +1,5 @@
+{
+  "hks": [
+    {"kind":"function","name":"EldenNRRaiderFollowupBeforeEvent","lines":35,"match":"ebef0c0871fe20b6ab7320011a62937de1e6a471f1454aa6152fdded6b6ba308","edits":[[23,0,["","            -- while the old node still blends out), not a phase: it used to keep the 2x forever. 反击 still on screen = the same press.","            if heavyPhase and (string.find(event, \"Heavy1Start\", 1, true) or string.find(event, \"Heavy1SubStart\", 1, true))","                and IsNodeActive(\"SmashAttack1_CMSG\") ~= TRUE and IsNodeActive(\"SmashAttack2_CMSG\") ~= TRUE then","                heavyPhase = false","            end"]]]}
+  ]
+}

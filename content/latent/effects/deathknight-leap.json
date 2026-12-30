@@ -1,0 +1,8 @@
+{
+  "params": [
+    {"table":"AtkParam_Pc","id":880000902,"set":{"subCategory2":102}}
+  ],
+  "actions": [
+    {"path":"chr/c0000.anibnd.dcx","member":5000319,"ids":[40030,40031]}
+  ]
+}

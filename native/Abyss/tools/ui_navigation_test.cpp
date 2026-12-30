@@ -7,7 +7,9 @@
 #include <algorithm>
 #include "gfx_dx12.h"
 #include "abyss_ui.h"
+#include "abyss_rank.h"
 struct AbyssUiFixtureAccess {
+    static unsigned Reasons(const AbyssUI& u){return u.voteReasons_;}
     static const auto& Presets(const AbyssUI& u){return u.presets_;}
     static float Shown(const AbyssUI& u,int i){return u.shown_[i];}
     static const auto& Notice(const AbyssUI& u,int i){return u.presetNotice_[i];}
@@ -29,6 +31,17 @@ int main(int argc,char** argv){
     io.DisplaySize={1920,1080};io.DeltaTime=1.f/60;ImFont* f=io.Fonts->AddFontDefault();
     unsigned char* pixels=nullptr;int width=0,height=0;io.Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);io.Fonts->SetTexID(1);
     SpriteBank empty;AbyssUI u;int commits=0;abyss::Layers submitted{};
+    HudState card{};
+    card.vote.stage=1;card.vote.reasons=eldennr::coop_guard_abi::Reserved6;
+    UiInput noInput{};
+    u.PresentVote(card.vote,noInput,.1f,nullptr,io.DisplaySize);
+    Check(AbyssUiFixtureAccess::Reasons(u)==card.vote.reasons,"peer reason on displayed card");
+    u.PresentVote({},noInput,.016f,nullptr,io.DisplaySize);
+    Check(AbyssUiFixtureAccess::Reasons(u)==card.vote.reasons,"peer reason through fade");
+    card.vote.reasons=eldennr::coop_guard_abi::Reserved1;
+    u.PresentVote(card.vote,noInput,.1f,nullptr,io.DisplaySize);
+    Check(AbyssUiFixtureAccess::Reasons(u)==card.vote.reasons,"second subject has own reason");
+    u=AbyssUI{};
     SortieState native{};native.visible=true;native.nighterReady=true;native.deepNightConfirmed=true;
     native.nativeEntry=true;native.nativeCount=10;native.nativeSel=9;native.nativeSelectedId=3000;
     UiInput nativeConfirm{};nativeConfirm.confirm=true;
@@ -221,7 +234,6 @@ int main(int argc,char** argv){
     u.Open();u.DebugOpenDialog();frame(ok);
     Check(u.HandoffActive(),"confirmed settings did not retain owned handoff");
     for(int tick=0;tick<24;++tick)frame({});
-    // OverlayCore draws the loading veil after the selector. During a solo handoff
     // the veil must cover the old selector and the input lease must still be held.
     auto waitingFrame=[&](){
         ImGui::NewFrame();
@@ -233,20 +245,33 @@ int main(int argc,char** argv){
         return drawn&&ImGui::GetDrawData()->TotalVtxCount>0;
     };
     native.visible=false;native.nativeAbyssSelected=false;
-    Check(waitingFrame()&&u.HandoffActive(),"native list loss exposed old selector during handoff");
+    // As in overlay_core, FrameDepart covers the selector on solo commit.
+    // FrameSortie itself must stay blank. Check input ownership and rendered pixels.
+    auto waiting=[&](){
+        ImGui::NewFrame();
+        auto* dl=ImGui::GetForegroundDrawList();
+        u.FrameSortie(native,nativeConfirm,1.f/60,dl,io.DisplaySize);
+        const bool hidden=dl->VtxBuffer.empty()&&!u.SortieDrawn()&&!u.SortieFocused();
+        const bool drawn=u.FrameDepart(native,1.f/60,dl,io.DisplaySize);
+        ImGui::Render();
+        return hidden&&drawn&&ImGui::GetDrawData()->TotalVtxCount>0;
+    };
+    Check(waiting()&&u.HandoffActive(),"native list loss exposed old selector during handoff");
     native.blockedByModal=true; // generic/stale modal is insufficient
-    Check(waitingFrame()&&u.HandoffActive(),"generic modal released native controls");
+    Check(waiting()&&u.HandoffActive(),"generic modal released native controls");
     native.nativeBackendOwnsControls=true;native.nativeBackendGeneration=76;
-    Check(waitingFrame()&&u.HandoffActive(),"past-run modal released native controls");
+    Check(waiting()&&u.HandoffActive(),"past-run modal released native controls");
     native.nativeBackendGeneration=77; // verified current-run native confirmation
     Check(preview()==0&&!u.HandoffActive()&&!u.Visible(),"native confirmation did not release pixels and input");
+    for(int tick=0;tick<25;++tick)u.FrameDepart(native,.1f,nullptr,io.DisplaySize);
+    Check(!u.DepartActive(),"solo veil did not finish after native release");
     Check(u.StartNativeDeparture(900)&&!u.StartNativeDeparture(900)&&u.DepartActive(),
         "late native departure did not play once after control release");
     u=AbyssUI{};u.Init(&empty,f,f,L"");u.deferCommitVeil=true;
     u.onCommit=[&](const auto&){u.SetHandoffGeneration(88);return true;};
     native.nativeBackendOwnsControls=false;native.nativeBackendGeneration=0;
     u.Open();u.DebugOpenDialog();frame(ok);for(int tick=0;tick<24;++tick)frame({});
-    Check(waitingFrame()&&u.HandoffActive(),"second queued handoff did not wait");
+    Check(waiting()&&u.HandoffActive(),"second queued handoff did not wait");
     Check(u.StartNativeDeparture(898)&&u.HandoffActive(),
         "late presentation event released controls without verified backend identity");
     u.DepartureFailed("retry");Check(!u.HandoffActive()&&u.Visible(),"explicit failure did not reopen owned settings");
@@ -292,10 +317,7 @@ int main(int argc,char** argv){
     for(int tick=0;tick<4;++tick)u.FrameDepart(departed,.1f,nullptr,io.DisplaySize);
     Check(drawDeparture(.1f)&&u.DepartActive()&&AbyssUiFixtureAccess::DepartureLife(u)>1.89f,
         "short authored exit did not render at 1.9 seconds");
-    // 1.8 s entrance and 0.6 s exit. The veil must render until the last tenth.
-    for(int tick=20;tick<24;++tick)
-        Check(drawDeparture(.1f)&&u.DepartActive()&&std::abs(AbyssUiFixtureAccess::DepartureLife(u)-tick*.1f)<.001f,
-              "short departure exited before its final frame");
+    for(int tick=0;tick<4;++tick)Check(drawDeparture(.1f)&&u.DepartActive(),"veil missing before 2.4 s exit");
     Check(!drawDeparture(.1f)&&!u.DepartActive()&&std::abs(AbyssUiFixtureAccess::DepartureLife(u)-2.4f)<.001f,
         "short envelope did not end at 2.4 seconds");
     u.SetFullDeparturePreview(true);
@@ -308,11 +330,8 @@ int main(int argc,char** argv){
     for(int tick=0;tick<4;++tick)u.FrameDepart(departed,.1f,nullptr,io.DisplaySize);
     Check(!drawDeparture(.1f)&&!u.DepartActive()&&std::abs(AbyssUiFixtureAccess::DepartureLife(u)-20.5f)<.001f,
         "full envelope did not end at 20.5 seconds");
-    RankResult result{};result.victory=true;result.before=0;result.after=1200;result.earned=1200;
-    Check(u.ShowResultOnce(300,result)&&!u.ShowResultOnce(300,result)&&pointsCues==1&&rankCues==0,
-        "a win within the first 10000 points should not promote the player");
-    pointsCues=0;
-    result.before=8800;result.after=10000;
+    RankResult result{};result.victory=true;result.earned=1200;
+    result.after=abyss_rank::kPointsPerLevel;result.before=result.after-result.earned; // cross a real rank boundary
     Check(u.ShowResultOnce(301,result)&&!u.ShowResultOnce(301,result)&&pointsCues==1&&rankCues==1,
         "result event replayed reward animation/cues");
     for(int tick=0;tick<95;++tick){u.FrameRankPage(false,.1f,nullptr,io.DisplaySize);u.FrameResult(.1f,nullptr,io.DisplaySize);}

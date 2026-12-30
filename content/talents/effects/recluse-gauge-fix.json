@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":1262962,"set":{"effectTargetSelfTarget":1}},
+    {"table":"SpEffectParam","id":1263679,"set":{"effectTargetSelfTarget":1}}
+  ]
+}

@@ -34,3 +34,9 @@
 ## 常驻加成图标
 
 `passive_icons.json` 只去掉反复施加的 13 行短效子效果图标，按[单项改动](../README.md)展开。
+
+## 动作事件
+
+在 [weapon-master-link](authoring/weapon-master-link/) 中，`py -3 events.py` 将动作、起止帧和事件类型展开成 `plan.tsv`。先构建 [TaeEventDump](../../tools/TaeEventDump/)，再用 `pwsh -File tae.ps1 -SourcePath 路径 -Apply` 处理自备的 c0000.anibnd.dcx，输出在 `out/`。
+
+[gladius-charge-lost](authoring/gladius-charge-lost/) 需要原始 a267.tae 和对应的事件 JSON。在该目录运行 `py -3 tae_edit.py 导出文件.json`，用 [精确事件编辑器](../../tools/TaeExactEventEditTool/) 应用生成的 `tae-work/plan.json`。

@@ -146,7 +146,7 @@ void LevelWave(uint64_t owner, float* m, float* pitch, float* lift) noexcept {
 
 struct EnlargePair { int src, dst; };
 #include "RecluseLatentPartners.gen.h"
-constexpr EnlargePair kCocktailEnlarge[25] = {
+constexpr EnlargePair kCocktailEnlarge[] = {
     {10800001, 9795100}, {10800003, 9795101},
     {10800104, 9795102}, {10800106, 9795103}, {10800108, 9795104},
     {10801016, 9795105}, {10801100, 9795106},
@@ -156,6 +156,10 @@ constexpr EnlargePair kCocktailEnlarge[25] = {
     {10802100, 9795117}, {10802101, 9795118},
     {10802212, 9795119}, {10802213, 9795120}, {10802214, 9795121},
     {10802300, 9795122}, {10802301, 9795123}, {10802302, 9795124},
+    // Multicast: fire impact/tornado and wraith blast have unchanged roots. Upgrade only the copied
+    // children here, preserving their private attack rows. Slash and breath use enlarged root indices.
+    {209804315, 209804579}, {209804317, 209804580}, {209804576, 209804581},
+    {209806315, 209806579}, {209806317, 209806580}, {209806576, 209806581},   // the same three of a strong copy
 };
 constexpr bool EnlargeSorted() noexcept {
     for (size_t i = 1; i < sizeof(kCocktailEnlarge) / sizeof(kCocktailEnlarge[0]); ++i)
@@ -401,7 +405,7 @@ bool OnCreate(uint8_t* request, int& id, Partners& partners) noexcept {
         }
     }
 
-    // 1. 【隐士】强化混合魔法 (7A): enlarge 25 Magic Cocktail bullets for any owner holding 8972244
+    // 1. 【隐士】强化混合魔法 (7A): enlarge native and multicast bullets for any owner holding 8972244
     if (const int big = FindEnlarged(id); big != 0) {
         if (weaponmaster::HasEffect(chr, kCardCocktailUp)) {
             *reinterpret_cast<int*>(request + kReqBulletId) = big;
@@ -431,6 +435,7 @@ bool OnCreate(uint8_t* request, int& id, Partners& partners) noexcept {
         if (plain) InterlockedIncrement(&carianPlain);
         *reinterpret_cast<int*>(request + kReqBulletId) = dst;
         id = dst;
+        wm6::Wave(chr,dst,true);
         InterlockedIncrement(&carianWaves);
         if (InterlockedIncrement(&logs) <= 32) {
             char line[128]{};
@@ -462,7 +467,7 @@ void OnSpawn(const uint8_t* emitter, float* m, int index) noexcept {
 
     // 1. Carian blade tip probe -> record into weaponmaster swing history
     if (id == kCarianProbe) {
-        weaponmaster::Record(owner, m);
+        weaponmaster::Record(owner, m, true);
         return;
     }
     // 2. Carian 24m blade wave -> roll width axis onto 3D swing direction
@@ -470,7 +475,7 @@ void OnSpawn(const uint8_t* emitter, float* m, int index) noexcept {
         float pitch = 0.f, lift = 0.f;
         LevelWave(owner, m, &pitch, &lift);
         float d[3]{}, deg = -1.f;
-        const bool turned = weaponmaster::Swing(owner, d) && weaponmaster::RollTo(m, d, &deg);
+        const bool turned = weaponmaster::Swing(owner, d, true) && weaponmaster::RollTo(m, d, &deg);
         InterlockedIncrement(turned ? &carianRolled : &carianUnrolled);
         if (InterlockedIncrement(&logs) <= 32) {
             char line[192]{};

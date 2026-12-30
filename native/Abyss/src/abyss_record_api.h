@@ -7,12 +7,17 @@ namespace abyss_record_abi {
 inline constexpr const char* PollName = "EldenNR_RunRecordPollV1";
 inline constexpr std::uint32_t kRows = 384, kNames = 256, kNameBytes = 96;
 enum Kind : std::uint8_t { KindPower = 0, KindGear = 1, KindItem = 2 };
+// KindPower: category 4 = EquipParamGoods, 0xE = record-only PermanentBuffParam id (map favor).
+// The latter is never passed to inventory APIs. Type 11 carries the same packed id, without text.
+inline constexpr std::uint32_t kFavorCategory = 0xEu;
+// where a power came from (0 = gear, items, or a Core that does not say). 天赋树 and relic nodes hang some cards' own effects.
+enum From : std::uint16_t { FromNone = 0, FromPick = 1, FromCard = 2, FromTree = 3, FromRelic = 4, FromOther = 5 };
 // Layout shared with Core run_record::Row / View (size checked by Core).
 struct Row {
     std::uint32_t item;            // packed item id (category << 28 | id)
     std::uint16_t count, sec;      // how many; the run's clock (s)
     std::uint8_t kind, tier, lost, day;   // Kind; rarity 0..3 (0xFF none); 1 = taken; 0..2
-    std::uint16_t name, pad;       // index into View::name (0xFFFF none)
+    std::uint16_t name, from;      // index into View::name (0xFFFF none); From
 };
 static_assert(sizeof(Row) == 16);
 struct View {

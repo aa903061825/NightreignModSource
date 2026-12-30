@@ -1454,7 +1454,9 @@ void ShenyuanUI::DrawTile(int i, float a0) {
         Diamond(gx, gy, 7.5f, Tint(6, 5, 12, a));
         Diamond(gx, gy, lit ? 5.5f : 4.f, lit ? Col(Mix(TierRgb(i, k + 1), {255, 255, 255}, .25f), a) : Tint(96, 90, 120, a));
     }
-    TextMid(on || focused ? bold_ : body_, 20, s0.x + kTile / 2, y + S + 24, Alpha(locked ? Tint(120, 114, 108, 255) : banned ? C_BAN : on || focused ? C_TEXT : C_DIM, a), o.name, .5f);
+    {   ImFont* nf = on || focused ? bold_ : body_;   // 字号: a name stays inside its tile's pitch (大动脉外露 beside 神农尝百草)
+        uitext::Cap cap(TextW(nf, 20, o.name) / uitext::scale, kPitch - 8);
+        TextMid(nf, 20, s0.x + kTile / 2, y + S + 24, Alpha(locked ? Tint(120, 114, 108, 255) : banned ? C_BAN : on || focused ? C_TEXT : C_DIM, a), o.name, .5f); }
     if (diffBase_ && !still_) {   // previewing a set against the board in use: the changes stand out, the rest steps back
         const int was = (*diffBase_)[i];
         if (was == t) { Rect(x - 1, y - 1, x + S + 1, y + S + 1, Tint(4, 3, 10, .5f * a)); return; }
@@ -1653,8 +1655,8 @@ void ShenyuanUI::DrawPanel(float a) {
             TextMid(bold_, 28, x, 690, Alpha(C_TEXT, a), "勇敢举动");
             const std::string rows[] = {"出击时带上「黄金种子」", abyss::kRedBallSummary, "通关积分 " + BraveTimes(ShownBanCount())};
             for (int k = 0; k < 3; ++k) {
-                Diamond(x + 8, 740 + k * 34, 4.5f, Alpha(C_GOLD, a));
-                TextMid(body_, 21, x + 26, 740 + k * 34, Alpha(C_TEXT, .9f * a), rows[k].c_str());
+                Diamond(x + 8, float(740 + k * 34), 4.5f, Alpha(C_GOLD, a));
+                TextMid(body_, 21, x + 26, float(740 + k * 34), Alpha(C_TEXT, .9f * a), rows[k].c_str());
             }
             l1.clear();
         } else {

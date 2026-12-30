@@ -29,7 +29,7 @@ static U32 __cdecl Peers(relic_api::Peer* out, U32 cap) {
 static void Tick(bool hub = false) { power_record::Refresh(hub, Local, Peers, Peer); }
 static void Add(R::View& v, U32 id, unsigned tier, unsigned day, unsigned sec, unsigned count = 1) {
     Check(v.rows < R::kRows, "too many rows");
-    v.row[v.rows++] = {0x40000000u | id, std::uint16_t(count), std::uint16_t(sec), R::KindPower,
+    v.row[v.rows++] = {(id >> 28) == R::kFavorCategory ? id : (0x40000000u | id), std::uint16_t(count), std::uint16_t(sec), R::KindPower,
                        std::uint8_t(tier), 0, std::uint8_t(day), 0, 0};
     ++v.version;
 }
@@ -89,13 +89,35 @@ int main(int argc, char** argv) try {
     Check(Read(0,0).empty(), "hub and stale token on departure");
     mine.rows = 0; ++mine.serial; ++mine.version; Tick();
     Check(Read(0,0).empty(), "empty next expedition");
+    Add(mine, 8100000, 1, 0, 0);
+    Add(mine, 1, 0, 0, 1); mine.row[1].item = (R::kFavorCategory << 28) | 1;
+    Add(mine, 8410000, 2, 1, 750, 2);
+    Add(mine, 5, 0, 2, 1250); mine.row[3].item = (R::kFavorCategory << 28) | 5;
+    Add(mine, 808, 0, 2, 1300); mine.row[4].item = (R::kFavorCategory << 28) | 808; mine.row[4].name = 1;
+    Add(mine, 3, 0, 2, 1350); mine.row[5].item = (R::kFavorCategory << 28) | 3; mine.row[5].lost = 1;
+    Tick();
+    Check(Read(0,0) ==
+        R"({"v":1,"list":[{"id":8100000,"n":"提升物理攻击力 +8%","r":1,"d":0,"t":0,"c":1},)"
+        R"({"k":1,"id":1,"n":"黑夜的恩惠","e":"加快绝招量表的自然累积速度","r":0,"d":0,"t":1,"c":1},)"
+        R"({"id":8410000,"n":"强化闪避","e":"延长翻滚、后跃闪避的无敌时间","r":2,"d":1,"t":750,"c":2},)"
+        R"({"k":1,"id":5,"n":"受黑夜所伤，永不愈合的伤痕","e":"增加受到的损伤","r":0,"d":2,"t":1250,"c":1},)"
+        R"({"k":1,"id":808,"n":"强化闪避","r":0,"d":2,"t":1300,"c":1}]})", "favor order, simplified text, scar, no borrowed info");
+    mine.rows = 0; ++mine.serial; ++mine.version;
+    for (U32 i = 0; i < 7; ++i) { Add(mine, 8100000, 1, 0, i); mine.row[i].from = std::uint16_t(i); }
+    Tick();
+    std::string from = "{\"v\":1,\"list\":[";
+    for (U32 i = 0; i < 7; ++i)
+        from += std::string(i ? "," : "") + R"({"id":8100000,"n":"提升物理攻击力 +8%","r":1,"d":0,"t":)" + std::to_string(i) + ",\"c\":1" +
+                (i >= 1 && i <= 5 ? ",\"s\":" + std::to_string(i) : "") + "}";
+    Check(Read(0,0) == from + "]}", "where it came from; unknown values left out");
+    mine.rows = 0; ++mine.serial; ++mine.version;
     for (U32 i = 0; i < R::kRows; ++i) Add(mine, 9100082, 3, 2, i);
     Tick();
     const auto full = Read(0,0);
     Check(full.size() > 16384 && full.size() <= 256*1024 && std::count(full.begin(), full.end(), '{') == 385, "384 rows");
     power_record::Refresh(false, nullptr, nullptr, nullptr);
     Check(Read(0,0).empty(), "no Core");
-    std::cout << "PASS EldenNR_PowerRecordV1 local, peer, hub, 384 rows (" << full.size() << " bytes)\n";
+    std::cout << "PASS EldenNR_PowerRecordV1 local, peer, hub, mixed favors, scar, 384 rows (" << full.size() << " bytes)\n";
     return 0;
 } catch (const std::exception& e) {
     std::cerr << "FAIL " << e.what() << '\n';

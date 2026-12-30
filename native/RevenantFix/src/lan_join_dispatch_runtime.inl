@@ -13,11 +13,19 @@ UserJoinRoute CurrentUserJoinRoute() noexcept {
 // Without the lobby-data request after the 333 entry the intent bit stayed set and
 // every later request was refused (60 s timeouts, then error 6 on each
 // retry); see IntentBit in nrsc_user_join.hpp.
+GameJoinRoute CurrentGameJoinRoute() noexcept {
+    return ResolveGameJoinRoute(g_game_base,[](std::uint64_t address,unsigned bytes)->std::uint64_t {
+        if(bytes==1)return ReadU8(reinterpret_cast<const void*>(address),0);
+        if(bytes==4)return ReadU32(reinterpret_cast<const void*>(address),0);
+        return ReadU64(reinterpret_cast<const void*>(address),0);
+    });
+}
 struct OwnIntent { UserJoinIntent intent{}; std::uint64_t started=0,asked=0; bool seen=false,checked=false,quiet=false; };
 OwnIntent ownIntent{};
 bool askPublished=false;
 // Why the last RequestOriginalUserJoin returned 0: bit0 = no lobby owner, bit1 = no nrsc_lobby_type.
 unsigned lobbyDataMissing=0;
+unsigned lobbyRefreshAttempts=0, lobbyRefreshAccepted=0, lobbyMissingSeen=0;
 InviteMemo invited[16]{};
 std::uint64_t ReadGameU64(std::uint64_t address,unsigned) {
     std::uint64_t value=0;return TryReadU64(reinterpret_cast<const void*>(address),&value)?value:0;
@@ -32,6 +40,7 @@ struct SteamFlat {
     bool(*setPresence)(void*,const char*,const char*)=nullptr;
     bool(*invite)(void*,std::uint64_t,std::uint64_t)=nullptr;
     bool(*refresh)(void*,std::uint64_t)=nullptr;
+    int(*memberLimit)(void*,std::uint64_t)=nullptr;
     int(*memberCount)(void*,std::uint64_t)=nullptr;
     std::uint64_t(*memberAt)(void*,std::uint64_t,int)=nullptr;
     const char*(*memberData)(void*,std::uint64_t,std::uint64_t,const char*)=nullptr;
@@ -49,6 +58,7 @@ SteamFlat BindSteamFlat() noexcept {
     s.setPresence=reinterpret_cast<decltype(s.setPresence)>(at("SteamAPI_ISteamFriends_SetRichPresence"));
     s.invite=reinterpret_cast<decltype(s.invite)>(at("SteamAPI_ISteamMatchmaking_InviteUserToLobby"));
     s.refresh=reinterpret_cast<decltype(s.refresh)>(at("SteamAPI_ISteamMatchmaking_RequestLobbyData"));
+    s.memberLimit=reinterpret_cast<decltype(s.memberLimit)>(at("SteamAPI_ISteamMatchmaking_GetLobbyMemberLimit"));
     s.memberCount=reinterpret_cast<decltype(s.memberCount)>(at("SteamAPI_ISteamMatchmaking_GetNumLobbyMembers"));
     s.memberAt=reinterpret_cast<decltype(s.memberAt)>(at("SteamAPI_ISteamMatchmaking_GetLobbyMemberByIndex"));
     s.memberData=reinterpret_cast<decltype(s.memberData)>(at("SteamAPI_ISteamMatchmaking_GetLobbyMemberData"));
@@ -154,11 +164,17 @@ unsigned RequestOriginalUserJoin(const Request& request) noexcept {
     if(!getMatch || !getOwner || !getData || !refresh)return 3;
     __try {
         void* matchmaking=getMatch();if(!matchmaking)return 3;
-        const auto owner=getOwner(matchmaking,request.master);
+        auto owner=getOwner(matchmaking,request.master);
         const auto type=getData(matchmaking,request.master,"nrsc_lobby_type");
+        // Real Steam names a lobby's owner only to its members. The host's launcher sent this one: signed with the room key on
+        // a LAN, through the lobby server (which tells only the room's people) for a Steam room.
+        if(!owner && fixedBackend==Steam && SteamRoomActive() && type && *type)owner=request.owner;
         if(!owner || !type || !*type) {
             lobbyDataMissing=(owner?0u:1u)|(type && *type?0u:2u);
-            refresh(matchmaking,request.master);return 0;
+            ++lobbyRefreshAttempts;
+            lobbyMissingSeen|=1u<<lobbyDataMissing;
+            if(refresh(matchmaking,request.master))++lobbyRefreshAccepted;
+            return 0;
         }
         const bool master=strcmp(type,"nrsc_ynx3_seamless_master_lobby")==0;
         if(owner!=request.owner || !master)return 2;
@@ -177,18 +193,24 @@ unsigned RequestOriginalUserJoin(const Request& request) noexcept {
             Log("LAN_PARTY user_join request=%llu route=host_invite asked=1 gameplayConfirmed=0",request.requestId);
             return 1;
         }
-        const bool dispatched=DispatchUserJoinIntent(current,intent,ReadLiveLocalSelf(),owner,master,
-            [](std::uint64_t entry,std::uint64_t callback,const UserJoinIntent* value) {
-                using Handler=void(__fastcall*)(void*,const UserJoinIntent*);
-                reinterpret_cast<Handler>(entry)(reinterpret_cast<void*>(callback),value);
-            });
-        if(!dispatched)return 3;
+        // Steam gives a 333 to every registered handler; so does this. Without the game's nobody joins, so ask neither.
+        const auto game=CurrentGameJoinRoute();
+        if(game.missing) {
+            Log("LAN_PARTY user_join_no_game_route request=%llu check=%u",request.requestId,game.missing);
+            return 3;
+        }
+        const auto call=[](std::uint64_t entry,std::uint64_t callback,const UserJoinIntent* value) {
+            using Handler=void(__fastcall*)(void*,const UserJoinIntent*);
+            reinterpret_cast<Handler>(entry)(reinterpret_cast<void*>(callback),value);
+        };
+        if(!DispatchUserJoinIntent(current,intent,ReadLiveLocalSelf(),owner,master,call))return 3;
+        call(game.entry,game.callback,&intent);
         const bool queued=(ReadU64(reinterpret_cast<const void*>(current.state),0)&0x10) &&
             ReadU64(reinterpret_cast<const void*>(current.state+0x130),0)==intent.lobby &&
             ReadU64(reinterpret_cast<const void*>(current.state+0x138),0)==intent.friendId;
         ownIntent={intent,now,now,queued,false,false};
         const bool asked=refresh(matchmaking,intent.lobby);
-        Log("LAN_PARTY user_join request=%llu originalCallback=333 queued=%d lobbyData=%d gameplayConfirmed=0",
+        Log("LAN_PARTY user_join request=%llu originalCallback=333 game=1 queued=%d lobbyData=%d gameplayConfirmed=0",
             request.requestId,queued?1:0,asked?1:0);
         // The NRSC loop may already have consumed the request bit. Returning
         // from the exact original handler proves dispatch, never game success.

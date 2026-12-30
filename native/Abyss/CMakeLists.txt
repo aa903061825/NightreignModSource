@@ -81,6 +81,12 @@ target_link_libraries(AbyssApplyTiming PRIVATE abyss_params)
 # Locate's memory scan must not hold the patcher lock against Present-thread callers
 add_executable(AbyssLocateLockTests EXCLUDE_FROM_ALL tools/locate_lock_test.cpp)
 target_link_libraries(AbyssLocateLockTests PRIVATE abyss_params)
+# the tables come from the game's repository, with old copies lying around and the tables moving mid-run
+add_executable(AbyssNativeTableTests EXCLUDE_FROM_ALL tools/native_table_test.cpp)
+target_link_libraries(AbyssNativeTableTests PRIVATE abyss_params)
+# a relic plan finds its own set again; settled runs are read once
+add_executable(AbyssPlanPointsTests EXCLUDE_FROM_ALL tools/plan_and_points_test.cpp)
+target_include_directories(AbyssPlanPointsTests PRIVATE src src/gen/nr)
 
 # Offline only: production hook bodies, separate MinHook copies and a local
 # representative legacy forwarding provider. Never shipped in the candidate.
@@ -122,6 +128,11 @@ target_include_directories(AbyssPhase2RewardTests PRIVATE src src/gen/nr core)
 # Supplied UI input routing, rendering-only model adapter and client boundaries.
 add_executable(AbyssUiTests EXCLUDE_FROM_ALL tools/ui_navigation_test.cpp)
 target_link_libraries(AbyssUiTests PRIVATE abyss_core abyss_params)
+# 潜在能力卡池: saved, in presets, sent to Core
+add_executable(AbyssDeckTests EXCLUDE_FROM_ALL tools/deck_test.cpp)
+target_link_libraries(AbyssDeckTests PRIVATE abyss_core abyss_params)
+add_executable(AbyssPackTests EXCLUDE_FROM_ALL tools/pack_bridge_test.cpp)
+target_link_libraries(AbyssPackTests PRIVATE abyss_core abyss_params)
 
 # Teammate invitation: card, corner badge, the key that opens / closes the teammate screen.
 add_executable(AbyssInviteTests EXCLUDE_FROM_ALL tools/party_invite_test.cpp)
@@ -209,3 +220,6 @@ target_link_libraries(AbyssPartyUploadTests PRIVATE abyss_core)
 add_executable(AbyssCurseParamTests EXCLUDE_FROM_ALL tools/curse_param_test.cpp)
 target_link_libraries(AbyssCurseParamTests PRIVATE abyss_params)
 target_include_directories(AbyssCurseParamTests PRIVATE src src/gen/nr)
+
+add_executable(AbyssCarryGreaseTests EXCLUDE_FROM_ALL tools/carry_grease_test.cpp)
+target_link_libraries(AbyssCarryGreaseTests PRIVATE abyss_core abyss_params)

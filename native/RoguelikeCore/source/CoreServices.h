@@ -60,20 +60,10 @@ U32 __cdecl Unbind(TickFn tick) noexcept {
  if(owned){consumer.store(nullptr,std::memory_order_release);consumerModule.store(nullptr,std::memory_order_release);}
  ReleaseSRWLockExclusive(&bindLock);return owned?1u:0u;
 }
-U32 __cdecl CreateChoice(const ChoiceRequest* input,ChoiceReceipt* output) noexcept {
- if(!dispatching||activeRequest||!input||!output||!consumer.load(std::memory_order_acquire))return 0;
- ChoiceRequest request{};
- __try {
-  if(input->size!=sizeof(ChoiceRequest)||input->revision!=Revision||output->size!=sizeof(ChoiceReceipt)||output->revision!=Revision)return 0;
-  request=*input;*output=ChoiceReceipt{};
- }__except(EXCEPTION_EXECUTE_HANDLER){return 0;}
- Frame now{};
- if(!Snapshot(&now)||(now.flags&(Ready|Busy|Faulted))!=Ready||request.player!=now.player||request.data!=now.data||request.slot!=now.slot||request.map!=ReadRewardMap())return 0;
+inline U32 RunChoice(const ChoiceRequest& request,ChoiceReceipt& result,const Frame& now) noexcept {
+ if((now.flags&(Ready|Busy|Faulted))!=Ready||request.player!=now.player||request.data!=now.data||request.slot!=now.slot||request.map!=ReadRewardMap())return 0;
  if(!request.lot||!request.packetLot||request.packetLot>=100000000u||request.packetLot!=request.lot%100000000u||request.expectedCount>32||(request.flags&~(Selectable|Render)))return 0;
- if(request.rewrite){HMODULE owner{};
-  if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,reinterpret_cast<LPCWSTR>(request.rewrite),&owner)||owner!=consumerModule.load(std::memory_order_acquire))return 0;
- }
- ChoiceReceipt result{};activeRequest=&request;lastLocalChoiceRendered=false;
+ activeRequest=&request;lastLocalChoiceRendered=false;
  __try {
   result.completed=NativeChoiceReward(request.player,request.lot,request.slot,result.created)?1u:0u;
   result.rejected=privateInsert.rejected+privateGroup.rejected;
@@ -81,6 +71,21 @@ U32 __cdecl CreateChoice(const ChoiceRequest* input,ChoiceReceipt* output) noexc
   result.rendered=lastLocalChoiceRendered?1u:0u;
  }__except(EXCEPTION_EXECUTE_HANDLER){result.completed=0;++result.rejected;}
  activeRequest=nullptr;
+ return result.completed;
+}
+U32 __cdecl CreateChoice(const ChoiceRequest* input,ChoiceReceipt* output) noexcept {
+ if(!dispatching||activeRequest||!input||!output||!consumer.load(std::memory_order_acquire))return 0;
+ ChoiceRequest request{};
+ __try {
+  if(input->size!=sizeof(ChoiceRequest)||input->revision!=Revision||output->size!=sizeof(ChoiceReceipt)||output->revision!=Revision)return 0;
+  request=*input;*output=ChoiceReceipt{};
+ }__except(EXCEPTION_EXECUTE_HANDLER){return 0;}
+ if(request.rewrite){HMODULE owner{};
+  if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,reinterpret_cast<LPCWSTR>(request.rewrite),&owner)||owner!=consumerModule.load(std::memory_order_acquire))return 0;
+ }
+ ChoiceReceipt result{};
+ Frame now{};if(!Snapshot(&now))return 0;
+ (void)RunChoice(request,result,now);
  __try {*output=result;}__except(EXCEPTION_EXECUTE_HANDLER){return 0;}
  return result.completed;
 }

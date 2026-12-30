@@ -21,14 +21,33 @@ void Clamp(ui::Settings& s) noexcept {
     s.popups = std::clamp(s.popups,0,1); s.statusPopups = std::clamp(s.statusPopups,0,1);
     s.popupSize = std::clamp(s.popupSize,0,2); s.popupMerge = std::clamp(s.popupMerge,0,3);
     s.settle = std::clamp(s.settle,0,2); s.settleStay = std::clamp(s.settleStay,0,3); s.idle = std::clamp(s.idle,0,2);
-    s.netStatus = std::clamp(s.netStatus,0,1);
-    s.mateHide = std::clamp(s.mateHide,0,3); s.selfHide = std::clamp(s.selfHide,0,2);
+    s.netStatus = std::clamp(s.netStatus,0,1); s.instantDodge = std::clamp(s.instantDodge,0,1);
+    s.shrinkAllow = std::clamp(s.shrinkAllow,0,1);
+    s.mateHide = std::clamp(s.mateHide,0,2); s.selfHide = std::clamp(s.selfHide,0,2);
     s.mateFade = std::clamp(s.mateFade,0,4); s.selfFade = std::clamp(s.selfFade,0,4);
     for (int* m : {&s.mateSources,&s.selfSources}) if (*m < 0 || *m > ui::Settings::kSourceMask) *m = 0;
+    for (auto* fx : {s.fxMate,s.fxSelf}) for (int i = 0; i < ui::Settings::kFxCount; ++i) fx[i] = std::uint8_t(std::min<int>(fx[i],ui::Settings::kFxLevels - 1));
+}
+//  前的设置换算进按类别调整：按来源隐藏的位 → 隐藏，透明度 20/40% → 半透明、60/80% → 很淡，HideTeam 3（队友全部不画）→ 整列隐藏
+void MigrateFx(int hide,int fade,int sources,std::uint8_t (&fx)[ui::Settings::kFxCount]) noexcept {
+    using S = ui::Settings;
+    if (sources < 0 || sources > S::kSourceMask) sources = 0;
+    fade = std::clamp(fade,0,4);
+    const std::uint8_t faded = std::uint8_t(fade == 0 ? S::FxShow : fade <= 2 ? S::FxHalf : S::FxFaint);
+    for (int i = 0; i < S::kFxCount; ++i) fx[i] = std::uint8_t(hide >= 3 || (i < S::kSourceCount && (sources >> i & 1)) ? S::FxHide : faded);
+}
+// FxTeam=0123…：一类一位，多出来的位不管，少的当 0，不是 0–3 的当 0
+void DecodeFx(const std::string& value,std::uint8_t (&fx)[ui::Settings::kFxCount]) noexcept {
+    for (int i = 0; i < ui::Settings::kFxCount; ++i) {
+        const char c = i < int(value.size()) ? value[std::size_t(i)] : '0';
+        fx[i] = std::uint8_t(c >= '0' && c <= '3' ? c - '0' : 0);
+    }
 }
 std::string EncodeSettings(const ui::Settings& input) {
     auto s = input; Clamp(s);
-    char text[2048]{};
+    char mate[ui::Settings::kFxCount + 1], self[ui::Settings::kFxCount + 1];
+    ui::FxDigits(s.fxMate,mate); ui::FxDigits(s.fxSelf,self);
+    char text[3072]{};
     std::snprintf(text,sizeof(text),
         "; NightreignDamageMeter 1.0 - F7 changes these options. UTF-8.\r\n"
         "; No personal poise / stance-break counters. PoiseBars: 0 off, 1 locked target only, 2 Boss bars always (default). PoiseNumbers: value under the bar.\r\n"
@@ -36,21 +55,24 @@ std::string EncodeSettings(const ui::Settings& input) {
         "ShowDps=%d\r\nShowTaken=%d\r\nPoiseBars=%d\r\nPoiseNumbers=%d\r\nPopups=%d\r\nStatusPopups=%d\r\n"
         "PopupSize=%d\r\nPopupMerge=%d\r\nSettle=%d\r\nSettleStay=%d\r\nIdle=%d\r\n"
         "; NetStatus: teammate ping / packet loss beside their names in the game's left party panels (1 show, 0 hide).\r\nNetStatus=%d\r\n"
+        "; InstantDodge: roll when the dodge button is pressed instead of when it is let go, done by GameplayFixes (0 off, 1 on).\r\nInstantDodge=%d\r\n"
         "; Screen effects, done locally by GameplayFixes (enemy effects are never touched).\r\n"
-        "; HideTeam / HideSelf: skip repeated effects to save performance. 0 off (default), 1 thin, 2 heavy, HideTeam 3 = draw no teammate effects at all (self = own bullets/hit sparks only, max 2).\r\n"
-        "; FadeTeam / FadeSelf: draw effects fainter, no performance saving. 0 as is (default), 1..4 = 20/40/60/80%% transparent.\r\n"
-        "HideTeam=%d\r\nHideSelf=%d\r\nFadeTeam=%d\r\nFadeSelf=%d\r\n"
-        "; HideSourcesTeam / HideSourcesSelf: create no effects of these sources at all. Bits: 1 latent abilities and other passives, 2 sorceries and incantations, 4 weapon skills, 8 character skills, 16 ultimate arts, 32 thrown items, 64 Revenant's family.\r\n"
-        "HideSourcesTeam=%d\r\nHideSourcesSelf=%d\r\n",
+        "; HideTeam / HideSelf: skip repeated effects to save performance. 0 off (default), 1 some, 2 heavy. Effects on the body and weapon trails are not skipped.\r\n"
+        "HideTeam=%d\r\nHideSelf=%d\r\n"
+        "; FxTeam / FxSelf: one digit per kind of effect. 0 as is (default), 1 half as bright, 2 faint, 3 not created at all (saves performance).\r\n"
+        ";   Order: latent abilities and other passives, sorceries and incantations, weapon skills, character skills, ultimate arts, thrown items, Revenant's family, normal attacks, body and weapon, weapon trails.\r\n"
+        "FxTeam=%s\r\nFxSelf=%s\r\n"
+        "; AllowShrinkPause: 1 lets F7 pause the ring shrink and change its speed, 0 (default) blocks both. In co-op only the host's counts.\r\n"
+        "AllowShrinkPause=%d\r\n",
         s.live,s.position,double(s.panelX),double(s.panelY),s.size,s.showDps,s.showTaken,s.poiseBars,s.poiseNumbers,
-        s.popups,s.statusPopups,s.popupSize,s.popupMerge,s.settle,s.settleStay,s.idle,s.netStatus,s.mateHide,s.selfHide,s.mateFade,s.selfFade,s.mateSources,s.selfSources);
+        s.popups,s.statusPopups,s.popupSize,s.popupMerge,s.settle,s.settleStay,s.idle,s.netStatus,s.instantDodge,s.mateHide,s.selfHide,mate,self,s.shrinkAllow);
     return text;
 }
 ui::Settings DecodeSettings(const std::string& text) {
     ui::Settings out;
     if (text.size() > 65536) return out;
     // 2.6.8～2.6.9 的 Effects=（0 关，1 精简队友，2 队友和自己）：没写新键时换算成 HideTeam / HideSelf
-    int legacyEffects = -1; bool hideWritten = false;
+    int legacyEffects = -1; bool hideWritten = false, fxMateWritten = false, fxSelfWritten = false;
     std::istringstream input(text); std::string line;
     auto trim = [](std::string value) {
         const auto first = value.find_first_not_of(" \t\r\n");
@@ -63,6 +85,8 @@ ui::Settings DecodeSettings(const std::string& text) {
         const auto equals = line.find('='); if (equals == std::string::npos) continue;
         const auto name = trim(line.substr(0,equals)), value = trim(line.substr(equals+1));
         char* end = nullptr; errno = 0;
+        if (name == "FxTeam") { DecodeFx(value,out.fxMate); fxMateWritten = true; continue; }
+        if (name == "FxSelf") { DecodeFx(value,out.fxSelf); fxSelfWritten = true; continue; }
         if (name == "PanelX" || name == "PanelY") {
             const float number = std::strtof(value.c_str(),&end);
             if (end == value.c_str() || *end || errno == ERANGE || !std::isfinite(number)) continue;
@@ -76,14 +100,18 @@ ui::Settings DecodeSettings(const std::string& text) {
             {"ShowDps",&out.showDps},{"ShowTaken",&out.showTaken},{"PoiseBars",&out.poiseBars},{"PoiseNumbers",&out.poiseNumbers},
             {"Popups",&out.popups},{"StatusPopups",&out.statusPopups},{"PopupSize",&out.popupSize},
             {"PopupMerge",&out.popupMerge},{"Settle",&out.settle},{"SettleStay",&out.settleStay},{"Idle",&out.idle},
-            {"NetStatus",&out.netStatus},{"HideTeam",&out.mateHide},{"HideSelf",&out.selfHide},{"FadeTeam",&out.mateFade},{"FadeSelf",&out.selfFade},
-            {"HideSourcesTeam",&out.mateSources},{"HideSourcesSelf",&out.selfSources}
+            {"NetStatus",&out.netStatus},{"InstantDodge",&out.instantDodge},{"HideTeam",&out.mateHide},{"HideSelf",&out.selfHide},{"FadeTeam",&out.mateFade},{"FadeSelf",&out.selfFade},
+            {"AllowShrinkPause",&out.shrinkAllow},{"HideSourcesTeam",&out.mateSources},{"HideSourcesSelf",&out.selfSources}
         };
         if (name == "Effects") { legacyEffects = static_cast<int>(number); continue; }
         if (name == "HideTeam" || name == "HideSelf") hideWritten = true;
         for (const auto& option : options) if (name == option.name) { *option.field = static_cast<int>(number); break; }
     }
     if (!hideWritten && legacyEffects > 0) { out.mateHide = 1; out.selfHide = legacyEffects >= 2 ? 1 : 0; }
+    if (!fxMateWritten) MigrateFx(out.mateHide,out.mateFade,out.mateSources,out.fxMate);
+    if (!fxSelfWritten) MigrateFx(0,out.selfFade,out.selfSources,out.fxSelf);
+    if (out.mateHide >= 3) out.mateHide = 0;   // 「全部」已换成整列隐藏
+    out.mateFade = out.selfFade = out.mateSources = out.selfSources = 0;   // 只在换算时用，换完不留
     Clamp(out); return out;
 }
 bool Read(const std::wstring& path,std::vector<std::uint8_t>& bytes,std::size_t maximum) {

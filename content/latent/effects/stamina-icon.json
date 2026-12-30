@@ -1,0 +1,7 @@
+{
+  "params": [
+    {"table":"PermanentBuffParam","id":8974000,"set":{"iconId":21293}},
+    {"table":"SpEffectParam","id":8974000,"set":{"iconId":22293}},
+    {"table":"AttachEffectParam","id":8974000,"set":{"statusIconId":22293}}
+  ]
+}

@@ -1,32 +1,24 @@
-// Generated quest policy including goals and rewards.
-// Do not edit by hand.
-// quests 1 / 3 / 4 five stages (goals, BoostTiers, BoostTier) set by
+// the board stay empty (Marker and goals 0), so the numbers of the others and the layout Abyss reads do not move.
 // Final thresholds.
 #pragma once
 #include <array>
 #include <cstdint>
 namespace quest_policy {
-inline constexpr std::uint32_t QuestCount = 5u, MaxTiers = 14u, BoostTiers = 5u;
-// 0 锻造之路 (kills) · 1 射手大师 (bow hits) · 2 大器晚成 (level) · 3 升级！大饼超进化！ (projectile skill hits)
-// · 4 多重咏唱 (spell / incantation projectile hits).
-// Marker = what the player holds while the quest runs: the relic line's passive SpEffect (锻造之路, 大器晚成) or the
-// potential-ability card's SpEffect (射手大师, 升级！大饼超进化！, 多重咏唱).
-inline constexpr std::array<std::uint32_t, QuestCount> Marker = {8972433u,8972447u,8972435u,8972448u,8972449u};
-// Card quests: the ItemTable inclusion flag of the rows offering each card (virtual, never stored) and the card SpEffect.
-// A recipient already holding the card gets "not included", so a held card is never offered again.
+inline constexpr std::uint32_t QuestCount = 5u, MaxTiers = 14u;
+// 0 锻造之路 (kills) · 2 大器晚成 (level) · 1, 3, 4 none.
+// Marker = what the player holds while the quest runs: the relic line's passive SpEffect. 0 = no quest.
+inline constexpr std::array<std::uint32_t, QuestCount> Marker = {8972433u,0u,8972435u,0u,0u};
+// 射手大师, 升级！大饼超进化！, 多重咏唱: the ItemTable inclusion flag of the rows offering each card (virtual, never stored) and the card SpEffect.
 inline constexpr std::uint32_t CardFlagFirst = 19530078u, CardCount = 3u;
 inline constexpr std::array<std::uint32_t, CardCount> CardEffect = {8972447u,8972448u,8972449u};
 constexpr bool CardFlag(std::uint32_t flag) noexcept {return flag >= CardFlagFirst && flag - CardFlagFirst < CardCount;}
 // Stage goals; 0 = no stage.
 // 锻造之路 30/60/120; 大器晚成 every level 2..15.
-inline constexpr std::uint32_t Goals[QuestCount][MaxTiers] = {{30u,60u,120u},{30u,60u,90u,180u,270u},{2u,3u,4u,5u,6u,7u,8u,9u,10u,11u,12u,13u,14u,15u},{30u,60u,90u,180u,270u},{30u,60u,90u,180u,270u}};
+inline constexpr std::uint32_t Goals[QuestCount][MaxTiers] = {{30u,60u,120u},{0u},{2u,3u,4u,5u,6u,7u,8u,9u,10u,11u,12u,13u,14u,15u},{0u},{0u}};
 // Reward per stage: a stone lot (single native pickup) or an ability lot (personal three-choice orb); 0 = none.
 // 大器晚成: 89762330 = 永夜's level-up orb (each choice blue 96 / purple 3 / gold 1), 89762340 at Lv 12 and
 // 89762350 at Lv 15 = the same with the first choice purple / gold.
 inline constexpr std::uint32_t Lots[QuestCount][MaxTiers] = {{89762300u,89762310u,89762320u},{0u},{89762330u,89762330u,89762330u,89762330u,89762330u,89762330u,89762330u,89762330u,89762330u,89762330u,89762340u,89762330u,89762330u,89762350u},{0u},{0u}};
-// 射手大师 / 升级！大饼超进化！ / 多重咏唱 stage N keeps this tier marker on the player (GF MultiShot reads the highest); 0 = no boost.
-// five stages = +1 copy, +12 damage, +1 copy, +12 damage, +1 copy (the damage stages: QuestJiahaoPolicy.h quest_boost).
-inline constexpr std::uint32_t BoostTier[QuestCount][BoostTiers] = {{0u,0u,0u,0u,0u},{8972430u,8972430u,8972431u,8972431u,8972432u},{0u,0u,0u,0u,0u},{8972440u,8972440u,8972441u,8972441u,8972442u},{8972444u,8972444u,8972445u,8972445u,8972446u}};
 inline constexpr std::array<std::uint32_t, 3> StoneLots = {89762300u,89762310u,89762320u};
 // Goods given straight into the inventory per stage (the stone lot is the fallback pickup); 0 = none.
 inline constexpr std::uint32_t Goods[QuestCount][MaxTiers] = {{10100u,10101u,10102u,0u},{0u,0u,0u,0u},{0u,0u,0u,0u},{0u,0u,0u,0u},{0u,0u,0u,0u}};
@@ -35,6 +27,7 @@ inline constexpr std::array<std::uint32_t, 3> OrbLots = {89762330u,89762340u,897
 constexpr bool OrbLot(std::uint32_t lot) noexcept {return lot==89762330u||lot==89762340u||lot==89762350u;}
 constexpr bool StoneLot(std::uint32_t lot) noexcept {return lot==89762300u||lot==89762310u||lot==89762320u;}
 inline constexpr std::uintptr_t LevelOffset = 0x68;
+// What a hit was (潜在能力倾向 StyleLean.h, the bow share of StatsMsg).
 // AtkParam_Pc rows of the arrow-like bullets bows and crossbows fire (sorted); pellet rows are not here, so pellets never count.
 inline constexpr std::uint32_t ArrowAtk[] = {
 5000811u,5000816u,5000820u,5000825u,5000830u,5000835u,5000840u,5000845u,

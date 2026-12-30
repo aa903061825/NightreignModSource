@@ -187,8 +187,44 @@ inline void NativeRelicsOff(const char* why) noexcept {
  delete s;
 }
 
-// status page / page list / unequip guards (M0 Prepare, unchanged)
+// HeroSelectDialog (0x9D60C0) -> HeroSelectDetailViewParts (0x9D3830) at dlg+0x1918.
+// Only change the view arguments. As in training (0xABB1A8), r9b=0 skips the two Antique
+// pages (+0x7388, 0x9D3BC7) and takes the native hide at 0x9D3D97 for Details/Antique
+// (+0x7390, line, stand and six slots) and the separate status scene (+0x7560).
+// Keep SkillUlt (+0x4F8) and the normal show/hide cycle. The previous display mode in dil
+// is 0/1/2 or FF (hidden). Passing 1/2 to a one-page list would start on a missing page.
+// Don't change dlg+0x17A8, the selected vessels, or the shared stand renderer 0x8973A0.
+inline void PrepareHeroSelectRelicsOff(std::vector<Patch>& patches) noexcept {
+ constexpr UP site=0x9D63E1;
+ constexpr U8 original[]={
+  0x80,0x7C,0x24,0x40,0x02, 0x0F,0x95,0xC0, 0x48,0x8D,0x8E,0x18,0x19,0,0,
+  0x88,0x44,0x24,0x28, 0x88,0x5C,0x24,0x20, 0x45,0x0F,0xB6,0xCC, 0x44,0x0F,0xB6,0xC7,
+  0x49,0x8B,0xD5, 0xE8,0x28,0xD4,0xFF,0xFF};
+ constexpr U8 pages[]={0x41,0x80,0xBC,0x24,0x88,0x73,0,0,0, 0x0F,0x84,0xE0,0,0,0};
+ constexpr U8 hide[]={
+  0x80,0x7C,0x24,0x38,0,0x75,0x27,0x33,0xD2, 0x49,0x8D,0x8C,0x24,0x90,0x73,0,0, 0xE8,0xC3,0x39,0xDA,0xFF,
+  0x49,0x8D,0x8C,0x24,0x60,0x75,0,0,0x33,0xD2, 0xE8,0x14,0xE2,0xDB,0xFF};
+ const bool callOk=ExactGuard(site,original,sizeof original);
+ const bool pagesOk=ExactGuard(0x9D3BC7,pages,sizeof pages);
+ const bool hideOk=ExactGuard(0x9D3D97,hide,sizeof hide);
+ if(!callOk||!pagesOk||!hideOk){
+  Log("RELIC_HERO_SELECT|guard_mismatch|call=%u|pages=%u|hide=%u|no_patch",unsigned(callOk),unsigned(pagesOk),unsigned(hideOk));return;
+ }
+ constexpr U8 args[]={
+  0x0F,0x95,0x44,0x24,0x28,       // setne [rsp+28h] directly, saving two bytes
+  0x48,0x8D,0x8E,0x18,0x19,0,0,   // lea rcx,[rsi+1918h]
+  0x88,0x5C,0x24,0x20,            // mov [rsp+20h],bl
+  0x45,0x33,0xC9,                 // xor r9d,r9d
+  0x0F,0xBA,0xE7,0x07,0x45,0x1B,0xC0}; // bt edi,7 / sbb r8d,r8d: FF stays hidden, 0/1/2 -> 0
+ static_assert(5+sizeof args+8==sizeof original); // keep cmp and mov rdx,r13 / call intact
+ Patch p;p.address=imageBase+site+5;p.before.assign(original+5,original+5+sizeof args);
+ p.after.assign(args,args+sizeof args);patches.push_back(p);
+ Log("RELIC_HERO_SELECT|prepared|rva=9D63E6");
+}
+
+// status page / page list / unequip guards
 inline bool PrepareNativeOff(std::vector<Patch>& patches) noexcept {
+ PrepareHeroSelectRelicsOff(patches);
  if(ExactGuard(StatusPagesRva,StatusPagesBytes,sizeof StatusPagesBytes)){Patch p;p.address=imageBase+StatusPagesRva;p.before={0x41,0x0F,0xB6,0xD0,0x83,0xC2,0x02};p.after={0xBA,0x01,0,0,0,0x90,0x90};patches.push_back(p);statusPages=true;}
  if(statusPages&&ExactGuard(RelicPageRva,RelicPageBytes,sizeof RelicPageBytes)&&ExactGuard(DeepPageRva,DeepPageBytes,sizeof DeepPageBytes)){
   const auto rel=static_cast<std::int32_t>(static_cast<std::int64_t>(HideViewRva)-static_cast<std::int64_t>(RelicPageRva+14));

@@ -66,6 +66,49 @@ int main() {
     put(root+0x274,504,4);VirtualProtect(image+0x64000,0x1000,PAGE_READWRITE,&old);image[0x643c0]=0x90;
     check(!ResolveUserJoinRoute(base,read).callback,"unknown_binary_entry_rejected");
     VirtualFree(image,0,MEM_RELEASE);
+    //  real Steam: the same event also goes to the game's own handler, found through its event object.
+    {
+        auto* game=static_cast<unsigned char*>(VirtualAlloc(nullptr,0x4800000,MEM_RESERVE,PAGE_READWRITE));
+        check(game!=nullptr,"isolated_game_image_reserved");
+        const auto g=reinterpret_cast<std::uint64_t>(game);
+        const auto commit=[&](std::uint64_t rva){return VirtualAlloc(game+(rva&~0xfffull),0x2000,MEM_COMMIT,PAGE_READWRITE)!=nullptr;};
+        check(commit(GameEventsRva) && commit(GameJoinVtableRva) && commit(GameRunRva) && commit(GameJoinHandlerRva),"isolated_game_image_committed");
+        const auto object=g+GameEventsRva+0x18,callback=object+0x200,listeners=g+GameEventsRva+0x800;
+        check(ResolveGameJoinRoute(0,read).missing==1 && ResolveGameJoinRoute(g,read).missing==2,"game_events_not_created_yet");
+        std::memcpy(game+GameRunRva,GameRunEntry,sizeof(GameRunEntry));
+        // The handler: mov rax,[rdx]; mov [rcx+0x300],rax; mov rax,[rdx+8]; mov [rcx+0x308],rax; ret
+        const unsigned char handler[]={0x48,0x8b,0x02,0x48,0x89,0x81,0,3,0,0,0x48,0x8b,0x42,0x08,0x48,0x89,0x81,8,3,0,0,0xc3};
+        std::memcpy(game+GameJoinHandlerRva,handler,sizeof(handler));
+        put(g+GameEventsRva,object);put(g+GameJoinVtableRva+8,g+GameRunRva);
+        put(callback,g+GameJoinVtableRva);put(callback+8,1,1);put(callback+12,333,4);
+        put(callback+0x10,object);put(callback+0x18,g+GameJoinHandlerRva);
+        check(ResolveGameJoinRoute(g,read).missing==7,"nobody_listening_refused");
+        put(listeners,g+GameJoinListenerRva);put(listeners+8,1);put(object+0x110,listeners);put(object+0x118,listeners+16);
+        auto found=ResolveGameJoinRoute(g,read);
+        check(!found.missing && found.callback==callback && found.entry==g+GameRunRva,"game_333_route_resolved");
+        const auto wrong=[&](std::uint64_t at,std::uint64_t value,unsigned bytes,unsigned expected,const char* name) {
+            const auto keep=read(at,bytes);put(at,value,bytes);
+            const auto r=ResolveGameJoinRoute(g,read);
+            check(r.missing==expected && !r.callback && !r.entry,name);put(at,keep,bytes);
+        };
+        wrong(callback,g+GameJoinVtableRva-0x20,8,3,"other_callback_class_refused");
+        wrong(g+GameJoinVtableRva+8,g+GameRunRva+0x10,8,3,"other_run_entry_refused");
+        wrong(callback+8,0,1,4,"unregistered_game_callback_refused");
+        wrong(callback+12,505,4,4,"game_success_callback_refused");
+        wrong(callback+0x10,object+8,8,5,"other_owner_object_refused");
+        wrong(callback+0x18,g+GameJoinHandlerRva+0x80,8,5,"other_handler_refused");
+        wrong(g+GameRunRva+3,0x90,1,6,"changed_game_code_refused");
+        wrong(object+0x118,listeners+8,8,7,"torn_listener_list_refused");
+        wrong(object+0x118,listeners+16*17,8,7,"oversized_listener_list_refused");
+        wrong(listeners,g+GameJoinListenerRva+0x20,8,7,"unknown_listener_refused");
+        DWORD was=0;
+        check(VirtualProtect(game+(GameRunRva&~0xfffull),0x2000,PAGE_EXECUTE_READ,&was)!=0,"only_own_game_page_executable");
+        FlushInstructionCache(GetCurrentProcess(),game+GameRunRva,0x1000);
+        const auto before=calls;
+        invoke(found.entry,found.callback,&intent);
+        check(calls==before+1 && read(object+0x300,8)==456 && read(object+0x308,8)==789,"game_handler_receives_exact_room_and_host");
+        VirtualFree(game,0,MEM_RELEASE);
+    }
     // LAN: the 333 entry alone never joined; the joiner asks, the host invites.
     char text[64]{};JoinAsk ask{};
     check(FormatJoinAsk(JoinAsk{0x0186000000000ab0ull,0x0110000100000a11ull,638000000000000011ull},text,sizeof text) &&

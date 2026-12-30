@@ -112,5 +112,14 @@ EffectList LocalEffectRange(int first,int last) noexcept {
     if((Pointer(afterOver)?afterOver:afterPrimary)!=local)return {};
     return result;
 }
+// The played character's HP, or -1 when it can't be read.
+int LocalHp() noexcept {
+    UP world{},primary{},over{},local{},vt{},registry{},data{};U32 hp{};
+    if(!Read(gameBase+0x3C0F0A8,world)||!Pointer(world))return -1;
+    (void)Read(world+0x174E8,primary);(void)Read(world+0x174F0,over);local=Pointer(over)?over:primary;
+    if(!Pointer(local)||!Read(local,vt)||vt!=gameBase+0x2C307F8||!Read(local+0x1B8,registry)||!Pointer(registry)||
+       !Read(registry,data)||!Pointer(data)||!Read(data+0x140,hp)||hp>INT32_MAX)return -1;
+    return int(hp);
+}
 EffectList LocalAbyssEffects() noexcept {return LocalEffectRange(12540034,12540166);}
 }

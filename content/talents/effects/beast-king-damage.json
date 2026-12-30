@@ -1,0 +1,9 @@
+{
+  "params": [
+    {"table":"AtkParam_Pc","id":1264180,"set":{"atkPhysCorrection":240,"atkMagCorrection":240,"atkFireCorrection":240,"atkThunCorrection":240,"atkDarkCorrection":240}},
+    {"table":"AtkParam_Pc","id":1264181,"set":{"atkPhysCorrection":192,"atkMagCorrection":192,"atkFireCorrection":192,"atkThunCorrection":192,"atkDarkCorrection":192}},
+    {"table":"AtkParam_Pc","id":1264184,"set":{"atkFire":240}},
+    {"table":"AtkParam_Pc","id":1264186,"set":{"atkFire":240}},
+    {"table":"SpEffectParam","id":1264177,"set":{"physicsAttackRate":1.3,"magicAttackRate":1.3,"fireAttackRate":1.3,"thunderAttackRate":1.3,"darkAttackRate":1.3}}
+  ]
+}

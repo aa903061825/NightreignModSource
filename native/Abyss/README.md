@@ -14,19 +14,23 @@ pwsh -NoProfile -File .\Build-Abyss.ps1
 
 ## 离线验证
 
-另需 Python 3.10+ 和可创建设备的 D3D12 环境。以下命令会构建 DLL、预览程序和测试程序，运行 29 个场景，包括结算时读取潜在能力的测试。每个场景有独立日志，任一失败返回 1，仅缺输入返回 2。完整结果见构建目录下的 `offline-*/results.json`。可加 `--tests-only` 复用同一份测试构建。
+另需 Python 3.10+ 和可创建设备的 D3D12 环境。以下命令会构建 DLL、预览程序和测试程序，运行 40 个场景，包括结算时读取潜在能力的测试。每个场景有独立日志，任一失败返回 1，仅缺输入返回 2。完整结果见构建目录下的 `offline-*/results.json`。可加 `--tests-only` 复用同一份测试构建。
 
 ```powershell
-py -3 -B scripts/build_test_v2.py --raw .\inputs\raw --curse .\inputs\curse --steam .\inputs\steam_api64.dll
+py -3 -B scripts/build_test_v2.py --reference .\inputs\previous --current .\inputs\current --curse .\inputs\curse --steam .\inputs\steam_api64.dll
 ```
 
 | 自备输入 | 用途 |
 | --- | --- |
-| `raw/v300`、`raw/v303` | 两套兼容的六表原始 PARAM。每套各有 ChaosMatchingCorrectParam、ChaosMatchingMutationCategoryParam、ItemLotParam_enemy、LotResultPlayAreaParam、SessionRewardByModeRankParam、SpEffectParam，文件名加 `.param`。入场和重连还使用 v303。 |
+| `previous`、`current` | 从两版参数分别导出 SpEffectParam、ChaosMatchingCorrectParam、ChaosMatchingMutationCategoryParam、ItemLotParam_enemy、LotResultPlayAreaParam、SessionRewardByModeRankParam、GameSystemCommonParam、NpcThinkParam 和 ShopLineupParam。 |
 | `curse` | 含诅咒行的 SpEffectParam，以及 ChaosMatchingCorrectParam、ShopLineupParam、GameSystemCommonParam，均为 `.param`。 |
 | `steam_api64.dll` | 从自己的游戏目录取得。测试只映射文件以核对 Steam Input 接口。 |
 
-可省略任一参数。完全没有上述输入时，仍可执行 20 项。测试使用内存副本，要求相符的表布局和 MOD 行号，任意版本的原版表可能无法通过。
+未提供表时，只运行不依赖参数的场景。测试使用内存副本，要求相符的表布局和 MOD 行号，任意版本的原版表可能无法通过。
+
+### 扩展接口测试
+
+先构建上述离线测试，再用 Core 构建脚本的 `-PolicyProbeDll` 选项生成自测库。在空目录中把自测库 `RewardEligibility-PolicyProbe.dll` 复制为 `NightreignRoguelikeCore.dll`。在该目录的 `fonts/` 下准备 `NotoSerifSC-Regular.ttf`、`NotoSerifSC-Regular-relic.ttf` 和 `NotoSerifSC-SemiBold-i18n.ttf`，可用同款 OFL 字体的副本。在该目录运行 `AbyssPackTests.exe`，参数为自测库副本的完整路径。请勿传入运行版 DLL。
 
 ## 本地资源与服务
 

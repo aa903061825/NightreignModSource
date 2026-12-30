@@ -12,6 +12,7 @@
 #include "EmoteLog.h"
 #include "EmoteMute.h"
 #include "EmoteWords.h"
+#include "EmoteSilence.h"
 #include "../../common/CombatTelemetry/PeerNetworkIdentity.h"
 #include "../../common/CombatTelemetry/NrarSnapshotAbi.h"
 #include "../../common/CombatTelemetry/RoomPeerIdentity.h"
@@ -302,7 +303,7 @@ void ConsumeTransfer(U64 sender, const void* data, std::size_t size, U64 now, La
     }
     try { transfers->Receive(sender, header, payload, now); } catch (...) { Trace("TRANSFER_FAILED", "reason=cpp_exception|peer=%llu", sender); return; }
 }
-// Chat lines: same authorization as sticker transfers. The text itself is never logged.
+// Chat lines: same authorization as sticker transfers. Never put message text in Trace.
 void ConsumeChat(U64 sender, const void* data, std::size_t size, U64 now, Lane lane) noexcept {
     chat::Header header; const char* text = nullptr;
     const char* reason = nullptr;
@@ -313,6 +314,7 @@ void ConsumeChat(U64 sender, const void* data, std::size_t size, U64 now, Lane l
     else if (!state.Compatible(*peer, now)) reason = "not_confirmed";
     else if (header.nonce != peer->nonce || header.receiverNonce != state.nonce) reason = "wrong_session";
     chat::ReceiveResult result{};
+    // The packet stays alive through Receive. Keep the original byte count even if Mask shortens it.
     // 屏蔽词: a teammate's line (an older DLL sends anything) arrives with the words as *. Never longer than the original.
     std::string masked; unsigned maskedWords = 0;
     if (!reason && header.kind == chat::Kind::Text && text && header.length) {
@@ -349,14 +351,17 @@ void Consume(U64 sender, const void* data, std::size_t size, U64 now, Lane lane)
     }
     if (result.event) {
         const bool sticker = protocol::HasSticker(frame.choice.sticker);
-        const bool have = sticker && library::Has(frame.choice.sticker);
+        bool builtin = false;
+        const bool have = sticker && library::Has(frame.choice.sticker, &builtin);
+        const auto hex = sticker ? gif::HashHex(frame.choice.sticker) : "-";
         // 屏蔽表情: the event is still acknowledged, but its bubble never shows and its sticker is not fetched.
-        const bool muted = mute::Hides(sender, mute::Emote);
+        // Same for more of them than one person may show (result.excess).
+        const bool muted = result.excess || mute::Hides(sender, mute::Emote);
         // An unknown sticker is fetched from the sender right away (urgent).
         if (!muted && sticker && !have && transfers) { try { transfers->Need(frame.choice.sticker, sender, 0, true, now); } catch (...) {} }
         if (!muted && sticker && have) library::Request(frame.choice.sticker);
-        Trace("EVENT_RX", "peer=%llu|seq=%llu|gesture=%d|sticker=%.16s|sticker_cached=%u|ttl_ms=%u|lane=%u|remote_gesture_call=0|muted=%u", sender, frame.sequence, frame.choice.gesture,
-            sticker ? gif::HashHex(frame.choice.sticker).c_str() : "-", have ? 1U : 0U, frame.choice.durationMs, static_cast<unsigned>(lane), muted ? 1U : 0U);
+        Trace("EVENT_RX", "peer=%llu|seq=%llu|gesture=%d|sticker=%.16s|sticker_cached=%u|ttl_ms=%u|lane=%u|remote_gesture_call=0|muted=%u|excess=%u", sender, frame.sequence, frame.choice.gesture,
+            hex.c_str(), have ? 1U : 0U, frame.choice.durationMs, static_cast<unsigned>(lane), muted ? 1U : 0U, result.excess ? 1U : 0U);
     }
 }
 bool AcceptableSize(std::int64_t n) noexcept {
@@ -507,20 +512,23 @@ void NetworkTick() noexcept {
 }
 bool NetworkSubmit(const Choice& choice) noexcept {
     const bool sticker = protocol::HasSticker(choice.sticker);
-    const bool owned = !sticker || library::Has(choice.sticker);
+    bool builtin = false;
+    const bool owned = !sticker || library::Has(choice.sticker, &builtin);
     Exclusive lock; const U64 now = GetTickCount64(); const protocol::Choice request = choice;
     lastSubmitFailure = SubmitFailure::None;
-    if (!state.rosterReady || !lastRosterAt || now < lastRosterAt || now - lastRosterAt > 1000) lastSubmitFailure = SubmitFailure::RosterUnavailable;
+    if (sticker && silence::Active()) lastSubmitFailure = SubmitFailure::Muted;
+    else if (!state.rosterReady || !lastRosterAt || now < lastRosterAt || now - lastRosterAt > 1000) lastSubmitFailure = SubmitFailure::RosterUnavailable;
     else if (!protocol::ValidChoice(request)) lastSubmitFailure = SubmitFailure::InvalidChoice;
     else if (!owned) lastSubmitFailure = SubmitFailure::StickerUnavailable;
     else if (!state.CanSubmit(request, now)) lastSubmitFailure = SubmitFailure::Cooldown;
     if (lastSubmitFailure != SubmitFailure::None) {
-        Trace("SUBMIT_REJECTED", "reason=%u|roster=%u|roster_reason=%s|gesture=%d|sticker=%.16s|duration=%u|cooldown_ms=%llu", static_cast<unsigned>(lastSubmitFailure), state.rosterReady ? 1U : 0U, rosterStatus, choice.gesture, sticker ? gif::HashHex(choice.sticker).c_str() : "-", choice.durationMs, protocol::SendCooldownMs); return false;
+        Trace("SUBMIT_REJECTED", "reason=%u|roster=%u|roster_reason=%s|gesture=%d|sticker=%.16s|duration=%u|cooldown_ms=%llu", static_cast<unsigned>(lastSubmitFailure), state.rosterReady ? 1U : 0U, rosterStatus, choice.gesture, sticker ? gif::HashHex(choice.sticker).c_str() : "-", choice.durationMs, protocol::SendIntervalMs); return false;
     }
     if (choice.gesture >= 0 && !QueueGesture(choice.gesture)) { lastSubmitFailure = SubmitFailure::GestureUnavailable; Trace("SUBMIT_REJECTED", "gesture=%d|reason=native_gesture_queue_not_ready", choice.gesture); return false; }
     if (!state.Submit(request, now)) return false;
+    const auto hex = sticker ? gif::HashHex(choice.sticker) : "-";
     if (sticker && transfers) { try { transfers->Used(choice.sticker, now); } catch (...) {} }
-    Trace("EVENT_LOCAL", "seq=%llu|gesture=%d|sticker=%.16s|compatible_peers=%u|native_gesture_queued=%u", state.sequence, choice.gesture, sticker ? gif::HashHex(choice.sticker).c_str() : "-", state.CompatibleCount(now), choice.gesture >= 0 ? 1U : 0U);
+    Trace("EVENT_LOCAL", "seq=%llu|gesture=%d|sticker=%.16s|compatible_peers=%u|native_gesture_queued=%u", state.sequence, choice.gesture, hex.c_str(), state.CompatibleCount(now), choice.gesture >= 0 ? 1U : 0U);
     // Steam calls remain worker-owned. The worker drains this bounded queue.
     return true;
 }
@@ -553,6 +561,7 @@ bool NetworkPopupActive() noexcept {
     return false;
 }
 chat::SubmitResult ChatSubmit(const std::string& text, bool phrase) noexcept {
+    if (silence::Active()) { Trace("CHAT_NOT_SENT", "reason=lobby_mute|text_bytes=%zu", text.size()); return chat::SubmitResult::Muted; }
     Exclusive lock; const U64 now = GetTickCount64();
     const bool party = state.rosterReady && lastRosterAt && now >= lastRosterAt && now - lastRosterAt <= 1000;
     if (state.nonce) chatState.SetSession(state.self, state.nonce);

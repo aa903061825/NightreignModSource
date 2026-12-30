@@ -25,6 +25,7 @@
  "队伍未连接，消息只有自己看得到": "Not connected to a party. Only you can see this",
  "队友还没连上表情轮盘，这句只有自己看得到": "Teammates' emote wheels aren't connected yet. Only you can see this",
  "发送太快了，请稍后再试": "Too fast. Try again in a moment",
+ "你已被禁言，%s 解除": "You're muted until %s",
  "这句话发不出去": "This message can't be sent",
  "人物动作暂不可用，请站稳后再试": "Gestures aren't available right now. Stand still and try again",
  "队伍未连接，表情仅本地显示": "Not connected to a party. Stickers show only for you",

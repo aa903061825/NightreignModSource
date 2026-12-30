@@ -76,7 +76,27 @@ static void CreditRules() {
     CHECK(c.amount == 0);
 }
 
+#include "DmFatalHp.h"
+#include <cstring>
+static void FatalHpTest() {
+    dm::fatal::Trace trace;
+    unsigned reads=0,lines=0;
+    auto read=[&](unsigned& a) { ++reads; a=777; return true; };
+    auto log=[&](const char* fmt,auto... args) {
+        char text[256]{};
+        std::snprintf(text,sizeof text,fmt,args...);
+        CHECK(std::strstr(text,"FATAL_HP attack=777 valid=1 body=1 before=900 after=0 max=1000 amount=900"));
+        ++lines;
+    };
+    for(unsigned n=0;n<500;++n) trace.Observe(1000,800,1000,200,0,read,log);
+    trace.Observe(899,0,1000,899,0,read,log);
+    trace.Observe(1000,0,1000,100,0,read,log);
+    CHECK(!reads && !lines);
+    for(unsigned n=0;n<100;++n) trace.Observe(900,0,1000,900,1,read,log);
+    CHECK(reads==6 && lines==6);
+}
 int main() {
+    FatalHpTest();
     TallyPrefersLocal();
     TableFindsByActorAndHandle();
     LaterArmReplaces();

@@ -17,7 +17,7 @@ extern "C" bool InitializeRewardModule(HMODULE module){
   async_log::Log("HKS_BRIDGE_SKIP|reason=core_install_failed");return false;
  }
  // Observer failure is isolated; the existing core remains active and the legacy export is retained.
- (void)resolve_observer::Install();
+ if(resolve_observer::Install())reward_eligibility::card_ready::mask.fetch_or(reward_eligibility::card_ready::Observer);
  hks_log::Install();
  return true;
 }

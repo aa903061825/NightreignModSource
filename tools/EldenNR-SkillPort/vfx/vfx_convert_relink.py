@@ -1324,6 +1324,7 @@ class RelinkToNrConverter:
         self.fxr_nodes_by_probe: dict[int, list[dict[str, Any]]] = {}
         self.fxr_dur_by_probe: dict[int, float] = {}
         self.report_layers: list[dict[str, Any]] = []
+        self.unstopped: dict[str, set[int]] = {}
 
         # Cached Relink textures & geometries per move
         self.relink_textures: dict[str, dict[str, Any]] = {}
@@ -1915,6 +1916,9 @@ class RelinkToNrConverter:
                 if c[3] * sa * p_alpha < 0.001:
                     return max(1.0, float(f))
             last_alive = float(f)
+        # life 0 = the source game ends it at runtime (e.g. on arrow release); without a stop rule it hangs until the move ends.
+        if lf <= 0 and not r.get("fixed_plan") and select_stop_rule(event, effect_no, birth_time) is None:
+            self.unstopped.setdefault(str(event.get("id") or event.get("profile_id")), set()).add(int(effect_no or 0))
         return max(1.0, last_alive)
 
     def _relink_blend_str(self, r: dict[str, Any]) -> str:
@@ -3727,6 +3731,7 @@ class RelinkToNrConverter:
                 "matMemberRange": [mat_member_base, mat_member_base + len(reserved_models) - 1] if reserved_models else [],
                 "textureIdRange": [min(reserved_textures.values()), max(reserved_textures.values())] if reserved_textures else [],
             },
+            "unstoppedInfiniteLayers": {k: sorted(v) for k, v in sorted(self.unstopped.items())},
             "overrides": self.overrides,
             "layers": self.report_layers,
         }
@@ -3737,6 +3742,8 @@ class RelinkToNrConverter:
         print(f"CONVERT_OK: layers={len(self.report_layers)} ({by_status}), groups={len(self.groups)}, "
               f"uniqueModels={len(reserved_models)} ({report['summary']['modelIdRange']}), "
               f"uniqueTextures={len(reserved_textures)} ({report['summary']['textureIdRange']})")
+        for ev_id, effects in report["unstoppedInfiniteLayers"].items():
+            print(f"WARN no stopRules: {ev_id} effects {effects} have life 0 and hang until the move ends")
 
 
 def main():

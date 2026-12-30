@@ -2,7 +2,8 @@
 // asks Steam's overlay for its invite window. In LAN mode Steam is the emulator, whose overlay stays off
 // (it lost the D3D12 device), so the button did nothing. Here the emulator's friends interface
 // hands those calls to our 邀请队友 list instead (abyss_lan_room.inc opens it on the next frame).
-// Only on a LAN launch, and only while RevenantFix's bridge says the emulator is the backend: a game
+// On real Steam in a launcher room (abyss_lan_board.h) the overlay would list Steam friends, not the room: same list.
+// Only on a LAN launch, and only while RevenantFix's bridge says its backend is the one launched: a game
 // that fell back to real Steam keeps the real overlay. [Lan] native_invite=0 leaves the calls alone.
 #pragma once
 #include <Windows.h>

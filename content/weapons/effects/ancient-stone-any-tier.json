@@ -1,0 +1,16 @@
+{
+  "text": [
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",10102,0,"能通过锻造台强化稀有及以下的武器",[20,46,412,413]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",10102,0,"能通过锻造台将稀有及以下的武器提升一级稀有度。",[24,414]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8972130,0,"获得一枚古龙岩锻造石，可在锻造台将稀有及以下的武器提升一级稀有度",[50,52,53,410,420,421]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",10102,0,"能透過鍛造台強化稀有及以下的武器",[20,46,412,413]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",10102,0,"能透過鍛造台將稀有及以下的武器提升一級稀有度。",[24,414]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8972130,0,"獲得一枚古龍岩鍛造石，可在鍛造台將稀有及以下的武器提升一級稀有度",[50,52,53,410,420,421]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",10102,0,"Strengthens any armament below legendary",[20,46,412,413]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",10102,0,"Use at a smithing table to raise any armament below legendary by one rarity.",[24,414]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8972130,0,"Use at a smithing table to raise any armament below legendary by one rarity.",[50,52,53,410,420,421]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",10102,0,"鍛冶台を用いて、レジェンド未満の武器を強化する",[20,46,412,413]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",10102,0,"鍛冶台を用いて、レジェンド未満の武器のレア度を1段階上げられる",[24,414]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8972130,0,"古竜岩の鍛石を一つ入手し、鍛冶台でレジェンド未満の武器のレア度を1段階上げられる",[50,52,53,410,420,421]]
+  ]
+}

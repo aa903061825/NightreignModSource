@@ -34,6 +34,7 @@ inline constexpr Entry kMimic[] = {
 inline constexpr U32x kMimicN = static_cast<U32x>(std::size(kMimic));
 static_assert(kMimicN == 48);
 constexpr bool RowFlag(U32x f) noexcept {return f >= RowFlagFirst && f - RowFlagFirst < kMimicN;}
+constexpr bool MimicDraw(U32x lot) noexcept {return lot >= MimicLot && lot < MimicLot + 3u;}
 inline constexpr U32x kRepeatBase = 9402000u, kRepeatStride = 100u, kRepeatCap = 98u;
 inline constexpr std::array<U32x, 6> kTierFirst = {8972000u, 8972010u, 8972020u, 8972030u, 8972040u, 8972033u};
 inline constexpr std::array<U32x, 6> kTierLast = {8972002u, 8972012u, 8972022u, 8972032u, 8972154u, 8972035u};
@@ -49,7 +50,7 @@ template <class Has> bool Again(const Entry& e, Has has) noexcept {
     return e.family < kTierFirst.size() && has(kTierFirst[e.family]) && !has(kTierLast[e.family]);
 }
 template <class Has> U32x AgainCount(Has has, U32x stopAt = kMimicN) noexcept {
-    U32x n = 0; for (const auto& e : kMimic) if (Again(e, has) && ++n >= stopAt) break;
+    U32x n = has(8974000u) ? 1u : 0u; for (const auto& e : kMimic) if (Again(e, has) && ++n >= stopAt) break;
     return n;
 }
 // valid = a known recipient; has = its effects; pending = in one of its unopened local rewards; closed = quest cards closed

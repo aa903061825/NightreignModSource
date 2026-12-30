@@ -258,6 +258,11 @@ static int RunTests() {
         send(skill, ItemIcon, 41150, ItemIcon, 41150, true);
         Put(phantomAddress + 8, Plain);
         send(skill, MenuIcon, 41150, MenuIcon, 41150);
+        Put(phantomAddress + 8, WylderWolfReadyEffect);
+        send(skill, MenuIcon, 41150, MenuIcon, 41150, true);
+        send(ultimate, MenuIcon, 41209, MenuIcon, 41209);
+        Put(phantomAddress + 8, Plain);
+        send(skill, MenuIcon, 41150, MenuIcon, 41150);
         Put(effectsAddress + 8, ultAddress);
         send(skill, MenuIcon, 41150, MenuIcon, 41150);
     }

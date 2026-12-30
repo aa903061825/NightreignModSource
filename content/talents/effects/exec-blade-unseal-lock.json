@@ -1,0 +1,5 @@
+{
+  "hks": [
+    {"kind":"function","name":"EldenNRVariantUpdate","lines":59,"match":"08f8edc0d815524426fcb7e4179a0a7ca87d87a259fd5622dbde57f0a0e76002","edits":[[35,0,["    elseif technical then","","        -- her accumulator 9778510. It shares the native blade's stateInfo 312 slot, so at 50 it fires 9778511","        -- (spCategory 1007, permanent) beside 707051 and keeps the native release out until death.","        for _, effect in ipairs({9778510,9778511}) do","            if env(GetSpEffectID,effect) == TRUE then act(ClearSpEffect,effect) end","        end"]]]}
+  ]
+}

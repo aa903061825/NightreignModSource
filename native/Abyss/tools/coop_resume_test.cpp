@@ -16,10 +16,12 @@ static HMODULE lordImage{};
 #include "abyss_native_lord.h"
 #undef GetModuleHandleW
 #include "abyss_lord_follow.h"
+#define ABYSS_LORD_GUARD_NO_HOOK
+#include "abyss_lord_guard.h"
 #undef GetTickCount64
 using namespace abyss_coop;
 static int checks=0;static void Check(bool b,const char* m){++checks;if(!b)throw std::runtime_error(m);}
-struct Bus {Id master=100,expedition=200,owner=1;bool live=false,expJoined=false;std::vector<Id> members;std::map<Id,std::string> data,late,lord;std::map<std::pair<Id,Id>,std::string> ack;std::vector<Id> lordWrites;};
+struct Bus {Id master=100,expedition=200,owner=1;bool live=false,expJoined=false;std::vector<Id> members;std::map<Id,std::string> data,late,lord;std::map<std::pair<Id,Id>,std::string> ack,arena;std::vector<Id> lordWrites;};
 // left: this end is out of A (title); loading: back in A, its B not live yet; gen: its A generation.
 // seat46: never gets RevenantFix's native B proof (seats 4–6 of a six-player Seamless party).
 // inDay: this end's game is in an expedition day (Runtime::ObserveExpedition).
@@ -33,8 +35,8 @@ static Api Endpoint(End& e){
  a.data=[](void* p,Id room,const char* key)->const char*{auto& b=*static_cast<End*>(p)->b;return !std::strcmp(key,SettingsKey)?b.data[room].c_str():!std::strcmp(key,LateKey)?b.late[room].c_str():!std::strcmp(key,LordKey)?b.lord[room].c_str():"";};
  a.setData=[](void* p,Id room,const char* key,const char* s){auto& e=*static_cast<End*>(p);if(e.self!=e.b->owner)return false;if(!std::strcmp(key,SettingsKey))e.b->data[room]=s;else if(!std::strcmp(key,LateKey))e.b->late[room]=s;
   else if(!std::strcmp(key,LordKey)){e.b->lord[room]=s;e.b->lordWrites.push_back(room);}return true;};
- a.memberData=[](void* p,Id room,Id member,const char*)->const char*{return static_cast<End*>(p)->b->ack[{room,member}].c_str();};
- a.setMemberData=[](void* p,Id room,const char*,const char* s){auto& e=*static_cast<End*>(p);e.b->ack[{room,e.self}]=s;};
+ a.memberData=[](void* p,Id room,Id member,const char* key)->const char*{auto& b=*static_cast<End*>(p)->b;return (!std::strcmp(key,ArenaKey)?b.arena:b.ack)[{room,member}].c_str();};
+ a.setMemberData=[](void* p,Id room,const char* key,const char* s){auto& e=*static_cast<End*>(p);(!std::strcmp(key,ArenaKey)?e.b->arena:e.b->ack)[{room,e.self}]=s;};
  a.transport=[](abyss_reconnect::Snapshot& t){t.savedMaster=active->b->master;t.master=active->left?0:active->b->master;t.expedition=active->b->expedition;t.self=active->self;t.owner=active->b->owner;
   t.nativeLive=active->b->live&&!active->left&&!active->loading&&!active->seat46;t.generation=active->gen;return true;};return a;
 }
@@ -384,6 +386,7 @@ static void RejoinLord(){
  }
  g.Block(token);load(g,guest,m16,WorldProof::None,"no_proven_run");checkSession(false);
 }
+#include "wrong_lord_guard_test.inc"
 static void WorldProofCases(){
  Packet p;p.lobby=p.master=100;p.owner=p.origin=1;p.token=88;p.run=4242001;p.stage=Stage::Playing;p.expedition=200;p.roster={1,2};p.rosterCount=2;
  abyss_reconnect::Snapshot t{};t.self=2;t.savedMaster=100;t.master=100;t.expedition=200;t.nativeLive=1;
@@ -470,6 +473,7 @@ int wmain(int argc,wchar_t** argv){try{
  if(argc==3&&wcscmp(argv[1],L"owner_rejoin")==0){OwnerRejoin(argv[2]);std::cout<<"{\"status\":\"PASS\",\"scenario\":\"owner_quit_rejoin_tombstone\",\"checks\":"<<checks<<",\"gameLaunched\":false}\n";return 0;}
  if(argc==2&&wcscmp(argv[1],L"world")==0){WorldGeneration();std::cout<<"{\"status\":\"PASS\",\"scenario\":\"rejoin_world_generation\",\"checks\":"<<checks<<",\"gameLaunched\":false}\n";return 0;}
  if(argc==2&&wcscmp(argv[1],L"lord")==0){RejoinLord();std::cout<<"{\"status\":\"PASS\",\"scenario\":\"rejoin_nightlord\",\"checks\":"<<checks<<",\"gameLaunched\":false}\n";return 0;}
+ if(argc==2&&wcscmp(argv[1],L"wronglord")==0){WrongLord();std::cout<<"{\"status\":\"PASS\",\"scenario\":\"wrong_nightlord_guard\",\"checks\":"<<checks<<",\"gameLaunched\":false}\n";return 0;}
  if(argc==2&&wcscmp(argv[1],L"party46")==0){for(int n=4;n<=6;++n)Party46(n,true);Party46(4,false);LateJoin(true);LateJoin(false);LateWire();std::cout<<"{\"status\":\"PASS\",\"scenario\":\"party_4_to_6_follow\",\"partySizes\":[4,5,6],\"checks\":"<<checks<<",\"gameLaunched\":false}\n";return 0;}
  if(argc==4&&wcscmp(argv[1],L"claim")==0){RunStore s;s.Configure(argv[2]);return s.Claim(DurablePacket(),_wcstoui64(argv[3],nullptr,10),2)?0:1;}
  Check(argc==2,"supply task filesystem output");for(int n=2;n<=6;++n)Matrix(n);auto root=std::filesystem::path(argv[1])/(L"process-"+std::to_wstring(GetCurrentProcessId()));RunStore store;store.Configure(root);auto p=DurablePacket();wchar_t exe[32768]{};GetModuleFileNameW(nullptr,exe,32768);

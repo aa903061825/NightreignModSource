@@ -421,6 +421,13 @@ void TickImpl(void* obj, bool ready, LogSink sink, bool duplicate, bool fixture)
     }
 }
 }
+uint32_t KnownPeers(uint64_t* out, uint32_t capacity) {
+    static_assert(kPeerSlots >= lane::kMaxPeers);
+    uint32_t n = 0;
+    for (auto& s : lane_slots)
+        if (const uint64_t id = s.id.load(std::memory_order_acquire); id && n < capacity) out[n++] = id;
+    return n;
+}
 void Tick(void* obj, bool bridge_ready, LogSink sink) {
     TickImpl(obj, bridge_ready, sink,
         GetModuleHandleW(L"NightreignPeerSessionRepair.dll") != nullptr, false);

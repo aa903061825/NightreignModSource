@@ -20,3 +20,5 @@ node adapters/fxr_texture_resource_list.mjs --help
 ```
 
 通过 `Get-Help ./adapters/Invoke-RegulationPlanAdapter.ps1 -Full` 检查脚本入参。事件语义核对需 DarkScript3 的 nr-common.emedf.json。HKS 用 HksSemanticAdapter，声音用 WwiseEventPort，行为图使用这里的两个 C# 子工程和 HavokGraphMergeTool。独立脚本可单用，owner 与 batch 文件提供底层函数，依赖调用方传入 request、输入目录及变更记录。
+
+`text_audio_batch.py` 检查 Lua 5.1 寄存器上限。安装 lupa 后可运行 `py -3 -m unittest discover -s Tests`。

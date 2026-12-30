@@ -114,17 +114,18 @@ static void RestoreSuspendedTables(){
 // unless the world being loaded is this run's: resumeLive, or the world-generation hook put them
 // in place moments ago (WorldGenerationHold).: a per-poll restore here gave the rejoiner
 // vanilla red-skin counts.
-static void SuspendCoopClient(const abyss_coop::State& s,bool resumeLive,ULONGLONG now){
+// holdRunRows preserves existing rows only. It never re-arms or permits a suspended session.
+static void SuspendCoopClient(const abyss_coop::State& s,bool resumeLive,ULONGLONG now,bool holdRunRows=false){
  gSessionAllowed=false;gFlags.ClearNetwork();gFlags.Permit(0,false,false);
- const bool keep=resumeLive||WorldGenerationHold(now);
+ const bool keep=resumeLive||WorldGenerationHold(now)||holdRunRows;
  static int logged=-1;static std::uint32_t loggedToken=0;
  if(keep&&resumeLive&&gPatcher.Located()&&!gPatcher.Applied()){
   const bool later=gWorldGenerationLater.load();
   if(gPatcher.Apply(s.packet.layers,later))gAppliedLater=later;
  }
  if(logged!=int(keep)||loggedToken!=s.packet.token){logged=int(keep);loggedToken=s.packet.token;
-  Log("ABYSS_COOP_CLIENT_TABLES|edge=%s|run=%llu|token=%u|resume_live=%u|world_generation_hold=%u|params=%u|session_suspended=1|rows_applied=%u",
-   keep?"kept":"restored",s.packet.run,s.packet.token,unsigned(resumeLive),unsigned(keep&&!resumeLive),unsigned(keep&&gPatcher.Applied()),unsigned(gPatcher.Applied()));}
+  Log("ABYSS_COOP_CLIENT_TABLES|edge=%s|run=%llu|token=%u|resume_live=%u|world_generation_hold=%u|params=%u|session_suspended=1|rows_applied=%u|hold_run_rows=%u",
+   keep?"kept":"restored",s.packet.run,s.packet.token,unsigned(resumeLive),unsigned(keep&&!resumeLive&&!holdRunRows),unsigned(keep&&gPatcher.Applied()),unsigned(gPatcher.Applied()),unsigned(holdRunRows));}
  if(keep)return;
  RestoreSuspendedTables();
 }
@@ -132,7 +133,7 @@ static void SuspendCoopClient(const abyss_coop::State& s,bool resumeLive,ULONGLO
 // after HeroSelect. Native B went away (RF MessageBoxParamDialog 506060, the matched players never
 // connected) and everyone stood at the round table again. The run this game had started natively
 // stayed retained like a B blink mid-run, so the owner followed its own dead proposal as a member
-//(深渊 page: 「去准备」, no way to depart) until the game restarted, even in another room.
+// until the game restarted, even in another room.
 // Nothing was played yet (no day, unconfirmed). Back in the hub with RevenantFix's B gone, the
 // expedition list coming up again (only the round table shows it) or 60 s end that departure.
 // A run in play (Playing, a day seen) keeps the reconnect hold; without RF's live view (unbridged)
@@ -237,8 +238,14 @@ static bool PollCoopClient(const abyss_coop::State& s,const abyss::ExpeditionObs
  }
  if(!returned&&!gAwaitRestore&&!changed&&!s.terminal&&!allowed){
   // Suspend permissions without settling, blocking, or destroying the run.
-  // Fresh same-run native proof can restore it, even after a long unknown gap.
-  SuspendCoopClient(s,false,now);return true;
+  // A temporary drop in the HP multiplier can heal active enemies when the rows return.
+  // Recheck the native expedition now. A stale room observation alone proves nothing.
+  abyss_reconnect::Snapshot live{};
+  const bool hold=s.agedNativeRun&&day&&!o.won&&!o.lost&&gRun.active&&gRun.confirmed&&
+   !gRun.win&&!gRun.defeat&&gRun.curse.on&&gPatcher.Applied()&&previous==s.packet.token&&
+   abyss_coop::SameConfig(gRunKey,s.packet)&&abyss_coop::runtime.TransportNow(live)&&
+   abyss_coop::ResumeProof(s.packet,s.party,live);
+  SuspendCoopClient(s,false,now,hold);return true;
  }
  if(returned||gAwaitRestore||changed||s.terminal){
   if(previous)abyss_coop::runtime.Block(previous);

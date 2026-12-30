@@ -77,7 +77,10 @@ UP __fastcall Emit(void* actorPart,int behavior,int hand,void* descriptor,int a5
 // The 2nd-heavy waves (87800002 → 87800003, 99646000 → 99646011) and the 王者十字 arms (89762410／89762415 → … → 雷爆
 // 89762401) are roots with no-damage rows, so those roots now carry private rows 89762404 (copy of 1) / 89762405
 // (copy of 12003008, which the original 阿史米 skill still uses) and are computed as crits here.
-inline constexpr int CritBulletAtks[]={89762402,89762403,99646000,99646001,87800000,87800001,89762404,89762405};
+//   the afterimage
+// fires copies of 87800000 / 89762402 / 89762403 / 87800001 under rows of its own, the last four here. CritVital.inc deals no HP share for any of these.
+// 8974317 = 87800000 again, from slashes 2 and 3 of 追踪者 连翻重斩 (no stance damage).
+inline constexpr int CritBulletAtks[]={8974317,89762402,89762403,99646000,99646001,87800000,87800001,89762404,89762405,209836312,209836433,209836434,209836538};
 constexpr bool CritBulletAtk(int id) noexcept {for(int a:CritBulletAtks)if(a==id)return true;return false;}
 std::atomic<unsigned> critReports{};
 void CritPrimary(void* manager,void* descriptor,int a3,int a4,int atk) {
@@ -109,9 +112,8 @@ void __fastcall Secondary(void* manager,void* descriptor) {
  memcpy(static_cast<U8*>(descriptor)+0x48,shadow.bytes.data()+0x48,0x9C);
 }
 int LightningVariant(UP node) noexcept {
- constexpr int points[]={114,46,154,62};
  const int id=Read<int>(node+8,-1);const UP row=Read<UP>(node);
- if(id<8972874||id>8972877||!row||Read<std::uint16_t>(row+0x156)!=0||Read<float>(row+0x9C)!=0.F||Read<int>(row+0xA0)!=points[id-8972874])return -1;
+ if(id<8972874||id>8972877||!row||Read<std::uint16_t>(row+0x156)!=0||Read<float>(row+0x9C)!=0.F||Read<int>(row+0xA0)<=0||Read<int>(row+0xA0)>9999)return -1;
  return id-8972874;
 }
 int CorrectLightning(int base,const Descriptor& d) noexcept {

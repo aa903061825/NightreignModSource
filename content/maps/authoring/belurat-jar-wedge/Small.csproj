@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <MapToolsDir Condition="'$(MapToolsDir)'==''">../../../../tools/EldenNR-MapEnemyPlacementTool/bin/Release/net10.0</MapToolsDir>
+    <HkDir Condition="'$(HkDir)'==''">../../../../tools/deps/HKLib.CLI</HkDir>
+    
+    <StartupObject>Check</StartupObject><OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(MapToolsDir)\*.dll" Exclude="$(MapToolsDir)\EldenNR-MapEnemyPlacementTool.dll" />
+    <None Include="$(MapToolsDir)\oo2core_9_win64.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(MapToolsDir)\oo2core_9_win64.dll')" />
+    <Reference Include="$(HkDir)\HKLib.dll" />
+    <Reference Include="$(HkDir)\HKLib.Reflection.dll" />
+    <Reference Include="$(HkDir)\HKLib.Serialization.dll" />
+    <None Include="$(HkDir)\Res\**" Link="Res\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
+
+

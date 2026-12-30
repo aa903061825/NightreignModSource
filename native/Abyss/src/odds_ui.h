@@ -20,6 +20,9 @@ public:
     void Init(const SpriteBank* sp, ImFont* body, ImFont* bold) { sp_ = sp; body_ = body; bold_ = bold; }
     void Open();
     void Close();
+    // Edits have already gone through onChange. Drop the modal before routing
+    // this frame to the departure screen, without waiting for the Back fade.
+    void YieldToDeparture() { visible_ = closing_ = false; }
     bool Visible() const { return visible_; }
     void Frame(const UiInput&, float dt, ImDrawList*, ImVec2 screen);
     terrain::Settings terrain;       // the host loads them before Open; onChange after every edit

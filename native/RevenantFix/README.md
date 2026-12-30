@@ -17,3 +17,5 @@ ctest --test-dir build -C Release --output-on-failure
 基于 RogoShum 的 RevenantFix 1.0.1，提交 `d2ee3e767ffcd798d13ce2a0009e53ce5842d472`。保留上游召唤、权限和主机迁移实现。本项目增加局域网房间协议与加入检查、队友会话恢复、状态增量同步、奖励互操作、单人远征和菜单保护。旧的物品掉落修复只用于独立回归测试。
 
 上游版权归 RogoShum，保留 [MIT 原许可](LICENSE.txt)。本项目改动为 MIT。[MinHook 和 HDE 许可](../common/minhook/LICENSE.txt)。
+
+可在 CMake 配置时传入 `-DELDENNR_GAME_EXE="$env:NR_EXE"`，启用读取本地游戏映像的重连测试。联机检查的 TreeV1 和 SilentV1 接口同样返回 0。

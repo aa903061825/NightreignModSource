@@ -1,0 +1,12 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"ExecDamage/recluse-sanctum-proc-no-flinch","lines":1,"match":"f0625a2e75d30fd2d4d605a9abe952c74b29dd84319f1bf1d8ec39054304d82f","edits":[[0,1,["elseif env(GetSpEffectID, 1263670) == TRUE then   -- 隐士树 鲜血圣域: 不易被打断期间，出血、冻伤触发也不硬直","            elseif env(GetSpEffectID, 1260039) == TRUE then"]]]},
+    {"kind":"hunk","name":"EldenNRRecluseTreeTick/recluse-sanctum-landing","lines":1,"match":"310bd4903107931dd9874ca181facc7c9825483b0a8f834ced7de67b78ecf10c","edits":[[0,1,["if On(1262914) then Fire(1263663); Fire(1263664); act(AddSpEffect, 1263665); s.sanctumSelf = true end"]]]},
+    {"kind":"hunk","name":"EldenNRRecluseTreeTick/recluse-sanctum-self","lines":7,"match":"52389f9caec962df8785955ee44a92e607b432a3ad3a43a89397092506d808a2","edits":[[2,4,["        if alive and On(1262914) then act(AddSpEffect, 1263665) end"]],[0,1,["if s.sanctumSelf == true and (IsNodeActive(\"BloodMagicStart_CMSG\") ~= TRUE or GetVariable(\"DebugPadRStickX\") == 1) then","","        -- 抗打断 1263670 由结界 (Bullet 1263573) 每 0.5 秒给一次，这里不挂"]]]}
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":1263665,"set":{"spCategory":20}},
+    {"table":"SpEffectParam","id":1263670,"set":{"effectEndurance":1,"spCategory":20,"toughnessDamageCutRate":0},"rename":"夜咒 隐士树 鲜血圣域 结界内施法不易被打断"},
+    {"table":"Bullet","id":1263573,"set":{"atkId_Bullet":1263500,"hitRadius":12,"hitRadiusMax":12,"dmgHitRecordLifeTime":0.5,"spEffectId0":1263670}}
+  ]
+}

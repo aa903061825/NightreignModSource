@@ -6,7 +6,7 @@
 // everybody and leaves the host alone (6-player room). Inviting them again to the room they
 // are already in makes their Seamless leave it and enter it once more (seen where it was the
 // bug); that fresh entry is what got the player in after the failed start.
-//
+
 // Who is in my world is read by name. The Seamless hall has no native session records until
 // a start, so the record-based reading saw nobody there; it first saw the room when the expedition
 // lobby formed, called everyone not yet bound "missing" and re-invited them in the middle of the
@@ -86,13 +86,15 @@ inline constexpr std::uint64_t kChrSetVtableRva=0x2c15d70,kOpenFieldChrSetVtable
 struct HallChrSetLayout { std::uint64_t setVt=0,openFieldSetVt=0,playerVt=0; };
 template<class Read64,class Read32>
 unsigned ReadPlayerChrSet(std::uint64_t set,const HallChrSetLayout& layout,std::uint64_t local,Read64 read64,Read32 read32,
-                          std::uint64_t* out,unsigned capacity) noexcept {
+                          std::uint64_t* out,unsigned capacity,bool* readable=nullptr) noexcept {
+    if(readable)*readable=false;
     if(!set)return 0;
     const std::uint64_t vt=read64(set);
     if(!vt || (vt!=layout.setVt && vt!=layout.openFieldSetVt))return 0;
     const std::uint32_t count=read32(set+0x10);
     const std::uint64_t entries=read64(set+0x18);
-    if(!count || count>64 || !entries)return 0;
+    if(count>64 || (count && !entries))return 0;
+    if(readable)*readable=true;
     unsigned n=0;
     for(std::uint32_t i=0;i<count && n<capacity;++i) {
         const std::uint64_t chr=read64(entries+i*0x10ull);

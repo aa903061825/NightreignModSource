@@ -1,5 +1,5 @@
 // 伤害统计核心逻辑：计数、联机帧、队友计数表、战斗边界。纯逻辑，不碰游戏，单元测试直接用。
-//
+
 // 同步模型：每个人只统计自己（自己的命中、自己受到的伤害），把“开机以来的累计值”定时发给队友。
 // 累计值只增不减，丢包、乱序、重复都不要紧（只认最新序号）。
 // 战斗分“场”（lane）：每人随帧报告自己此刻在哪场——本机 Boss 血条的名字 ID，没有血条就是 0（小怪）。
@@ -12,9 +12,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <optional>
 #include <string>
 #include "DmTextKey.h"
+#include "DmDetail.h"
 #include "DmPowers.h"
+#include <memory>
 #include <vector>
 
 namespace dm {
@@ -45,9 +48,12 @@ constexpr int kWireStats = Unattr + 1;              // DMS1 帧、DMH1 版本 1 
 constexpr int kTeamStats = StatCount - kWireStats;
 constexpr int kAilments = 7;
 constexpr const char* kAilmentName[kAilments] = {TK("出血"), TK("冻伤"), TK("中毒"), TK("腐败"), TK("睡眠"), TK("发狂"), TK("咒死")};   // shown via T()
-// 技艺伤害：跳字单独一条、数字下面写名字（像异常爆发）。1 = 女爵重演的重放，2 = 铁之眼的标记被打破（记给挂标记的人）
-enum Skill : std::uint8_t { SkillNone, SkillRestage, SkillMark, kSkills };
-constexpr const char* kSkillName[kSkills] = {"", TK("重演"), TK("破标")};   // shown via T()
+// 技艺伤害：跳字单独一条、数字下面写名字（像异常爆发）。1 = 女爵重演的重放，2 = 铁之眼的标记被打破（记给挂标记的人），
+// 3 = 致命一击附带的最大生命值伤害（Core 加在同一下里，从那一下的数字里拆出来跳）
+enum Skill : std::uint8_t { SkillNone, SkillRestage, SkillMark, SkillCrit, kSkills };
+constexpr const char* kSkillName[kSkills] = {"", TK("重演"), TK("破标"), TK("致命")};   // shown via T()
+// 一下命中实际扣了 amount，其中附带的那份：先算原本的伤害 raw，超出的才是附带的 extra（打死时扣不满，附带的可能是 0）
+inline std::uint32_t CritShareOf(std::uint32_t amount, std::uint32_t raw, std::uint32_t extra) noexcept { return raw && amount > raw ? std::min(amount - raw, extra) : 0; }
 struct Counters {
     std::array<U64, StatCount> v{};
     U64& operator[](int i) noexcept { return v[static_cast<std::size_t>(i)]; }
@@ -321,6 +327,7 @@ struct FightRecord {
     U64 unattributed = 0;
     std::vector<Row> rows;        // 按伤害从高到低
     bool resultFight = false;     // 夜王场或本局收尾，只供弹表判断，不进战绩和联机帧
+    std::shared_ptr<const detail::Fight> split;   // 本机伤害的明细（DmDetail.h）；只写进战绩 JSON，读回来的旧局没有
     U64 TotalDamage() const noexcept { U64 t = 0; for (const auto& r : rows) t += r.delta[Damage]; return t; }
     U64 DurationMs() const noexcept { return endMs > startMs ? endMs - startMs : 0; }
     bool HasLocal() const noexcept { for (const auto& r : rows) if (r.local) return true; return false; }
@@ -349,7 +356,8 @@ public:
     std::uint32_t LocalLane() const noexcept { return localLane_; }
 
     // localLane：本机此刻在哪场（Boss 血条名字 ID，0 = 小怪）；bossMaxHp 记到本机那场
-    void Update(U64 now, const std::vector<Sample>& samples, std::uint32_t localLane, std::uint32_t bossMaxHp, bool nightlordBar = false) {
+    // split：和本机这次的累计同一拍切下来的明细，记进同一场；用完清空（没场可记时和零头一起丢）
+    void Update(U64 now, const std::vector<Sample>& samples, std::uint32_t localLane, std::uint32_t bossMaxHp, bool nightlordBar = false, detail::Detail* split = nullptr) {
         localLane_ = localLane == kLaneFollow ? 0 : localLane;
         struct Change { std::size_t known; std::uint32_t lane; Counters delta; bool activity; };
         std::vector<Change> changes; changes.reserve(samples.size());
@@ -379,7 +387,11 @@ public:
         for (const auto& c : changes) if (c.activity) Open(c.lane, now, 0).lastActivity = now;
         for (const auto& k : known_) if (k.lane && (k.local || k.inParty)) (void)Open(k.lane, now, 0);
         // 增量记账：没开场的场里的零头（没动静）丢掉，和旧版一样；在场的人这场没出手也列出
-        for (const auto& c : changes) if (Lane* l = ActiveLane(c.lane)) Credit(*l, known_[c.known].id, c.delta);
+        for (const auto& c : changes) if (Lane* l = ActiveLane(c.lane)) {
+            Credit(*l, known_[c.known].id, c.delta);
+            if (split && known_[c.known].local) { l->split.Merge(*split); split->Clear(); }
+        }
+        if (split) split->Clear();
         for (const auto& k : known_) if (k.local || k.inParty) if (Lane* l = ActiveLane(k.lane)) Credit(*l, k.id, Counters{});
         if (localLane_) if (Lane* l = ActiveLane(localLane_)) {
             l->bossMaxHp = std::max(l->bossMaxHp, bossMaxHp);
@@ -411,6 +423,13 @@ public:
         std::memcpy(names + used, "、", 3);   /* i18n-ignore: join mark */ std::memcpy(names + used + 3, name, add); names[used + 3 + add] = 0;
     }
     void NoteBossName(const char* name) noexcept { NoteBossName(localLane_, name); }
+    // 这场 Boss 血条底下的身体（多部位、换阶段都算）；打完时用来把 Boss 本体和旁边的小怪分开
+    void NoteBossBody(std::uint32_t lane, U64 handle) {
+        Lane* l = lane ? ActiveLane(lane) : nullptr;
+        if (!l || !handle || l->bodies.size() >= 64) return;
+        for (const U64 b : l->bodies) if (detail::SameBody(b, handle)) return;
+        l->bodies.push_back(handle);
+    }
     // 正在打的 Boss 场（本机开始亮血条时，血条里有其中哪场的 ID 就并进那场）
     std::vector<std::uint32_t> ActiveBossLanes() const {
         std::vector<std::uint32_t> out;
@@ -463,6 +482,7 @@ private:
         U64 start = 0, lastActivity = 0, emptySince = 0;
         char bossName[wire::NameBytes]{};
         std::vector<Share> acc;   // 这场每人的增量（在场就有一行）
+        detail::Detail split; std::vector<U64> bodies;   // 本机的明细、Boss 血条底下的身体
     };
     struct Done { FightRecord record; EndReason why = EndReason::Idle; };
     std::vector<Known> known_;
@@ -499,7 +519,7 @@ private:
         }
         return *l;
     }
-    static void Reset(Lane& l) noexcept { l.active = l.nightlord = false; l.lastActivity = l.emptySince = 0; l.bossMaxHp = 0; l.bossName[0] = 0; l.acc.clear(); }
+    static void Reset(Lane& l) noexcept { l.active = l.nightlord = false; l.lastActivity = l.emptySince = 0; l.bossMaxHp = 0; l.bossName[0] = 0; l.acc.clear(); l.split.Clear(); l.bodies.clear(); }
     static void Credit(Lane& l, U64 id, const Counters& delta) {
         for (auto& a : l.acc) if (a.id == id) { a.delta = dm::Add(a.delta, delta); return; }
         l.acc.push_back({id, delta});
@@ -533,6 +553,11 @@ private:
     void Finish(Lane& l, EndReason why) {
         const U64 end = l.lastActivity ? l.lastActivity : l.start;
         FightRecord r; Build(l, r, end); r.endMs = end;
+        if (!l.split.Empty()) {
+            auto split = std::make_shared<detail::Fight>();
+            split->bossKnown = l.key && !l.bodies.empty(); if (split->bossKnown) split->boss = l.split.On(l.bodies);
+            split->all = std::move(l.split); r.split = std::move(split);
+        }
         Reset(l);
         if (r.TotalDamage() < std::max<U64>(1, config.minDamage)) return;
         finished_.push_back({std::move(r), why});
@@ -735,6 +760,8 @@ struct RunRecord {
     std::vector<FightRecord> fights;  // 按时间先后
     // 结算信息：只写进战绩 JSON（不进 .dmh 历史）
     std::vector<Kudo> kudos;
+    // 这局的 MVP：结算页亮出的那位，没开结算页时是房主定的；0 = 评过、没有。没值 = 没定过，启动器自己算
+    std::optional<U64> mvp;
     std::vector<Loadout> loadouts;
     std::vector<PhaseSpan> phases;
     std::vector<LogEvent> events;
@@ -818,6 +845,7 @@ public:
     }
     bool TakeFinished(RunRecord& out) { if (!pending_) return false; out = std::move(finished_); finished_ = RunRecord{}; pending_ = false; return true; }
     void NoteKudo(Kudo pair) { if (active_) AddKudo(cur_.kudos, pair); }
+    void NoteMvp(U64 id) noexcept { if (active_) cur_.mvp = id; }
     void SetExpedition(U64 id) noexcept { if (active_ && !cur_.expedition) cur_.expedition = id; }
     // 永夜模块每秒报一次。永夜／深渊（3、4）一旦报过就不让深夜／普通盖掉：开局读图时成员的永夜还没接上、
     // 结算回圆桌前永夜已经收摊，那几秒它照的是深夜的选择

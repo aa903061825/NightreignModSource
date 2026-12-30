@@ -54,6 +54,8 @@ public:
     void Pump(int bestCleared, int runMode, int runLevel);
     // 天赋树: the local hero and the AttachEffect ids of its picked relic nodes; Pump hands them to Core (OpTree)
     void SetTree(int hero, const uint32_t* ae, uint32_t n);
+    //  潜在能力卡池: what the local hero took out of the orbs; Pump hands it to Core (OpDeck)
+    void SetDeck(int hero, const std::vector<uint32_t>& goods);
     // the tree closed with other 出击 picks; Pump asks Core (OpStart, after OpTree) to rerun the game's relic refresh at the hub
     void AskStart() { startAsk_ = true; }
     // at the hub, our screens closed: a line for the hub once (the last run's relics / the 旧遗物 sale), else nullptr
@@ -88,15 +90,34 @@ public:
     // ones and they go there (TakeHint says so)
     bool OpenTeamNow();
     bool TeamSeen() const { return teamSeen_; }
+    //  who 战绩 crowned, for the run's record (0 = nobody); false = no team, or the MVP's Steam id is not known
+    bool TeamMvp(uint64_t& id) const;
     //  赞: on 战绩, one to each teammate; the room's come in by Steam id
-    std::function<void(uint64_t to)> onKudos_;
+    // onKudos_ answers whether the meter took it (dll_main sets it once both meter exports are there; unset = no rings)
+    std::function<bool(uint64_t to)> onKudos_;
     void KudosIn(uint64_t from, uint64_t to);
+    void DebugKudosGive();   // preview: the first teammate's ring, as a click
     void DebugSettleWait(float s) { debugWait_ = s; }   // preview: Core settles s seconds after 战绩 opens
     //  设置 结算动画: 0 = on (the shot, its
     // words, 战绩, 获得的遗物), 1 = off (获得的遗物 alone; the damage meter's table pops as before). WardrobePanel asks
     // EldenNR_SettleModeV1 before its shot (non-zero: no shot). [Relic] settle_anim = 1 on
     int SettleMode() const { return settleMode_; }
     void SetSettleMode(int m) { settleMode_ = savedSettle_ = std::clamp(m, 0, 1); }
+    //  设置 → 显示 → 加载提示 ( default on): off, loading_tips.h draws nothing.
+    // The host keeps it in the player's settings.ini, [Display] loading_tips.
+    bool LoadingTips() const { return tipsOn_; }
+    void SetLoadingTips(bool on) { tipsOn_ = savedTips_ = on; }
+    //  流浪商人「防误卖」
+    // this player's byte as the ini keeps it ([Relic] merchant_guard): relic_api's bits, kGuardOn = on; off keeps the rarity and
+    // the seconds for the next time it is turned on. Core gets GuardSent() (0 off); the room's = the owner's (Core).
+    static constexpr int kGuardSecs[4] = {3, 5, 10, 15};
+    uint8_t GuardIni() const { return guard_; }
+    uint8_t GuardSent() const { return (guard_ & relic_api::kGuardOn) ? guard_ : 0; }
+    void SetGuardIni(int g) { guard_ = savedGuard_ = GuardFix(g); }
+    //  the default went from 5 s to 15 s. Updates keep the player's ini, which has every setting once one was changed: a byte
+    // still at the old default (on, or switched off) takes the new seconds, once (the host's merchant_guard_v). Anything else stays.
+    static int GuardMoved(int g) { return g < 0 ? relic_api::kGuardDefault : (g & ~relic_api::kGuardOn) == (1 | 5 << 2) ? (g & relic_api::kGuardOn) | (relic_api::kGuardDefault & ~relic_api::kGuardOn) : g; }
+    static uint8_t GuardFix(int g);   // a byte the UI can show: the seconds one of kGuardSecs (else the default's)
     bool IntroOn() const { return introOn_; }
     void FrameMvpIntro(float dt, ImDrawList*, ImVec2 screen);
     // over the result screen: -1 not up, 0 战绩, 1 获得的遗物 (the points banner stays for 战绩, goes for 获得的遗物)
@@ -108,6 +129,8 @@ public:
     std::function<void(AbyssUiCue)> onCue;
     //查看 has 遗物 / 天赋
     // pages; while the native 选角 screen is up it opens there too, and your own row picks the hero's 器皿 and 天赋预设.
+    void SetVoteReasons(std::uint32_t reasons) { voteReasons_ = reasons; }
+    std::uint32_t VoteReasons() const { return voteReasons_; }
     void LinkTree(YongyeUI* yy) { yy_ = yy; }   // the 天赋树 page: your builds and presets, its node look
     // every frame: the native 选角 screen (HeroSelectDialog / TrainingAreaHeroSelectDialog) is up, and the hero picked on it
     // (0..9, -1 unknown;: the cards follow it, not Core's hero)
@@ -153,6 +176,7 @@ public:
     void DebugSell(int n);         // 卖出 with the first n sellable relics of the list chosen
     void DebugCoreFav(float t);    // 喜爱 the 核心遗物 row under the keys, t s into its show
     void DebugConfirm() { confirmOpen_ = true; confirmT_ = 1; }
+    std::string ExportText() const;   //  the list as shown and the 核心遗物, as text (relic_export.inc)
     void DebugClean() { Refresh(); ChooseBad(); confirmT_ = 1; }   // 清理非常规 pressed
     void DebugBind(void* poll, void* request) { poll_ = poll; request_ = request; bound_ = true; }   // preview: a stand-in Core
     void DebugPeers(void* peers) { peers_ = peers; }   // preview: stand-in teammates (查看)
@@ -160,7 +184,7 @@ public:
     void DebugMember(int k) { member_ = k; }
     void DebugTreePeers(void* f) { treePeers_ = f; }   // preview: their 天赋树
     void DebugSelect(bool on) { select_ = on; }        // preview: the 选角 screen
-    void DebugRecord(int tab, int rows) { viewTab_ = 2; recTab_ = tab; recScrollTo_ = recScroll_ = rows * 38.f; }   // preview: 记录's tab, scrolled
+    void DebugRecord(int tab, int rows) { viewTab_ = 2; recTab_ = tab; recDebug_ = rows * 38.f; }   // preview: 记录's tab, scrolled
     void DebugVesselNaming(const std::string& t) { vesselNaming_ = vessel_[hero_]; vesselText_ = t; }   // the 器皿 in use being named
     void DebugWorldMap(bool on) { worldMap_ = on; }   // preview: the native map in a run (查看's key hint)
     void DebugViewTab(int t) { viewTab_ = t; }         // 0 遗物 1 天赋 2 记录
@@ -187,6 +211,8 @@ public:
     //  卖出's 喜爱 side: n < 0 every one in the list chosen, else the first n; done 1 / 2: 喜爱 / 取消喜爱 applied, t s in
     void DebugFavPick(int n, int done = 0, float t = 0);
     void DebugBan(const std::vector<int>& v) { ban_ = v; drawRead_ = true; }   //  排除
+    void DebugStar(const std::vector<int>& v) { star_ = v; drawRead_ = true; }   //  收藏
+    std::string DebugStarRoundTrip();            //  收藏 through settings.ini's text and back (report, PASS / FAIL)
     std::string DebugDrawRoundTrip();            // 排除 / 自动标记 through settings.ini's text and back (report, PASS / FAIL)
     void DebugSkipShow() { skipShow_ = true; }
     void DebugStageRow(int row) { drawRow_ = row; stageKeys_ = true; }
@@ -199,7 +225,7 @@ public:
     void DebugPullSell(int bits, int focus) { pullSell_.assign(pulledCopy_.size(), 0); for (int i = 0; i < int(pullSell_.size()); ++i) pullSell_[i] = (bits >> i) & 1; if (focus >= 0) { resFocus_ = focus; stageKeys_ = true; } }
     void DebugFilterNew() { filter_.fresh = true; }
     void DebugFilterWorn() { filter_.equipped = true; Refresh(); }
-    void DebugFilterFav() { filter_.fav = true; Refresh(); }
+    void DebugFilterFav(bool on = true) { filter_.fav = on; Refresh(); }
     //  新手引导 (ui_guide.h): on the page's first opening; [Guide] relic in this ini (the host's EldenNR-Abyss.ini)
     void SetGuideIni(const std::wstring& ini) { guideIni_ = ini; }
     void DebugGuide(int step, uint32_t oldSold, int oldMurk) { pOldSold_ = oldSold; pOldMurk_ = oldMurk; GuideStart(step); guide_.t = guide_.in = 1; }   // preview
@@ -299,7 +325,7 @@ public:
         offMade_ = savedOffMade_ = v[PrefOffMade]; offOdd_ = savedOffOdd_ = v[PrefOffOdd];
     }
     static const char* PrefKey(int o);    // its ini name
-    // 字号: 100–120 % (ui_text_scale.h), ini [Display] text_scale; every screen takes it at once. This page's
+    // 字号 : 100–140 % (; was 120) (ui_text_scale.h), ini [Display] text_scale; every screen takes it at once. This page's
     // row and the corner over the full screens (text_size_corner.h) share uitext::pct; the host writes the ini when it moves.
     int TextSize() const { return uitext::pct; }
     void SetTextSize(int p) { uitext::Set(p); }
@@ -320,7 +346,13 @@ public:
     void SetKeepOne(bool on) { keepOne_ = savedKeep_ = on; }
     int DrawNeed(int k) const { return k == DrawBan ? 1 : FirstCombo(k - DrawFav).need; }
     void SetDraw(int k, const std::string& t, int need) { drawText_[k] = t; drawNeed_[k] = need; drawRead_ = false; }
-    bool TakeDrawChanged() {             // 排除 / 自动标记 moved since the last call (the host writes settings.ini)
+    //  收藏 lines starred in the line list sit in a 收藏 group at its
+    // top (筛选's 词条, 抽取's 排除 / 自动标记); the star is the player's alone (no list takes the line by it). Kept with the
+    // lists above: settings.ini [Relic] line_star = "fid:variant,..." (lines gone from the catalog drop out).
+    static const char* StarKey() { return "line_star"; }
+    std::string StarText() const;
+    void SetStar(const std::string& t) { starText_ = t; drawRead_ = false; }
+    bool TakeDrawChanged() {             // 排除 / 自动标记 / 收藏 moved since the last call (the host writes settings.ini)
         if (!drawRead_) return false;    // not read yet: the empty lists are not the player's
         bool c = false;
         for (int k = 0; k < kDrawLists; ++k) {
@@ -330,12 +362,14 @@ public:
             if (more != drawMore_[k]) { drawMore_[k] = std::move(more); c = true; }
         }
         if (keepOne_ != savedKeep_) { savedKeep_ = keepOne_; c = true; }
+        if (std::string s = StarText(); s != starText_) { starText_ = std::move(s); c = true; }
         return c;
     }
     bool TakeSettingsChanged() {         // keys or switches moved since the last call (the host writes the ini)
         const bool c = bindsChanged_ || skipShow_ != savedSkip_ || hintOn_ != savedHint_ || offMade_ != savedOffMade_ || offOdd_ != savedOffOdd_ ||
-                       settleMode_ != savedSettle_;
+                       settleMode_ != savedSettle_ || guard_ != savedGuard_ || tipsOn_ != savedTips_;
         bindsChanged_ = false; savedSkip_ = skipShow_; savedHint_ = hintOn_; savedOffMade_ = offMade_; savedOffOdd_ = offOdd_; savedSettle_ = settleMode_;
+        savedGuard_ = guard_; savedTips_ = tipsOn_;
         return c;
     }
     static const char* KeyName(int vk);
@@ -362,6 +396,7 @@ public:
     };
 
 private:
+    friend struct DeckFixture;   // tools/deck_test.cpp
     // Core
     bool Bind();                       // finds Core's exports (false: no relics)
     bool Sync(bool force);             // reads the header; the whole list when Core's sequence moved
@@ -505,6 +540,7 @@ private:
     float ToolLeft() const;      // where the list's title and count end (the actions keep right of it)
     int BadSellable() const;                            // 非常规 relics that 卖出 would take
     void ChooseBad();                                   // 清理非常规 = those chosen, the 卖出 check open
+    void Export();                                      //  导出: ExportText on the clipboard
     mutable std::string goLabel_;                       // 卖出: what the chosen ones fetch (ToolActs points at it)
     void DrawGrid(float a);
     void DrawDetail(float a);
@@ -551,6 +587,8 @@ private:
     // from the top of the tab's list as drawn
     int recFocus_ = 0, recHover_ = -1, recTop_ = 0, recCount_ = 0, recTipPrev_ = -2; bool recKeys_ = false; float recTipT_ = 0;
     float recTabX_[5]{}, recTabW_[5]{};
+    float recDebug_ = 0;   // preview: where a new list opens
+    std::vector<std::pair<int, int>> recOrder_;   //  the tab's rows as drawn: {group, row}
     float viewOffX_[2]{}, viewOffW_[2]{}, viewShopX_ = 0, viewShopW_ = 0;   // the foot's switches / 刷新商品 as drawn (clicks)
     // 遗物 / 天赋 pages, 选角. the 天赋 page draws the 天赋树 page's own map; a
     // card under the mouse / keys shows below what it holds before it is taken (click / Enter)
@@ -567,6 +605,7 @@ private:
     void LayoutTree(const Member&);    // arms_ and treeOrder_ for what the page draws
     void DrawViewTree(float a);
     void InputTree(const UiInput&, ImVec2 m);
+    std::uint32_t voteReasons_ = 0;  // live HUD subject, not the local lock
     void ShareTree();                  // Pump: your build to Core (TreeShare) when it changed
     void PollTreePeers();              // the teammates' builds onto party_
     void FillOwn(Member& m, int vessel) const;   // your relics as that vessel holds them
@@ -576,7 +615,7 @@ private:
     float viewTabX_[3]{}, viewTabW_[3]{};   // 遗物 / 天赋 / 记录 as drawn (clicks)
     int viewTab_ = 0, pickFocus_ = 0, pickWant_ = -1, pickHover_ = -1;   // pickWant_: a card chosen this frame (used after the frame's swap)
     uint8_t vesselHas_[relic::kVesselCount]{};   // the 器皿 cards: socket bits that hold a relic (read before the frame's swap)
-    std::shared_ptr<yongye::Build> treeKeep_; int treeKeepHero_ = -1;   // 选角: the build before a preset was taken (当前)
+    std::shared_ptr<yongye::Build> treeKeep_; std::vector<uint32_t> deckKeep_; int treeKeepHero_ = -1;   // 选角: the build before a preset was taken (当前)
     std::vector<uint8_t> treeSent_; unsigned long long treeShareAt_ = 0;
     struct ArmRow { int arm = 0; std::string head; int pts = 0; };
     std::vector<ArmRow> arms_; std::vector<int> treeOrder_;   // the branches' heads; the lit nodes branch by branch (↑ ↓)
@@ -635,6 +674,7 @@ private:
     bool wasInRun_ = false, resultSent_ = false, settleDue_ = false, settleOnly_ = false;
     uint32_t runSettleSeq_ = 0;        // Core's settleSeq as this run began: a new one = this run's relics
     int coreHero_ = 0;
+    int deckHero_ = -1; std::vector<uint32_t> deck_; bool deckDirty_ = false;   // SetDeck, not yet taken by Core
     int coreRaw_ = 0, selectHero_ = -1;   // Core's hero; the one picked at 选角 (-1 unknown)
     bool heroMoved_ = false;              // coreHero_ changed: 查看 catches up on its next frame
     std::vector<uint8_t> buf_;
@@ -705,6 +745,13 @@ private:
     bool bindsChanged_ = false, hintOn_ = true, savedSkip_ = false, savedHint_ = true;
     bool offMade_ = false, offOdd_ = false, savedOffMade_ = false, savedOffOdd_ = false;   // 自制遗物失效 / 非常规遗物失效
     int OffBits() const { return (offOdd_ ? 1 : 0) | (offMade_ ? 2 : 0); }   // as Core takes them (OpLegal)
+    uint8_t guard_ = relic_api::kGuardDefault, savedGuard_ = relic_api::kGuardDefault;   //  防误卖 (GuardIni)
+    uint8_t guardRoom_ = 0; bool guardFollow_ = false, guardHold_ = false;               // the room's, from Core's Head
+    //   what the room uses is what the page shows; the owner's while
+    // following, the run's once 出击 (as the 查看 foot's switches, OffLocked), and then it can't move here
+    bool GuardLocked() const { return guardFollow_ || guardHold_; }
+    uint8_t GuardShown() const { return GuardLocked() ? guardRoom_ : guard_; }
+    void GuardStep(int row, int dir);   // 设置: 防误卖 (row 0: 关 全部 蓝 紫 金) / 锁定时间 (row 1) one step
     int setRow_ = 0, setHover_ = -1, capture_ = -1;
     bool capturePad_ = false, setHoverPad_ = false;   // the waiting row's pad column; the mouse on a row's pad column
     bool textDrag_ = false;   // 字号's slider held
@@ -740,6 +787,9 @@ private:
     std::vector<int> ban_;                 //  排除: pool effects a 抽取 leaves out (each adds kBanMurk to it)
     std::string drawText_[kDrawLists];     // 排除 / 自动喜爱 / 自动卖出 as settings.ini has them
     int drawNeed_[kDrawLists] = {1, 1, 1};
+    std::vector<int> star_;                //  收藏: the line list's starred lines
+    std::string starText_;                 // as settings.ini has them
+    void StarLine(int e);                  // 收藏 on / off (the line list: its 收藏 group)
     bool drawRead_ = false;
     bool skipShow_ = false;                // 跳过动画
     float spin_ = 0;             // the well's turn (speeds up in the show)
@@ -777,6 +827,9 @@ private:
     uint8_t legalMine_ = 0, legalRoom_ = 0;   // the switches (bit 0 非常规遗物失效, bit 1 自制遗物失效): Core's copy of this player's / the room's
     bool legalFollow_ = false, legalHold_ = false;   //  (Core Head.legal): the room's are the owner's / fixed for the run
     bool OffLocked() const { return legalFollow_ || legalHold_; }   // the 查看 foot's switches can't move here
+    //  ( with 防误卖): 设置's 禁用自制／非常规 rows show the room's too while locked, and can't move then
+    bool PrefLocked(int o) const { return (o == PrefOffMade || o == PrefOffOdd) && OffLocked(); }
+    bool PrefShown(int o) const { return !PrefLocked(o) ? PrefOn(o) : ((legalRoom_ >> (o == PrefOffMade ? 1 : 0)) & 1) != 0; }
     float OffW(int k) const;     // a header switch's width
     void ToggleOff(int k);
     void RefreshShop();                // 刷新商品 (Core does it on its next tick)
@@ -914,6 +967,7 @@ private:
     int setCard_ = -1, setLast_ = -1; //  获得的遗物 under the keys / a pad: the card (-1 确定), the last one before 确定
     bool setKeys_ = false;            // the keys / a pad lead there (the resting mouse hovers nothing until it moves)
     int settleMode_ = 1, savedSettle_ = 1;   // 设置 结算动画: off
+    bool tipsOn_ = true, savedTips_ = true;  // 设置 加载提示: on
     float setTurn_ = 1;               // 战绩 → 获得的遗物
     std::vector<uint8_t> setSell_;    // 获得的遗物: marked 卖出
     bool relicWait_ = false, teamSeen_ = false, settleIn_ = false;   //  战绩 before Core settled / shown this run / Core settled
@@ -925,6 +979,8 @@ private:
     struct Kudos { uint64_t from, to; float t; };
     std::vector<Kudos> kudos_;          //  赞 this run, the room's (t: since it came, for its flight)
     int kudosFocus_ = -1;               // the slot whose 赞 is under the keys, -1 the buttons
+    bool kudosOff_ = false;             //  the meter refused one this run: no rings to give until the next run
+    bool KudosLive() const { return onKudos_ && !kudosOff_; }
     int KudosGot(int i) const;
     bool KudosGave(int from, int to) const;
     int LocalMate() const;

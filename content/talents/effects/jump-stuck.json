@@ -1,0 +1,5 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"NRWylderAirDown/jump-stuck-1","lines":34,"match":"e9c79053d4906f6348984870a3db0d2f63ee146053b942bc396ad6bf5ac2e3cb","edits":[[31,1,["            NRWylderAirLand = false","            NRWylderAirSent = 0.4"]],[22,1,["    if NRWylderAirSent > 0 and NRWylderLocal() then","        NRWylderAirSent = NRWylderAirSent - math.max(GetDeltaTime(), 0.001)      -- counted here as well: it always runs out","        if env(HasReceivedAnyDamage) ~= TRUE and env(GetHP) > 0 then return end","    end","    if type(NRWylderAirLand) == \"string\" and NRWylderLocal() then"]],[18,1,["    if NRWylderAirOwed <= 0 then NRWylderAirLand = false end"]],[16,1,["    if NRWylderAirSent > 0 then NRWylderAirSent = NRWylderAirSent - GetDeltaTime() end","    if type(NRWylderAirLand) ~= \"string\" then return end"]],[6,1,["NRWylderAirLand = false  -- the landing he still has to come: a name. Never nil: an unset global reads as dummy, a function (2.8.2 beta12: nobody landed from a fall)","NRWylderAirSent = 0      -- seconds the fall he leaves for it keeps quiet; it runs on for a few frames and would ask for the plain landing on top"]]]}
+  ]
+}

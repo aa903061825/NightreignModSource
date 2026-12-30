@@ -14,6 +14,7 @@
 #include "key_capture.h"
 #include "input_release_guard.h"
 #include <d3d12.h>
+#include "ecl_probe.h"
 #include <dxgi1_4.h>
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
@@ -46,7 +47,6 @@ constexpr UINT kDescriptorCount=64;   // 外观头像（91 张）+ 界面图集 
 using PresentFn=HRESULT(__stdcall*)(IDXGISwapChain*,UINT,UINT);
 using Present1Fn=HRESULT(__stdcall*)(IDXGISwapChain1*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
 using ResizeFn=HRESULT(__stdcall*)(IDXGISwapChain*,UINT,UINT,UINT,DXGI_FORMAT,UINT);
-using ExecuteFn=void(__stdcall*)(ID3D12CommandQueue*,UINT,ID3D12CommandList* const*);
 using DIGetStateFn=HRESULT(STDMETHODCALLTYPE*)(IDirectInputDevice8W*,DWORD,LPVOID);
 using DIGetDataFn=HRESULT(STDMETHODCALLTYPE*)(IDirectInputDevice8W*,DWORD,LPDIDEVICEOBJECTDATA,LPDWORD,DWORD);
 using GetKbStateFn=BOOL(WINAPI*)(PBYTE);
@@ -69,22 +69,14 @@ struct Icon { int id=0; ID3D12Resource* resource=nullptr; D3D12_GPU_DESCRIPTOR_H
 
 HMODULE g_module=nullptr;
 SRWLOCK g_renderLock=SRWLOCK_INIT;
-SRWLOCK g_queueLock=SRWLOCK_INIT;
 SRWLOCK g_descriptorLock=SRWLOCK_INIT;
-std::atomic_bool g_needQueue{true};
 template<class Function> struct PresentPath { std::atomic<void*> target{nullptr}; std::atomic<Function> original{nullptr}; std::array<unsigned char,8> patch{}, pristine{}; };
 std::atomic<void*> g_presentEntry{nullptr}, g_present1Entry{nullptr};   // dxgi 的 Present／Present1 入口，换链时从这里重新走
 std::array<PresentPath<PresentFn>,8> g_presentPaths{};
 std::array<PresentPath<Present1Fn>,8> g_present1Paths{};
 SRWLOCK g_presentHookLock=SRWLOCK_INIT;
 ResizeFn g_resize=nullptr;
-ExecuteFn g_execute=nullptr;
-struct QueueCandidate { ID3D12CommandQueue* queue=nullptr; UINT64 seen=0; DWORD thread=0; };
-std::array<QueueCandidate,16> g_queueCandidates{};
-std::atomic<UINT64> g_presentCalls{0}, g_initAttempts{0}, g_executeCalls{0};
-// 上一次配队列的情况（渲染锁内写），写进 OVERLAY_INIT_WAIT，实机配不上时能看出是没收到队列还是收到了对不上
-unsigned g_scanCandidates=0, g_scanSameDevice=0, g_queueMisses=0;
-const char* g_queueAssociation="swapchain";
+std::atomic<UINT64> g_presentCalls{0}, g_initAttempts{0};
 std::atomic<const char*> g_initReason{"waiting_for_present"};
 ID3D12CommandQueue* g_queue=nullptr;
 // 探测交换链用的队列（等不到游戏队列时连同私有设备）留到进程结束，见 WaitForGameQueue。
@@ -122,8 +114,8 @@ std::atomic_bool g_settleOwner{false};
 HudState g_hudState;
 std::shared_ptr<const View> g_view;
 RunRecord g_liveRun;
-// 左手防御（原「双持防御」）：永夜导出 EldenNR_DualGuardV1(set)，set -1 问，0／1 设；返回 -1 = 还没好。
-// 设置开着时每帧：问现在的值（「战斗」页显示），点了交给永夜
+// 左手防御 永夜导出 EldenNR_DualGuardV1(set)，set -1 问，0／1 设；返回 -1 = 还没好。
+// 设置开着时每帧：问现在的值 ，点了交给永夜
 using DualGuardFn=int(__cdecl*)(int);
 void PollDualGuard() noexcept {
     if(!g_hud.SettingsOpen()) return;
@@ -132,6 +124,11 @@ void PollDualGuard() noexcept {
     const int want=g_hud.TakeDualRequest();
     if(dual && want>=0) Log("DUAL_GUARD_SET on=%d result=%d",want,dual(want));
     else g_hud.dualGuard=dual ? dual(-1) : -1;
+    // 按下即翻滚：这里只问装好没有，开关随设置由工作线程交给 GameplayFixes
+    const HMODULE fixes=GetModuleHandleW(L"NightreignGameplayFixes.dll");
+    using DodgeFn=int(*)(int);
+    const auto dodge=fixes ? reinterpret_cast<DodgeFn>(reinterpret_cast<void*>(GetProcAddress(fixes,"SetInstantDodge"))) : nullptr;
+    g_hud.dodgeReady=dodge && dodge(-1)>=0;
 }
 // 「按键」页：打开设置时读各 MOD 的 ini；设置开着时每秒看一次三个 ini 的修改时间，别处改了（遗物→设置、表情轮盘设置）就重读。
 // 等按键时、本机刚写完 1.5 秒内不重读（工作线程可能还没写完）
@@ -452,27 +449,6 @@ bool UploadIcons() {
     Log("ASSETS_GPU_READY atlas=%ux%u",g_atlasW,g_atlasH);
     return true;
 }
-bool SameDevice(IUnknown* left,IUnknown* right) noexcept {
-    if(left==nullptr || right==nullptr) return false;
-    IUnknown* a=nullptr; IUnknown* b=nullptr;
-    const bool okay=SUCCEEDED(left->QueryInterface(IID_PPV_ARGS(&a))) && SUCCEEDED(right->QueryInterface(IID_PPV_ARGS(&b))) && a==b;
-    Release(a); Release(b);
-    return okay;
-}
-// 表情轮盘沿用的有界 DXGI 队列关联检查，不依赖游戏偏移。
-bool ReferencesQueue(IDXGISwapChain3* swap,ID3D12CommandQueue* queue) {
-    IUnknown* identity=nullptr;
-    if(FAILED(queue->QueryInterface(IID_PPV_ARGS(&identity)))) return false;
-    bool match=false;
-    const auto start=reinterpret_cast<U64>(swap);
-    for(std::size_t i=0;i<512;++i) {
-        std::uintptr_t value=0;
-        if(!dm::native::Read(start+i*sizeof(value),value)) break;
-        if(value==reinterpret_cast<std::uintptr_t>(queue) || value==reinterpret_cast<std::uintptr_t>(identity)) { match=true; break; }
-    }
-    identity->Release();
-    return match;
-}
 bool WaitIdle() noexcept {
     if(g_queue==nullptr || g_fence==nullptr || g_device==nullptr) return true;
     if(FAILED(g_device->GetDeviceRemovedReason())) return true;
@@ -497,59 +473,16 @@ void ReleaseRender() noexcept {
     for(UINT64& m:g_descriptorMask) m=0;
     g_descriptorSize=0; g_frameCount=0; g_fenceValue=0; g_uploadFence=0; g_submissions=0;
     g_ready=false;
-    g_needQueue.store(true,std::memory_order_release);
 }
-void RememberQueue(ID3D12CommandQueue* queue) noexcept {
-    if(queue==nullptr || queue->GetDesc().Type!=D3D12_COMMAND_LIST_TYPE_DIRECT) return;
-    ID3D12CommandQueue* evicted=nullptr;
-    AcquireSRWLockExclusive(&g_queueLock);
-    QueueCandidate* target=nullptr;
-    for(auto& entry:g_queueCandidates) if(entry.queue==queue) { target=&entry; break; }
-    if(target==nullptr) for(auto& entry:g_queueCandidates) if(entry.queue==nullptr) { target=&entry; break; }
-    if(target==nullptr) target=&*std::min_element(g_queueCandidates.begin(),g_queueCandidates.end(),[](const auto& a,const auto& b) { return a.seen<b.seen; });
-    if(target->queue!=queue) { queue->AddRef(); evicted=target->queue; target->queue=queue; }
-    target->seen=GetTickCount64(); target->thread=GetCurrentThreadId();
-    ReleaseSRWLockExclusive(&g_queueLock);
-    Release(evicted);
-}
-// 先找交换链对象里引用到的队列（表情轮盘同款）；连续几次都找不到时，退而用“同一设备、刚在 Present 这条线程上提交过”的直接队列，
-// 再不行且同设备只有一个直接队列就用它，避免进战斗后才初始化时卡在 matching_direct_queue。
-ID3D12CommandQueue* AcquireAssociatedQueue(IDXGISwapChain3* swap,ID3D12Device* device,bool fallback) noexcept {
-    std::array<QueueCandidate,16> candidates{};
-    AcquireSRWLockShared(&g_queueLock);
-    for(std::size_t i=0;i<candidates.size();++i) { candidates[i]=g_queueCandidates[i]; if(candidates[i].queue) candidates[i].queue->AddRef(); }
-    ReleaseSRWLockShared(&g_queueLock);
-    ID3D12CommandQueue* selected=nullptr; QueueCandidate* sameThread=nullptr; QueueCandidate* onlyDevice=nullptr;
-    const DWORD thread=GetCurrentThreadId();
-    g_scanCandidates=0; g_scanSameDevice=0;
-    for(auto& candidate:candidates) {
-        if(candidate.queue==nullptr) continue;
-        ++g_scanCandidates;
-        ID3D12Device* owner=nullptr;
-        const bool sameDevice=SUCCEEDED(candidate.queue->GetDevice(IID_PPV_ARGS(&owner))) && SameDevice(device,owner);
-        Release(owner);
-        if(!sameDevice) { Release(candidate.queue); continue; }
-        ++g_scanSameDevice;
-        if(selected==nullptr && ReferencesQueue(swap,candidate.queue)) { selected=candidate.queue; candidate.queue=nullptr; continue; }
-        if(candidate.thread==thread && (sameThread==nullptr || candidate.seen>sameThread->seen)) sameThread=&candidate;
-        onlyDevice=&candidate;
-    }
-    g_queueAssociation="swapchain";
-    if(selected==nullptr && fallback) {
-        QueueCandidate* pick=sameThread!=nullptr?sameThread:(g_scanSameDevice==1?onlyDevice:nullptr);
-        if(pick!=nullptr) { selected=pick->queue; pick->queue=nullptr; g_queueAssociation=pick==sameThread?"present_thread":"single_queue"; }
-    }
-    for(auto& candidate:candidates) Release(candidate.queue);
-    return selected;
-}
+void QueueLog(const char* line) { Log("OVERLAY_ECL %s", line); }
 bool InitWait(const char* reason) noexcept {
     static UINT64 next=0;
     const char* previous=g_initReason.exchange(reason,std::memory_order_acq_rel);
     const UINT64 now=GetTickCount64();
     if(std::strcmp(previous,reason)!=0 || now>=next) {
         next=now+5000;
-        Log("OVERLAY_INIT_WAIT reason=%s present=%llu attempts=%llu executes=%llu candidates=%u same_device=%u",reason,g_presentCalls.load(),g_initAttempts.load(),
-            g_executeCalls.load(),g_scanCandidates,g_scanSameDevice);
+        Log("OVERLAY_INIT_WAIT reason=%s present=%llu attempts=%llu executes=%llu",reason,g_presentCalls.load(),g_initAttempts.load(),
+            ecl_probe::calls.load());
     }
     return false;
 }
@@ -560,8 +493,8 @@ bool InitializeRender(IDXGISwapChain* swap) {
        FAILED(g_swap->GetDesc(&desc)) || desc.BufferCount==0 || desc.BufferCount>kMaxFrames) {
         ReleaseRender(); return InitWait("swapchain_query_or_buffer_count");
     }
-    g_queue=AcquireAssociatedQueue(g_swap,g_device,g_queueMisses>=5);
-    if(g_queue==nullptr) { ++g_queueMisses; ReleaseRender(); return InitWait("matching_direct_queue"); }
+    g_queue=ecl_probe::RenderQueue(g_swap,g_device,QueueLog);
+    if(g_queue==nullptr) { ReleaseRender(); return InitWait("matching_direct_queue"); }
     if(g_probeQueue!=nullptr && g_probeQueue!=g_queue) Log("OVERLAY_PROBE_QUEUE renderer_queue_differs=1 probe=%p renderer=%p",static_cast<void*>(g_probeQueue),static_cast<void*>(g_queue));
     g_frameCount=desc.BufferCount; g_bbW=desc.BufferDesc.Width; g_bbH=desc.BufferDesc.Height;
     D3D12_DESCRIPTOR_HEAP_DESC srv{}; srv.Type=D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV; srv.NumDescriptors=kDescriptorCount; srv.Flags=D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
@@ -622,8 +555,7 @@ bool InitializeRender(IDXGISwapChain* swap) {
     if(!ImGui_ImplDX12_Init(&info)) { if(WaitIdle()) ReleaseRender(); return InitWait("dx12_backend"); }
     g_dx12=true; g_ready=true;
     g_initReason.store("ready",std::memory_order_release);
-    g_needQueue.store(false,std::memory_order_release);
-    Log("OVERLAY_READY buffers=%u size=%ux%u format=%u queue_association=%s attempts=%llu",g_frameCount,g_bbW,g_bbH,static_cast<UINT>(format),g_queueAssociation,g_initAttempts.load());
+    Log("OVERLAY_READY buffers=%u size=%ux%u format=%u queue_association=%s attempts=%llu",g_frameCount,g_bbW,g_bbH,static_cast<UINT>(format),"swapchain",g_initAttempts.load());
     return true;
 }
 
@@ -637,7 +569,7 @@ void UpdateHud() {
     if(updated && g_view) {
         g_hudState.live=g_view->active?&g_view->live:nullptr; g_hudState.liveIdle=!g_view->fighting;
         g_hudState.runs=g_view->runs.get(); g_hudState.current=g_view->current.get();
-        g_hudState.party=g_view->party; g_hudState.status=g_view->status; g_hudState.lockedPoise=g_view->lockedPoise; g_hudState.bossPoise=g_view->bossPoise; g_hudState.netTags=g_view->netTags; g_hudState.pause=g_view->pause; g_hudState.shrink=g_view->shrink;
+        g_hudState.party=g_view->party; g_hudState.status=g_view->status; g_hudState.lockedPoise=g_view->lockedPoise; g_hudState.bossPoise=g_view->bossPoise; g_hudState.netTags=g_view->netTags; g_hudState.pause=g_view->pause; g_hudState.shrink=g_view->shrink; g_hudState.speed=g_view->speed;
         if(g_seenClear!=g_view->cleared) { g_seenClear=g_view->cleared; g_hud.ClearFight(); }
         if(g_seenFight!=g_view->fightFinished) {
             g_seenFight=g_view->fightFinished;
@@ -696,6 +628,7 @@ void UpdateHud() {
     TakeKeys(); PollKeys();
     if(g_hud.TakePauseRequest()) PauseRequested();
     if(g_hud.TakeShrinkRequest()) ShrinkPauseRequested();
+    if(const int v=g_hud.TakeSpeedRequest(); v!=speed::kNone) ShrinkSpeedRequested(v);
     PollDualGuard();
     const int backendNotice = net::TakeLanBackendNotice();
     if(backendNotice) g_hud.Toast(T(link::LanBackendNotice(backendNotice == 2)),15.0f);
@@ -717,14 +650,14 @@ void FindPoiseBars(UINT width,UINT height) {
         else if(mode==2 && g_hudState.bossPoise[std::size_t(slot)].Valid()) p=&g_hudState.bossPoise[std::size_t(slot)];
         if(!p) continue;
         auto& bar=bars[std::size_t(slot)];
-        bar.anchor=BossBarAnchor(display,slot); bar.valid=bar.anchor.valid; bar.remaining=p->remaining; bar.maximum=p->maximum; bar.key=p->handle;
+        bar.anchor=BossBarAnchor(display,slot); bar.valid=bar.anchor.valid; bar.remaining=p->remaining; bar.maximum=p->maximum; bar.key=p->handle; bar.breakLeft=p->breakLeft; bar.breakTotal=p->breakTotal;
     }
     if(!lock.Valid() || lock.bossSlot>=0) return;
     static const U64 base=reinterpret_cast<U64>(GetModuleHandleW(nullptr));
     float x=0,y=0;
     if(!game::ImageAccepted() || !native::EnemyTagPosition(base,lock.handle,x,y)) return;
     auto& bar=bars[3];
-    bar.anchor=EnemyTagAnchor(display,x,y); bar.valid=bar.anchor.valid; bar.remaining=lock.remaining; bar.maximum=lock.maximum; bar.key=lock.handle;
+    bar.anchor=EnemyTagAnchor(display,x,y); bar.valid=bar.anchor.valid; bar.remaining=lock.remaining; bar.maximum=lock.maximum; bar.key=lock.handle; bar.breakLeft=lock.breakLeft; bar.breakTotal=lock.breakTotal;
 }
 void PreparePopups() {
     g_hudState.popups.clear();
@@ -797,6 +730,7 @@ void RenderFrame() {
     TakeKeys(); PollKeys();
     if(g_hud.TakePauseRequest()) PauseRequested();
     if(g_hud.TakeShrinkRequest()) ShrinkPauseRequested();
+    if(const int v=g_hud.TakeSpeedRequest(); v!=speed::kNone) ShrinkSpeedRequested(v);
     PollDualGuard();
     SetOwned(g_hud.WantsInput() && g_window && GetForegroundWindow()==g_window);
     ImGui::Render();
@@ -836,10 +770,6 @@ void RenderFrame() {
     g_statDraws.fetch_add(1,std::memory_order_relaxed);
 }
 
-void __stdcall PanelExecute(ID3D12CommandQueue* queue,UINT count,ID3D12CommandList* const* lists) noexcept {
-    if(g_needQueue.load(std::memory_order_acquire)) { g_executeCalls.fetch_add(1,std::memory_order_relaxed); RememberQueue(queue); }
-    if(g_execute!=nullptr) g_execute(queue,count,lists);
-}
 void PresentOverlay(IDXGISwapChain* swap,UINT flags) {
     if(!swap || (flags&DXGI_PRESENT_TEST)) return;
     if(!TryAcquireSRWLockExclusive(&g_renderLock)) return;
@@ -1069,25 +999,6 @@ void InstallInputHooks() {
 // RTSS 7.3.4 及更早版本把“最后创建的交换链”的队列存成裸指针，几秒后用它建 D3D11On12 OSD 设备。
 // 探测交换链若用私有队列、用完就释放，这个指针悬空，RTSS 随后在 d3d11.dll 里闪退。
 // 所以探测交换链改用游戏自己的队列：持续提交满 1 秒的直接队列（游戏启动时建了又丢的队列不算）。
-ID3D12CommandQueue* WaitForGameQueue(DWORD waitMs) noexcept {
-    std::array<ID3D12CommandQueue*,16> tracked{};
-    std::array<UINT64,16> since{};
-    const UINT64 start=GetTickCount64();
-    for(;;) {
-        const UINT64 now=GetTickCount64();
-        ID3D12CommandQueue* pick=nullptr;
-        AcquireSRWLockShared(&g_queueLock);
-        for(std::size_t i=0;i<g_queueCandidates.size();++i) {
-            const auto& entry=g_queueCandidates[i];
-            if(entry.queue==nullptr || entry.seen+250<now) { tracked[i]=nullptr; continue; }
-            if(tracked[i]!=entry.queue) { tracked[i]=entry.queue; since[i]=now; }
-            if(pick==nullptr && now-since[i]>=1000) { pick=entry.queue; pick->AddRef(); }
-        }
-        ReleaseSRWLockShared(&g_queueLock);
-        if(pick!=nullptr || now-start>=waitMs) return pick;
-        Sleep(50);
-    }
-}
 bool InstallDx12Hooks() {
     const wchar_t* className=L"EldenNR_DamageMeter_DX12_Probe";
     WNDCLASSEXW wc{}; wc.cbSize=sizeof(wc); wc.lpfnWndProc=DefWindowProcW; wc.hInstance=g_module; wc.lpszClassName=className;
@@ -1097,10 +1008,9 @@ bool InstallDx12Hooks() {
     bool okay=false;
     if(window!=nullptr && SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))) && SUCCEEDED(D3D12CreateDevice(nullptr,D3D_FEATURE_LEVEL_11_0,IID_PPV_ARGS(&device)))) {
         D3D12_COMMAND_QUEUE_DESC q{}; q.Type=D3D12_COMMAND_LIST_TYPE_DIRECT;
-        if(SUCCEEDED(device->CreateCommandQueue(&q,IID_PPV_ARGS(&queue))) &&
-           Hook((*reinterpret_cast<void***>(queue))[10],reinterpret_cast<void*>(PanelExecute),reinterpret_cast<void**>(&g_execute),"ExecuteCommandLists")) {
+        if(SUCCEEDED(device->CreateCommandQueue(&q,IID_PPV_ARGS(&queue)))) {
             const UINT64 waitStart=GetTickCount64();
-            ID3D12CommandQueue* game=WaitForGameQueue(g_probeQueueWaitMs);
+            ID3D12CommandQueue* game=ecl_probe::WaitForGameQueue(queue, device, factory, g_probeQueueWaitMs, QueueLog);
             // 等不到游戏队列：私有队列和设备留着不放。
             if(game==nullptr) { queue->AddRef(); device->AddRef(); g_probeDevice=device; }
             g_probeQueue=game!=nullptr?game:queue;
@@ -1116,6 +1026,7 @@ bool InstallDx12Hooks() {
             if(!composed) { swap=nullptr; made=factory->CreateSwapChainForHwnd(g_probeQueue,window,&d,nullptr,nullptr,&swap); }
             Log("OVERLAY_PROBE_SWAPCHAIN kind=%s hr=0x%08lX",composed?"composition":"hwnd",static_cast<unsigned long>(made));
             if(SUCCEEDED(made) && swap!=nullptr) {
+                ecl_probe::Learn(swap, g_probeQueue, QueueLog);
                 // 让已有图形覆盖层先装好自己的入口，再接在它们的跳转之后。
                 (void)swap->Present(0,0);
                 auto** sv=*reinterpret_cast<void***>(swap);

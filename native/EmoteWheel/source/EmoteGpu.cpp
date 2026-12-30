@@ -188,6 +188,19 @@ bool StickerCache::EvictOldest(U64 nowMs) {
     return true;
 }
 
+unsigned StickerCache::EvictIdle(U64 nowMs, U64 idleMs) noexcept {
+    unsigned gone = 0;
+    for (auto it = entries_.begin(); it != entries_.end();) {
+        Entry& e = it->second;
+        if (e.texture && e.lastUsedMs + idleMs <= nowMs) {
+            garbage_.push_back({e.texture, e.cpu, std::max(e.lastFence, lastSubmitFence_)});
+            stats_.bytes -= e.bytes; --stats_.textures; ++stats_.evictions; ++gone;
+            it = entries_.erase(it);
+        } else ++it;
+    }
+    return gone;
+}
+
 void StickerCache::Record(ID3D12GraphicsCommandList* list, U64 submitFence) {
     for (auto& [hash, e] : entries_) if (e.usedThisFrame) { e.lastFence = submitFence; e.usedThisFrame = false; }
     while (!wanted_.empty()) {

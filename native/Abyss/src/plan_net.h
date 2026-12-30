@@ -5,6 +5,7 @@
 #include <winhttp.h>
 #include <atomic>
 #include <ctime>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <thread>
@@ -12,7 +13,7 @@
 
 namespace plan_net {
 
-struct Link { std::wstring site; std::string pass; bool ok = false; };
+struct Link { std::wstring site; std::string pass; bool ok = false; std::wstring ini; std::string cache; };
 // Ignore missing, truncated or nearly expired settings.
 inline Link ReadLink(const std::wstring& ini) {
     Link l;
@@ -30,6 +31,11 @@ inline Link ReadLink(const std::wstring& ini) {
         if (!((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') || c == L'-' || c == L'_' || c == L'.')) return Link{};
         l.pass.push_back(char(c));
     }
+    wchar_t key[34]{};
+    if (GetPrivateProfileStringW(L"Plans", L"cache", L"", key, 34, ini.c_str()) == 32 &&
+        wcsspn(key, L"0123456789abcdef") == 32)
+        for (int i=0;i<32;++i) l.cache.push_back(static_cast<char>(key[i]));
+    l.ini = ini;
     l.ok = true;
     return l;
 }
@@ -45,7 +51,18 @@ public:
         auto job = std::make_shared<Job>();
         job->state = 1;
         job_ = job;
-        std::thread([job, site = link.site, at = std::wstring(route), body = std::move(body)] { Run(*job, site, at, body); job->state.store(2, std::memory_order_release); }).detach();
+        std::thread([job, link, at = std::wstring(route), body = std::move(body)] {
+            Run(*job, link.site, at, body);
+            // LAN may block WinHTTP in the game. Only the read route may fall back to this session's cache.
+            if (at == L"game" && !link.cache.empty()) {
+                if (job->status == 0) ReadCache(*job, link);
+                if (ReadLink(link.ini).cache != link.cache) {
+                    job->reply.clear();
+                    job->status = 200; // signed out or switched while the request was in flight
+                }
+            }
+            job->state.store(2, std::memory_order_release);
+        }).detach();
         return true;
     }
     // The finished request's HTTP status (0 = no answer), once; -1 while none has finished. reply: its body (at most 256 KB).
@@ -59,6 +76,19 @@ public:
 private:
     struct Job { std::atomic<int> state{0}; int status = 0; std::string reply; };
     std::shared_ptr<Job> job_;
+    static void ReadCache(Job& job, const Link& link) {
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, (link.ini + L".cache").c_str(), L"rb") || !f) return;
+        char prefix[33]{};
+        if (fread(prefix, 1, sizeof prefix, f) == sizeof prefix && prefix[32] == '\n'
+            && link.cache.compare(0, 32, prefix, 32) == 0) {
+            constexpr size_t cap = 256u << 10;
+            std::string data(cap + 1, '\0');
+            const auto n = fread(data.data(), 1, data.size(), f);
+            if (n <= cap && !ferror(f)) { data.resize(n); job.reply = std::move(data); job.status = 200; }
+        }
+        fclose(f);
+    }
     struct H { HINTERNET h = nullptr; ~H() { if (h) WinHttpCloseHandle(h); } };
     static void Run(Job& job, const std::wstring& site, const std::wstring& route, const std::string& body) {
         URL_COMPONENTS u{sizeof u};

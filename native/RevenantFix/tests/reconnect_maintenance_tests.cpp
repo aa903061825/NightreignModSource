@@ -1,7 +1,10 @@
 // Offline production-function regression checks. No game/Steam DLL is loaded.
 #include "../src/core.hpp"
+#include "../src/menu_equipment_rows.hpp"
 #include "../src/transport_diag.hpp"
+#include "../src/pair_relink.hpp"
 #include "../src/session_loss_trace.hpp"
+#include "../src/stale_match.hpp"
 #include "../src/expedition_solo.hpp"
 #include "../src/log.hpp"
 #include <algorithm>
@@ -359,6 +362,7 @@ void TestLogging(const std::filesystem::path& dir) {
 #include "full_pgd_delta_checks.inc"
 #include "full_pgd_traffic_checks.inc"
 #include "menu_status_calc_checks.inc"
+#include "six_player_ui_checks.inc"
 #include "peer_lost_lobby_checks.inc"
 #include "restore_retry_checks.inc"
 
@@ -416,24 +420,52 @@ void TestSoloRotation(const std::filesystem::path& dir) {
 }  // namespace
 
 #include "coop_guard_checks.inc"
+#include "title_return_records_checks.inc"
+#include "rejoin_number_checks.inc"
 
 int wmain(int argc, wchar_t** argv) {
+  if (argc == 4 && !std::wcscmp(argv[2], L"--rejoin-number")) {
+    TestRejoinNumber(argv[3]);
+    return 0;
+  }
+  if (argc == 3 && (!std::wcscmp(argv[2], L"--pair-relink") ||
+                    !std::wcscmp(argv[2], L"--pair-old"))) {
+    pair_relink::Test(!std::wcscmp(argv[2], L"--pair-old"));
+    return 0;
+  }
   const bool guard_only = argc == 4 && std::wcscmp(argv[2], L"--coop-guard") == 0;
   const bool transport_only = argc == 3 && std::wcscmp(argv[2], L"--transport-diag") == 0;
   const bool loss_only = argc == 3 && std::wcscmp(argv[2], L"--session-loss") == 0;
+  const bool match_only = argc == 3 && std::wcscmp(argv[2], L"--stale-match") == 0;
   const bool restore_only = argc == 3 && std::wcscmp(argv[2], L"--restore-retry") == 0;
+  const bool title_only = argc == 3 && std::wcscmp(argv[2], L"--title-return") == 0;
   const bool rotation = argc == 3 && std::wcscmp(argv[2], L"--solo-rotation") == 0;
   const bool solo_off = argc == 3 && std::wcscmp(argv[2], L"--solo-logging-off") == 0;
   const bool test_off = argc == 3 && std::wcscmp(argv[2], L"--solo-test-logging-off") == 0;
   const bool solo_log = solo_off || (argc == 3 && std::wcscmp(argv[2], L"--expedition-solo-log") == 0);
   const bool solo_only = solo_log || rotation || test_off || (argc == 3 && std::wcscmp(argv[2], L"--expedition-solo") == 0);
-  Check(argc == 2 || guard_only || transport_only || loss_only || restore_only || solo_only, "owned test work directory required");
+  Check(argc == 2 || guard_only || transport_only || loss_only || match_only || restore_only || title_only || solo_only, "owned test work directory required");
   const auto dir = std::filesystem::path(argv[1]) / (L"native-fixture-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64()));
   Check(std::filesystem::create_directories(dir), "create unique owned fixture");
   const auto prefix = dir.wstring() + L"\\";
   Check(wcscpy_s(g_dll_dir, prefix.c_str()) == 0, "fixture directory bound");
   InitializeCriticalSection(&g_log_lock); g_log_lock_initialized = true;
   g_config.enable_logging = false;
+  if (match_only) {
+    const auto path=dir/L"match.log";
+    g_log=CreateFileW(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+    Check(g_log!=INVALID_HANDLE_VALUE,"open match log");
+    g_config.enable_logging=true;
+    stale_match::Test();
+    CloseTestLog();
+    const auto text=Text(path);
+    for (const auto token:{"dir=rx msg=94","dir=tx msg=96","dir=rx msg=96",
+          "dir=tx msg=94","edge=arm reason=invite94","firstFailure=1","edge=leave reason=failed_B",
+          "edge=hold reason=ready","edge=resume reason=ready","reason=native_pending"})
+      Check(text.find(token)!=std::string::npos,token);
+    DeleteCriticalSection(&g_log_lock);
+    return 0;
+  }
   if (guard_only) {
     TestCoopGuard(dir, argv[3]);
     DeleteCriticalSection(&g_log_lock);
@@ -526,9 +558,43 @@ int wmain(int argc, wchar_t** argv) {
     return 0;
   }
   if (restore_only) {
+    const auto path=dir/L"admission.log";
+    g_log=CreateFileW(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+    Check(g_log!=INVALID_HANDLE_VALUE,"open admission log");
+    g_config.enable_logging=true;
+    auto& probe=g_bhrc_expedition_probe;
+    probe.trigger=BhrcExpeditionProbeTrigger::StartupPreviousSession;
+    probe.stage=BhrcExpeditionProbeStage::HandedOff;
+    probe.membership=BhrcExpeditionMembership::ReturningSameB;
+    probe.host_phase=BhrcExpeditionHostPhase::RunningExpedition;
+    probe.request_nonce=42; probe.client_generation=7; probe.host_steam_id=18;
+    probe.master_lobby_id=12; probe.expedition_lobby_id=16; probe.manager_id=1;
+    probe.authority_commit_seq=1; probe.record_key=14; probe.identity_hash32=123;
+    probe.native_owner_ready=false;
+    for (int i=0;i<20;++i) Check(!TryPublishBhrcAuthorizedReturningAuthorityCandidate(),"no owner no commit");
+    probe.client_generation=8;
+    Check(!TryPublishBhrcAuthorizedReturningAuthorityCandidate(),"new attempt still needs owner");
+    Check(!g_bhrc_native_expedition_authority_candidate.valid,"logging never publishes B");
+    probe={};
+    CloseTestLog();
+    const auto trace=Text(path);
+    const auto first=trace.find("BHRC_RETURN_GATE");
+    if (first==std::string::npos || trace.find("generation=7")==std::string::npos ||
+        trace.find("generation=8")==std::string::npos || trace.find("ownerReady=0")==std::string::npos ||
+        trace.find("BHRC_RETURN_GATE")==trace.rfind("BHRC_RETURN_GATE") ||
+        trace.find("BHRC_RETURN_GATE",first+1)!=trace.rfind("BHRC_RETURN_GATE")) {
+      std::fprintf(stderr,"RF_MAINTENANCE_FAIL expected one blocked return gate per generation\n");
+      return 1;
+    }
     TestRestoreRetry();
     DeleteCriticalSection(&g_log_lock);
     std::printf("RF_RESTORE_RETRY_PASS checks=%u\n", rf_checks);
+    return 0;
+  }
+  if (title_only) {
+    title_return::Test(dir);
+    DeleteCriticalSection(&g_log_lock);
+    std::printf("RF_TITLE_RETURN_PASS checks=%u\n", rf_checks);
     return 0;
   }
   if (transport_only) {
@@ -546,6 +612,7 @@ int wmain(int argc, wchar_t** argv) {
   TestFullPgdLzCodec();
   TestFullPgdTrafficProtocol();
   TestMenuStatusCalc();
+  TestSixPlayerUi();
   TestPeerLostLobbyScope();
   TestLogging(dir);
   CloseTestLog();

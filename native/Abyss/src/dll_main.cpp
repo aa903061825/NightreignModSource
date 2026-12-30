@@ -12,6 +12,7 @@
 #pragma comment(lib, "ole32.lib")
 #include <iterator>
 #include <d3d12.h>
+#include "ecl_probe.h"
 #include <dxgi1_6.h>
 #include <xinput.h>
 #define DIRECTINPUT_VERSION 0x0800
@@ -32,6 +33,7 @@
 #include <cstring>
 #include <utility>
 #include "MinHook.h"
+#include "pack_quests.h"
 #include "game_probe.h"
 #include "abyss_native_menu.h"
 #include "abyss_native_entry.h"
@@ -44,9 +46,11 @@
 #include "abyss_native_murk.h"
 #include "abyss_red_spawn_probe.h"
 #include "abyss_world_generation.h"
+#include "abyss_native_loading.h"
 #include "abyss_solo_matching.h"
 #include "abyss_native_lord.h"
 #include "abyss_lord_follow.h"
+#include "abyss_lord_guard.h"
 #include "abyss_lord_repeat.h"
 #include "abyss_belurat.h"        // 贝瑞特 (the author's BeluratRoute / GraceRespawn, rewritten)
 #include "abyss_terrain_draw.h"   // 出征设置 特异地形 in the native map chooser
@@ -65,6 +69,7 @@ static bool gMenuAbiChecked=false,gMenuAbiReady=false;
 #include "abyss_lottery_api.h"
 #include "abyss_quest_api.h"
 #include "abyss_record_api.h"
+#include "ability_reroll_abi.h"
 #include "record_names.h"
 #include "abyss_reward_api.h"
 #include "abyss_lottery_sfx.h"
@@ -90,6 +95,9 @@ static bool gMenuAbiChecked=false,gMenuAbiReady=false;
 static HMODULE gSelf;
 static std::wstring gDir, gIni;
 static FILE* gLog;
+#include "present_gap.h"
+static present_gap::Trace gPresentGap;
+static thread_local bool tGamePresent=false;
 
 static void Log(const char* fmt, ...) {
     if (!gLog) return;
@@ -196,22 +204,13 @@ static bool gOverlaySubmissionUnfenced;
 static HWND gHwnd;
 static WNDPROC gOrigWndProc;
 static std::recursive_mutex gRenderMx;
+static abyss_loading::Observer gLoading;
 
-// DIRECT queues seen in ExecuteCommandLists before the renderer binds. Each entry holds its
-// own reference: a startup queue the game releases must not leave a dangling pointer for the
-// first sprite upload (driver fault inside SpriteBank::EndUpload, /19 launches).
-struct QueueCandidate { ID3D12CommandQueue* queue = nullptr; ULONGLONG seen = 0; };
-static constexpr std::size_t kQueueCandidates = 16;
-static SRWLOCK gQueueLock = SRWLOCK_INIT;
-static QueueCandidate gQueueCandidates[kQueueCandidates];
-static std::atomic<bool> gNeedQueue{true};
+static void QueueLog(const char* line) { Log("ABYSS_ECL|%s", line); }
 #ifdef ABYSS_OFFLINE_GRAPHICS_FIXTURE
-static constexpr ULONGLONG kRenderSettleMs = 0, kQueueFallbackMs = 0;
+static constexpr ULONGLONG kRenderSettleMs = 0;
 #else
-// The UI is first needed at the expedition menu. Binding waits out the title-screen startup,
-// when the game still creates and drops queues; association falls back to the newest queue
-// on the same device only if the swapchain never shows a recorded one.
-static constexpr ULONGLONG kRenderSettleMs = 10000, kQueueFallbackMs = 15000;
+static constexpr ULONGLONG kRenderSettleMs = 10000;
 #endif
 // The probe swapchain's queue (and the private device in the fallback), held for the process
 // lifetime: see WaitForGameQueue.
@@ -222,97 +221,6 @@ static constexpr ULONGLONG kProbeQueueWaitMs = 0;
 #else
 static constexpr ULONGLONG kProbeQueueWaitMs = 20000;
 #endif
-static void RememberQueue(ID3D12CommandQueue* queue) {
-    if (!queue || queue->GetDesc().Type != D3D12_COMMAND_LIST_TYPE_DIRECT) return;
-    ID3D12CommandQueue* evicted = nullptr;
-    bool added = false;
-    AcquireSRWLockExclusive(&gQueueLock);
-    if (gNeedQueue.load(std::memory_order_acquire)) {
-        QueueCandidate* target = nullptr;
-        for (auto& c : gQueueCandidates) if (c.queue == queue) { target = &c; break; }
-        if (!target) for (auto& c : gQueueCandidates) if (!c.queue) { target = &c; break; }
-        if (!target) { target = &gQueueCandidates[0]; for (auto& c : gQueueCandidates) if (c.seen < target->seen) target = &c; }
-        if (target->queue != queue) { queue->AddRef(); evicted = target->queue; target->queue = queue; added = true; }
-        target->seen = GetTickCount64();
-    }
-    ReleaseSRWLockExclusive(&gQueueLock);
-    if (evicted) evicted->Release();
-    if (added) Log("ABYSS_RENDER_QUEUE_SEEN|queue=%p|evicted=%p", queue, evicted);
-}
-static unsigned QueueCandidateCount(ID3D12CommandQueue* only = nullptr) {
-    unsigned n = 0;
-    AcquireSRWLockShared(&gQueueLock);
-    for (auto& c : gQueueCandidates) if (c.queue && (!only || c.queue == only)) ++n;
-    ReleaseSRWLockShared(&gQueueLock);
-    return n;
-}
-static void DropQueueCandidates() {
-    ID3D12CommandQueue* drop[kQueueCandidates]{};
-    AcquireSRWLockExclusive(&gQueueLock);
-    gNeedQueue.store(false, std::memory_order_release);
-    for (std::size_t i = 0; i < kQueueCandidates; ++i) { drop[i] = gQueueCandidates[i].queue; gQueueCandidates[i] = {}; }
-    ReleaseSRWLockExclusive(&gQueueLock);
-    for (auto* q : drop) if (q) q->Release();
-}
-// The swapchain object keeps a pointer to the queue it presents on (the same bounded guard
-// EmoteWheel uses). Runs only while the renderer is unbound, never per bound frame.
-static int SwapchainQueueIndex(IDXGISwapChain3* sc, ID3D12CommandQueue* const* queues, IUnknown* const* ids) {
-    const auto base = reinterpret_cast<std::uintptr_t>(sc);
-    const std::uintptr_t end = base + 512 * sizeof(void*);
-    std::uintptr_t at = base;
-    while (at < end) {
-        MEMORY_BASIC_INFORMATION info{};
-        if (VirtualQuery(reinterpret_cast<LPCVOID>(at), &info, sizeof(info)) != sizeof(info) ||
-            info.State != MEM_COMMIT || (info.Protect & (PAGE_GUARD | PAGE_NOACCESS)) != 0) return -1;
-        const DWORD p = info.Protect & 0xff;
-        if (p != PAGE_READONLY && p != PAGE_READWRITE && p != PAGE_WRITECOPY &&
-            p != PAGE_EXECUTE_READ && p != PAGE_EXECUTE_READWRITE && p != PAGE_EXECUTE_WRITECOPY) return -1;
-        const std::uintptr_t stop = (std::min)(end, reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize);
-        for (; at + sizeof(void*) <= stop; at += sizeof(void*)) {
-            const void* v = nullptr;
-            memcpy(&v, reinterpret_cast<const void*>(at), sizeof(v));
-            if (!v) continue;
-            for (std::size_t i = 0; i < kQueueCandidates; ++i)
-                if (queues[i] && (v == queues[i] || (ids[i] && v == ids[i]))) return int(i);
-        }
-    }
-    return -1;
-}
-// Returns an owned reference to the queue that presents `sc`, or null to keep waiting.
-static ID3D12CommandQueue* AcquireRenderQueue(IDXGISwapChain3* sc, ID3D12Device* device, bool allowNewest, const char*& how, unsigned& considered) {
-    ID3D12CommandQueue* queues[kQueueCandidates]{};
-    ULONGLONG seen[kQueueCandidates]{};
-    AcquireSRWLockShared(&gQueueLock);
-    for (std::size_t i = 0; i < kQueueCandidates; ++i) {
-        queues[i] = gQueueCandidates[i].queue; seen[i] = gQueueCandidates[i].seen;
-        if (queues[i]) queues[i]->AddRef();
-    }
-    ReleaseSRWLockShared(&gQueueLock);
-    IUnknown* ids[kQueueCandidates]{};
-    considered = 0;
-    for (std::size_t i = 0; i < kQueueCandidates; ++i) {
-        if (!queues[i]) continue;
-        ID3D12Device* owner = nullptr;
-        const bool same = SUCCEEDED(queues[i]->GetDevice(IID_PPV_ARGS(&owner))) && owner == device;
-        if (owner) owner->Release();
-        if (!same) { queues[i]->Release(); queues[i] = nullptr; continue; }
-        ++considered;
-        (void)queues[i]->QueryInterface(IID_PPV_ARGS(&ids[i]));
-    }
-    int pick = considered ? SwapchainQueueIndex(sc, queues, ids) : -1;
-    how = "swapchain";
-    if (pick < 0 && allowNewest) {
-        for (std::size_t i = 0; i < kQueueCandidates; ++i)
-            if (queues[i] && (pick < 0 || seen[i] > seen[pick])) pick = int(i);
-        how = "newest_same_device";
-    }
-    for (std::size_t i = 0; i < kQueueCandidates; ++i) {
-        if (ids[i]) ids[i]->Release();
-        if (queues[i] && int(i) != pick) queues[i]->Release();
-    }
-    return pick < 0 ? nullptr : queues[pick];
-}
-
 static std::atomic<int> gFrameStage{0};  // where OnPresent currently is (hang watchdog)
 static std::atomic<bool> gCommitted{false};     // oath screen 确定 pressed (render thread consumes)
 static bool gArmingAttempted=false,gArmingFailed=false;
@@ -347,7 +255,7 @@ using Present1Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain3*, UINT, UINT, con
 using ResizeBuffersFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain3*, UINT, UINT, UINT, DXGI_FORMAT, UINT);
 using ResizeBuffers1Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain3*, UINT, UINT, UINT, DXGI_FORMAT, UINT, const UINT*, IUnknown* const*);
 using SetColorSpace1Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain3*, DXGI_COLOR_SPACE_TYPE);
-using ExecFn = void(STDMETHODCALLTYPE*)(ID3D12CommandQueue*, UINT, ID3D12CommandList* const*);
+using CreateSCFn = HRESULT(STDMETHODCALLTYPE*)(IDXGIFactory*, IUnknown*, DXGI_SWAP_CHAIN_DESC*, IDXGISwapChain**);
 using CreateSCForHwndFn = HRESULT(STDMETHODCALLTYPE*)(IDXGIFactory2*, IUnknown*, HWND, const DXGI_SWAP_CHAIN_DESC1*,
                                                       const DXGI_SWAP_CHAIN_FULLSCREEN_DESC*, IDXGIOutput*, IDXGISwapChain1**);
 using XGetStateFn = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
@@ -368,9 +276,9 @@ static Present1Fn oPresent1;
 static ResizeBuffersFn oResizeBuffers;
 static ResizeBuffers1Fn oResizeBuffers1;
 static SetColorSpace1Fn oSetColorSpace1;
-static ExecFn oExec;
+static CreateSCFn oCreateSC;
 static CreateSCForHwndFn oCreateSCForHwnd;
-static std::atomic<bool> gGameSwapchainSeen{false};  // the game created a swapchain after this DLL loaded
+static std::atomic<HWND> gCreatedWindow{}, gCreatedWindow1{};
 static XGetStateFn gPadRead;                  // our own xinput copy (xinput1_3 / xinput9_1_0)
 using LanPadFn = DWORD(WINAPI*)(XINPUT_STATE*, int*);
 static LanPadFn gLanPad;                      // LAN mode: EldenNRLanSteam's SDL pad (PlayStation / Switch: only the emulator sees them); kind 1 = PlayStation
@@ -387,8 +295,9 @@ static bool gInvitePadHints = false;               // a pad was used last: the h
 static abyss_party::Member gVoteTarget;static char gVoteDetail[64]{};
 static abyss_party::Member PartyMemberLook(abyss_coop::Id id,bool self);
 static void FillCheatVote(HudState& hud){
+    gCore.rl.SetVoteReasons(0);
     namespace G=eldennr::coop_guard_abi;
-    static G::StatusFn status=nullptr;static G::VoteFn vote=nullptr;static ULONGLONG nextBind=0;
+    static G::StatusFn status=nullptr;static G::VoteFn vote=nullptr;static G::SilentFn silent=nullptr;static ULONGLONG nextBind=0;
     if(!status){
         const ULONGLONG now=GetTickCount64();
         if(now<nextBind)return;
@@ -396,7 +305,8 @@ static void FillCheatVote(HudState& hud){
         if(const HMODULE rf=GetModuleHandleW(L"RevenantFix.dll")){
             status=reinterpret_cast<G::StatusFn>(GetProcAddress(rf,G::StatusExport));
             vote=reinterpret_cast<G::VoteFn>(GetProcAddress(rf,G::VoteExport));
-            Log("ABYSS_COOP_GUARD|bound=%u|vote=%u",unsigned(status!=nullptr),unsigned(vote!=nullptr));
+            silent=reinterpret_cast<G::SilentFn>(GetProcAddress(rf,G::SilentExport));
+            Log("ABYSS_COOP_GUARD|bound=%u|vote=%u|silent=%u",unsigned(status!=nullptr),unsigned(vote!=nullptr),unsigned(silent!=nullptr));
         }
         if(!status)return;
     }
@@ -411,11 +321,19 @@ static void FillCheatVote(HudState& hud){
     static std::uint32_t loggedSerial=0,loggedStage=0;
     if(st.stage!=loggedStage||(st.stage&&st.serial!=loggedSerial)){
         loggedStage=st.stage;loggedSerial=st.serial;
-        Log("ABYSS_COOP_GUARD_CARD|stage=%u|self=%u|subject=%016llx|votes=%u|need=%u|voted=%u|left_ms=%u|reasons=0x%x|locked=%u",
-            st.stage,st.self,static_cast<unsigned long long>(st.subject),st.votes,st.need,st.voted,st.leftMs,st.reasons,st.locked);
+        Log("ABYSS_COOP_GUARD_CARD|stage=%u|self=%u|subject=%016llx|votes=%u|need=%u|voted=%u|left_ms=%u|reasons=0x%x|locked=%u|subjectReasons=0x%x",
+            st.stage,st.self,static_cast<unsigned long long>(st.subject),st.votes,st.need,st.voted,st.leftMs,st.reasons,st.locked,st.subjectReasons);
     }
-    if(!st.stage)return;
     auto& v=hud.vote;
+    if(!st.stage){
+        std::uint64_t who=0;std::uint32_t serial=0;static std::uint32_t loggedSilent=0;
+        if(!silent||!silent(&who,&serial)||!who)return;
+        if(serial!=loggedSilent){loggedSilent=serial;Log("ABYSS_COOP_GUARD_SILENT|subject=%016llx|serial=%u",static_cast<unsigned long long>(who),serial);}
+        v.stage=5;v.serial=serial;gVoteTarget=PartyMemberLook(who,false);v.target=&gVoteTarget;
+        return;
+    }
+    v.reasons=st.subjectReasons ? st.subjectReasons : (st.self ? st.reasons : 0u);
+    gCore.rl.SetVoteReasons(v.reasons);
     v.stage=int(st.stage);v.self=st.self!=0;v.votes=int(st.votes);v.need=std::max(1,int(st.need));v.voted=st.voted!=0;
     v.total=std::max(1.f,st.totalMs/1000.f);v.left=st.leftMs/1000.f;v.pad=gInvitePadHints;v.key=gInviteKey;v.serial=st.serial;
     std::memcpy(gVoteDetail,st.detail,sizeof gVoteDetail);gVoteDetail[sizeof gVoteDetail-1]=0;v.detail=gVoteDetail;
@@ -440,7 +358,7 @@ static int gRecordVk = 'L';
 static char gRecordKey[8] = "L";
 // 遗物 (遗物大改): [Relic] key (L; a letter A-Z or F1-F12 other than the keys above)
 static int gRelicVk = VK_OEM_3;   // ~ (was L)
-static void PollKeysIni();   //the keys above read again when the ini changes on disk (F7「按键」)
+static void PollKeysIni();   //the keys above read again when the ini changes on disk
 static int gTextSaved = 100;   // 字号 % as the ini has it (LoadConfig)
 static std::atomic<bool> gLanListening{false};     // the list or a card can take L3+R3: the Steam pad is read
 static steam_input::Pad gSteamPad;
@@ -540,10 +458,8 @@ static HdrComposite::Mode DetectHdr(IDXGISwapChain3* sc, DXGI_FORMAT fmt) {
 static std::atomic<std::uint32_t> gHostSessionToken{0};
 static std::atomic<ULONGLONG> gHostCommitAt{0}; // own confirmation time; bounds the wait for peer receipts
 static std::atomic<bool> gSessionAllowed{false},gSessionRevoked{false};
-// An ordinary departure replaced our pending one; the render thread drops its handoff quietly.
 static std::atomic<bool> gOrdinarySeparated{false};
 // A co-op departure the game gave up after HeroSelect was retired (RetireFailedDeparture); the render
-// thread drops what is left of its handoff the same way.
 static std::atomic<bool> gDepartureFailedUi{false};
 // Render thread: each time the expedition list comes up (or a row of it opens our screen). Only the
 // round table shows that list, so it ends a departure whose native B is already gone.
@@ -632,7 +548,6 @@ static bool CommitRun(const abyss::Layers& layers,const abyss_curse::Spec& curse
         gCore.ui.SetCommitError(curse.on?kPartyNeedsSeamlessCurse:kPartyNeedsSeamless);return false;
     }
     // Seamless's multiplayer option waits for everyone in the room to get ready; alone in the
-    // room that never happens, so say so now instead of failing somewhere in the handoff.
     // Only a current room read counts; a stale one may still be catching up with a teammate.
     const auto room=abyss_coop::runtime.Read();
     if(gSeamlessLoaded()&&partyStateKnown&&partyState==2&&room.party.Valid()&&room.party.count==1&&!room.uncertain&&!room.suspended){
@@ -705,21 +620,21 @@ static float LotteryGameVolume(bool voice){
 }
 enum class RenderInit { Ready, Wait, Fail };
 static ULONGLONG gRenderSettleSince = 0;  // first present from a game-sized visible swapchain
-static RenderInit RenderWait(const char* reason, unsigned considered) {
+static RenderInit RenderWait(const char* reason) {
     static const char* last = "";
     static ULONGLONG next = 0;
     const ULONGLONG now = GetTickCount64();
     if (strcmp(last, reason) != 0 || now >= next) {
         last = reason; next = now + 5000;
-        Log("ABYSS_RENDER_DEFER|reason=%s|candidates=%u|same_device=%u|since_first_present_ms=%llu", reason,
-            QueueCandidateCount(), considered, (unsigned long long)(now - gRenderSettleSince));
+        Log("ABYSS_RENDER_DEFER|reason=%s|since_first_present_ms=%llu", reason,
+            (unsigned long long)(now - gRenderSettleSince));
     }
     return RenderInit::Wait;
 }
 static RenderInit InitRenderer(IDXGISwapChain3* sc) {
     const ULONGLONG now = GetTickCount64();
     if (!gRenderSettleSince) gRenderSettleSince = now;
-    if (now - gRenderSettleSince < kRenderSettleMs) return RenderWait("startup_settle", 0);
+    if (now - gRenderSettleSince < kRenderSettleMs) return RenderWait("startup_settle");
     ID3D12Device* device = nullptr;
     if (FAILED(sc->GetDevice(IID_PPV_ARGS(&device)))) { Log("swapchain GetDevice failed"); return RenderInit::Fail; }
     const HRESULT removed = device->GetDeviceRemovedReason();
@@ -729,22 +644,19 @@ static RenderInit InitRenderer(IDXGISwapChain3* sc) {
         Log("ABYSS_RENDER_REJECT|reason=device_removed|hr=0x%08X|overlay_disabled=1", unsigned(removed));
         return RenderInit::Fail;
     }
-    static ULONGLONG nextScan = 0;  // the swapchain scan uses VirtualQuery: at most ten tries a second
+    static ULONGLONG nextScan = 0;
     if (now < nextScan) { device->Release(); return RenderInit::Wait; }
-    const char* how = "";
-    unsigned considered = 0;
-    ID3D12CommandQueue* queue = AcquireRenderQueue(sc, device, now - gRenderSettleSince >= kRenderSettleMs + kQueueFallbackMs, how, considered);
+    auto* queue = ecl_probe::RenderQueue(sc, device, QueueLog);
     if (!queue) {
         device->Release();
-        if (considered) nextScan = now + 100;
-        return RenderWait(considered ? "swapchain_queue_not_seen" : "no_same_device_queue", considered);
+        nextScan = now + 500;
+        return RenderWait("swapchain_queue");
     }
     gDevice = device;
-    gQueue = queue;  // owned reference, kept for the process lifetime
-    Log("ABYSS_RENDER_QUEUE|queue=%p|match=%s|same_device=%u|since_first_present_ms=%llu", gQueue, how, considered,
+    gQueue = queue;
+    Log("ABYSS_RENDER_QUEUE|queue=%p|match=swapchain|since_first_present_ms=%llu", gQueue,
         (unsigned long long)(now - gRenderSettleSince));
     if (gProbeQueue && gProbeQueue != gQueue) Log("ABYSS_PROBE_QUEUE|renderer_queue_differs=1|probe=%p|renderer=%p", gProbeQueue, gQueue);
-    DropQueueCandidates();
     if(FAILED(sc->QueryInterface(IID_PPV_ARGS(&gRenderSwapIdentity))))return RenderInit::Fail;
     DXGI_SWAP_CHAIN_DESC sd;
     sc->GetDesc(&sd);
@@ -838,7 +750,7 @@ static void DumpBackbuffer(FrameCtx& f) {
     gCl->ResourceBarrier(1, &b);
     gCl->Close();
     ID3D12CommandList* lists[] = {gCl};
-    oExec(gQueue, 1, lists);
+    gQueue->ExecuteCommandLists(1, lists);
     gQueue->Signal(gFence, ++gFenceVal);
     f.fence = gFenceVal;
     WaitGpu();
@@ -1023,6 +935,31 @@ static void CaptureNativeDispatch(std::uintptr_t target,std::uint64_t generation
 }
 // 命运轮盘 (render thread, once per frame): a used ticket opens the panel, a new paid spin starts
 // the wheel, and the panel's price / runes follow Core. 转动 and the wheel's stop go back to Core.
+// 潜在能力 刷新 : Core's view of the native 三选一 dialog for the control (reroll_ui.h); its click goes back to Core.
+static ability_reroll_abi::Press gRerollPress=nullptr;
+static void PollReroll(){
+    namespace R=ability_reroll_abi;
+    static R::Poll poll=nullptr;static ULONGLONG retryAt=0;
+    if(!poll){
+        gCore.rerollFresh=false;
+        if(GetTickCount64()<retryAt)return;
+        retryAt=GetTickCount64()+2000;
+        const auto core=GetModuleHandleW(L"NightreignRoguelikeCore.dll");
+        if(!core)return;
+        poll=reinterpret_cast<R::Poll>(GetProcAddress(core,R::PollName));
+        gRerollPress=reinterpret_cast<R::Press>(GetProcAddress(core,R::PressName));
+        if(!poll||!gRerollPress){poll=nullptr;gRerollPress=nullptr;return;}   // an older Core: no control
+        Log("ABYSS_REROLL_ABI|ready=1");
+    }
+    R::View v{};
+    gCore.rerollFresh=poll(&v)!=0;
+    if(gCore.rerollFresh)gCore.rerollView=v;
+    static std::uint32_t lastDialog=0,lastLeft=~0u;static unsigned lines=0;
+    if(gCore.rerollFresh&&v.shown&&(v.dialog!=lastDialog||v.left!=lastLeft)&&lines<400){
+        lastDialog=v.dialog;lastLeft=v.left;++lines;
+        Log("ABYSS_REROLL_SHOWN|dialog=%08X|left=%u|cards=%u|rolls=%u",v.dialog,v.left,v.cards,v.rolls);
+    }
+}
 static void PollLottery(){
     namespace L=abyss_lottery_abi;
     static L::Poll poll=nullptr;static L::PollV3 poll3=nullptr;static L::Request request=nullptr;static L::Reveal reveal=nullptr;
@@ -1094,7 +1031,7 @@ static int RecordRows(const abyss_record_abi::View& view,RecordRow* rows){
         if(r.name>=view.names)continue;
         RecordRow& x=rows[n++];
         x.name=view.name[r.name];x.kind=r.kind==R::KindPower?RecordKind::Power:r.kind==R::KindGear?RecordKind::Gear:RecordKind::Item;
-        x.tier=r.tier<=3?std::int8_t(r.tier):std::int8_t(-1);x.lost=r.lost!=0;x.day=r.day;x.count=int(r.count);x.sec=int(r.sec);x.item=r.item;
+        x.tier=r.tier<=3?std::int8_t(r.tier):std::int8_t(-1);x.lost=r.lost!=0;x.day=r.day;x.count=int(r.count);x.sec=int(r.sec);x.item=r.item;x.from=std::uint8_t(r.from);
     }
     return n;
 }
@@ -1185,7 +1122,7 @@ static const QuestBoard* PollQuests(){
         if(!core)return nullptr;
         poll=reinterpret_cast<Q::Poll>(GetProcAddress(core,Q::PollName));
         if(!poll)return nullptr;
-        Log("ABYSS_QUEST_API_READY|v10|view=%u|list_key=%s|always=%u",unsigned(sizeof(Q::View)),gQuestKey,unsigned(gQuestAlways));
+        Log("ABYSS_QUEST_API_READY|v11|view=%u|list_key=%s|always=%u",unsigned(sizeof(Q::View)),gQuestKey,unsigned(gQuestAlways));
     }
     Q::View v{};
     if(poll(&v)!=1)return nullptr;
@@ -1200,11 +1137,12 @@ static const QuestBoard* PollQuests(){
         if(v.held&(1u<<Q::Jiahao))Log("ABYSS_QUEST_JIAHAO|parries=%u|done=%u",v.count[Q::Jiahao],v.done[Q::Jiahao]);
         if(v.held&(1u<<Q::Perfumer))Log("ABYSS_QUEST_PERFUMER|uses=%u|done=%u|goals=%u,%u,%u",v.count[Q::Perfumer],v.done[Q::Perfumer],v.goal[Q::Perfumer][0],v.goal[Q::Perfumer][1],v.goal[Q::Perfumer][2]);
         if(v.held&(1u<<Q::Witch))Log("ABYSS_QUEST_WITCH|stacks=%u|done=%u",v.count[Q::Witch],v.done[Q::Witch]);
+        if(v.held&(1u<<Q::Fate))Log("ABYSS_QUEST_FATE|weapon=%u|seconds=%u|done=%u|quality=%u|state=%u",v.fails[Q::Fate],v.count[Q::Fate],v.done[Q::Fate],v.paid[Q::Fate],v.lost[Q::Fate]);
         seenHeld=v.held;seenFails=v.fails[Q::Thin];for(std::uint32_t q=0;q<Q::QuestCount;++q)seenDone[q]=v.done[q];
     }
     int n=0;
     for(std::uint32_t q=0;q<Q::QuestCount;++q){
-        if(!(v.held&(1u<<q)))continue;
+        if(!(v.held&(1u<<q))||(Q::Retired>>q&1u))continue;
         QuestView& x=views[n++];x=QuestView{};
         x.id=q+1;x.count=int(v.count[q]);x.done=int(v.done[q]);x.fails=int(v.fails[q]);x.lost=int(v.lost[q]);x.paid=int(v.paid[q]);
         static_assert(Q::MaxTiers<=std::uint32_t(kQuestMaxTiers),"QuestView holds every stage Core reports");
@@ -1215,37 +1153,13 @@ static const QuestBoard* PollQuests(){
             x.name="锻造之路";x.measure="击败敌人";x.rule="击败敌人，按数量获得锻造石";
             static const char* const r[3]={"锻造石【1】","锻造石【2】","古龙岩锻造石"};
             for(int t=0;t<x.tiers&&t<3;++t){x.tier[t].reward=r[t];x.tier[t].look=QuestLook::Item;}
-        }else if(q==1){
-            x.name="射手大师";x.measure="弓箭命中";x.rule="用弓箭命中敌人，按次数增加射出的箭矢及其伤害";
-            //five stages, Core QuestPolicy goals
-            static const char* const r[5]={"射出的箭矢 +1","额外箭矢伤害 +12%","射出的箭矢 +2","额外箭矢伤害 +24%","射出的箭矢 +3"};
-            static const char* const b[5]={"箭矢 +1","伤害 +12%","箭矢 +2","伤害 +24%","箭矢 +3"};
-            static const char* const tag[6]={"","射出的箭矢 +1","箭矢 +1 伤害 +12%","箭矢 +2 伤害 +12%","箭矢 +2 伤害 +24%","箭矢 +3 伤害 +24%"};
-            for(int t=0;t<x.tiers&&t<5;++t){x.tier[t].reward=r[t];x.tier[t].brief=b[t];x.tier[t].look=QuestLook::Boost;}
-            x.tag=tag[std::clamp(x.done,0,5)];x.everyStage=true;
-        }else if(q==3){
-            x.name="升级！大饼超进化！";x.measure="战技投射物命中";x.rule="用投射物类战技命中敌人，按次数增加战技射出的投射物及其伤害";
-            //five stages, Core QuestPolicy goals
-            static const char* const r[5]={"战技投射物 +1","额外投射物伤害 +12%","战技投射物 +2","额外投射物伤害 +24%","战技投射物 +3"};
-            static const char* const b[5]={"弹道 +1","伤害 +12%","弹道 +2","伤害 +24%","弹道 +3"};
-            static const char* const tag[6]={"","战技投射物 +1","弹道 +1 伤害 +12%","弹道 +2 伤害 +12%","弹道 +2 伤害 +24%","弹道 +3 伤害 +24%"};
-            for(int t=0;t<x.tiers&&t<5;++t){x.tier[t].reward=r[t];x.tier[t].brief=b[t];x.tier[t].look=QuestLook::Boost;}
-            x.tag=tag[std::clamp(x.done,0,5)];x.everyStage=true;
-        }else if(q==4){
-            x.name="多重咏唱";x.measure="魔法祷告命中";x.rule="用魔法或祷告的投射物命中敌人，按次数增加施法射出的投射物及其伤害";
-            //five stages, Core QuestPolicy goals
-            static const char* const r[5]={"魔法祷告投射物 +1","额外投射物伤害 +12%","魔法祷告投射物 +2","额外投射物伤害 +24%","魔法祷告投射物 +3"};
-            static const char* const b[5]={"弹道 +1","伤害 +12%","弹道 +2","伤害 +24%","弹道 +3"};
-            static const char* const tag[6]={"","魔法祷告投射物 +1","弹道 +1 伤害 +12%","弹道 +2 伤害 +12%","弹道 +2 伤害 +24%","弹道 +3 伤害 +24%"};
-            for(int t=0;t<x.tiers&&t<5;++t){x.tier[t].reward=r[t];x.tier[t].brief=b[t];x.tier[t].look=QuestLook::Boost;}
-            x.tag=tag[std::clamp(x.done,0,5)];x.everyStage=true;
         }else if(q==Q::Thin){
             // 如履薄冰, the 核心遗物's bank of orbs. Core banks one per
             // level and 强敌, pays the bank when the night boss falls; a death takes risk orbs of it and the quest goes on.
             //risk = the orbs a death would take now, no tag when nothing.
             static char tag[32];
             if(v.risk[q])sprintf_s(tag,"倒地失去 %u",v.risk[q]);else tag[0]=0;
-            x.name="如履薄冰";x.measure="积攒";x.rule="升级或击败强敌时积攒，击败夜晚首领后获得";
+            x.name="如履薄冰";x.measure="积攒";x.rule="升级或击败恐怖强敌时积攒，击败夜晚首领后获得";
             x.tag=tag;x.tagCost=true;x.bank=true;
             //  night: each banked one pays a 潜在能力 or a weapon
             for(int t=0;t<x.tiers;++t){x.tier[t].reward="潜在能力或装备";x.tier[t].look=QuestLook::Purple;}
@@ -1258,7 +1172,7 @@ static const QuestBoard* PollQuests(){
             //Core goals 40000/70000/110000/160000/220000, kMerchantPct 50/100/175/225/275.
             static const char* const r[5]={"武器卖价 +50%","武器卖价 +100%","武器卖价 +175%","武器卖价 +225%","武器卖价 +275%"};
             static const char* const b[5]={"卖价 +50%","卖价 +100%","卖价 +175%","卖价 +225%","卖价 +275%"};
-            x.name="流浪商人";x.measure="获得的卢恩";x.rule="卖出武器，按获得的卢恩提高武器卖价";
+            x.name="流浪商人";x.measure="累计卖出";x.rule="全队累计卖出越多，武器卖价越高";   //  全队均分: the whole sale counts, not one share;  the room's progress
             x.tag=x.done>0?r[std::clamp(x.done,1,5)-1]:"";
             for(int t=0;t<x.tiers&&t<5;++t){x.tier[t].reward=r[t];x.tier[t].brief=b[t];x.tier[t].look=QuestLook::Boost;}
         }else if(q==Q::Perfumer){
@@ -1289,6 +1203,9 @@ static const QuestBoard* PollQuests(){
             x.name="魔女之路";x.measure="收集属性痕";x.rule="收集属性痕，每层提升魔法、祷告威力 +0.3%（至多200层）";
             x.tag=tag;
             for(int t=0;t<x.tiers&&t<5;++t){x.tier[t].reward=r[t];x.tier[t].brief=b[t];x.tier[t].look=QuestLook::Boost;}
+        }else if(q==Q::Fate){
+            // the forged weapon in hand; every stage raises it one quality, the last one is gold (Core FateWeapon.h).
+            FillFateQuest(x,v.lost[q]==Q::FateUnforged,v.lost[q]==Q::FateAway,v.lost[q]==Q::FateLost);
         }else if(q>=Q::RelicFirst){
             // the 据点 lines and 升级补给. Core counts the layers /
             // the level; reaching a stage pays nothing more than the line already does.
@@ -1328,7 +1245,7 @@ static const QuestBoard* PollQuests(){
     board.quests=views;board.count=n;board.key=gQuestKey;board.pad=false;board.always=gQuestAlways;
     // No damage meter box or results flag is exported yet: nothing to keep clear of, never held.
     board.avoidL=board.avoidT=board.avoidR=board.avoidB=0;board.hold=false;
-    return &board;
+    return pack_bridge::Append(board);
 }
 static bool NativeBackendReceipt(SortieState& st){
     const auto generation=gDispatchGeneration.load(std::memory_order_acquire);
@@ -1458,7 +1375,10 @@ static void SoloMatchingOnEntry(){
     int was=-1;const auto result=abyss_solo_matching::Apply(reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)),was);
     Log("ABYSS_SOLO_MATCHING_DEFAULT|result=%s|was=%d|seamless=1",abyss_solo_matching::Name(result),was);
 }
+#include "abyss_lord_guard.inc"
 static void PrepareWorldGeneration(std::uint32_t map){
+    abyss_lord_guard::Note(false,{});
+    gLoading.WorldGeneration(map);
     if(map==abyss_world_generation::RoundtableMap){SoloMatchingOnEntry();return;}
     const auto red=abyss_red_spawn::Inspect(reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)));
     abyss_coop::Packet run;bool liveRoom=false;
@@ -1468,14 +1388,18 @@ static void PrepareWorldGeneration(std::uint32_t map){
     const bool bridged=candidate&&abyss_coop::runtime.TransportNow(t);
     const auto proof=bridged?abyss_coop::WorldGenerationProof(run,liveRoom,t):abyss_coop::WorldProof::None;
     abyss_lord_follow::AtWorld(map,run,proof,t,lord,Log);
-    const bool before=gPatcher.Applied();
-    const char* action=before?"already_applied":proof==abyss_coop::WorldProof::None?"no_proven_run":"apply";
-    if(!before&&proof!=abyss_coop::WorldProof::None){
-        switch(gPatcher.ApplyForWorldGeneration(run.layers,run.curse,gWorldGenerationLater.load(),1500)){
-        case ParamPatcher::NativeApply::Applied:action="applied";gWorldGenerationAt=GetTickCount64();gWorldGenerationToken=run.token;break;
-        case ParamPatcher::NativeApply::Busy:action="busy";break;
-        default:action="refused";break;
-        }
+    RepairMissingLord("world_unset",map);
+    // world: the owner and the members who are setting out are no candidates yet (still Departing), and their strength moves too.
+    std::string detail;
+    const auto result=gPatcher.PrepareWorld(proof!=abyss_coop::WorldProof::None,run.layers,run.curse,gWorldGenerationLater.load(),1500,detail);
+    const bool before=result==ParamPatcher::NativeApply::Already;
+    const char* action="refused";
+    switch(result){
+    case ParamPatcher::NativeApply::Already:action="already_applied";break;
+    case ParamPatcher::NativeApply::Unproven:action="no_proven_run";break;
+    case ParamPatcher::NativeApply::Applied:action="applied";gWorldGenerationAt=GetTickCount64();gWorldGenerationToken=run.token;break;
+    case ParamPatcher::NativeApply::Busy:action="busy";break;
+    default:break;
     }
     std::array<std::uint16_t,5> quota{};const bool read=gPatcher.MutationQuota(1000,quota,50);
     Log("ABYSS_WORLD_GENERATION|map=%08X|native_mode=%d|candidate=%u|run=%llu|token=%u|Lv=%d|red_layer=%d|later=%u|proof=%s|live_room=%u|native_live=%u|master_match=%u|expedition_match=%u|params_before=%u|action=%s|params=%u|row1000_quota=%u,%u,%u,%u,%u|quota_read=%u|report=%s",
@@ -1483,7 +1407,7 @@ static void PrepareWorldGeneration(std::uint32_t map){
         unsigned(gWorldGenerationLater.load()),abyss_coop::WorldProofName(proof),unsigned(liveRoom),unsigned(t.nativeLive!=0),
         unsigned(t.master&&t.master==run.master),unsigned(t.expedition&&t.expedition==run.expedition),unsigned(before),action,unsigned(gPatcher.Applied()),
         unsigned(quota[0]),unsigned(quota[1]),unsigned(quota[2]),unsigned(quota[3]),unsigned(quota[4]),unsigned(read),
-        std::strcmp(action,"applied")==0||std::strcmp(action,"refused")==0?gPatcher.Report().c_str():"-");
+        detail.empty()?"-":detail.c_str());
 }
 static bool WorldGenerationHold(ULONGLONG now){
     const auto token=gWorldGenerationToken.load();if(!token)return false;
@@ -1502,9 +1426,14 @@ static DWORD WINAPI LocateThread(LPVOID) {
     // invalidates its address rather than writing into a reused heap block.
     // a teammate's co-op poll kicks every frame while the tables are missing (a stale regulation
     // never matches), so a failed scan rests at least 3 s (twice its own length) before the next, kicked or not.
+    // with the game's own table pointers a look costs next to nothing, so it looks every second, also for tables that
+    // moved while a run is on.
     ULONGLONG restUntil = 0;
+    const bool native = ParamPatcher::NativeUsable();
+    std::string logged;
     for (int attempt = 0; ; ++attempt) {
-        WaitForSingleObject(gLocateKick, attempt ? 10000 : 3000);
+        WaitForSingleObject(gLocateKick, native ? 1000 : attempt ? 10000 : 3000);
+        if (native && gPatcher.FollowMoved()) Log("%s", gPatcher.Report().c_str());
         if (gPatcher.Located()) continue;
         if (const ULONGLONG now = GetTickCount64(); now < restUntil) {
             Sleep(DWORD(restUntil - now));
@@ -1513,8 +1442,10 @@ static DWORD WINAPI LocateThread(LPVOID) {
         const ULONGLONG t0 = GetTickCount64();
         const bool ok = gPatcher.Locate();
         const ULONGLONG took = GetTickCount64() - t0;
-        restUntil = ok ? 0 : GetTickCount64() + (std::max)(3000ull, 2 * took);
-        Log("%s in %llu ms", gPatcher.Report().c_str(), took);
+        restUntil = ok ? 0 : GetTickCount64() + (native ? 1000ull : (std::max)(3000ull, 2 * took));
+        const std::string report = gPatcher.Report();
+        if (!native || ok || report != logged) Log("%s in %llu ms", report.c_str(), took);   // a wait of minutes is one line
+        logged = report;
     }
     return 0;
 }
@@ -1656,7 +1587,6 @@ static void OrdinaryRowPicked(std::uintptr_t dialog,int id){
     RevokeSessionNative();
 }
 // The player left 永夜 for an ordinary expedition, or the game gave up our co-op departure:
-// no error screen, no veil hold, nothing of the old handoff left to report "departing".
 static void DropDepartureHandoff(const char* line){
     const bool released=gCore.ui.ReleaseNativeHandoff(gCommitSerial);
     if(released){gUiVisible=false;gUiHandoff=false;gSortieFocused=false;abyss_entry::runtime.uiOwnsInput=false;gBlockUntil=0;gWindowInput.DiscardPresses();}
@@ -1668,7 +1598,7 @@ static void UpdateDepartureHandoff(const SortieState& state){
     if(gOrdinarySeparated.exchange(false))DropDepartureHandoff("ABYSS_SEPARATE_ORDINARY_RENDER");
     if(gDepartureFailedUi.exchange(false))DropDepartureHandoff("ABYSS_DEPARTURE_FAILED_RENDER");
     // Every release below needs the owner's receipt. If the room turns this host into a
-    //member after the confirm (seen: 「由房主设置」 on the host's waiting screen),
+    //member after the confirm  ,
     // or the game goes on to HeroSelect or the expedition without one, the waiting screen
     // would cover the game for good. It only steps aside; the run itself is untouched.
     {
@@ -1729,7 +1659,6 @@ static void UpdateDepartureHandoff(const SortieState& state){
     if(partySubmitted&&!party.acceptedAt.load()&&ScreenShown(gHeroSelect)&&gHeroSelect.lastFrame>=gDepartureBeginFrame)
         party.PartyAccepted(party.dialog.load(),"party_heroselect");
     // Submission is only a native dispatcher receipt. Begin the host run on
-    // the render thread after the game's accepted callback proves handoff.
     if(!gRun.active&&abyss_departure::runtime.acceptedAt.load()&&gHostSessionToken.load()&&
        abyss_departure::runtime.startedTarget.load()==abyss_departure::runtime.dialog.load()){
         bool mode=false;abyss::Layers imported{};const bool read=gFlags.ReadNetwork(mode,imported);
@@ -1805,6 +1734,11 @@ static bool DepartureTransactionStep(const SortieState& st){
     if(now-gAuto.t>20000){
         const auto coop=abyss_coop::runtime.Read();
         const char* reason=coop.buildMismatch?"build_mismatch":!coop.party.Valid()?"room_unknown":coop.uncertain?"native_pair_unknown":coop.suspended?"proposal_suspended":!coop.fresh?"proposal_unverified":!coop.allAck?"peer_config_unapplied":"native_not_ready";
+        Log("ABYSS_DEPARTURE_GATES|request=%llu|token=%u|located=%u|applied=%u|attempted=%u|committed=%u|local_host=%u|allowed=%u|list=%u|ui=%u|native_allowed=%d|confirms=%u|report=%s",
+            static_cast<unsigned long long>(gCommitSerial),gHostSessionToken.load(),unsigned(gPatcher.Located()),unsigned(gPatcher.Applied()),
+            unsigned(gArmingAttempted),unsigned(gCommitted),unsigned(LocalAuthority()),unsigned(gSessionAllowed.load()),unsigned(st.visible),
+            unsigned(gCore.ui.Visible()||gCore.sy.Visible()),abyss_departure::runtime.nativeAllowed.load(),
+            abyss_departure::runtime.confirmCalls.load(),gPatcher.Report().c_str());
         Log("ABYSS_COOP_DEPARTURE_TIMEOUT|reason=%s|role=%s|lobby=%llu|master=%llu|expedition=%llu|run=%llu|members=%d|acks=%d|token=%u|native_stage=%d|local_build=%s|peer_build=%s",reason,abyss_coop::RoleName(coop.party.GetRole()),coop.party.lobby,coop.packet.master,coop.packet.expedition,coop.packet.run,coop.party.count,coop.acked,gHostSessionToken.load(),int(phase),abyss_coop::LocalBuildId,coop.peerBuild.c_str());
         std::string message;
         if(coop.buildMismatch)message=std::string("你和队友的版本不一样（你：")+abyss_coop::LocalBuildId+"，队友："+coop.peerBuild+"），请装成同一版本再试。";
@@ -1814,6 +1748,15 @@ static bool DepartureTransactionStep(const SortieState& st){
         else if(!coop.allAck)message=gCommitCurse.on?"队友还没收到深渊设置，这次没有出发，等队友准备好再试。":"队友还没收到永夜设置，这次没有出发，等队友准备好再试。";
         else message=abyss_departure::Message(abyss_departure::Error::Timeout);
         AutoAbort(message.c_str());return false;
+    }
+    if(phase==abyss_departure::Phase::Prepared&&gArmingAttempted&&gCommitted&&!gClient&&
+       !gPatcher.Applied()&&gPatcher.Located()&&LocalAuthority()){
+        const auto intent=ReadEncounterCommit();
+        if(intent.valid&&intent.generation==gCommitSerial&&intent.token==gHostSessionToken.load()&&
+           abyss_departure::runtime.serial.load()==gCommitSerial&&NativeSessionPermission()&&
+           gPatcher.ResumePrepared(gCommitSerial,intent.layers,gCommitCurse))
+            Log("ABYSS_DEPARTURE_REAPPLIED|request=%llu|token=%u|report=%s",
+                static_cast<unsigned long long>(gCommitSerial),intent.token,gPatcher.Report().c_str());
     }
     if(phase==abyss_departure::Phase::Prepared&&gPatcher.Applied()&&gArmingAttempted&&NativeSessionPermission()&&!gCore.ui.Visible()&&!gCore.sy.Visible()){
         const auto coop=abyss_coop::runtime.Read();
@@ -1860,7 +1803,7 @@ static void UpdateArming(const SortieState& st) {
                !abyss_departure::runtime.OwnsFlow()){RestoreAbyss("another native target selected");gArmingAttempted=false;}
             else if(!gArmingAttempted&&gPatcher.Located()&&LocalAuthority()){
                 gArmedLayers=gCommitLayers;gRuntimeLayers=gArmedLayers;SetRuntimeCurse(gCommitCurse);
-                const bool applied=gPatcher.Apply(gArmedLayers,false);
+                const bool applied=gPatcher.Apply(gArmedLayers,false,gCommitSerial);
                 const bool localWritten=applied&&gFlags.SetLocal(true,gArmedLayers);
                 bool localMode=false;abyss::Layers localBack{};
                 const bool localRead=gFlags.ReadLocal(localMode,localBack);
@@ -1924,6 +1867,7 @@ void abyss_slow::Report(ULONGLONG now) {
 static DWORD WINAPI WatchdogThread(LPVOID) {
     for (;;) {
         Sleep(500);
+        gPresentGap.Poll(GetTickCount64(),Log);
         ULONGLONG since = gFrameSince.load();
         if (!since || GetTickCount64() - since < 4000) continue;
         int stage = gFrameStage.load();
@@ -2102,6 +2046,7 @@ static bool AtHub(){return gFlags.Get(abyss::kHubFlag)==1;}
 static terrain::Settings gTerrainSet;
 static lords::Settings gLordSet;
 static std::wstring gUserIni;
+static bool gTipsIni=true;   //  [Display] loading_tips as read or last written: the launcher writes it too, so 设置 only writes its own change
 static bool OddsPageFree(){return !gCore.od.Visible()&&!gCore.tr.Visible()&&!gCore.yy.Visible()&&!gCore.credits.Active()&&!gCore.rl.Visible()&&!gCore.ui.Visible()&&!gCore.sy.Visible();}
 static void PublishOdds(){
     terrain_draw::packed.store(terrain_draw::Pack(gTerrainSet),std::memory_order_release);
@@ -2161,6 +2106,11 @@ static void SaveDrawLists(){
     }
     WritePrivateProfileStringW(L"Relic",L"sell_keep_one",gCore.rl.KeepOne()?L"1":L"0",gUserIni.c_str());   //  卖出's 每种留一件
     if(at>=0)at+=sprintf_s(line+at,sizeof line-size_t(at),"|sell_keep_one=%d",gCore.rl.KeepOne()?1:0);
+    {   //  the line list's 收藏
+        const char* key=RelicUI::StarKey();const std::string s=gCore.rl.StarText();
+        WritePrivateProfileStringW(L"Relic",std::wstring(key,key+strlen(key)).c_str(),std::wstring(s.begin(),s.end()).c_str(),gUserIni.c_str());
+        if(at>=0)at+=sprintf_s(line+at,sizeof line-size_t(at),"|%s=%d",key,s.empty()?0:int(std::count(s.begin(),s.end(),','))+1);
+    }
     Log("RELIC_DRAW_LISTS|%s",line);
 }
 static void LoadDrawLists(){
@@ -2190,6 +2140,12 @@ static void LoadDrawLists(){
         }
     }
     gCore.rl.SetKeepOne(GetPrivateProfileIntW(L"Relic",L"sell_keep_one",0,gUserIni.c_str())!=0);   //  卖出's 每种留一件
+    {   //  the line list's 收藏 (the page reads it with the lists)
+        const char* key=RelicUI::StarKey();std::vector<wchar_t> buf(32768);
+        GetPrivateProfileStringW(L"Relic",std::wstring(key,key+strlen(key)).c_str(),L"",buf.data(),DWORD(buf.size()),gUserIni.c_str());
+        std::string s;for(const wchar_t* c=buf.data();*c;++c)if(*c<128)s+=char(*c);
+        gCore.rl.SetStar(s);
+    }
     Log("RELIC_DRAW_LISTS_LOAD|from=%s|file=%ls|keep_one=%d",moved?"install":"user",gUserIni.c_str(),gCore.rl.KeepOne()?1:0);
 }
 static void LoadOdds(){
@@ -2218,6 +2174,11 @@ static void LoadOdds(){
 static void PollOdds(){
     namespace T=npc_talk;
     static bool open=false,primed=false;
+    // The host can open odds while waiting for teammates. As soon as the party
+    // actually departs, release keyboard/pad ownership and let the existing 7436
+    // handshake finish. HeroSelect also covers a missed or expired party veil.
+    const bool leaving=gPartyVeilHold||ScreenShown(gHeroSelect);
+    if(leaving&&gCore.od.Visible())gCore.od.YieldToDeparture();
     if(!gCore.ready||!gFlags.Ready()){primed=false;return;}
     const bool hub=AtHub();
     // 7435..7437 held the old 特异地形 level code (PollTerrain wrote the ini's level back into them at the hub), so a
@@ -2226,7 +2187,7 @@ static void PollOdds(){
     if(!hub)primed=false;
     else if(!primed){primed=true;if(gFlags.Get(T::kFlagOddsOpen)==1&&gFlags.SetTalk(T::kFlagOddsOpen,0))Log("ABYSS_ODDS_STALE_REQUEST");}
     else talk=gFlags.Get(T::kFlagOddsOpen)==1&&gFlags.SetTalk(T::kFlagOddsOpen,0);
-    if(talk&&OddsPageFree()){
+    if(talk&&!leaving&&OddsPageFree()){
         gCore.od.terrain=gTerrainSet;gCore.od.lords=gLordSet;
         terrain::Draw draw;const bool liveTerrain=terrain_draw::PageDraw(draw);
         if(liveTerrain)gCore.od.draw=draw;
@@ -2465,7 +2426,7 @@ inline bool Lit(const yongye::Build& b,const char* name,int rank=1){   // 送葬
 // the 出击 picks are
 // the relic lines. yongye_tree.h kStartFx = per option our copy of the relic's SpEffect (carried items: base +
 // count 1..3, amount x count). The game reads stateInfo 2102 at 0x673AF0 and 2105/2128 at 0x673F40, both from the
-// player's live SpEffect list, right after 0x670070 refreshed the relic controller. 
+// player's live SpEffect list, right after 0x670070 refreshed the relic controller.
 // The opening carry detour runs StartBeforeCarry there:
 // it adds the picked rows with the controller's own add 0x3C8A40(player,id,0x10) and removes rows of ours the build no
 // longer has (0x504E80(manager,id)) — only while the local hero (PlayerIns+0x5A0 -> +0xC7, heroes 1..10) is the one the set
@@ -2481,6 +2442,7 @@ constexpr int32_t kSchoolBand0=1263200,kSchoolBand1=1263215;
 // Power-only picks also belong to Core. Only their primaries cross OpTree.
 constexpr bool IsSchoolSp(int32_t id){return (id>=kSchoolBand0&&id<kSchoolBand1)||id==1263222||id==1263223;}
 static_assert(IsSchoolSp(1263222)&&IsSchoolSp(1263223)&&!IsSchoolSp(1263221)&&!IsSchoolSp(1263224));
+static_assert(!IsSchoolSp(1263240)&&!IsSchoolSp(1263247));   //  ..  潜在能力倾向's ids
 static_assert(IsSchoolSp(1263200)&&IsSchoolSp(1263213)&&IsSchoolSp(1263214)&&!IsSchoolSp(1263199)&&!IsSchoolSp(1263215));
 // (tree 武器附加): option rows 1262350 + 5i are copies (stateInfo 2101). The game tags the
 // starting weapon with the row id and its modifier 0x4CBDB0 adds / removes id+1..+4 by the weapon's grade
@@ -2540,6 +2502,12 @@ inline bool StartFxOf(int slot,int opt){   // the option has a relic copy (kStar
     for(int i=0;i<yongye::kStartFxCount;++i)if(yongye::kStartFx[i].slot==slot&&yongye::kStartFx[i].opt==opt)return true;
     return false;
 }
+// (0x673F40). hero * 10000 + 战技, for the heroes' own weapons; a pair it does take after all is written twice with the same value.
+inline bool ArtRefused(int hero,int art){
+    static constexpr int pairs[]={10119,10207,10208,10224,10606,11028,20101,20102,20103,20106,20119,20207,20224,20501,20502,20600,20606,20607,20700,20800,21028,30207,40101,40102,40119,40224,40606,41028,50101,50102,50119,50207,50208,50224,50606,51028,60101,60102,60103,60106,60119,60224,60501,60502,60600,60606,60607,60700,60800,61028,70207,80207,90101,90102,90119,90207,90224,90606,91028};
+    for(int p:pairs)if(p==hero*10000+art)return true;
+    return false;
+}
 inline Gear StartGearOf(const yongye::Build& b,int hero){
     Gear g;
     bool artCopy=false;
@@ -2554,7 +2522,7 @@ inline Gear StartGearOf(const yongye::Build& b,int hero){
     }
     // the hero's own weapon takes the 战技 through the relic copy (2105) when the option has one. 战技 100／109／114／115／504／651／802 have no vanilla relic, so no copy; those are
     // written here, as on a replaced weapon
-    if((g.right<=0||g.right==yongye::kOwnWeapon[hero])&&artCopy)g.art=-1;
+    if((g.right<=0||g.right==yongye::kOwnWeapon[hero])&&artCopy&&!ArtRefused(hero,g.art))g.art=-1;
     if(g.extra<=0)g.magic=-1;
     return g;
 }
@@ -2770,8 +2738,8 @@ inline GearResult GearApply(uintptr_t image,uintptr_t data,bool mayReequip){
 // too) with the loop below; the 出击 goods without that bit (稚幼祖灵头部／恶兆幼子像／王室恶兆幼子像) would pile up, so at the
 // hub those go first, the same way. scripts/tree/start_goods_check.py checks this list against the regulation.
 // the 壶 node adds ten pots without the bit (粪便／苍蝇／结冰／毒／诱敌／引兽／火山／催眠／怨魂／腐败).
-// the 油脂 node's ERR greases without it: 骤死 1380, 癫火 1390, 永眠 2001450, 龙飨 2001480.
-constexpr int32_t kStartGoodsKept[]={330,340,360,370,390,391,600,640,650,670,1380,1390,3000,3010,3011,2001450,2001480};
+// the 油脂 node's ERR batch-3 greases without it: 骤死 1380, 癫火 1390, 永眠 2001450, 龙飨 2001480. 扇形暗器 1750.
+constexpr int32_t kStartGoodsKept[]={330,340,360,370,390,391,600,640,650,670,1380,1390,1750,3000,3010,3011,2001450,2001480};
 constexpr uintptr_t kRvaInvList=0x1F29C0,kRvaListCount=0x1F5A60,kRvaInvEntry=0x1F2340,kRvaInvRemove=0x1F2B60;
 inline int ClearStartGoods(uintptr_t image,uintptr_t data){   // stacks taken off (-1: fault)
     int n=0;
@@ -2961,6 +2929,7 @@ static void PollTree(){
         for(int i=0;i<yongye::kNodeFxCount&&n<64;++i){
             const int id=yongye::kNodeFx[i].slot;
             if(id<yongye::HeroFrom(hero)||id>=yongye::HeroTo(hero))continue;
+            if(yongye::kNodeFx[i].ae==-1263246&&std::ranges::count(gCore.yy.deckOut[hero],8975107u))continue;   //  执行者 大狗嚼嚼嚼 x5: not while the card itself is out
             if(int(yongye::InUse(build,id))>=1&&yongye::FormOk(build,id)&&yongye::Reachable(build,id)){const int v=yongye::kNodeFx[i].ae;ae[n++]=v<0?0x80000000u|uint32_t(-v):uint32_t(v);}   // <0: a bare SpEffect
         }
         for(int i=0;i<yongye::kPickFxCount&&n<64;++i){   // a pick's option in use (执行者's 玛莲妮亚 picks)
@@ -2971,6 +2940,7 @@ static void PollTree(){
         {int32_t t[128];const int k=N::StartFx(build,hero,t,128);   // the 出击 rows that act for the whole run
          for(int i=0;i<k&&n<64;++i)if(N::StartKeep(t[i])||N::IsSchoolSp(t[i]))ae[n++]=0x80000000u|uint32_t(t[i]);}
         gCore.rl.SetTree(hero,ae,n);
+        gCore.rl.SetDeck(hero,gCore.yy.deckOut[hero]);   //  潜在能力卡池
     }
     {   // write the picks into the local hero's CharaInitParam row now, so a native equip (map load) already uses them
         N::Gear g;AcquireSRWLockShared(&N::startLock);g=N::startGear;ReleaseSRWLockShared(&N::startLock);
@@ -3152,7 +3122,7 @@ static void SyncDeepNightDepth(SortieState& sortie,const decltype(abyss_coop::ru
     sortie.deepDepth=abyss_deepnight::Ready()?int(host?host:gDeepDepth):0;
     sortie.deepDepthFollow=host!=0;
 }
-//  player: on a PC whose overlay never came up, 永夜 stayed off for the whole game,
+
 // because the session poll, arming, settlement and 深夜 depth all ran inside OnPresent. When no
 // Present has run them for a second (probe or renderer failed, a non-D3D12 or foreign swapchain,
 // a window that stopped presenting), this thread runs the same steps under the render lock,
@@ -3162,7 +3132,7 @@ static std::atomic<ULONGLONG> gPresentLogicAt{0};
 static std::atomic<ULONGLONG> gLogicInitAt{0};
 static std::atomic<bool> gHeadlessLogic{false};
 static constexpr ULONGLONG kHeadlessAfterMs=1000,kHeadlessBootGraceMs=20000;
-//深渊's 本局诅咒 pauses through the damage meter's team pause (F7 「对局」): its exports, by module and name,
+//深渊's 本局诅咒 pauses through the damage meter's team pause  its exports, by module and name,
 // looked up again every 2 s until found. Request(want, quiet): 1 pause the team (only when nobody has), 0 let go of this
 // player's own pause; quiet: this player's banner stays hidden (the view says it). State(): -1 none to be had, 0 running,
 // 1 paused by this player, 2 by someone else. A meter without them: -1, the view opens without pausing.
@@ -3186,7 +3156,7 @@ static bool Ready(){
 }
 static int State(){return Ready()?state():-1;}
 static int Request(int want,int quiet){return Ready()?request(want,quiet):-2;}
-// (the meter's 伤害统计 covered 遗物「查看」): its 统计 panel steps aside while 本局诅咒 / 遗物 are open (every
+//  its 统计 panel steps aside while 本局诅咒 / 遗物 are open (every
 // frame, so a meter that loads late still hears it); a meter without DamageMeterYield is looked up again every 2 s
 using YieldFn=void(__cdecl*)(int);
 static YieldFn yield=nullptr;static ULONGLONG nextYieldLookup=0;
@@ -3263,6 +3233,8 @@ settle_abi::LineupFn lineup = nullptr;
 // of the run 战绩 shows; kudosSeen = how many of its pairs are in RelicUI already
 settle_abi::SendKudosFn sendKudos = nullptr; settle_abi::KudosFn kudos = nullptr;
 uint32_t runSeq = 0, kudosSeen = 0;
+settle_abi::ShownFn crowned = nullptr;   // who 战绩 crowned, told once per run (told = its seq), for the launcher's record
+uint32_t told = 0;
 ULONGLONG lookedAt = 0;
 uint32_t session = 0;
 bool live = false, fresh = false;
@@ -3281,6 +3253,7 @@ void Resolve() {
         if (!owner) owner = reinterpret_cast<settle_abi::OwnerFn>(GetProcAddress(m, settle_abi::kOwnerName));
         if (!sendKudos) sendKudos = reinterpret_cast<settle_abi::SendKudosFn>(GetProcAddress(m, settle_abi::kSendKudosName));
         if (!kudos) kudos = reinterpret_cast<settle_abi::KudosFn>(GetProcAddress(m, settle_abi::kKudosName));
+        if (!crowned) crowned = reinterpret_cast<settle_abi::ShownFn>(GetProcAddress(m, settle_abi::kShownName));
     }
     // (an older damage meter has no 赞: looked for again every 2 s, logged once per change)
     static unsigned logged = ~0u;
@@ -3302,6 +3275,14 @@ void PollKudos() {
     for (uint32_t i = kudosSeen; i < n; ++i) gCore.rl.KudosIn(k.pairs[i].from, k.pairs[i].to);
     if (n > kudosSeen) Log("SETTLE_KUDOS_IN|seq=%u|count=%u", k.seq, n);
     kudosSeen = n;
+}
+void TellMvp() {
+    if (!crowned || !runSeq || told == runSeq || !gCore.rl.TeamSeen()) return;
+    told = runSeq;
+    uint64_t id = 0;
+    if (!gCore.rl.TeamMvp(id)) return;
+    const bool ok = crowned(runSeq, id);
+    Log("SETTLE_MVP_TOLD|seq=%u|mvp=%llu|ok=%u", runSeq, (unsigned long long)id, unsigned(ok));
 }
 RelicUI::SettleRun Pull(bool won) {
     RelicUI::SettleRun out; out.won = won;
@@ -3348,11 +3329,14 @@ bool Won() { return gFlags.Ready() && (gFlags.Get(7512) == 1 || gFlags.Get(7513)
 void Tick(bool resultFresh) {
     Resolve();
     if (!gCore.rl.onMeter_) gCore.rl.onMeter_ = [] { const int on = table ? table(3) : -1; Log("SETTLE_METER|shown=%d", on); };
-    if (!gCore.rl.onKudos_) gCore.rl.onKudos_ = [](uint64_t to) {
-        const bool ok = sendKudos && sendKudos(to);
-        Log("SETTLE_KUDOS_SEND|to=%llu|ok=%u|export=%u", (unsigned long long)to, unsigned(ok), unsigned(!!sendKudos));
+    //  rings only with both meter exports; the ring turns gold only when the meter took it (RelicUI::KudosGive)
+    if (!gCore.rl.onKudos_ && sendKudos && kudos) gCore.rl.onKudos_ = [](uint64_t to) {
+        const bool ok = sendKudos(to);
+        Log("SETTLE_KUDOS_SEND|to=%llu|ok=%u", (unsigned long long)to, unsigned(ok));
+        return ok;
     };
     PollKudos();
+    TellMvp();
     if (owner) {   // 结算动画 on: 战绩 holds the table (伤害统计 / I); off: it pops at the result as before
         static int sent = -1;
         const int want = gCore.rl.SettleMode() == 0 ? 1 : 0;
@@ -3411,13 +3395,31 @@ void Tick(bool resultFresh) {
     }
 }
 }  // namespace settle_link
-static DWORD WINAPI LogicFallbackThread(LPVOID){for(;;){Sleep(250);HeadlessLogicTick();}}
+static DWORD WINAPI LogicFallbackThread(LPVOID){
+    for(;;){
+        Sleep(250);
+        {   // Watch the native slot even during boot or when the game stops presenting.
+            std::unique_lock<std::recursive_mutex> lock(gRenderMx,std::try_to_lock);
+            if(lock) gLoading.Poll(abyss_loading::Source::Fallback);
+        }
+        HeadlessLogicTick();
+    }
+}
 static void OnPresent(IDXGISwapChain3* sc) {
+#ifndef ABYSS_OFFLINE_GRAPHICS_FIXTURE
+    // An already published game chain can let graphics startup overlap InitThread.
+    if (!gLogicInitAt.load(std::memory_order_acquire)) return;
+#endif
     OverlayCost cost;
     FrameScope frame;std::lock_guard<std::recursive_mutex> lock(gRenderMx);FrameStage(1);
     if(!RenderSwapMatches(sc))return;
+    if(gRenderSwapIdentity) {
+        tGamePresent=true;
+        gPresentGap.Begin(GetTickCount64());
+        gLoading.Poll(abyss_loading::Source::Present);
+    }
     belurat::OnPresent();  //  ABYSS_BELURAT_FPS
-    if(gCoreFailed)return;if(!gCore.ready&&!QueueCandidateCount())return;
+    if(gCoreFailed)return;
     if(!gCore.ready){
         // A present from a swapchain without a D3D12 device (startup splash, another overlay) is
         // skipped instead of disabling the overlay for the whole session.
@@ -3438,13 +3440,17 @@ static void OnPresent(IDXGISwapChain3* sc) {
                 probe.BufferDesc.Width,probe.BufferDesc.Height,probe.OutputWindow,unsigned(probe.OutputWindow&&IsWindowVisible(probe.OutputWindow)));}
             return;
         }
+        // Until bound, count only candidates that passed the D3D12/window/probe checks above.
+        if(!gRenderSwapIdentity) gLoading.Poll(abyss_loading::Source::Unbound);
         const RenderInit init=InitRenderer(sc);
         if(init==RenderInit::Wait)return;
-        if(init==RenderInit::Fail){abyss_removed::Report(gDevice,"init-failed",E_FAIL,sc);Log("renderer init failed; overlay disabled");gCoreFailed=true;DropQueueCandidates();return;}
+        if(init==RenderInit::Fail){abyss_removed::Report(gDevice,"init-failed",E_FAIL,sc);Log("renderer init failed; overlay disabled");gCoreFailed=true;return;}
         Log("fixed font atlas ready: %ux%u (r8, scale %.3f, text %.2f, px %s); build %.3f ms, initial upload %.3f ms, initial fence wait %.3f ms; total renderer init %.3f ms; visible frames use no texture uploads",
             gCore.fontAtlasWidth, gCore.fontAtlasHeight, gCore.fontScale, uitext::scale, gCore.fontSizes, gCore.fontBuildMs, gCore.initialUploadMs, gCore.initialFenceWaitMs, OverlayCost::Ms(cost.start));
         // moved>0 = an older abyss_ui.pak than this DLL (icons found by their pixels); missing = art it lacks
         Log("ICON_PAK|moved=%d|missing=%d",gCore.yy.iconMoved,gCore.yy.iconMissing);
+        // stale>0 = abyss_ui_bc7.pak older than abyss_ui.pak (those sprites load as RGBA; rebuild it)
+        Log("SPRITE_PAK|bc7=%u|rgba=%u|stale=%u|mb=%.1f|hash_ms=%.1f",gCore.sprites.bc7Sprites,gCore.sprites.rgbaSprites,gCore.sprites.staleBc7,gCore.sprites.spriteMB,gCore.sprites.hashMs);
         // Initialization has its own line. Visible-frame samples start after the
         // one-time asset/font/PSO preparation, not with the cold initialization.
         QueryPerformanceCounter(&cost.start);
@@ -3600,6 +3606,8 @@ static void OnPresent(IDXGISwapChain3* sc) {
         }
     }
     PollLottery();
+    PollReroll();
+    training::SyncPacks();
     hud.quests=PollQuests();
     power_record::Tick(atHub);   // battle records, including when the panel is closed
     hud.record=PollRecord(in.recordPanel||gCore.rl.Visible());   // 记录: 遗物 查看's 记录 page (Core copies only when it moved)
@@ -3680,6 +3688,12 @@ static void OnPresent(IDXGISwapChain3* sc) {
             {const int sm=gCore.rl.SettleMode();gSettleMode=sm;   //  结算动画 (settle_mode: the test builds' three-way, gone)
              WritePrivateProfileStringW(L"Relic",L"settle_anim",sm==0?L"1":L"0",gIni.c_str());WritePrivateProfileStringW(L"Relic",L"settle_mode",nullptr,gIni.c_str());
              at+=at>=0?sprintf_s(line+at,sizeof line-size_t(at),",settle_anim=%d",int(sm==0)):0;}
+            {const bool on=gCore.rl.LoadingTips();   //  加载提示: the player's settings.ini, kept across updates
+             if(on!=gTipsIni){gTipsIni=on;WritePrivateProfileStringW(L"Display",L"loading_tips",on?L"1":L"0",(gUserIni.empty()?gIni:gUserIni).c_str());}
+             at+=at>=0?sprintf_s(line+at,sizeof line-size_t(at),",loading_tips=%d",int(on)):0;}
+            {const int g=gCore.rl.GuardIni();wchar_t v[8];swprintf_s(v,L"%d",g);   //  流浪商人 防误卖 (the launcher reads it for the lobby)
+             WritePrivateProfileStringW(L"Relic",L"merchant_guard",v,gIni.c_str());
+             at+=at>=0?sprintf_s(line+at,sizeof line-size_t(at),",merchant_guard=%d",g):0;}
             WritePrivateProfileStringW(L"Relic",L"key",nullptr,gIni.c_str());   // the legacy entry, now open_key
             gRelicVk=gCore.rl.BindVk(RelicUI::BindOpen);
             gQuestVk=gCore.rl.BindVk(RelicUI::BindQuest);strcpy_s(gQuestKey,RelicUI::KeyName(gQuestVk));
@@ -3703,7 +3717,13 @@ static void OnPresent(IDXGISwapChain3* sc) {
             if(const char* h=gCore.rl.TakeHint(RelicUI::KeyName(gRelicVk))){gCore.ui.ShowSortieHint(h);Log("RELIC_HUB_HINT|%s",h);}
         }
     }
+    gLoading.BuildFrame();
     const bool drew=gCore.BuildFrame(in,gCore.ui.Visible()||gCore.sy.Visible()||gCore.ui.LanPanelOpen()||gCore.ui.LotteryOwnsInput()||gCore.sy.RunViewOwnsInput()||gCore.rl.Visible()||gCore.yy.Visible()||gCore.od.Visible()||gCore.tr.Visible(),{float(gBbW),float(gBbH)},&sortie,&hud);
+    if(const std::uint32_t d=gCore.reroll.TakeClick()){
+        const std::uint32_t queued=gRerollPress?gRerollPress(d):0;
+        Log("ABYSS_REROLL_CLICK|dialog=%08X|queued=%u",d,queued);
+    }
+    gRerollUp=gCore.reroll.Up();
     if(const bool lot=gCore.ui.LotteryOwnsInput();lot!=gLotteryOwnsInput){   // the panel takes the keys and frees the mouse
         if(lot){gWindowInput.DiscardPresses();if(oClipCursor)oClipCursor(nullptr);}
         gLotteryOwnsInput=lot;
@@ -3784,7 +3804,7 @@ static void OnPresent(IDXGISwapChain3* sc) {
             gCl->ResourceBarrier(1, &b);
         },
         [&]() { const HRESULT hr = gCl->Close(); return FAILED(hr) ? hr : (recorded ? S_OK : E_FAIL); },
-        [&]() { ID3D12CommandList* lists[] = {gCl}; oExec(gQueue, 1, lists); executed = true; },
+        [&]() { ID3D12CommandList* lists[] = {gCl}; gQueue->ExecuteCommandLists(1, lists); executed = true; },
         [&]() { return gQueue->Signal(gFence, gFenceVal + 1); });
     cost.stages.recordMs = OverlayCost::Ms(recordBegin);
     if (!submission) {
@@ -3794,6 +3814,7 @@ static void OnPresent(IDXGISwapChain3* sc) {
         gCoreFailed = true; return;
     }
     f.fence = ++gFenceVal;
+    gLoading.Submitted();
 }
 
 // ------------------------------------------------------------------ swapchain hooks
@@ -3801,15 +3822,23 @@ static void OnPresent(IDXGISwapChain3* sc) {
 // another overlay's trampoline still carries the old jump). Only the outermost call draws.
 static thread_local int tPresentDepth = 0;
 static HRESULT STDMETHODCALLTYPE hkPresent(IDXGISwapChain3* sc, UINT sync, UINT flags) {
-    if (tPresentDepth++ == 0) { ++gPresentCalls; if (!(flags & DXGI_PRESENT_TEST)) OnPresent(sc); }
+    if (tPresentDepth++ == 0) {
+        ++gPresentCalls; tGamePresent=false;
+        if (!(flags & DXGI_PRESENT_TEST)) OnPresent(sc);
+        if (tGamePresent) gPresentGap.Forward();
+    }
     const HRESULT r = oPresent(sc, sync, flags);
-    --tPresentDepth;
+    if (--tPresentDepth==0 && tGamePresent) gPresentGap.End(GetTickCount64(),unsigned(r));
     return r;
 }
 static HRESULT STDMETHODCALLTYPE hkPresent1(IDXGISwapChain3* sc, UINT sync, UINT flags, const DXGI_PRESENT_PARAMETERS* p) {
-    if (tPresentDepth++ == 0) { ++gPresentCalls; if (!(flags & DXGI_PRESENT_TEST)) OnPresent(sc); }
+    if (tPresentDepth++ == 0) {
+        ++gPresentCalls; tGamePresent=false;
+        if (!(flags & DXGI_PRESENT_TEST)) OnPresent(sc);
+        if (tGamePresent) gPresentGap.Forward();
+    }
     const HRESULT r = oPresent1(sc, sync, flags, p);
-    --tPresentDepth;
+    if (--tPresentDepth==0 && tGamePresent) gPresentGap.End(GetTickCount64(),unsigned(r));
     return r;
 }
 // Spots on the Present / Present1 jump chains that we have hooked: [0] is the dxgi entry hooked at startup,
@@ -3818,23 +3847,33 @@ struct ChainHook { std::atomic<void*> target{nullptr}; std::atomic<void*> origin
 static std::array<ChainHook, 8> gPresentChain{}, gPresent1Chain{};
 template<std::size_t N> static HRESULT STDMETHODCALLTYPE hkTailPresent(IDXGISwapChain3* sc, UINT sync, UINT flags) {
     const auto original = reinterpret_cast<PresentFn>(gPresentChain[N].original.load(std::memory_order_acquire));
-    if (tPresentDepth++ == 0) { ++gPresentCalls; if (!(flags & DXGI_PRESENT_TEST)) OnPresent(sc); }
+    if (tPresentDepth++ == 0) {
+        ++gPresentCalls; tGamePresent=false;
+        if (!(flags & DXGI_PRESENT_TEST)) OnPresent(sc);
+        if (tGamePresent) gPresentGap.Forward();
+    }
     const HRESULT r = original ? original(sc, sync, flags) : E_FAIL;
-    --tPresentDepth;
+    if (--tPresentDepth==0 && tGamePresent) gPresentGap.End(GetTickCount64(),unsigned(r));
     return r;
 }
 template<std::size_t N> static HRESULT STDMETHODCALLTYPE hkTailPresent1(IDXGISwapChain3* sc, UINT sync, UINT flags, const DXGI_PRESENT_PARAMETERS* p) {
     const auto original = reinterpret_cast<Present1Fn>(gPresent1Chain[N].original.load(std::memory_order_acquire));
-    if (tPresentDepth++ == 0) { ++gPresentCalls; if (!(flags & DXGI_PRESENT_TEST)) OnPresent(sc); }
+    if (tPresentDepth++ == 0) {
+        ++gPresentCalls; tGamePresent=false;
+        if (!(flags & DXGI_PRESENT_TEST)) OnPresent(sc);
+        if (tGamePresent) gPresentGap.Forward();
+    }
     const HRESULT r = original ? original(sc, sync, flags, p) : E_FAIL;
-    --tPresentDepth;
+    if (--tPresentDepth==0 && tGamePresent) gPresentGap.End(GetTickCount64(),unsigned(r));
     return r;
 }
 static HRESULT STDMETHODCALLTYPE hkResizeBuffers(IDXGISwapChain3* sc, UINT n, UINT w, UINT h, DXGI_FORMAT fmt, UINT fl) {
     if(!RenderSwapMatches(sc))return oResizeBuffers(sc,n,w,h,fmt,fl);
+    if (gRenderSwapIdentity) gPresentGap.Resizing(GetTickCount64(),1);
     std::lock_guard<std::recursive_mutex> lock(gRenderMx);
     ReleaseTargets();
     HRESULT r = oResizeBuffers(sc, n, w, h, fmt, fl);
+    if (gRenderSwapIdentity) gPresentGap.Resized(GetTickCount64(),unsigned(r));
     if (FAILED(r)) abyss_removed::Report(gDevice, "resize", r, sc);
     Log("ResizeBuffers %ux%u fmt=%d -> 0x%08X", w, h, (int)fmt, (unsigned)r);
     if (fmt != DXGI_FORMAT_UNKNOWN && gCore.ready && fmt != gRtvFormat) {
@@ -3846,9 +3885,11 @@ static HRESULT STDMETHODCALLTYPE hkResizeBuffers(IDXGISwapChain3* sc, UINT n, UI
 static HRESULT STDMETHODCALLTYPE hkResizeBuffers1(IDXGISwapChain3* sc, UINT n, UINT w, UINT h, DXGI_FORMAT fmt, UINT fl,
                                                   const UINT* mask, IUnknown* const* queues) {
     if(!RenderSwapMatches(sc))return oResizeBuffers1(sc,n,w,h,fmt,fl,mask,queues);
+    if (gRenderSwapIdentity) gPresentGap.Resizing(GetTickCount64(),2);
     std::lock_guard<std::recursive_mutex> lock(gRenderMx);
     ReleaseTargets();
     const HRESULT r = oResizeBuffers1(sc, n, w, h, fmt, fl, mask, queues);
+    if (gRenderSwapIdentity) gPresentGap.Resized(GetTickCount64(),unsigned(r));
     if (FAILED(r)) abyss_removed::Report(gDevice, "resize1", r, sc);
     return r;
 }
@@ -3858,17 +3899,30 @@ static HRESULT STDMETHODCALLTYPE hkSetColorSpace1(IDXGISwapChain3* sc, DXGI_COLO
     Log("SetColorSpace1 %d", (int)cs);
     return oSetColorSpace1(sc, cs);
 }
-static void STDMETHODCALLTYPE hkExec(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists) {
-    // Recorded (with a reference) until the renderer binds; then this is a plain pass-through.
-    if (gNeedQueue.load(std::memory_order_acquire)) RememberQueue(q);
-    oExec(q, n, lists);
+// A window alone can predate D3D12 by many seconds (LAN). Inspect the *returned*
+// swapchain, including when width/height in the caller's descriptor were zero.
+// Never retain the factory's queue or chain, which can be temporary.
+static void NoteGameChain(IDXGISwapChain* sc, std::atomic<HWND>& created) {
+    DXGI_SWAP_CHAIN_DESC d{};
+    DWORD pid = 0;
+    if (!sc || FAILED(sc->GetDesc(&d)) || !d.OutputWindow ||
+        d.BufferDesc.Width < 320 || d.BufferDesc.Height < 200 ||
+        !GetWindowThreadProcessId(d.OutputWindow, &pid) || pid != GetCurrentProcessId()) return;
+    ID3D12Device* device = nullptr;
+    if (FAILED(sc->GetDevice(IID_PPV_ARGS(&device))) || !device) return;
+    device->Release();
+    created.store(d.OutputWindow);
+}
+static HRESULT STDMETHODCALLTYPE hkCreateSC(IDXGIFactory* f, IUnknown* dev, DXGI_SWAP_CHAIN_DESC* d, IDXGISwapChain** sc) {
+    const HRESULT hr = oCreateSC(f, dev, d, sc);
+    if (SUCCEEDED(hr) && sc) NoteGameChain(*sc, gCreatedWindow);
+    return hr;
 }
 static HRESULT STDMETHODCALLTYPE hkCreateSCForHwnd(IDXGIFactory2* f, IUnknown* dev, HWND hwnd, const DXGI_SWAP_CHAIN_DESC1* d,
                                                    const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fd, IDXGIOutput* out, IDXGISwapChain1** sc) {
-    // Only note that the game's swapchain now exists. The queue passed here can be a short-lived
-    // startup object; the renderer takes its queue from ExecuteCommandLists once hooks are installed.
-    if (!gGameSwapchainSeen.exchange(true)) Log("game swapchain created after load (hwnd=%p)", hwnd);
-    return oCreateSCForHwnd(f, dev, hwnd, d, fd, out, sc);
+    const HRESULT hr = oCreateSCForHwnd(f, dev, hwnd, d, fd, out, sc);
+    if (SUCCEEDED(hr) && sc) NoteGameChain(*sc, gCreatedWindow1);
+    return hr;
 }
 
 // ------------------------------------------------------------------ install
@@ -3987,13 +4041,16 @@ static void RefreshPresentChains() {
     RefreshPresentChain(gPresent1Entry, gPresent1Chain, present1, "Present1");
 }
 
-static void InstallFactoryHook() {
-    // cheap and first: catches the game's swapchain creation (and so its present queue)
+static unsigned InstallFactoryHook() {
+    // Nightreign calls slot 10, which does not have to pass through slot 15.
+    unsigned installed = 0;
     IDXGIFactory2* fac = nullptr;
     if (SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&fac)))) {
-        Hook((*(void***)fac)[15], hkCreateSCForHwnd, (void**)&oCreateSCForHwnd, "IDXGIFactory2::CreateSwapChainForHwnd");
+        if (Hook((*(void***)fac)[10], hkCreateSC, (void**)&oCreateSC, "IDXGIFactory::CreateSwapChain")) installed |= 1;
+        if (Hook((*(void***)fac)[15], hkCreateSCForHwnd, (void**)&oCreateSCForHwnd, "IDXGIFactory2::CreateSwapChainForHwnd")) installed |= 2;
         fac->Release();
     }
+    return installed;
 }
 
 // RTSS 7.3.4 and older keep the queue of the most recently created swapchain as a raw pointer and
@@ -4001,25 +4058,6 @@ static void InstallFactoryHook() {
 // is released afterwards leaves that pointer dangling, and RTSS then crashes inside d3d11.dll
 // . The probe therefore uses the game's own queue: a DIRECT queue that has
 // kept executing for a second (startup queues the game drops do not). Owned reference or null.
-static ID3D12CommandQueue* WaitForGameQueue(ULONGLONG waitMs) {
-    ID3D12CommandQueue* tracked[kQueueCandidates]{};
-    ULONGLONG since[kQueueCandidates]{};
-    const ULONGLONG start = GetTickCount64();
-    for (;;) {
-        const ULONGLONG now = GetTickCount64();
-        ID3D12CommandQueue* pick = nullptr;
-        AcquireSRWLockShared(&gQueueLock);
-        for (std::size_t i = 0; i < kQueueCandidates; ++i) {
-            const auto& c = gQueueCandidates[i];
-            if (!c.queue || c.seen + 250 < now) { tracked[i] = nullptr; continue; }
-            if (tracked[i] != c.queue) { tracked[i] = c.queue; since[i] = now; }
-            if (!pick && now - since[i] >= 1000) { pick = c.queue; pick->AddRef(); }
-        }
-        ReleaseSRWLockShared(&gQueueLock);
-        if (pick || now - start >= waitMs) return pick;
-        Sleep(50);
-    }
-}
 // One probe attempt; false when no swapchain vtable was reached (GraphicsThread retries).
 static bool InstallGraphicsHooks(int attempt = 1) {
     WNDCLASSEXW wc{sizeof(wc), CS_HREDRAW | CS_VREDRAW, DefWindowProcW, 0, 0, GetModuleHandleW(nullptr)};
@@ -4045,11 +4083,8 @@ static bool InstallGraphicsHooks(int attempt = 1) {
     if (SUCCEEDED(hr)) { step = "queue"; hr = dev->CreateCommandQueue(&qd, IID_PPV_ARGS(&q)); }
     if (SUCCEEDED(hr)) { step = "factory"; hr = CreateDXGIFactory1(IID_PPV_ARGS(&fac)); }
     if (SUCCEEDED(hr)) {
-        // ExecuteCommandLists first: it shows the game's queue for the probe swapchain.
-        // A retry finds it already hooked by the attempt before.
-        const bool exec = oExec != nullptr || Hook((*(void***)q)[10], hkExec, (void**)&oExec, "ID3D12CommandQueue::ExecuteCommandLists");
         const ULONGLONG waitStart = GetTickCount64();
-        ID3D12CommandQueue* game = exec ? WaitForGameQueue(kProbeQueueWaitMs) : nullptr;
+        auto* game = ecl_probe::WaitForGameQueue(q, dev, fac, kProbeQueueWaitMs, QueueLog);
         // No game queue in time: the private queue and device stay alive instead.
         if (!game) { q->AddRef(); dev->AddRef(); gProbeDevice = dev; }
         gProbeQueue = game ? game : q;
@@ -4069,10 +4104,10 @@ static bool InstallGraphicsHooks(int attempt = 1) {
         }
         Log("ABYSS_PROBE_SWAPCHAIN|kind=%s|hr=0x%08lX", composed ? "composition" : "hwnd", (unsigned long)hr);
         probed = SUCCEEDED(hr) && sc != nullptr;
-        // A failed attempt gives the kept private queue back, so retries don't pile them up.
-        if (!probed && !game) { q->Release(); dev->Release(); gProbeDevice = nullptr; gProbeQueue = nullptr; }
+        // Even the failure paths may have handed a raw pointer to an overlay.
     }
     if (probed) {
+        ecl_probe::Learn(sc, gProbeQueue, QueueLog);
         void** scv = *(void***)sc;
         // The entry hooks are slot 0 of the chain records, so the watchdog can tell later whether they are still ours.
         gPresentEntry = scv[8]; gPresent1Entry = scv[22];
@@ -4104,12 +4139,13 @@ static bool InstallGraphicsHooks(int attempt = 1) {
     UnregisterClassW(wc.lpszClassName, wc.hInstance);
     return probed;
 }
-//  player: the probe failed once before the ExecuteCommandLists hook (HRESULT not
+//  player diag: the probe failed once before queue capture (HRESULT not
 // logged then) and that whole game ran without Present: no session poll, no lease, no receipt, so
 // 永夜 never armed on that PC while the party left on it. Other boots of the same PC probed fine.
 static constexpr int kGraphicsAttempts = 30, kGraphicsQuickAttempts = 10;
 static constexpr DWORD kGraphicsQuickRetryMs = 3000, kGraphicsSlowRetryMs = 20000;
 
+// Diagnostics only: keep window_at_load comparable across launches. Never use it to authorize a probe.
 static BOOL CALLBACK FindGameWindow(HWND w, LPARAM found) {
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
@@ -4125,30 +4161,80 @@ static bool GameWindowExists() {
     EnumWindows(FindGameWindow, reinterpret_cast<LPARAM>(&found));
     return found;
 }
-// Present/Execute hooks go in only after the game's own swapchain exists and has settled, the
-// same conditions as a late load. Hooking earlier races the game's graphics startup and the
-// Steam/RTSS overlays that hook Present at swapchain creation.
-// The 5 s window fallback is only for a late load, when the game's swapchain was made before our
-// CreateSwapChainForHwnd hook. With the hook in place before any game window, the game's own
-// swapchain always reaches it: in LAN mode the window shows about 8 s before the swapchain, and
-// the fallback then built the probe device first, which crashed NVIDIA's NvPresent64 (player diag
-static DWORD WINAPI GraphicsThread(LPVOID) {
+static bool VisibleGameWindow(HWND w) {
+    DWORD pid = 0;
+    RECT r{};
+    return w && GetWindowThreadProcessId(w, &pid) && pid == GetCurrentProcessId() &&
+           IsWindowVisible(w) && GetClientRect(w, &r) && r.right >= 320 && r.bottom >= 200;
+}
+
+// A late load or an overlay can miss both factory calls. On the supported EXE use the
+// game's published swapchain list as an independent witness. Read data only: never
+// call through, retain, or hook a pointer sampled from a game-owned record.
+static bool HasGameChainLayout(std::uintptr_t image) {
+    static constexpr unsigned char manager[] = {0x48,0x89,0x05,0xb4,0x2f,0xb1,0x02}; // -> 4697D08
+    static constexpr unsigned char list[] = {0x48,0x8b,0xb9,0xc8,0x01,0,0,0x45,0x32,0xff,0x48,0x8b,0xf1,0x48,0x3b,0xb9,0xd0,0x01,0,0};
+    static constexpr unsigned char append[] = {0x49,0x81,0x47,0x10,0x88,0x01,0,0};
+    auto matches = [image](std::uintptr_t rva, const auto& bytes) {
+        unsigned char actual[sizeof(bytes)]{};
+        return abyss_menu::ReadProcess(nullptr, image + rva, actual, sizeof actual) && !memcmp(actual, bytes, sizeof actual);
+    };
+    return matches(0x1B84D4D, manager) && matches(0x1B8AE60, list) && matches(0x1B87AF0, append);
+}
+static HWND PublishedGameWindow(std::uintptr_t image) {
+    using Address = std::uintptr_t;
+    auto read = [](Address at, auto& value) { return abyss_menu::Read(abyss_menu::ReadProcess, nullptr, at, value); };
+    Address manager = 0;
+    struct { Address begin, end; } list{};
+    constexpr Address stride = 0x188;
+    if (!image || !read(image + 0x4697D08, manager) || !manager || !read(manager + 0x1C8, list) ||
+        !list.begin || list.end <= list.begin || (list.end - list.begin) % stride || list.end - list.begin > 8 * stride)
+        return nullptr;
+    for (Address at = list.begin; at < list.end; at += stride) {
+        // 1B87974: wrapper at +0, desc at +10 (window +28). 212AC35 copies
+        // the CreateSwapChain output to wrapper[0] only on the success path.
+        Address wrapper = 0, swap = 0, table = 0;
+        HWND w = nullptr;
+        void* present = nullptr;
+        if (read(at, wrapper) && wrapper && read(wrapper, swap) && swap && read(swap, table) && table &&
+            read(table + 8 * sizeof(void*), present) && ChainExecutable(present) &&
+            read(at + 0x38, w) && VisibleGameWindow(w)) return w;
+    }
+    return nullptr;
+}
+static HWND GameChainWindow(std::uintptr_t image, const char*& source) {
+    if (HWND w = gCreatedWindow.load(); VisibleGameWindow(w)) { source = "CreateSwapChain"; return w; }
+    if (HWND w = gCreatedWindow1.load(); VisibleGameWindow(w)) { source = "CreateSwapChainForHwnd"; return w; }
+    source = "game_list";
+    return PublishedGameWindow(image);
+}
+// NvPresent64 (LAN, ): no elapsed time or visible window alone authorizes a
+// D3D12 probe. Keep the Steam/RTSS settling interval after positive evidence.
+static void WaitForGameChain(std::uintptr_t image) {
     const ULONGLONG start = GetTickCount64();
-    const bool lateLoad = oCreateSCForHwnd == nullptr || GameWindowExists();
-    Log("ABYSS_GRAPHICS_WAIT|factory_hook=%d|window_at_load=%d|fallback=%s", oCreateSCForHwnd != nullptr ? 1 : 0,
-        lateLoad && oCreateSCForHwnd != nullptr ? 1 : 0, lateLoad ? "window_after_5s" : "game_swapchain_only");
-    bool waited = false;
+    HWND pending = nullptr;
+    ULONGLONG since = start, report = 15000;
+    const char* source = nullptr;
     for (;;) {
-        const ULONGLONG elapsed = GetTickCount64() - start;
-        if (gGameSwapchainSeen) break;
-        if (lateLoad && elapsed >= 5000 && GameWindowExists()) break;   // swapchain existed before this DLL loaded
-        if (elapsed >= 120000) break;
-        if (!waited) { Log("graphics hooks deferred until the game swapchain exists"); waited = true; }
+        const HWND w = GameChainWindow(image, source);
+        const ULONGLONG now = GetTickCount64();
+        if (pending != w) {
+            pending = w; since = now;
+            if (w) Log("ABYSS_GAME_SWAPCHAIN|source=%s|hwnd=%p|wait_ms=%llu", source, w, now - start);
+        }
+        if (w && now - since >= 3000) {
+            Log("installing graphics hooks (%s, %llu ms after wait start)", source, now - start);
+            return;
+        }
+        if (now - start >= report) {
+            Log("ABYSS_GRAPHICS_PENDING|wait_ms=%llu|game_list=%d|hwnd=%p", now - start, image != 0, w);
+            report += 30000;
+        }
         Sleep(50);
     }
-    if (gGameSwapchainSeen) Sleep(3000);
-    Log("installing graphics hooks (%s, %llu ms after load)", gGameSwapchainSeen ? "after game swapchain" : "swapchain predates load",
-        (unsigned long long)(GetTickCount64() - start));
+}
+static DWORD WINAPI GraphicsThread(LPVOID gameImage) {
+    WaitForGameChain(reinterpret_cast<std::uintptr_t>(gameImage));
     for (int attempt = 1; !InstallGraphicsHooks(attempt); ++attempt) {
         if (attempt >= kGraphicsAttempts) { Log("dummy D3D12 setup failed; overlay unavailable|attempts=%d", attempt); break; }
         Sleep(attempt < kGraphicsQuickAttempts ? kGraphicsQuickRetryMs : kGraphicsSlowRetryMs);
@@ -4360,6 +4446,16 @@ static void LoadConfig() {
             opt[o]=GetPrivateProfileIntW(L"Relic",std::wstring(name,name+strlen(name)).c_str(),o==RelicUI::PrefHint?1:0,gIni.c_str())!=0;}
         gCore.rl.SetPrefs(opt);
         gCore.rl.SetSettleMode(GetPrivateProfileIntW(L"Relic",L"settle_anim",0,gIni.c_str())?0:1);gSettleMode=gCore.rl.SettleMode();
+        {int g=int(GetPrivateProfileIntW(L"Relic",L"merchant_guard",-1,gIni.c_str()));   //  防误卖
+         if(GetPrivateProfileIntW(L"Relic",L"merchant_guard_v",0,gIni.c_str())<2){   //  the 15 s default, written at once: the launcher's lobby reads it here
+            const int was=g;g=RelicUI::GuardMoved(g);wchar_t v[8];swprintf_s(v,L"%d",g);
+            WritePrivateProfileStringW(L"Relic",L"merchant_guard",v,gIni.c_str());WritePrivateProfileStringW(L"Relic",L"merchant_guard_v",L"2",gIni.c_str());
+            Log("RELIC_GUARD_DEFAULT|was=%d|now=%d",was,g);}
+         gCore.rl.SetGuardIni(g<0?relic_api::kGuardDefault:g);}
+        FindUserIni();   //  加载提示: settings.ini, on unless set there
+        {const wchar_t* ui=(gUserIni.empty()?gIni:gUserIni).c_str();
+         gTipsIni=GetPrivateProfileIntW(L"Display",L"loading_tips",1,ui)!=0;gCore.rl.SetLoadingTips(gTipsIni);
+         gCore.tips.size=loadtips::ClampSize(int(GetPrivateProfileIntW(L"Display",L"loading_tip_size",loadtips::kSizeDefault,ui)));}   //  字号 (launcher)
         LoadDrawLists();   // 抽取's 排除 / 自动标记: settings.ini
     }
     gCore.rl.SetTextSize(int(GetPrivateProfileIntW(L"Display",L"text_scale",uitext::kMin,gIni.c_str())));   // 字号 %, before the font atlas is baked
@@ -4433,10 +4529,14 @@ static DWORD WINAPI InitThread(LPVOID) {
     if (MH_Initialize() != MH_OK) { Log("MH_Initialize failed"); return 0; }
     LoadLibraryW(L"d3d12.dll");
     LoadLibraryW(L"dxgi.dll");
-    InstallFactoryHook();
-    if (HANDLE gt = CreateThread(nullptr, 0, GraphicsThread, nullptr, 0, nullptr)) CloseHandle(gt);
-    InstallInputHooks();
+    gLoading.Init(reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)),Log);
+    const unsigned hooks = InstallFactoryHook();
     const auto image=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const bool layout = HasGameChainLayout(image);
+    Log("ABYSS_GRAPHICS_WAIT|factory_hook=%u|window_at_load=%d|fallback=%s|factory=%u|factory_hwnd=%u",
+        hooks >> 1, int(GameWindowExists()), layout ? "game_list" : "factory_only", hooks & 1, hooks >> 1);
+    if (HANDLE gt = CreateThread(nullptr, 0, GraphicsThread, layout ? reinterpret_cast<void*>(image) : nullptr, 0, nullptr)) CloseHandle(gt);
+    InstallInputHooks();
     gMenuAbiReady=abyss_menu::GuardGame(image);gMenuAbiChecked=true;
     abyss_opening::runtime.beforeCarry=StartBeforeCarry;   // NightCurse 出击 picks (set before the hook goes live)
     (void)abyss_opening::runtime.Install(image,Log);
@@ -4504,6 +4604,7 @@ static DWORD WINAPI InitThread(LPVOID) {
     const bool v11NativeDeparture=abyss_departure::runtime.Install(reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr)),Log);
     Log("ABYSS_NATIVE_DEPARTURE_INSTALL|ready=%u|confirm_entry=009EB570|accepted_observer=009EB2B0|cancel_observer=009EB530|update_owner=009E81D0|synthetic_input=0",unsigned(v11NativeDeparture));
     (void)abyss_world_generation::Install(image,PrepareWorldGeneration,Log);
+    (void)abyss_lord_guard::Install(image,BeforeArenaLoad,AfterArenaLoad,Log);
     const bool nativeEntry=gNativeEntryWanted&&abyss_entry::runtime.Install(image);
     // Row 3000 carries its own native name, description, background and icon; the
     // game draws its detail like 深夜. Hiding it for the old custom panel is opt-in.

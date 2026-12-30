@@ -6,8 +6,10 @@
 // 和永夜同一个接口）仍列着成员。规则：
 //  1. 每位玩家把自己的角色名（PlayerGameData+0x9C，16 个 UTF-16）写进自己的大厅成员数据。
 //     成员数据只有本人能写，所以“这个名字是谁报的”由 Steam 认证。
+//     离开房间时 Steam（gbe 也是）会清掉成员数据，再进来还是同一个房间号：每轮读回自己的，没了就补报。
 //  2. 本机一个没认出的远端角色，名字只对上一位未认出的成员，这位成员也只对上这一个角色，才认。
-//     重名、读不到名字都不认。没报名字的成员（旧版本）用 Steam 昵称代替比较。
+//     重名、读不到名字都不认。没报名字的成员先用他本次运行里报过的名字，
+//     从没报过的（旧版本）用 Steam 昵称代替比较。
 //  3. 认过的同一角色对象下一轮沿用；成员离开大厅或角色名变了就作废。
 //  4. 还剩恰好一个角色、一位成员时按排除法认（原有规则）。
 // 这里只决定“这个角色是哪个 Steam 账号”，不放宽收包：消息仍须来自已认出、角色在场的队友。
@@ -78,7 +80,7 @@ public:
         if(report_.bridge)for(std::size_t l=0;l<lobbyCount;++l) {
             Member list[kMax]{};std::size_t ln=0;bool hasSelf=false;
             if(!ReadLobby(lobbies[l],self,list,ln,hasSelf)||!hasSelf)continue;
-            if(own.Valid())Publish(lobbies[l],own);
+            if(own.Valid())Publish(lobbies[l],self,own);
             if(!found){found=true;report_.lobby=lobbies[l];m=ln;for(std::size_t i=0;i<ln;++i)members[i]=list[i];}
         }
         report_.members=static_cast<unsigned>(m);
@@ -138,7 +140,7 @@ public:
         }
         for(std::size_t i=0;i<kMax;++i)cache_[i]=i<cn?next[i]:Cached{};
         report_.matched=static_cast<unsigned>(resolved);
-        for(std::size_t i=0;i<m&&i<kMax;++i){report_.memberIds[i]=members[i].id;report_.memberKeys[i]=members[i].key;report_.memberClaimed[i]=members[i].claimed;}
+        for(std::size_t i=0;i<m&&i<kMax;++i){report_.memberIds[i]=members[i].id;report_.memberKeys[i]=members[i].key;report_.memberClaimed[i]=members[i].claimed;report_.memberKnown[i]=members[i].known;}
         return resolved;
     }
 
@@ -150,7 +152,7 @@ public:
             report_.lobby,report_.bridge?1U:0U,report_.members,report_.claims,publishedOk_?1U:0U,own,report_.pending,report_.named,report_.matched,report_.ambiguous);
         for(unsigned i=0;i<report_.shownActors&&w>0&&static_cast<std::size_t>(w)<size;++i){char t[64]{};report_.actorNames[i].Utf8(t,sizeof t);w+=std::snprintf(out+w,size-w,"%s%s",i?",":"",t);}
         if(w>0&&static_cast<std::size_t>(w)<size)w+=std::snprintf(out+w,size-w,"|peers=");
-        for(unsigned i=0;i<report_.members&&i<kMax&&w>0&&static_cast<std::size_t>(w)<size;++i){char t[64]{};report_.memberKeys[i].Utf8(t,sizeof t);w+=std::snprintf(out+w,size-w,"%s%llu:%s:%s",i?",":"",report_.memberIds[i],report_.memberClaimed[i]?"claim":"persona",t);}
+        for(unsigned i=0;i<report_.members&&i<kMax&&w>0&&static_cast<std::size_t>(w)<size;++i){char t[64]{};report_.memberKeys[i].Utf8(t,sizeof t);w+=std::snprintf(out+w,size-w,"%s%llu:%s:%s",i?",":"",report_.memberIds[i],report_.memberClaimed[i]?"claim":report_.memberKnown[i]?"known":"persona",t);}
         if(w<=0)return false;
         U64 h=1469598103934665603ULL;for(int i=0;i<w&&static_cast<std::size_t>(i)<size;++i){h^=static_cast<unsigned char>(out[i]);h*=1099511628211ULL;}
         if(h==lastDescribe_)return false;
@@ -160,6 +162,7 @@ public:
 
 private:
     static constexpr std::size_t kMax=16,kBridgeFailed=static_cast<std::size_t>(-1);
+    static constexpr U64 kRepublishMs=5000;   // 读不回自己报的名字时，隔这么久才再写一次
     using Getter=void*(__cdecl*)();
     using CountFn=int(__cdecl*)(void*,U64);
     using MemberFn=U64(__cdecl*)(void*,U64,int);
@@ -172,16 +175,17 @@ private:
         std::uint32_t nativeLive=0,reserved=0;
     };
     using Query=std::uint32_t(__cdecl*)(Snapshot*);
-    struct Member {U64 id=0;RoomName key{};bool claimed=false;};
+    struct Member {U64 id=0;RoomName key{};bool claimed=false,known=false;};
+    struct Known {U64 id=0;RoomName name{};};
     struct Cached {U64 actor=0,handle=0,id=0;RoomName name{};};
     struct Published {U64 lobby=0;RoomName name{};U64 at=0;};
     struct Report {
         U64 lobby=0;bool bridge=false;unsigned members=0,claims=0,pending=0,named=0,matched=0,ambiguous=0,shownActors=0;
-        RoomName ownName{};RoomName actorNames[kMax]{};U64 memberIds[kMax]{};RoomName memberKeys[kMax]{};bool memberClaimed[kMax]{};
+        RoomName ownName{};RoomName actorNames[kMax]{};U64 memberIds[kMax]{};RoomName memberKeys[kMax]{};bool memberClaimed[kMax]{},memberKnown[kMax]{};
     };
     void* matchmaking_=nullptr;void* friends_=nullptr;
     CountFn count_=nullptr;MemberFn member_=nullptr;GetDataFn getData_=nullptr;SetDataFn setData_=nullptr;PersonaFn persona_=nullptr;
-    Cached cache_[kMax]{};Published published_[3]{};bool publishedOk_=false;Report report_{};U64 lastDescribe_=0;
+    Cached cache_[kMax]{};Known known_[kMax]{};std::size_t knownNext_=0;Published published_[3]{};bool publishedOk_=false;Report report_{};U64 lastDescribe_=0;
 
     const Cached* FindCache(U64 actor,U64 handle) const noexcept {
         for(const auto& c:cache_)if(c.id&&c.actor==actor&&c.handle==handle)return &c;
@@ -202,7 +206,7 @@ private:
         }
         return n;
     }
-    bool ReadLobby(U64 lobby,U64 self,Member* out,std::size_t& n,bool& hasSelf) const noexcept {
+    bool ReadLobby(U64 lobby,U64 self,Member* out,std::size_t& n,bool& hasSelf) noexcept {
         n=0;hasSelf=false;
         __try {
             const int total=count_(matchmaking_,lobby);
@@ -213,17 +217,29 @@ private:
                 if(!Individual(id)||n>=kMax)continue;
                 Member& m=out[n++];m.id=id;
                 m.claimed=getData_&&Decode(getData_(matchmaking_,lobby,id,Key),m.key);
-                if(!m.claimed&&persona_&&friends_)FromUtf8(persona_(friends_,id),m.key);
+                Known* k=nullptr;for(auto& e:known_)if(e.id==id){k=&e;break;}
+                if(m.claimed) {
+                    if(!k){k=&known_[knownNext_];knownNext_=(knownNext_+1)%kMax;}
+                    *k=Known{id,m.key};
+                }
+                else if(k){m.key=k->name;m.known=true;}
+                else if(persona_&&friends_)FromUtf8(persona_(friends_,id),m.key);
             }
         }__except(EXCEPTION_EXECUTE_HANDLER){n=0;return false;}
         return true;
     }
-    void Publish(U64 lobby,const RoomName& own) noexcept {
+    // 自己在这个大厅里报的名字还在不在；没有读取接口时当作还在。
+    bool Holds(U64 lobby,U64 self,const RoomName& own) const noexcept {
+        if(!getData_)return true;
+        RoomName now{};
+        __try{return Decode(getData_(matchmaking_,lobby,self,Key),now)&&now.Same(own);}__except(EXCEPTION_EXECUTE_HANDLER){return true;}
+    }
+    void Publish(U64 lobby,U64 self,const RoomName& own) noexcept {
         if(!setData_)return;
         const U64 now=GetTickCount64();
         Published* slot=nullptr;
         for(auto& p:published_)if(p.lobby==lobby){slot=&p;break;}
-        if(slot&&slot->name.Same(own))return;
+        if(slot&&slot->name.Same(own)&&(now-slot->at<kRepublishMs||Holds(lobby,self,own)))return;
         if(slot&&slot->at&&now-slot->at<1000)return;   // 名字变了也最多每秒写一次
         if(!slot){slot=&published_[0];for(auto& p:published_)if(!p.lobby){slot=&p;break;}if(slot->lobby)for(auto& p:published_)if(p.at<slot->at)slot=&p;}
         char value[8+16*4+1]{};Encode(own,value,sizeof value);

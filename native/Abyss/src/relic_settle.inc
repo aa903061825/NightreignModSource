@@ -1,5 +1,5 @@
 // 远征结算
-// Over the result screen 战绩 comes first - a card a player: 评分, 六维, three numbers; the
+
 // MVP in the middle, raised, in gold - then 获得的遗物, where each card takes 卖出 / 喜爱 and the sale happens on 确定.
 // 评分 is the launcher's MVP score (each part's share of the team, weighted; 4 off a 倒地;
 // a part someone staying never reported is left out): a player's score against an even split grades S A B C D. Solo there
@@ -107,7 +107,7 @@ std::vector<StandRow> StandOut(const RelicUI::SettleRun& run, int i, float cnt) 
                       {"救人", std::to_string(int(std::max(0, p.rescues) * cnt)), share(p.rescues, tot[3]), p.rescues >= 0},
                       {"仇恨", b, share(p.aggroMs, tot[4]), p.aggroMs >= 0}};
     if (solo) {
-        //  (user's shot: 伤害 0 异常触发 0 击杀 0): what is zero says nothing; 倒地 0 does
+        //   what is zero says nothing; 倒地 0 does
         if (p.poise > 0) rows.push_back({c[0].label, c[0].v, 0});
         if (p.procs > 0) rows.push_back({c[1].label, c[1].v, 0});
         if (p.kills > 0) rows.push_back({"击杀", std::to_string(int(p.kills * cnt)), 0});
@@ -174,6 +174,12 @@ void Vignette(float a) {
 }
 }
 
+bool RelicUI::TeamMvp(uint64_t& id) const {
+    id = 0;
+    if (rate_.size() < 2 || rate_.size() != run_.mates.size()) return false;
+    for (size_t i = 0; i < rate_.size(); ++i) if (rate_[i].mvp) { id = run_.mates[i].steamId; return id != 0; }
+    return true;
+}
 void RelicUI::RateRun() {
     const auto& m = run_.mates;
     const int n = int(m.size());
@@ -441,7 +447,8 @@ bool RelicUI::KudosGave(int from, int to) const {
 }
 bool RelicUI::KudosOk(int i) const {
     const int me = LocalMate();
-    return me >= 0 && i != me && run_.mates.size() > 1 && !run_.mates[i].left && run_.mates[i].steamId && run_.mates[me].steamId && !KudosGave(me, i);
+    return KudosLive() && me >= 0 && i != me && run_.mates.size() > 1 && !run_.mates[i].left && run_.mates[i].steamId && run_.mates[me].steamId &&
+           !KudosGave(me, i);
 }
 void RelicUI::KudosIn(uint64_t from, uint64_t to) {
     if (!from || !to || from == to) return;
@@ -450,9 +457,13 @@ void RelicUI::KudosIn(uint64_t from, uint64_t to) {
 }
 void RelicUI::KudosGive(int i) {
     if (!KudosOk(i)) return;
+    //  gold only once the meter took it. A refusal (no expedition, back at the hub) holds for the whole run: no rings after it.
+    if (!onKudos_(run_.mates[i].steamId)) { kudosOff_ = true; kudosFocus_ = -1; Emit(AbyssUiCue::Cancel); return; }
     KudosIn(run_.mates[LocalMate()].steamId, run_.mates[i].steamId);
-    if (onKudos_) onKudos_(run_.mates[i].steamId);
     Emit(AbyssUiCue::Confirm);
+}
+void RelicUI::DebugKudosGive() {
+    for (int s = 0; s < int(order_.size()); ++s) if (KudosOk(order_[s])) { KudosGive(order_[s]); return; }
 }
 ImVec2 RelicUI::KudosAt(int slot) const {
     const int i = order_[slot];
@@ -464,7 +475,7 @@ void RelicUI::DrawKudos(int i, int slot, float a, float since) {
     if (ka <= 0) return;
     const ImVec2 c = KudosAt(slot);
     const int got = KudosGot(i), me = LocalMate();
-    const bool give = i != me && !run_.mates[i].left && run_.mates[i].steamId && me >= 0 && run_.mates[me].steamId;
+    const bool give = KudosLive() && i != me && !run_.mates[i].left && run_.mates[i].steamId && me >= 0 && run_.mates[me].steamId;
     const bool gave = give && KudosGave(me, i);
     float pop = 0;   // the last one landed here
     for (const auto& k : kudos_)
@@ -571,19 +582,20 @@ void RelicUI::InputSettleTeam(const UiInput& in, ImVec2 m) {
             const ImVec2 c = KudosAt(s);
             if (in.click && KudosOk(order_[s]) && Hit(m, c.x - kKudosR, c.y - kKudosR, 2 * kKudosR, 2 * kKudosR)) { KudosGive(order_[s]); return; }
         }
-        auto ok = [&](int s) { const int i = order_[s]; return i != LocalMate() && !run_.mates[i].left && run_.mates[i].steamId; };
+        //  only rings still to give take the keys; a pad's give drops back to 继续
+        auto ok = [&](int s) { return KudosOk(order_[s]); };
         auto ringAt = [&](int from, int dir) {   // the next ring that way (dir 0: the nearest to the middle)
             if (dir) { for (int s = from + dir; s >= 0 && s < int(order_.size()); s += dir) if (ok(s)) return s; return -1; }
             int best = -1;
             for (int s = 0; s < int(order_.size()); ++s) if (ok(s) && (best < 0 || std::abs(2 * s + 1 - int(order_.size())) < std::abs(2 * best + 1 - int(order_.size())))) best = s;
             return best;
         };
-        if (in.mouseMoved) kudosFocus_ = -1;
+        if (in.mouseMoved || (kudosFocus_ >= 0 && !ok(kudosFocus_))) kudosFocus_ = -1;
         else if (kudosFocus_ < 0 && in.up) { if ((kudosFocus_ = ringAt(0, 0)) >= 0) Emit(AbyssUiCue::Navigate); }
         else if (kudosFocus_ >= 0) {
-            if (in.down) { kudosFocus_ = -1; Emit(AbyssUiCue::Navigate); return; }
+            if (in.down || in.back || in.rclick) { kudosFocus_ = -1; Emit(AbyssUiCue::Navigate); return; }
             if (in.left || in.right) { const int s = ringAt(kudosFocus_, in.left ? -1 : 1); if (s >= 0) { kudosFocus_ = s; Emit(AbyssUiCue::Navigate); } return; }
-            if (in.confirm) { if (KudosOk(order_[kudosFocus_])) KudosGive(order_[kudosFocus_]); return; }
+            if (in.confirm) { KudosGive(order_[kudosFocus_]); kudosFocus_ = -1; setFocus_ = 1; return; }
         }
     }
     if (in.mouseMoved) { if (Hit(m, dx, kTmBtnY, kTmBtnW, kTmBtnH)) setFocus_ = 0; else if (Hit(m, bx, kTmBtnY, kTmBtnW, kTmBtnH)) setFocus_ = 1; }

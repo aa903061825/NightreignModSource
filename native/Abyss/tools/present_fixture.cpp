@@ -76,7 +76,8 @@ int wmain(int argc,wchar_t** argv){
   ComPtr<ID3D12CommandAllocator> allocator;Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&allocator)));
   ComPtr<ID3D12GraphicsCommandList> commands;Check(device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,allocator.Get(),nullptr,IID_PPV_ARGS(&commands)));
   Check(commands->Close());ID3D12CommandList* lists[]={commands.Get()};queue->ExecuteCommandLists(1,lists);
-  if(!directDraw&&!afterFirstPresent&&!queueEquals(queue.Get()))throw std::runtime_error("ExecuteCommandLists did not capture the real presentation queue");
+  auto resolve=reinterpret_cast<bool(*)(IDXGISwapChain3*,ID3D12CommandQueue*)>(GetProcAddress(module,"OfflineResolveQueue"));
+  if(!directDraw&&!afterFirstPresent&&(!resolve||!resolve(swap.Get(),queue.Get())))throw std::runtime_error("Swapchain did not resolve the real presentation queue");
   const auto initialPresent=originalTable[8];
   unsigned char beforeCode[24]{};memcpy(beforeCode,initialPresent,sizeof beforeCode);
   auto describe=[](const char* label,const void* ptr){

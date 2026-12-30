@@ -28,11 +28,9 @@ inline bool CameraBasis(float pos[3], float axis[3]) noexcept {
     return true;
 }
 inline U32 MatesInView(UP player) noexcept {
-    UP mates[6]{}; U32 n = 0;
-    AcquireSRWLockShared(&relic_sys::ab10::mateLock);
-    n = std::min<U32>(relic_sys::ab10::mateN, 6);
-    for (U32 i = 0; i < n; ++i) mates[i] = relic_sys::ab10::mateActor[i];
-    ReleaseSRWLockShared(&relic_sys::ab10::mateLock);
+    UP mates[6]{};
+    const UP world = sinner_native::World();
+    const U32 n = player && world ? sinner_native::Teammates(world, mates, 6) : 0;
     if (!n || !player) return 0;
     fate_signals::Position me{};
     if (!fate_signals::GetPosition(player, me)) return 0;

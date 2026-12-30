@@ -465,6 +465,9 @@ inline constexpr uint16_t kRevenantFixSteamControlPacketTypeFullPgdAck = 22;
 inline constexpr uint16_t kRevenantFixSteamControlPacketTypeCoopGuardReport = 30;
 inline constexpr uint16_t kRevenantFixSteamControlPacketTypeCoopGuardVote = 31;
 inline constexpr uint16_t kRevenantFixSteamControlPacketTypeCoopGuardHello = 32;
+// 33 belongs to pair_relink.
+inline constexpr uint16_t kRevenantFixSteamControlPacketTypeCoopGuardRoom = 34;
+inline constexpr uint16_t kRevenantFixSteamControlPacketTypeCoopGuardTree = 35;
 // RevenantFixFullPgdChunkPacket::reserved, ignored by builds before it.
 inline constexpr uint16_t kBhrcFullPgdChunkFlagAckRequested = 1;
 inline constexpr uint32_t kBhrcFlagLocalHost = 1u << 0;
@@ -1480,7 +1483,9 @@ inline volatile LONG g_bhrc_returning_member_lease_hook_ready = 0;
 inline volatile LONG g_bhrc_startup_title_provider_nonce = 0;
 // Slots 157 and 166 own the automatic reconnect metadata fix; 167..175 the
 // teammate menu status calculators. 176..178 are diagnostic CALL sites.
-inline InlineHook g_hooks[179]{};
+// 181..190 are the native UI of player numbers 4..6; 191/192 their rows in
+// the equipment list. 193 is the number of a teammate who came back.
+inline InlineHook g_hooks[194]{};
 inline BytePatch g_buddy_ready_range_patch{};
 inline CodePatch g_world_map_remote_data_count_patch1{};
 inline CodePatch g_world_map_remote_data_count_patch2{};
@@ -1667,7 +1672,6 @@ struct HookConfig {
   bool enable_nrsc_steam_control = true;
   bool enable_nrsc_matched_players_ui_suppress = true;
   int remote_owner_gate_fallback_mode = kRemoteOwnerGateFallbackModeOriginal;
-  // When old-member handoff is active (WaitingOwnerIdle / FailClosedPending /
   // NativeOwnerSubmitted), hold NRSC LeaveLobby for the authorized expedition B
   // only. Master A leave is never held. Disable if it freezes session teardown.
   bool hold_authorized_expedition_b_leave = true;
@@ -3563,6 +3567,7 @@ bool HandleRevenantFixFullPgdChunk(
     uint64_t sender,
     const RevenantFixFullPgdChunkPacket& packet);
 void CompleteBhrcClientAdmissionIfWorldReady();
+bool IsBhrcLocalSessionRecordLive(const uint8_t* record);
 bool GetSessionRecordBounds(void* session_mgr, SessionRecordBounds* out);
 
 uintptr_t RvaOf(const void* address);
@@ -3916,7 +3921,6 @@ bool CopyWorldMapMarkerIconResource(uint64_t target_marker, uint64_t source_mark
 int MirroredPlayerAvatarSlotForMarker(int marker_index);
 
 
-uint32_t NormalizeExpandedPlayerAvatarIconId(uint32_t icon_id);
 
 
 uint32_t ReadChrIconIdForWorldMap(void* chr);
@@ -5403,7 +5407,8 @@ bool LoadBhrcStartupReconnectCandidate(
     PersistedReconnectIdentity* identity_out = nullptr,
     uint64_t* host_candidates_out = nullptr,
     uint32_t host_candidate_capacity = 0,
-    uint32_t* host_candidate_count_out = nullptr);
+    uint32_t* host_candidate_count_out = nullptr,
+    const char** refusal_out = nullptr);
 BhrcStartupHostPreflightAttempt SnapshotBhrcStartupHostPreflight();
 
 bool ArmBhrcStartupExpeditionProbe(const char* reason);
@@ -5460,8 +5465,7 @@ inline constexpr uint32_t kBhrcNoCharacterMap = 0xffffffffu;
 inline constexpr uint32_t kBhrcRoundtableMapBlock = 0x0A00;
 uint32_t ReadBhrcLocalCharacterMap();
 // An authorized title return nobody confirmed, while a world loaded since then
-// put the character in the round table: the player said no to the prompt (or
-// the return failed before handoff), so it must stop owning later joins of A.
+
 bool IsBhrcStartupReturnAbandonedInHall(
     const BhrcExpeditionProbeAttempt& probe, uint32_t local_character_map,
     bool world_loaded_since_authorized);
@@ -5800,7 +5804,8 @@ bool LoadBhrcStartupReconnectCandidate(
     PersistedReconnectIdentity* identity_out,
     uint64_t* host_candidates_out,
     uint32_t host_candidate_capacity,
-    uint32_t* host_candidate_count_out);
+    uint32_t* host_candidate_count_out,
+    const char** refusal_out);
 
 
 bool ValidateBhrcOwnerHandoffAuthority(
@@ -6802,7 +6807,6 @@ uint8_t __fastcall HookNativeMatchingMemberAcceptCheck(
 
 
 // Whether this manager leave targets the authorized expedition B during
-// old-member handoff. Master A is never held.
 bool ShouldHoldAuthorizedNativeJoinLobbyLeave(
     void* manager,
     const BhrcNativeJoinOwnershipSnapshot& ownership,
@@ -6810,16 +6814,13 @@ bool ShouldHoldAuthorizedNativeJoinLobbyLeave(
 
 
 // FUN_142592480: explicit native LeaveLobby(manager+0x870) used by fail-clean.
-// During authorized old-member handoff, hold leave of expedition B so the B
 // manager can remain alive long enough for join-complete / provider binding.
 // Master A leave is never held.
 void __fastcall HookNativeJoinLobbyLeave(void* manager);
 
 
-// Hold expedition-B fail-clean while old-member handoff is mid-flight. The
 // separate exact master-A guard above this path is one-shot: it applies only
 // after final PGD restore and original 0x0c publication, then retires the
-// handoff so later ordinary session teardown remains native-owned.
 bool ShouldHoldAuthorizedExpeditionBLeave(
     uint64_t leave_lobby_id,
     const BhrcNrscOwnershipSnapshot& ownership,
@@ -6845,6 +6846,9 @@ struct BhrcHostDepartureLeaveFacts {
   bool local_in_expedition_b = false;
   bool host_in_master_a = true;
   bool host_in_expedition_b = true;
+  // NRSC was already told the host left (LobbyChatUpdate) even if the member
+  // lists still name it: gbe sends the event before the lists agree .
+  bool host_peer_lost = false;
 };
 
 struct BhrcHostDepartureHoldState {
@@ -6959,6 +6963,36 @@ struct BhrcHostBlipState {
 inline SRWLOCK g_bhrc_host_blip_lock = SRWLOCK_INIT;
 inline BhrcHostBlipState g_bhrc_host_blip{};
 
+// NRSC mode word (first qword of its state): leaving A zeroes it (nrsc 0x2bd66)
+// and entering A again only sets 0x1 (0x64a27).  0x4 comes from creating the
+// room, 0x20 / 0x40 from the hall and the expedition start, so after a rejoin in
+// the middle of a run they never come back: online without 0x4 / 0x20 NRSC
+// refuses every native reward (0x2650B) and takes the host for a client
+// (mode & 5 == 1).  groups of bosses gave no orbs for the whole run.
+// The bits are kept when A is left during a live expedition and put back once
+// NRSC is in the same A in the same expedition.
+inline constexpr uint64_t kBhrcNrscModeOnline = 0x1;
+inline constexpr uint64_t kBhrcNrscModeRunBits = 0x64;
+
+struct BhrcNrscModeKeep {
+  uint64_t bits = 0;  // 0 = nothing kept
+  uint64_t master_lobby_id = 0;
+  uint64_t commit_seq = 0;
+};
+
+inline BhrcNrscModeKeep g_bhrc_nrsc_mode_keep{};  // g_bhrc_host_blip_lock
+
+// Bits to put back now; 0 = none.  *done tells whether the record is finished.
+uint64_t EvaluateBhrcNrscModeRestore(const BhrcNrscModeKeep& keep,
+    uint64_t commit_seq, uint64_t master_lobby_id, uint64_t nrsc_master,
+    uint64_t mode, bool* done);
+
+void KeepBhrcNrscModeOnMasterLeave(
+    uint64_t lobby_id, const BhrcNrscOwnershipSnapshot& nrsc_before);
+
+void RestoreBhrcNrscModeAfterRejoin(
+    const BhrcNativeExpeditionAuthorityState& authority);
+
 BhrcHostBlipHostAction EvaluateBhrcHostBlipRejoin(
     const BhrcHostBlipHostFacts& facts, const char** reason);
 // true = hand the room back to the native host now.
@@ -7057,7 +7091,7 @@ bool IsLocalBhrcLiveNativeMember(
 
 // gbe hands A and B each to its own earliest remaining joiner, so with three
 // or more players a departed host's hall room (A) and native expedition (B)
-// can go to different players (six players: A to one guest, B to
+
 // another). RF treats the A owner as the expedition host everywhere (probe
 // answers, admission, PGD bodies, native events), so the new A owner hands A
 // to B's owner instead of rebinding the host role to itself.
@@ -7316,6 +7350,52 @@ void* MenuStatusCalcForExtendedPlayer(void* menu_man, int32_t player_no);
 void ResetExtendedMenuStatusCalcFlags();
 void SetMenuStatusCalcCtorForTesting(void*(__fastcall* ctor)(void*));
 void ResetMenuStatusCalcForTesting();
+
+// Redirects one native CALL through a near relay owned by g_hooks[slot].
+bool InstallCallSiteRelay(size_t slot, uintptr_t call, uintptr_t callee, void* detour, const char* tag,
+    bool pass_view = false);
+
+// Native UI for player numbers 4..6 (six_player_ui.cpp).
+inline constexpr int kSixUiExtraRows = 3;
+inline constexpr size_t kSixUiNameChars = 64;
+struct SixUiMember {
+  bool shown = false;
+  uint8_t host = 0;
+  uint8_t ready = 0;
+  uint8_t hero = 0;
+  wchar_t name[kSixUiNameChars]{};
+};
+// One player's record in the matching list data (FUN_140995370).
+struct SixUiRowRecord {
+  uint8_t shown = 0;
+  uint8_t pad01[7]{};
+  const wchar_t* name = nullptr;
+  uint64_t pad10 = 0;
+  const wchar_t* name_text = nullptr;
+  uint8_t pad20[0x28]{};
+  uint8_t self = 0;
+  uint8_t host = 0;
+  uint8_t ready = 0;
+  uint8_t pad4b[5]{};
+  uint8_t icon[0x40]{};
+};
+static_assert(offsetof(SixUiRowRecord, name) == 0x8 && offsetof(SixUiRowRecord, name_text) == 0x18 &&
+    offsetof(SixUiRowRecord, host) == 0x49 && offsetof(SixUiRowRecord, ready) == 0x4a &&
+    offsetof(SixUiRowRecord, icon) == 0x50 && sizeof(SixUiRowRecord) == 0x90);
+int32_t SixUiPlayerFrame(int32_t player_no);
+void* __fastcall HookSixUiPlayerFrame(void* out, int32_t player_no);
+void* __fastcall HookSixUiSelectCell(void* cell, void* out, const char* format, uint64_t index);
+void* __fastcall HookSixUiPartsCtor(void* parts, void* root);
+void* __fastcall HookSixUiPartsDtor(void* parts);
+void __fastcall HookSixUiPartsUpdate(void* parts, float dt, const uint8_t* data);
+void __fastcall HookSixUiHudMatchingUpdate(void* hud, float dt);
+bool InstallSixPlayerUiHooks();
+
+// Number of a teammate who came back mid-run (rejoin_number.cpp).
+bool InstallBhrcCallRelay(size_t slot, uintptr_t call, uintptr_t callee,
+                          void* detour, const char* name);
+bool RejoinNumberMatchesRow(const uint8_t* row, int32_t number);
+bool InstallRejoinNumberHook();
 
 
 struct BhrcNrscDependencyPreflightSpec {

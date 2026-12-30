@@ -1,13 +1,13 @@
 // 深渊 parameter writes, inside ParamPatcher's transaction (same tables, journal and restore).
-//
+
 // Enemies: each correction group's targets take the 深夜 row of the 深渊 strength (深渊 0 = 深夜 3,
 // a geometric half step per level, 深渊 4 = 深夜 5; past it HP ×1.05ⁿ, attack ×1.02ⁿ; from 深渊 12 every
 // 5 levels poise and ailment resistance +10%), then the class curses (杂鱼不杂 / 头目加班: attack up, damage
 // taken down; they no longer add HP; the cut takes the six ailment damage rates too), the day 2 /
 // 夜晚头目 / 夜王 factors and 百毒不侵 and 稳如老狗. The
 // row adds the class's enemy curses (打了鸡血, 狗急跳墙, 回光返照) through a short fan-out of its own.
-//
-// Player: 永夜's per-layer consumer adds the carrier H (其它恢复 boost 1) to the local player in
+
+
 // the expedition and clears it in the hub. H keeps its own targeting and category, carries the
 // static curses, and on arrival (cycle at t=0) starts a 0.1 s fan-out chain that adds each active
 // curse root. Every other row is a reserved placeholder rewritten here from a copy of the vanilla
@@ -56,7 +56,7 @@ constexpr int kTplRallyA = 3512, kTplRallyB = 3513;           // NR's 血泡泪:
 // 2352 is the drinking motion itself (趁你喝药's own state), already on when the button is pressed.
 constexpr int kStateFlaskHealed = 625;
 constexpr int kTplAroma = 503500, kTplAromaAttack = 503501;   // NR 振奋香药: damage taken ×0.1, physical attack ×1.1
-// (a lightning 看门犬 「无限刷新」 the bubble; in co-op everyone had to break it on their own screen): a removal
+//  a removal
 // never reaches teammates' copies, an add does, and nothing stopped a used-up enemy from being armed again. The shield rows
 // share spCategory 1008, where a new row only replaces one of equal or higher categoryPriority and is refused otherwise
 // (exe 0x140510bd0 / 0x140511450): tier k has priority k + 1, the used-up row 0. Every hit steps down by an add and the last
@@ -161,11 +161,12 @@ int FoeEntry(const abyss_curse::Spec& c, Foe f) {
 }
 }  // namespace
 
-int ParamPatcher::CurseClass(int group) { return FoeOf(group); }
+// What needs correction rows of its own: the classes, and the scarabs out of 普通 (same curses, their own HP past 深渊 20).
+int ParamPatcher::CurseClass(int group) { return group == shenyuan::kScarabGroup ? 100 : FoeOf(group); }
 int ParamPatcher::CurseSplitRow(int set) { return kCurseRowBase + kSplit0 + 5 * set; }
 
 // The enemy row a correction group's targets take at this 深渊 strength (before class curses).
-bool ParamPatcher::CurseSource(const int (&ids)[5], std::vector<uint8_t>& out) const {
+bool ParamPatcher::CurseSource(int group, const int (&ids)[5], std::vector<uint8_t>& out) const {
     const auto& sp = tables_[kSpEffect];
     auto copy = [&](int id, std::vector<uint8_t>& row) {
         row.resize(sp.rowSize);
@@ -204,7 +205,8 @@ bool ParamPatcher::CurseSource(const int (&ids)[5], std::vector<uint8_t>& out) c
         return true;
     };
     const shenyuan::Mult k = shenyuan::PastScale(d.past, curse_.Eased());   // levels past 深渊 50 at the eased rates
-    bool ok = scale(kHealthField, k.hp) && scale(kToughnessField, 1.0 / poise) && scale(kSaReceiveField, 1.0 / poise);
+    const double hp = group == shenyuan::kScarabGroup ? shenyuan::ScarabHp(d.past, curse_.Eased()) : k.hp;
+    bool ok = scale(kHealthField, hp) && scale(kToughnessField, 1.0 / poise) && scale(kSaReceiveField, 1.0 / poise);
     for (const auto& f : kAttackFields) ok = scale(f, k.atk) && ok;
     for (size_t i = 0; i < std::size(kResistanceFields); ++i)
         ok = scale(kResistanceFields[i], baseline_.resistanceDirection[i] >= 0 ? poise : 1.0 / poise) && ok;

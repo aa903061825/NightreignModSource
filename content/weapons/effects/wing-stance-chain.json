@@ -1,0 +1,7 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"ExecArtsStance/wing-chain","lines":2,"match":"e29c3f6620e60d00e2782559cd27a6ba23f41100deacec459808daa9598f23f6","edits":[[0,1,["    if c_SwordArtsID == 279 and env(GetSpEffectID, 19921) == TRUE then","","        ExecEventHalfBlendNoReset(Event_DrawStanceRightLoop, blend_type)","    else","        ExecEventHalfBlend(Event_DrawStanceRightStart, blend_type)","    end"]]]},
+    {"kind":"hunk","name":"DrawStanceRightAttackLight_onUpdate/wing-chain","lines":6,"match":"44c4ea1072f0141188ca178755e167d4c12914e97634d5b6dffe2943ad8bd342","edits":[[4,0,["        wing_r1 = TRUE"]],[3,0,["        b1 = \"W_DrawStanceRightAttackLight\""]],[2,0,["","        r1 = \"W_DrawStanceRightAttackLight\""]],[0,1,["    if c_SwordArtsID == 279"]]]},
+    {"kind":"hunk","name":"DrawStanceRightAttackLight_onUpdate/wing-chain1","lines":2,"match":"fa1bb791fee45f9fb116edf1d917f9694a7fa2ab067ff3d66d766cb4263fcc9b","edits":[[0,1,["        if env(ActionDuration, ACTION_ARM_L2) <= 0"]]]}
+  ]
+}

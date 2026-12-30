@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- EldenNRContentMerge.exe: merges author packs into the package, and makes packs for authors. A program of its own under
+       GPLv3 (LICENSE), its source ships next to it: nothing of the launcher is referenced here, and the launcher only starts it.
+       Publish it into the launcher's folder: it runs on the launcher's self-contained runtime. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Version>1.0.4</Version>
+    <DebugType>none</DebugType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>EldenNRContentMerge</AssemblyName>
+    <RootNamespace>EldenNR.ContentMerge</RootNamespace>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Product>EldenNR ContentMerge</Product>
+    <AssemblyTitle>EldenNR ContentMerge</AssemblyTitle>
+    <Description>Merges Nightreign content packs. GPLv3, source in EldenNRContentMerge-src.zip.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="fields.json" LogicalName="NR.fields" />
+    <SourceFile Include="**\*.cs;*.csproj;*.targets;*.md;fields.json;LICENSE;licenses\**" Exclude="bin\**;obj\**" />
+  </ItemGroup>
+  <Target Name="SourceZip" AfterTargets="Publish">
+    <RemoveDir Directories="$(IntermediateOutputPath)src" />
+    <Copy SourceFiles="@(SourceFile)" DestinationFiles="@(SourceFile->'$(IntermediateOutputPath)src\EldenNR.ContentMerge\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <ZipDirectory SourceDirectory="$(IntermediateOutputPath)src" DestinationFile="$(PublishDir)EldenNRContentMerge-src.zip" Overwrite="true" />
+  </Target>
+</Project>

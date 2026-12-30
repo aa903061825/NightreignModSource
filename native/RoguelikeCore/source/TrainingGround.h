@@ -9,7 +9,7 @@
 //   Talisman  dropped at the player's feet (as F6's talisman give)
 //   Ability   the 潜在能力's SpEffect straight on the player (any level), off again one at a time / all; Core remembers what
 //             it put on and takes it all off when the player leaves the training ground (no 训练场 ability into a run)
-// Enemy the F6 descriptor through sinner_share::SoloCreate (as 灵体布莱泽), 1..8 facing the player: on the spot of
+
 // the training ground's sparring dummy (c3850 38502100, ChrIns+0x68; fixed from +0x70 ChrType), else behind the player. One
 //             that falls through the ground in its first 3 s goes back to that spot (Rescue); 深夜 1..5 =
 //             the F6 depth effect (as F6's enemy tuning); deleted on 清除, on leaving the training ground, on a map change
@@ -34,6 +34,7 @@ template<class T, size_t K> inline bool Has(const T (&a)[K], U32 v) noexcept {
     size_t lo = 0, hi = K; while (lo < hi) { const size_t m = (lo + hi) / 2; if (a[m] < v) lo = m + 1; else hi = m; }
     return lo < K && a[lo] == v;
 }
+inline bool KnownAbility(U32 id) noexcept {return Has(C::kAbilities,id)||pack_v1::Training(id);}
 inline const C::Weapon* FindWeapon(U32 id) noexcept { for (const auto& w : C::kWeapons) if (w.id == id) return &w; return nullptr; }
 inline const C::Enemy* FindEnemy(U32 chr, U32 npc, U32 think) noexcept {
     for (const auto& e : C::kEnemies) if (e.chr == chr && e.npc == npc && e.think == think) return &e; return nullptr;
@@ -51,7 +52,7 @@ inline std::atomic<U32> lastSerial{}, lastResult{};
 struct Unit { UP world{}, actor{}; std::uint64_t handle{}, born{}, applied{}; U32 npc{}, desired{}, number{}; U8 phase{}, rescues{};   // phase 0 wait, 1 applied, 2 done
               N::Position home{}; float floor{}; };   // home = a point known to be free (the dummy's spot, else where the player stood), floor = the y it was put at
 struct State {
-    UP player{}, data{}; U32 map{}; bool inside{}, insideKnown{}, hubSkill{}; std::uint64_t insideAt{}, publishAt{};
+    UP player{}, data{}; U32 map{}; bool inside{}, insideKnown{}, hubSkill{}, hubSword{}, hubHawk{}, hubMorgott{}; U8 hubHeroA{}, hubGough{}, hubClaw{}; U32 hubGeneral{}, hubPlayerHero{}, hubJump{}; std::uint64_t insideAt{}, publishAt{};
     Unit units[kMaxUnits]{}; U32 unitN{}, summons{};
     U32 effects[kHeldMax]{}; U32 effectN{};   // the 潜在能力 Core put on (catalog ids)
     Request busy{}; std::uint64_t busySince{}; bool waiting{};
@@ -100,9 +101,15 @@ inline bool PracticeCard(UP player,U32 id) noexcept {
     for (U32 k=0;k<st.effectN;++k) if (st.effects[k]==id) return HasAbility(player,id);
     return false;
 }
-inline void ClearBoost(UP player,U32 q) noexcept {
-    U32 last=0;
-    for(U32 id:quest_policy::BoostTier[q])if(id && id!=last){TakeAll(player,id);last=id;}
+// 弹幕大师 (quest_master::Tiers): how far, 0..4
+inline U32 MasterLevel(UP player) noexcept {
+    for (U32 n = U32(quest_master::Tiers.size()); n; --n) if (CountOn(player, quest_master::Tiers[n - 1])) return n;
+    return 0;
+}
+// 残影释放 (echo_release::Tiers): how far, 0..4
+inline U32 EchoLevel(UP player) noexcept {
+    for (U32 n = U32(echo_release::Tiers.size()); n; --n) if (CountOn(player, echo_release::Tiers[n - 1])) return n;
+    return 0;
 }
 inline void Remember(U32 effect) noexcept {
     for (U32 i = 0; i < st.effectN; ++i) if (st.effects[i] == effect) return;
@@ -115,7 +122,8 @@ inline U32 ClearAbilities(UP player, const char* why) noexcept {
     U32 n = 0;
     if (player && RemoveAbi()) for (U32 i = 0; i < st.effectN; ++i) n += TakeAll(player, st.effects[i]);
     if (st.effectN || n) Log("TRAINING_ABILITIES_CLEAR|why=%s|kinds=%u|removed=%u", why, st.effectN, n);
-    st.hubSkill = false;
+    st.hubSkill = st.hubSword = st.hubHawk = st.hubMorgott = false;
+    st.hubHeroA = st.hubGough = st.hubClaw = 0; st.hubGeneral = st.hubPlayerHero = st.hubJump = 0;
     if (st.effectN) listChanged = true;
     st.effectN = 0; return n;
 }
@@ -155,7 +163,7 @@ inline void Load(std::uint64_t now) noexcept {
     for (char* p = buf; *p;) {
         char* e = nullptr; const unsigned long v = strtoul(p, &e, 10);
         if (e == p) { ++p; continue; }
-        p = e; if (v && (Has(C::kAbilities, U32(v)) || repeat_choice::BloodRank(U32(v)))) { Remember(U32(v)); ++n; }
+        p = e; if (v && (KnownAbility(U32(v)) || repeat_choice::BloodRank(U32(v)) || quest_master::Rank(U32(v)) || echo_release::Rank(U32(v)))) { Remember(U32(v)); ++n; }
     }
     Log("TRAINING_ABILITIES_KEPT|from_last_game=%u", n);
 }
@@ -446,6 +454,47 @@ inline Result GiveWeapon(UP data, UP player, const Request& q) noexcept {
     return ok && wpn::ask.done ? ROk : RFailed;
 }
 
+// 褪色者的命运 comes and goes with its two cards here too (in a run: TarnishedFate.inc)
+inline void Fate(UP player, U32 id) noexcept {
+    namespace tf = tarnished_fate;
+    if (id != tf::Basics && id != tf::Wolf) return;
+    const bool pair = CountOn(player, tf::Basics) && CountOn(player, tf::Wolf), on = CountOn(player, tf::Card) != 0;
+    if (pair && !on && st.effectN < kHeldMax && Apply(player, tf::Card)) Remember(tf::Card);
+    if (!pair && on) { TakeAll(player, tf::Card); if (!CountOn(player, tf::Card)) Forget(tf::Card); }
+}
+
+// matching local lots here only for a fresh, explicit acquisition. Never enqueue
+// an expedition payout or replay it when a saved effect is restored.
+inline bool TrainingLot(U32 id) noexcept {
+    return id == ReedsFate || id == TalismanScarab || id == TalismanScarabSecond;
+}
+#ifdef NATIVE_SELFTEST
+inline auto undoPracticeEffect = TakeOne; // test fixtures own the synthetic effect list
+#else
+inline constexpr auto undoPracticeEffect = TakeOne;
+#endif
+inline Result GivePracticeLot(UP data, UP player, U32 id) {
+    if (!st.inside || st.map != lottery::kHubMap || st.player != player || st.data != data ||
+        !data || !player || data != LocalData() || player != LocalPlayer()) return ROutside;
+    const U32 role = LocalSlot(data);
+    if (!role) return RFailed;
+    if (id == TalismanScarab && CountOn(player, id)) id = TalismanScarabSecond;
+    if (CountOn(player, id)) return ROk;
+    if (st.effectN >= kHeldMax || !Apply(player, id) || !CountOn(player, id)) return RFailed;
+    Remember(id);
+    const bool blade = id == ReedsFate;
+    bool emptyRejection = false;
+    const bool first = NativeReward(player, blade ? ReedsFateRewardLot : 89762200u, role, &emptyRejection);
+    // Undo only the marker just added on a definite rejection with no reward records.
+    // No automatic retries. A created pouch or partial set still belongs to this tier.
+    if (!first && emptyRejection && undoPracticeEffect(player,id) && !CountOn(player,id)) Forget(id);
+    const bool choice = blade || (first && NativeReward(player, 89762210u, role));
+    Log("TRAINING_LOT|effect=%u|slot=%u|first=%d|choice_ok=%d", id, role, int(first), int(choice));
+    // On a partial group keep the effect tracked for ordinary removal, never
+    // automatically replay the first drop if the choice failed.
+    return first && choice ? ROk : RFailed;
+}
+
 // ---- one request
 inline Result Run(UP data, UP player, const Request& q, std::uint64_t now) noexcept {
     switch (q.kind) {
@@ -456,8 +505,9 @@ inline Result Run(UP data, UP player, const Request& q, std::uint64_t now) noexc
         const int r = tal::Give(q.id); Log("TRAINING_TALISMAN|id=%u|ran=%d", q.id, r); return r == 1 ? ROk : RFailed;
     }
     case KAbilityAdd: {
-        if (!Has(C::kAbilities, q.id)) return RInvalid;
-        for (U32 d : q.drop) if (d && Has(C::kAbilities, d) && d != q.id) { TakeAll(player, d); Forget(d); }
+        if (!KnownAbility(q.id)) return RInvalid;
+        for (U32 d : q.drop) if (d && KnownAbility(d) && d != q.id) { TakeAll(player, d); Forget(d); }
+        if (TrainingLot(q.id)) return GivePracticeLot(data, player, q.id);
         if (q.id == repeat_choice::bloodRoot) {
             const U32 before = recluse_latent::BloodLevel(player);
             if (before >= repeat_choice::bloodMax) return ROk;
@@ -468,14 +518,35 @@ inline Result Run(UP data, UP player, const Request& q, std::uint64_t now) noexc
             Log("TRAINING_ABILITY_ADD|effect=%u|before=%u|after=%u|acquired=%u",q.id,before,after,effect);
             return after == before + 1u ? ROk : RFailed;
         }
+        if (q.id == quest_master::Card) {
+            const U32 before = MasterLevel(player);
+            if (before >= quest_master::Tiers.size()) return ROk;
+            const U32 effect = quest_master::Tiers[before];
+            if (st.effectN >= kHeldMax || !Apply(player, effect)) return RFailed;
+            const U32 after = MasterLevel(player);
+            if (CountOn(player, effect)) Remember(effect);
+            Log("TRAINING_ABILITY_ADD|effect=%u|before=%u|after=%u|acquired=%u", q.id, before, after, effect);
+            return after == before + 1u ? ROk : RFailed;
+        }
+        if (q.id == echo_release::Card) {
+            const U32 before = EchoLevel(player);
+            if (before >= echo_release::Tiers.size()) return ROk;
+            const U32 effect = echo_release::Tiers[before];
+            if (st.effectN >= kHeldMax || !Apply(player, effect)) return RFailed;
+            const U32 after = EchoLevel(player);
+            if (CountOn(player, effect)) Remember(effect);
+            Log("TRAINING_ABILITY_ADD|effect=%u|before=%u|after=%u|acquired=%u", q.id, before, after, effect);
+            return after == before + 1u ? ROk : RFailed;
+        }
         const U32 before = CountOn(player, q.id);
         if (!Apply(player, q.id)) return RFailed;
         const U32 after = CountOn(player, q.id); Remember(q.id);
         Log("TRAINING_ABILITY_ADD|effect=%u|before=%u|after=%u", q.id, before, after);
+        Fate(player, q.id);
         return after > 0 ? ROk : RFailed;
     }
     case KAbilityRemove: {
-        if (!Has(C::kAbilities, q.id)) return RInvalid;
+        if (!KnownAbility(q.id)) return RInvalid;
         if (q.id == repeat_choice::bloodRoot) {
             const U32 level = recluse_latent::BloodLevel(player);
             if (!level) return RFailed;
@@ -486,7 +557,26 @@ inline Result Run(UP data, UP player, const Request& q, std::uint64_t now) noexc
             Log("TRAINING_ABILITY_REMOVE|effect=%u|ok=%u|removed=%u",q.id,unsigned(ok),effect);
             return ok ? ROk : RFailed;
         }
+        if (q.id == quest_master::Card) {
+            const U32 level = MasterLevel(player);
+            if (!level) return RFailed;
+            const U32 effect = quest_master::Tiers[level - 1];
+            const bool ok = TakeOne(player, effect);
+            if (!CountOn(player, effect)) Forget(effect);
+            Log("TRAINING_ABILITY_REMOVE|effect=%u|ok=%u|removed=%u", q.id, unsigned(ok), effect);
+            return ok ? ROk : RFailed;
+        }
+        if (q.id == echo_release::Card) {
+            const U32 level = EchoLevel(player);
+            if (!level) return RFailed;
+            const U32 effect = echo_release::Tiers[level - 1];
+            const bool ok = TakeOne(player, effect);
+            if (!CountOn(player, effect)) Forget(effect);
+            Log("TRAINING_ABILITY_REMOVE|effect=%u|ok=%u|removed=%u", q.id, unsigned(ok), effect);
+            return ok ? ROk : RFailed;
+        }
         const bool ok = TakeOne(player, q.id); if (!CountOn(player, q.id)) Forget(q.id);
+        Fate(player, q.id);
         Log("TRAINING_ABILITY_REMOVE|effect=%u|ok=%u", q.id, unsigned(ok)); return ok ? ROk : RFailed;
     }
     case KAbilityClear: ClearAbilities(player, "ask"); return ROk;
@@ -500,8 +590,8 @@ inline void Publish(UP player, std::uint64_t now) noexcept {
     st.publishAt = now;
     View v{}; v.size = sizeof(View); v.inside = st.inside ? 1u : 0u;
     U32 on = 0; for (U32 i = 0; i < st.unitN; ++i) if (Alive(st.units[i])) ++on; v.onField = on;
-    for (U32 i = 0; i < st.effectN && v.heldN < kHeldMax; ++i) { if (repeat_choice::BloodRank(st.effects[i]) > 1u) continue;
-        const U32 c = st.effects[i] == repeat_choice::bloodRoot ? recluse_latent::BloodLevel(player) : CountOn(player, st.effects[i]); if (c) { v.held[v.heldN][0] = st.effects[i]; v.held[v.heldN][1] = c; ++v.heldN; } }
+    for (U32 i = 0; i < st.effectN && v.heldN < kHeldMax; ++i) { if (repeat_choice::BloodRank(st.effects[i]) > 1u || quest_master::Rank(st.effects[i]) > 1u || echo_release::Rank(st.effects[i]) > 1u) continue;
+        const U32 c = st.effects[i] == repeat_choice::bloodRoot ? recluse_latent::BloodLevel(player) : st.effects[i] == quest_master::Card ? MasterLevel(player) : st.effects[i] == echo_release::Card ? EchoLevel(player) : CountOn(player, st.effects[i]); if (c) { v.held[v.heldN][0] = st.effects[i]; v.held[v.heldN][1] = c; ++v.heldN; } }
     v.serial = lastSerial.load(std::memory_order_acquire); v.result = lastResult.load(std::memory_order_relaxed);
     AcquireSRWLockExclusive(&lock); published = v; ReleaseSRWLockExclusive(&lock);
 }
@@ -530,14 +620,47 @@ void Tick(UP data, UP player, std::uint64_t now) noexcept {
         if (st.hubSkill && !CountOn(player, relic_sys::hp_skill::Card)) {
             Forget(relic_sys::hp_skill::Card); st.hubSkill = false;
         }
-        if (!inside && st.effectN && !(st.hubSkill && st.effectN == 1)) {
-            // Only the explicit whole-hub grant survives leaving the sparring area.
-            const bool retain = st.hubSkill; const U32 id = relic_sys::hp_skill::Card;
-            if (retain) Forget(id);
-            if (st.effectN) ClearAbilities(player, st.insideKnown && st.inside ? "left" : "outside");
-            if (retain) { Remember(id); st.hubSkill = true; }
+        if (st.hubSword && !CountOn(player,draw_sword::Card)) { Forget(draw_sword::Card); st.hubSword=false; }
+        if (st.hubHawk && !CountOn(player,relic_sys::hawk::Card)) { Forget(relic_sys::hawk::Card); st.hubHawk=false; }
+        if (st.hubMorgott && !CountOn(player,relic_sys::morgott::Card)) { Forget(relic_sys::morgott::Card); st.hubMorgott=false; }
+        const auto pruneGrants = [player](U32 first, U32 count, auto& mask) {
+            for (U32 j=0; j<count; ++j) if ((mask & (1u<<j)) && !CountOn(player,first+j)) {
+                Forget(first+j);
+                mask=static_cast<std::remove_reference_t<decltype(mask)>>(mask & ~(1u<<j));
+            }
+        };
+        pruneGrants(8974000,15,st.hubGeneral);
+        pruneGrants(8974029,11,st.hubJump);
+        pruneGrants(8974102,1,st.hubHeroA);
+        pruneGrants(8974130,1,st.hubGough);
+        pruneGrants(8974240,1,st.hubClaw);
+        pruneGrants(8975100,8,st.hubPlayerHero);
+        if (!inside && st.effectN) {
+            // Retain only explicit whole-hub grants. Map changes still clear the full list.
+            const auto retain = [](U32 id) {
+                if (id==relic_sys::hp_skill::Card) return st.hubSkill;
+                if (id==draw_sword::Card) return st.hubSword;
+                if (id==relic_sys::hawk::Card) return st.hubHawk;
+                if (id==relic_sys::morgott::Card) return st.hubMorgott;
+                if ((id-8974000u<13u||id==8974014)) return (st.hubGeneral & (1u<<(id-8974000u)))!=0;
+                if (id==8974130u) return st.hubGough!=0;
+                if (id==8974240u) return st.hubClaw!=0;
+                if ((id-8974029u<11u)) return (st.hubJump & (1u<<(id-8974029u)))!=0;
+                if ((id==8974102u)) return (st.hubHeroA & (1u<<(id-8974102u)))!=0;
+                if ((id==8975100||id==8975102||id==8975106||id==8975107)) return (st.hubPlayerHero & (1u<<(id-8975100u)))!=0;
+                return false;
+            };
+            for (U32 i=0; i<st.effectN;) {
+                const U32 id=st.effects[i];
+                if (retain(id)) { ++i; continue; }
+                if (player && RemoveAbi()) TakeAll(player,id);
+                Forget(id);
+            }
         }
-        if (!st.insideKnown || inside != st.inside) Log("TRAINING_AREA|inside=%u", unsigned(inside));
+        if (!st.insideKnown || inside != st.inside) {
+            Log("TRAINING_AREA|inside=%u", unsigned(inside));
+            if (inside) relic_sys::runsave::hubUsed = 0;   // 潜在能力刷新 : full again in the training ground
+        }
         st.inside = inside; st.insideKnown = true; st.insideAt = now;
     }
     Prune();
@@ -547,7 +670,7 @@ void Tick(UP data, UP player, std::uint64_t now) noexcept {
     if (st.waiting) {
         const Request q = st.busy;
         if (!st.inside) { Done(q, ROutside, "outside"); st.waiting = false; }
-        else if ((q.kind == KWeapon) && core_services::RewardBusy()) { if (now - st.busySince > kBusyMs) { Done(q, RFailed, "busy"); st.waiting = false; } }
+        else if ((q.kind == KWeapon || (q.kind == KAbilityAdd && TrainingLot(q.id))) && core_services::RewardBusy()) { if (now - st.busySince > kBusyMs) { Done(q, RFailed, "busy"); st.waiting = false; } }
         else { st.waiting = false; Result r = RFailed; __try { r = Run(data, player, q, now); } __except (EXCEPTION_EXECUTE_HANDLER) { r = RFailed; Log("TRAINING_FAULT|kind=%u", q.kind); } Done(q, r, nullptr); }
     }
     keep::Save();
@@ -565,6 +688,74 @@ inline U32 GiveHubSkill(UP player, UP data) noexcept {
     return 1;
 }
 
+inline U32 GiveGeneral(UP player, UP data, U32 id) noexcept {
+    const bool jump=(id-8974029u<11u);
+    if (!(id-8974000u<13u||id==8974014||jump)) return 0;
+    if (st.player != player || st.data != data || st.map != lottery::kHubMap ||
+        !keep::loaded || !Has(C::kAbilities, id) || st.effectN >= kHeldMax) return 0;
+    if ((id==8974000 || !CountOn(player, id)) && !Apply(player, id)) return 0;
+    if (!CountOn(player, id)) return 0;
+    Remember(id);
+    if (jump) st.hubJump |= 1u<<(id-8974029u); else st.hubGeneral |= 1u<<(id-8974000);
+    return 1;
+}
+
+inline U32 GiveHubHeroA(UP player, UP data, U32 id) noexcept {
+    if (!(id==8974102u||id==8974130u||id==8974240u)) return 0;
+    if (st.player != player || st.data != data || st.map != lottery::kHubMap ||
+        !keep::loaded || !Has(C::kAbilities, id) || st.effectN >= kHeldMax) return 0;
+    if (!CountOn(player, id) && !Apply(player, id)) return 0;
+    if (!CountOn(player, id)) return 0;
+    Remember(id);
+    if (id==8974240u) st.hubClaw = 1; else if (id==8974130u) st.hubGough = 1; else st.hubHeroA |= U8(1u << (id-8974102u));
+    return 1;
+}
+
+inline U32 GiveHubPlayerHero(UP player, UP data, U32 id) noexcept {
+    if (id!=8975100 && id!=8975102 && id!=8975106 && id!=8975107) return 0;
+    if (st.player != player || st.data != data || st.map != lottery::kHubMap ||
+        !keep::loaded || !Has(C::kAbilities, id) || st.effectN >= kHeldMax) return 0;
+    if (!CountOn(player, id) && !Apply(player, id)) return 0;
+    if (!CountOn(player, id)) return 0;
+    Remember(id);
+    st.hubPlayerHero |= 1u << (id-8975100u);
+
+    return 1;
+}
+
+inline U32 GiveHubHawk(UP player, UP data) noexcept {
+    constexpr U32 id = relic_sys::hawk::Card;
+    if (st.player != player || st.data != data || st.map != lottery::kHubMap ||
+        !keep::loaded || !Has(C::kAbilities, id) || st.effectN >= kHeldMax) return 0;
+    if (!CountOn(player, id) && !Apply(player, id)) return 0;
+    if (!CountOn(player, id)) return 0;
+    Remember(id);
+    st.hubHawk = true;
+    return 1;
+}
+
+inline U32 GiveHubMorgott(UP player, UP data) noexcept {
+    constexpr U32 id = relic_sys::morgott::Card;
+    if (st.player != player || st.data != data || st.map != lottery::kHubMap ||
+        !keep::loaded || !Has(C::kAbilities, id) || st.effectN >= kHeldMax) return 0;
+    if (!CountOn(player, id) && !Apply(player, id)) return 0;
+    if (!CountOn(player, id)) return 0;
+    Remember(id);
+    st.hubMorgott = true;
+    return 1;
+}
+
+inline U32 GiveDrawSword(UP player, UP data) noexcept {
+    constexpr U32 id = draw_sword::Card;
+    if (st.player != player || st.data != data || st.map != lottery::kHubMap ||
+        !keep::loaded || !Has(C::kAbilities, id) || st.effectN >= kHeldMax) return 0;
+    if (!CountOn(player, id) && !Apply(player, id)) return 0;
+    if (!CountOn(player, id)) return 0;
+    Remember(id);
+    st.hubSword = true;
+    return 1;
+}
+
 }   // namespace training_ground
 // Called synchronously on the Core update dispatch. Only this card may be
 // practiced in the non-combat part of the hub. Return 2 for ordinary run pickup.
@@ -574,6 +765,66 @@ extern "C" __declspec(dllexport) U32 __cdecl EldenNR_TrainingHpSkillV1(UP player
         updateThread.load() != GetCurrentThreadId()) return 0;
     if (training_ground::N::Map() != lottery::kHubMap) return 2;
     const U32 result = GiveHubSkill(player, data);
+    if (result == 1) keep::Save();
+    return result;
+}
+
+extern "C" __declspec(dllexport) U32 __cdecl EldenNR_TrainingGeneralV1(UP player, UP data, U32 id) noexcept {
+    using namespace training_ground;
+    if (!player || !data || player != LocalPlayer() || data != LocalData() ||
+        updateThread.load() != GetCurrentThreadId()) return 0;
+    if (training_ground::N::Map() != lottery::kHubMap) return 2;
+    const U32 result = GiveGeneral(player, data, id);
+    if (result == 1) keep::Save();
+    return result;
+}
+
+extern "C" __declspec(dllexport) U32 __cdecl EldenNR_TrainingHeroAV1(UP player, UP data, U32 id) noexcept {
+    using namespace training_ground;
+    if (!player || !data || player != LocalPlayer() || data != LocalData() ||
+        updateThread.load() != GetCurrentThreadId()) return 0;
+    if (training_ground::N::Map() != lottery::kHubMap) return 2;
+    const U32 result = GiveHubHeroA(player, data, id);
+    if (result == 1) keep::Save();
+    return result;
+}
+
+extern "C" __declspec(dllexport) U32 __cdecl EldenNR_TrainingPlayerHeroV1(UP player, UP data, U32 id) noexcept {
+    using namespace training_ground;
+    if (!player || !data || player != LocalPlayer() || data != LocalData() ||
+        updateThread.load() != GetCurrentThreadId()) return 0;
+    if (training_ground::N::Map() != lottery::kHubMap) return 2;
+    const U32 result = GiveHubPlayerHero(player, data, id);
+    if (result == 1) keep::Save();
+    return result;
+}
+
+extern "C" __declspec(dllexport) U32 __cdecl EldenNR_TrainingStormhawkV1(UP player, UP data) noexcept {
+    using namespace training_ground;
+    if (!player || !data || player != LocalPlayer() || data != LocalData() ||
+        updateThread.load() != GetCurrentThreadId()) return 0;
+    if (training_ground::N::Map() != lottery::kHubMap) return 2;
+    const U32 result = GiveHubHawk(player, data);
+    if (result == 1) keep::Save();
+    return result;
+}
+
+extern "C" __declspec(dllexport) U32 __cdecl EldenNR_TrainingMorgottV1(UP player, UP data) noexcept {
+    using namespace training_ground;
+    if (!player || !data || player != LocalPlayer() || data != LocalData() ||
+        updateThread.load() != GetCurrentThreadId()) return 0;
+    if (training_ground::N::Map() != lottery::kHubMap) return 2;
+    const U32 result = GiveHubMorgott(player, data);
+    if (result == 1) keep::Save();
+    return result;
+}
+
+extern "C" __declspec(dllexport) U32 __cdecl EldenNR_TrainingDrawSwordV1(UP player, UP data) noexcept {
+    using namespace training_ground;
+    if (!player || !data || player != LocalPlayer() || data != LocalData() ||
+        updateThread.load() != GetCurrentThreadId()) return 0;
+    if (training_ground::N::Map() != lottery::kHubMap) return 2;
+    const U32 result = GiveDrawSword(player, data);
     if (result == 1) keep::Save();
     return result;
 }

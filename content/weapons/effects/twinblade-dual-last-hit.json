@@ -1,0 +1,6 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"GetDualAttackMaxNumber/three-steps","lines":1,"match":"6751510e5d6736b1c34ba5c32c78866ba472c3b9104989c06f987cc54e96ce95","edits":[[0,1,["kind == WEAPON_CATEGORY_WHIP or kind == WEAPON_CATEGORY_TWINBLADE or kind == WEAPON_CATEGORY_LARGE_RAPIER or kind == 61 then"]]]},
+    {"kind":"hunk","name":"GetDualAttackMaxNumber/four-steps","lines":1,"match":"9868cd0ce2dd966103f318c365f86ca3a7352f78ca8975dbb6cbe093ffa0c009","edits":[[0,1,["elseif kind == WEAPON_CATEGORY_STRAIGHT_SWORD or kind == WEAPON_CATEGORY_AX or kind == WEAPON_CATEGORY_HAMMER or kind == WEAPON_CATEGORY_FLAIL or kind == WEAPON_CATEGORY_SHORT_SWORD or kind == 62 then"]]]}
+  ]
+}

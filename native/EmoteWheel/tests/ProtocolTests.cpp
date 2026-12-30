@@ -150,7 +150,7 @@ void LeaveRosterLossAndRejoin() {
     Roster(network.clients[1], 1, 2, 33333, 1, network.now);
     network.Handshake(); CHECK(network.clients[1].CompatibleCount(network.now) == 1);
     CHECK(!network.clients[1].Receive(Id(0), oldEvent, network.now, p::Lane::Messages).accepted);
-    network.now += 600; CHECK(network.clients[0].Submit(choice, network.now)); network.Pump(); CHECK(network.clients[1].remoteEvents == 2);
+    network.now += p::SendIntervalMs; CHECK(network.clients[0].Submit(choice, network.now)); network.Pump(); CHECK(network.clients[1].remoteEvents == 2);
     std::puts("PASS leave/lost roster/rejoin: bindings and popups cleared, stale queued events cannot replay");
 }
 void SequenceAndClockBoundaries() {
@@ -218,11 +218,30 @@ void BriefRosterInterruption() {
     network.Handshake(); CHECK(network.clients[1].CompatibleCount(network.now) == 1);
     const auto duplicate = network.clients[1].Receive(Id(0), seenEvent, network.now, p::Lane::Messages);
     CHECK(duplicate.accepted && duplicate.duplicate && !duplicate.event); CHECK(PopupCount(network.clients[1]) == 0);
-    network.now += 600; CHECK(network.clients[0].Submit(choice, network.now)); network.Pump(); CHECK(network.clients[1].remoteEvents == 2);
+    network.now += p::SendIntervalMs; CHECK(network.clients[0].Submit(choice, network.now)); network.Pump(); CHECK(network.clients[1].remoteEvents == 2);
     std::puts("PASS brief roster interruption: fail closed, stable binding nonce, new hello required, sequence fence retained");
 }
 }
+void EmotePace() {
+    Network network(2); network.Handshake(); p::Choice choice; choice.sticker = Sticker(0);
+    for (unsigned i = 0; i < p::SendInWindow; ++i) {
+        CHECK(network.clients[0].Submit(choice, network.now)); network.Pump(); CHECK(!network.clients[0].Submit(choice, network.now + p::SendIntervalMs - 1));
+        network.now += p::SendIntervalMs; network.Handshake();
+    }
+    CHECK(!network.clients[0].Submit(choice, network.now)); CHECK(network.clients[1].remoteEvents == p::SendInWindow);
+    // An older DLL sends one every 0.5 s: all acknowledged, only a few shown.
+    Network old(2); old.Handshake(); unsigned shown = 0, excess = 0;
+    for (unsigned i = 1; i <= 16; ++i) {
+        const auto r = old.clients[1].Receive(Id(0), Event(old.clients[0], old.clients[1], i), old.now, p::Lane::Messages);
+        CHECK(r.accepted && r.event); if (r.excess) ++excess; else ++shown;
+        const auto* popup = Popup(old.clients[1], Id(0)); if (popup) CHECK(popup->serial <= p::ShowInWindow);
+        old.now += 500; old.Handshake();
+    }
+    CHECK(shown == p::ShowInWindow && excess == 16 - shown);
+    std::puts("PASS emote pace: sender limits, and an older sender's excess is acknowledged but not shown");
+}
 int main() {
+    EmotePace();
     TwoPlayersBidirectional(); SixPlayersAllDirections(); NoHandshakeAndUnknownIdentity(); RetriesDeduplicateAndDoNotExtendTtl();
     SenderSessionReplacement(); ReceiverWorldAndBodyChangeWithUnchangedRemoteNonce(); LeaveRosterLossAndRejoin();
     SequenceAndClockBoundaries(); MalformedWireAndChoices(); HandshakeExpiryAndPendingExpiry(); InvalidRosterAndStableRefresh(); BriefRosterInterruption();

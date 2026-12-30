@@ -113,8 +113,15 @@ bool SpriteBank::BeginUpload(ID3D12Device* dev) {
 
 bool SpriteBank::RecordRgba(const char* name, UINT width, UINT height, const unsigned char* pixels,
                            ID3D12Device* dev, SrvHeap& heap, bool alpha8) {
-        const DXGI_FORMAT format = alpha8 ? DXGI_FORMAT_R8_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM;
-        const size_t bpp = alpha8 ? 1 : 4;
+    return RecordTexture(name, width, height, alpha8 ? DXGI_FORMAT_R8_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM, pixels, dev, heap);
+}
+
+// R8 (font atlas, read as (1, 1, 1, value)), RGBA8, or BC7 (width and height multiples of 4, 16 bytes per 4x4 block).
+bool SpriteBank::RecordTexture(const char* name, UINT width, UINT height, DXGI_FORMAT format, const unsigned char* pixels,
+                              ID3D12Device* dev, SrvHeap& heap) {
+        const bool alpha8 = format == DXGI_FORMAT_R8_UNORM, bc7 = format == DXGI_FORMAT_BC7_UNORM;
+        const size_t rowBytes = bc7 ? size_t(width / 4) * 16 : size_t(width) * (alpha8 ? 1 : 4);
+        const UINT rows = bc7 ? height / 4 : height;
         D3D12_RESOURCE_DESC td{};
         td.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
         td.Width = width;
@@ -149,8 +156,8 @@ bool SpriteBank::RecordRgba(const char* name, UINT width, UINT height, const uns
         if (FAILED(buf->Map(0, &empty, reinterpret_cast<void**>(&dst)))) {
             buf->Release(); tex->Release(); error = "texture upload map"; return false;
         }
-        for (uint32_t y = 0; y < height; ++y)
-            memcpy(dst + fp.Offset + (size_t)y * fp.Footprint.RowPitch, pixels + (size_t)y * width * bpp, (size_t)width * bpp);
+        for (uint32_t y = 0; y < rows; ++y)
+            memcpy(dst + fp.Offset + (size_t)y * fp.Footprint.RowPitch, pixels + (size_t)y * rowBytes, rowBytes);
         buf->Unmap(0, nullptr);
 
         D3D12_CPU_DESCRIPTOR_HANDLE cpu{};
@@ -239,6 +246,27 @@ uint64_t SpriteBank::CellHash(const unsigned char* atlas, UINT width, UINT cell)
     return alpha ? (h ? h : 1) : 0;
 }
 
+// Every 8 bytes (the last zero-padded) mixed with their position, summed and xor-folded: tells a changed sprite from
+// its BC7 copy, nothing security related. Must stay equal to UiPakHash.Hash (Build-UiBc7Pak.ps1).
+uint64_t SpriteBank::ContentHash(const unsigned char* p, size_t len) {
+    const uint64_t K1 = 0x9E3779B97F4A7C15ull, M1 = 0xBF58476D1CE4E5B9ull, M2 = 0x94D049BB133111EBull;
+    uint64_t sum = 0, x = 0;
+    const size_t n = (len + 7) / 8;
+    for (size_t i = 0; i < n; ++i) {
+        uint64_t w = 0;
+        const size_t at = i * 8;
+        memcpy(&w, p + at, (std::min)(size_t(8), len - at));
+        uint64_t v = w + uint64_t(i + 1) * K1;
+        v ^= v >> 30; v *= M1; v ^= v >> 27; v *= M2; v ^= v >> 31;
+        sum += v; x ^= v * K1;
+    }
+    return sum ^ ((x << 32) | (x >> 32)) ^ uint64_t(len);
+}
+
+#pragma pack(push, 1)
+struct Bc7Entry { char name[48]; uint32_t w, h; uint64_t hash; uint32_t format, off, size; };
+#pragma pack(pop)
+
 bool SpriteBank::Load(const std::wstring& pakPath, ID3D12Device* dev, ID3D12CommandQueue* queue, SrvHeap& heap) {
     heap_ = &heap;
     std::vector<uint8_t> pak = ReadFile(pakPath);
@@ -253,6 +281,24 @@ bool SpriteBank::Load(const std::wstring& pakPath, ID3D12Device* dev, ID3D12Comm
         if (!e.w || !e.h || e.w > D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION || e.h > D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION ||
             e.off > pak.size() || bytes > pak.size() - e.off) { error = "invalid sprite pixel range"; return false; }
     }
+    // BC7 copies (abyss_ui_bc7.pak beside abyss_ui.pak). A bad or missing file only means RGBA for everything.
+    std::wstring bc7Path = pakPath;
+    if (bc7Path.size() > 4 && _wcsicmp(bc7Path.c_str() + bc7Path.size() - 4, L".pak") == 0) bc7Path.insert(bc7Path.size() - 4, L"_bc7");
+    else bc7Path.clear();
+    std::vector<uint8_t> bc7 = bc7Path.empty() ? std::vector<uint8_t>() : ReadFile(bc7Path);
+    std::unordered_map<std::string, const Bc7Entry*> copies;
+    if (bc7.size() >= 12 && memcmp(bc7.data(), "AWBC", 4) == 0) {
+        uint32_t version = 0, n = 0;
+        memcpy(&version, bc7.data() + 4, 4); memcpy(&n, bc7.data() + 8, 4);
+        if (version == 1 && n <= (bc7.size() - 12) / sizeof(Bc7Entry)) {
+            const Bc7Entry* b = reinterpret_cast<const Bc7Entry*>(bc7.data() + 12);
+            for (uint32_t i = 0; i < n; ++i)
+                if (b[i].format == DXGI_FORMAT_BC7_UNORM && b[i].w && b[i].h && b[i].w % 4 == 0 && b[i].h % 4 == 0 &&
+                    uint64_t(b[i].w / 4) * (b[i].h / 4) * 16 == b[i].size && b[i].off <= bc7.size() && b[i].size <= bc7.size() - b[i].off)
+                    copies[std::string(b[i].name, strnlen(b[i].name, 48))] = &b[i];
+        }
+    }
+    LARGE_INTEGER hashStart{}; double hashing = 0;
     if (!BeginUpload(dev)) return false;
     for (uint32_t i = 0; i < count; ++i) {   // (the preview loads more paks after this one: only YY_ICONS_S sets the hashes)
         const auto& e = ents[i];
@@ -262,8 +308,21 @@ bool SpriteBank::Load(const std::wstring& pakPath, ID3D12Device* dev, ID3D12Comm
             iconCells_.assign(cells, 0);
             for (UINT c = 0; c < cells; ++c) iconCells_[c] = CellHash(pak.data() + e.off, e.w, c);
         }
-        if (!RecordRgba(name.c_str(), e.w, e.h, pak.data() + e.off, dev, heap)) { ReleaseUpload(); return false; }
+        const auto copy = copies.find(name);
+        bool useBc7 = false;
+        if (copy != copies.end() && copy->second->w == e.w && copy->second->h == e.h) {
+            QueryPerformanceCounter(&hashStart);
+            useBc7 = ContentHash(pak.data() + e.off, size_t(e.w) * e.h * 4) == copy->second->hash;
+            hashing += ElapsedMs(hashStart);
+            staleBc7 += useBc7 ? 0 : 1;
+        } else if (copy != copies.end()) ++staleBc7;
+        const bool ok = useBc7 ? RecordTexture(name.c_str(), e.w, e.h, DXGI_FORMAT_BC7_UNORM, bc7.data() + copy->second->off, dev, heap)
+                               : RecordRgba(name.c_str(), e.w, e.h, pak.data() + e.off, dev, heap);
+        if (!ok) { ReleaseUpload(); return false; }
+        if (useBc7) { ++bc7Sprites; spriteMB += copy->second->size / 1048576.0; }
+        else { ++rgbaSprites; spriteMB += double(e.w) * e.h * 4 / 1048576.0; }
     }
+    hashMs += hashing;
     if (!EndUpload(queue)) return false;
     return !map_.empty();
 }

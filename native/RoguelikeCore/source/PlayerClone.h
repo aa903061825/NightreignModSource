@@ -25,12 +25,14 @@ inline constexpr UP kChrMatrixRva = 0x3D1290u;   // Mat4* (chr, Mat4* out): [chr
 inline constexpr UP kShotEmitterRva = 0x4B1B90u;   // void* (chr+0x338, int 0, chr)
 inline constexpr UP kShotInitRva = 0x383AC0u;      // req* (req, chr)
 inline constexpr UP kShotBehaviorRva = 0x384340u;  // (req, BehaviorParam id, int source, int sourceRaw, U8 flag42, U8 hand43)
+// flag42 (request +0x42 -> params +0x44 bit 2 -> create request +0x168, 0x17F0CB4): 1 = an item attack, settled with the AtkParam's own flat values (0x6C4896), as every SpEffect-fired
+// bullet (0x3976B1); 0 = a weapon attack, and with source 16 a flat row then does 0. `fixed` below ( 落叶丹恩's shockwave: seen in game, no damage).
 inline constexpr UP kShotPoseRva = 0x384130u;      // (req, const Vec4* pos, const Vec4* euler)
 inline constexpr UP kShotFireRva = 0x383D20u;      // bool (req, emitter)
 inline constexpr UP kShotFreeRva = 0x383BA0u;      // (req)
 inline constexpr UP kSourceWeaponRva = 0x66CDE0u;  // int (chr, source): PlayerIns vt+0x250, weapon id or -1
 // A spell's shot (TAE Type 64 CastHighlightedMagic -> 0x3953C0): request +0xC = Magic id, so the hit carries the
-//Magic row's subCategory tags (cocktails 16/136: 「强化混合魔法」 7034201, spell cards 8330103/4) like a real cast.
+//Magic row's subCategory tags  like a real cast.
 // Bullet = Magic.refId[slot] (slot 0-based, refCategory 1); emitter key 1000001 + 10*slot (0x397BC0).
 // Its FP/stamina costs (+0xB4..+0xCF, paid in 0x384A30) are cleared: the clone's cast is free.
 inline constexpr UP kShotMagicRva = 0x384800u;     // (req, Magic id, int slot, int source)
@@ -119,7 +121,7 @@ inline int SourcePose(UP chr, int dmy, SN::Position& pos, SN::Position& rot) noe
 struct ShotInfo { int src{kSourceNone}; int weapon{-1}; int magic{-1}; int bullet{-1}; float stat[4]{}; };
 // magicSlot < 0: BehaviorParam_PC shot (id = behavior); else a spell's shot (id = Magic row, bullet = refId[magicSlot]).
 inline bool EmitAsPlayerEx(UP owner, U32 id, int magicSlot, const SN::Position& pos, const SN::Position& rot, int source,
-                           ShotInfo* info) noexcept {
+                           ShotInfo* info, bool fixed = false) noexcept {
     if (!owner || !id || !SN::Finite(pos) || !Finite3(rot) || magicSlot > 9) return false;
     if (source < -6 || source > 15) source = kSourceNone;
     __try {
@@ -132,7 +134,7 @@ inline bool EmitAsPlayerEx(UP owner, U32 id, int magicSlot, const SN::Position& 
         alignas(16) SN::Position r{rot.x, rot.y, rot.z, 1.0f};
         Fn<void*(__fastcall*)(void*, UP)>(kShotInitRva)(req, owner);
         if (magicSlot < 0) {
-            Fn<void(__fastcall*)(void*, U32, int, int, U8, U8)>(kShotBehaviorRva)(req, id, source, source, 0, 0xFF);
+            Fn<void(__fastcall*)(void*, U32, int, int, U8, U8)>(kShotBehaviorRva)(req, id, source, source, fixed ? 1 : 0, 0xFF);
         } else {
             Fn<void(__fastcall*)(void*, U32, int, int)>(kShotMagicRva)(req, id, magicSlot, source);
             memset(req + 0xB4, 0, 0xD0 - 0xB4);
@@ -154,8 +156,8 @@ inline bool EmitAsPlayerEx(UP owner, U32 id, int magicSlot, const SN::Position& 
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 inline bool EmitAsPlayer(UP owner, U32 behaviorId, const SN::Position& pos, const SN::Position& rot, int source,
-                         ShotInfo* info = nullptr) noexcept {
-    return EmitAsPlayerEx(owner, behaviorId, -1, pos, rot, source, info);
+                         ShotInfo* info = nullptr, bool fixed = false) noexcept {
+    return EmitAsPlayerEx(owner, behaviorId, -1, pos, rot, source, info, fixed);
 }
 inline bool EmitMagicAsPlayer(UP owner, U32 magicId, int slot, const SN::Position& pos, const SN::Position& rot, int source,
                               ShotInfo* info = nullptr) noexcept {
@@ -190,6 +192,8 @@ struct Kit {
     std::uint16_t fadeTailMs;               // recall mist this long after the last step (script fadeAtMs = upper bound)
     int bulletSource;                       // attack source for bullet steps (kSourceTechnique for cocktails)
     const char* tag;
+    int rightBlade{}; // optional visual override for a drawn skill blade; -1 = the hands as they are
+    float swordTargetYaw{}; // attack axis, independent of the authored yaw offset
 };
 
 enum class Phase : U8 { None = 0, Parked = 1, Casting = 2, Fading = 3, Orphan = 4, Retiring = 5 };
@@ -266,6 +270,11 @@ inline U32 ReadCharaInit(UP player, U32 fallback) noexcept {
 inline constexpr std::size_t kChrAsmPod1Off = 0x08u, kChrAsmPod1Len = 0x14u;   // [0x08, 0x1C)
 inline constexpr std::size_t kChrAsmPod2Off = 0x9Cu, kChrAsmPod2Len = 0x8Eu;   // [0x9C, 0x12A)
 inline constexpr std::int32_t kUnarmed = 110000;
+// Every PlayerIns has the native updater for them (PlayerIns+0x628, made at 0x672748, reads this ChrAsm) that puts the
+// talismans' effects on its own body: a parked, hidden clone of someone with 亲爱的星尘 (8530102 -> 8530103 every 15 s ->
+// Bullet 40000010 x9) stood in the open under a ring of nine blades. A clone's hits are its owner's, it needs none.
+inline constexpr std::size_t kTalismanOff = 0xF0u;
+inline constexpr int kTalismanSlots = 5;
 
 inline void CopyChrAsmVisualPod(UP dstAsm, const U8* asmBuf) noexcept {
     memcpy(reinterpret_cast<void*>(dstAsm + kChrAsmPod1Off), asmBuf + kChrAsmPod1Off, kChrAsmPod1Len);
@@ -289,8 +298,17 @@ inline std::uint32_t HashLook(const U8* asmBuf, const std::int32_t eff[4], U8 se
 }
 
 // Copies what the source looks like: the protector rows it actually shows (wardrobe included, srcPlayer+0x678 slots),
-// body type, height; hands empty.
-inline bool SyncLook(Slot& c, UP srcPlayer, bool force) noexcept {
+// body type, height; hands and talisman slots empty.
+inline void CloneHands(U8* asmBuf,int rightBlade) noexcept {
+    memset(asmBuf+kTalismanOff,0xFF,4*kTalismanSlots);
+    if(rightBlade<0)return;   // 残影释放: the owner's own weapons
+    for(int i=0;i<6;++i){
+        const int id=kUnarmed;
+        memcpy(asmBuf+kChrAsmPod2Off+i*4,&id,4);
+    }
+    if(rightBlade>0)memcpy(asmBuf+kChrAsmPod2Off+4*kSourceTechnique,&rightBlade,4);
+}
+inline bool SyncLook(Slot& c, UP srcPlayer, bool force,int rightBlade=0) noexcept {
     if (!c.actor || !srcPlayer) return false;
     __try {
         if (Read<UP>(c.actor) != imageBase + SN::PlayerVtable || Read<UP>(srcPlayer) != imageBase + SN::PlayerVtable) return false;
@@ -303,7 +321,7 @@ inline bool SyncLook(Slot& c, UP srcPlayer, bool force) noexcept {
 
         alignas(16) U8 asmBuf[0x130]{};
         memcpy(asmBuf, reinterpret_cast<const void*>(srcAsm), sizeof asmBuf);
-        for (int i = 0; i < 6; ++i) memcpy(asmBuf + kChrAsmPod2Off + i * 4, &kUnarmed, 4);
+        CloneHands(asmBuf,rightBlade);
 
         std::int32_t eff[4]{-1, -1, -1, -1};
         int validEff = 0;
@@ -427,7 +445,7 @@ inline bool Spawn(const Kit& k, Slot& c, UP world, UP srcPlayer, std::uint64_t o
     (void)NoCharacterHit(k, chr);
     const auto r = SN::ReadActor(world, chr);
     if (r.valid && r.aiKnown && r.aiEnabled) (void)SN::Ai(r.identity, false);
-    (void)SyncLook(c, srcPlayer, true);
+    (void)SyncLook(c, srcPlayer, true,k.rightBlade);
     Log("%s_CLONE_SPAWN|chr=%p|handle=%llx|profile=%u|map=%08x|hidden=%u|eph=%u|peer=%llx",
         k.tag, reinterpret_cast<void*>(chr), c.handle, profile, map, unsigned(hidden), unsigned(ephemeral), ownerSteam);
     return true;
@@ -440,13 +458,32 @@ inline U32 PickAction(const Kit& k, const SN::Identity& t, const Script* sc) noe
     return 0;
 }
 
-inline bool StartAction(const Kit& k, Slot& c, const SN::Reading& r) noexcept {
+inline bool StartAction(const Kit& k, Slot& c, const SN::Reading& r, UP source=0) noexcept {
+    if(k.rightBlade){
+        // Keep hidden until the equipment view and the actual AnimeTest action
+        // are ready. Retry with the same transform, without replaying the mist.
+        if(!source||!SyncLook(c,source,false,k.rightBlade))return false;
+        const UP a=Read<UP>(c.actor+0x670),res=Read<UP>(c.actor+0x678);
+        if(!a||!res||Read<int>(a+kChrAsmPod2Off+kSourceTechnique*4)!=k.rightBlade)return false;
+        const int actual=Fn<int(__fastcall*)(UP,int)>(kSourceWeaponRva)(c.actor,kSourceTechnique);
+        if(actual!=k.rightBlade){
+            if(!c.lastLookHash)return false;
+            Log("BLIND_WEAPON_WAIT|actor=%p|wanted=%d|technique=%d",reinterpret_cast<void*>(c.actor),k.rightBlade,actual);
+            c.lastLookHash=0;return false;
+        }
+        c.actionId=PickAction(k,r.identity,c.script);
+        if(!c.actionId)return false;
+        (void)SN::WarpTo(r.identity,c.castPos,SN::Position{0.f,c.castYaw,0.f,0.f});
+        if(!SN::Action(r.identity,c.actionId))return false;
+        Log("BLIND_READY|actor=%p|action=%u|technique=%d|resource=%p",reinterpret_cast<void*>(c.actor),c.actionId,k.rightBlade,reinterpret_cast<void*>(res));
+    }
     __try {
         ClearHideAndFade(k, c.actor);
         if (!SN::HasEffect(c.actor, k.spiritSp)) SN::ApplyHere(c.actor, k.spiritSp);
         if (!SN::HasEffect(c.actor, k.protectSp)) SN::ApplyHere(c.actor, k.protectSp);
-        if (!SN::HasEffect(c.actor, k.summonMistSp)) SN::ApplyHere(c.actor, k.summonMistSp);
+        if (k.summonMistSp && !SN::HasEffect(c.actor, k.summonMistSp)) SN::ApplyHere(c.actor, k.summonMistSp);
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    if(k.rightBlade)return true;
     const U32 a = PickAction(k, r.identity, c.script);
     c.actionId = a;
     return a && SN::Action(r.identity, a);
@@ -464,7 +501,7 @@ inline bool Cast(const Kit& k, Slot& c, UP world, UP srcPlayer, std::uint64_t ow
         if ((!d.valid || Dead(d)) && !Destroy(k, c, world, d.valid ? "dead_before_cast" : "unreadable_before_cast")) return false;
     }
     bool have = c.actor != 0;
-    if (!have && world && srcPlayer && SN::Finite(at)) have = Spawn(k, c, world, srcPlayer, ownerSteam, false, !keepParked, map, at, yaw, now);
+    if (!have && world && srcPlayer && SN::Finite(at)) have = Spawn(k, c, world, srcPlayer, ownerSteam, k.rightBlade>0, !keepParked, map, at, yaw, now);
     if (have) c.ephemeral = !keepParked;
     c.script = sc;
     c.bulletOwner = bulletOwner;
@@ -480,19 +517,20 @@ inline bool Cast(const Kit& k, Slot& c, UP world, UP srcPlayer, std::uint64_t ow
     c.retryAtMs = now + 50u;
     c.actionConfirmed = false;
     if (!have) {
+        if(k.rightBlade){c.phase=Phase::None;return false;}
         c.phase = bulletOwner && sc ? Phase::Orphan : Phase::None;
         c.actAtMs = now;
         Log("%s_CLONE_ORPHAN|act=%u|owner=%p", k.tag, sc ? sc->action : 0u, reinterpret_cast<void*>(bulletOwner));
         return false;
     }
     c.phase = Phase::Casting;
-    if (srcPlayer) (void)SyncLook(c, srcPlayer, false);
+    if (srcPlayer) (void)SyncLook(c, srcPlayer, false,k.rightBlade);
     const auto r = SN::ReadActor(world, c.actor);
     if (r.valid) {
         if (r.aiKnown && r.aiEnabled) (void)SN::Ai(r.identity, false);
         (void)SN::WarpTo(r.identity, at, SN::Position{0.0f, yaw, 0.0f, 0.0f});
         (void)SN::Place(c.actor, at);
-        c.actionConfirmed = StartAction(k, c, r);
+        c.actionConfirmed = StartAction(k, c, r, srcPlayer);
         if (c.actionConfirmed) c.actAtMs = now;
     }
     Log("%s_CLONE_CAST|chr=%p|act=%u|ok=%u|pos=%.1f,%.1f,%.1f|yaw=%.2f|peer=%llx|bullets=%u",
@@ -537,6 +575,7 @@ inline bool FaceLockedEnemy(const SN::Position& pos, float& yaw) noexcept {
 inline void RunStep(const Kit& k, Slot& c, const Step& st, int index) noexcept {
     const UP owner = c.bulletOwner;
     if (!owner || owner != LocalPlayer()) return;
+    if(k.rightBlade&&(!c.actor||!c.actionConfirmed||!relic_sys::Has(owner,8975207)))return;
     if (st.kind == kStepEffect) {
         relic_sys::Apply(owner, st.id, "clone_step", true);
         Log("%s_CLONE_STEP|i=%d|ms=%u|sp=%u", k.tag, index, unsigned(st.ms), st.id);
@@ -546,9 +585,16 @@ inline void RunStep(const Kit& k, Slot& c, const Step& st, int index) noexcept {
     SN::Position pos{}, rot{};
     const int via = SourcePose(from, st.dmy, pos, rot);
     if (via < 0) { Log("%s_CLONE_STEP|i=%d|ms=%u|bpc=%u|via=none", k.tag, index, unsigned(st.ms), st.id); return; }
+    // Recluse magic + lightning. Neither the projectile nor its blade hitbox homes.
+    // Resolve the live lock before the blade's forward offset. Keep the authored pose if unlocked.
+    if (k.bulletSource == kSourceTechnique && !k.rightBlade && st.kind == kStepMagic &&
+        st.slot == 0 && (st.id == 8013u || st.id == 1263591u))
+        (void)FaceLockedEnemy(pos, rot.y);
     if (st.fwd != 0.0f) {
-        pos.x += std::sin(rot.y) * st.fwd;
-        pos.z += std::cos(rot.y) * st.fwd;
+        // For the private sword clip the visual forward axis is -Z.
+        const float yaw=k.rightBlade?k.swordTargetYaw:rot.y;
+        pos.x += std::sin(yaw) * st.fwd;
+        pos.z += std::cos(yaw) * st.fwd;
     }
     ShotInfo si{};
     const bool magic = st.kind == kStepMagic;
@@ -583,7 +629,7 @@ inline bool RunSteps(const Kit& k, Slot& c, std::uint64_t now) noexcept {
     const Script* sc = c.script;
     if (!sc) return true;
     if (!c.actAtMs) {
-        if (now < c.castAtMs + 450u) return false;
+        if ((k.rightBlade&&c.actor)||now < c.castAtMs + 450u) return false;
         c.actAtMs = c.castAtMs;
     }
     const std::uint64_t t = now - c.actAtMs;
@@ -664,16 +710,20 @@ inline void Tick(const Kit& k, Slot& c, UP world, UP srcPlayer, bool keepParked,
     (void)NoCharacterHit(k, c.actor);
 
     if (c.phase == Phase::Casting) {
-        if (!c.actionConfirmed && now >= c.retryAtMs && now - c.castAtMs <= 450u) {
+        if (!c.actionConfirmed && now >= c.retryAtMs && now - c.castAtMs <= (k.rightBlade?1100u:450u)) {
             c.retryAtMs = now + 50u;
-            c.actionConfirmed = StartAction(k, c, r);
+            c.actionConfirmed = StartAction(k, c, r, srcPlayer);
             if (c.actionConfirmed) {
                 c.actAtMs = now;
                 Log("%s_CLONE_ACT_RETRY_OK|act=%u|ms=%llu", k.tag, c.actionId, now - c.castAtMs);
             }
         }
+        if(k.rightBlade&&!c.actionConfirmed&&now>c.castAtMs+1100u){
+            Log("BLIND_TIMEOUT|action=%u",c.actionId);
+            Destroy(k,c,world,"blind_timeout");return;
+        }
         // Only a warp that did not take: the action's own root motion is the point.
-        if (now - c.castAtMs <= 150u) {
+        if (!k.rightBlade && now - c.castAtMs <= 150u) {
             const float dx = r.point.x - c.castPos.x, dy = r.point.y - c.castPos.y, dz = r.point.z - c.castPos.z;
             if (dx * dx + dy * dy + dz * dz > 2.25f) (void)SN::WarpTo(r.identity, c.castPos, SN::Position{0.0f, c.castYaw, 0.0f, 0.0f});
         }
@@ -709,7 +759,7 @@ inline void Tick(const Kit& k, Slot& c, UP world, UP srcPlayer, bool keepParked,
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
         if (now >= c.lastSyncMs + 250u) {
             c.lastSyncMs = now;
-            (void)SyncLook(c, srcPlayer, false);
+            (void)SyncLook(c, srcPlayer, false,k.rightBlade);
             const SN::Position mp = SN::CurrentPoint(srcPlayer);
             if (SN::Finite(mp)) {
                 const float dx = r.point.x - mp.x, dy = r.point.y - mp.y, dz = r.point.z - mp.z;

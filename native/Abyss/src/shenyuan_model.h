@@ -34,6 +34,14 @@ inline Mult PastScale(int past, int eased) {
     eased = std::clamp(eased, 0, std::max(0, past));
     return {std::pow(kHpPast, past - eased) * std::pow(kHpEase, eased), std::pow(kAtkPast, past - eased) * std::pow(kAtkEase, eased)};
 }
+// 手动强度 adds past 深渊 20's strength; up to 20 and everything but HP as any 普通 enemy. The regulation puts the 41 scarab
+// NpcParam rows on correction group 7708 (vanilla: same rows as 7700, no enemy on it).
+inline constexpr int kScarabGroup = 7708;
+inline constexpr double kScarabShare = .20;
+inline double ScarabHp(int past, int eased) {
+    const double hp = PastScale(past, eased).hp, cap = std::pow(kHpPast, kStrengthMax - kDeepTop);
+    return past <= kStrengthMax - kDeepTop ? hp : cap + kScarabShare * (hp - cap);
+}
 // Where a level sits: on 深夜 row `lo` (0-based), or `t` of the way to row lo + 1 (log scale), or `past` levels beyond 深夜 5.
 struct DepthStep { int lo; double t; int past; };
 inline DepthStep StepOf(int level) {
@@ -160,7 +168,7 @@ inline constexpr Option kOptions[] = {
     // 罪人 (invasions like the vanilla night ones; HP / attack and poise as their own curses). Every minute in
     // the field one roll; the chance grows after each miss and resets when a sinner comes.: 5+5 / 5+10 / 10+15 (was
     // 5+10 / 10+15 / 20+20); no roll while a sinner is on the stage, except in a team of 3+ (up to 6 at once).
-    // (, Core SinnerInvasion.h): the first roll 5 minutes after landing, at most 3 / 4 / 5
+    // ( Core SinnerInvasion.h): the first roll 5 minutes after landing, at most 3 / 4 / 5
     // invasions a day, day-1 sinners weaker, one nobody has beaten 3 minutes after it came leaves.
     // (只留两档, ): two tiers, 轻 by day only, 重 also in the night-boss fights and the
     // nightlord's; one chance for both (5%, +5% a miss), 3 a day, 3 minutes after the stage empties (3+: after each invasion).

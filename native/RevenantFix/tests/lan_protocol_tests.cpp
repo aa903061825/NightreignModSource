@@ -1,9 +1,20 @@
 #include "../src/lan_party_protocol.hpp"
 #include <cstdio>
+#include <initializer_list>
 #include <cstdlib>
 using namespace eldennr::lan;
 int main(){
  unsigned checks=0;auto test=[&](bool v,const char* n){++checks;if(!v){std::fprintf(stderr,"FAIL %s\n",n);std::exit(1);}};
+ for(unsigned op=4;op<=7;++op){
+   Request rule{};rule.operation=op;test(!ValidRequest(rule),"rule_id_required");
+   rule.requestId=1;test(ValidRequest(rule),"rule_valid");
+   test(Admission(rule,Status{})==InvalidRequest&&OpenAdmission(rule,Status{},true)==InvalidRequest,"rule_not_open_or_join");
+   for(auto field:{&Request::master,&Request::owner,&Request::expedition,&Request::expectedSelf}){
+     rule.*field=7;test(!ValidRequest(rule),"rule_no_identity");rule.*field=0;
+   }
+   rule.backend=Steam;test(!ValidRequest(rule),"rule_no_backend");rule.backend=0;
+   rule.reserved=1;test(!ValidRequest(rule),"rule_no_reserved");
+ }
  Request r{};test(sizeof(r)==128,"request_size");test(sizeof(Status)==264,"status_size");test(ValidRequest(r),"status_request");
  r.reserved=1;test(!ValidRequest(r),"reserved_rejected");r.reserved=0;r.bytes=127;test(!ValidRequest(r),"short_frame_rejected");r.bytes=128;
  char a[64]{},b[64]{};test(SameToken(a,b),"token_equal");b[63]=1;test(!SameToken(a,b),"token_last_byte");
@@ -49,5 +60,21 @@ int main(){
  h.joinState=Requested;test(OpenAdmission(o,h,true)==Busy,"open_while_joining_refused");h.joinState=Idle;
  h.ready=0;test(OpenAdmission(o,h,true)==NotReady,"open_before_ready_refused");h.ready=1;
  o.expectedSelf=2;test(OpenAdmission(o,h,true)==StaleIdentity,"open_for_other_self_refused");
+ // the launcher's own ask, open for a minute at a time, refused every accepted invitation.
+ {const std::uint64_t room=0x0186000000003001ULL,host=0x0110000100000002ULL,second=10000000ULL,t0=639339437150049477ULL;
+ Status w{};w.ready=1;w.self=0x0110000100000001ULL;w.backend=w.expectedBackend=Steam;w.targetMaster=room;w.targetOwner=host;w.requestId=t0;
+ test(AcceptOver(w,true,room,host,t0+second)==Accept::Admit,"accept_with_nothing_open");
+ w.joinState=TimedOut;test(AcceptOver(w,true,room,host,t0+61*second)==Accept::Admit,"accept_after_timeout");
+ w.joinState=Queued;test(AcceptOver(w,true,room,host,t0)==Accept::Adopt,"accept_joins_queued_ask");
+ w.joinState=Requested;test(AcceptOver(w,true,room,host,t0+3*second)==Accept::Adopt,"accept_joins_fresh_ask");
+ test(AcceptOver(w,true,room,host,t0-second)==Accept::Adopt,"clock_step_back_is_fresh");
+ test(AcceptOver(w,true,room,host,t0+10*second)==Accept::Replace,"accept_replaces_stuck_ask");
+ test(AcceptOver(w,true,room+1,host,t0+second)==Accept::Replace,"accept_for_other_room_replaces_launcher_ask");
+ test(AcceptOver(w,true,room,host+1,t0+second)==Accept::Replace,"accept_for_new_owner_replaces_launcher_ask");
+ test(AcceptOver(w,false,room+1,host,t0+second)==Accept::Admit,"second_accept_for_other_room_still_waits");
+ w.joinState=TransportConnected;test(AcceptOver(w,true,room,host,t0+40*second)==Accept::Adopt,"host_connected_never_asked_again");
+ w.joinState=Requested;Request v=InGameRequest(w,room,host,t0+30*second);
+ test(Admission(v,w)==Busy,"open_ask_still_blocks_plain_admission");w.joinState=Idle;test(Admission(v,w)==None,"replacing_accept_admitted");
+ w.nativeState=2;w.phase=4;w.expedition=5;test(Admission(v,w)==AlreadyInExpedition,"replacing_accept_never_leaves_expedition");}
  std::printf("LAN_NATIVE_PROTOCOL_PASS checks=%u gameplay=NOT_RUN\n",checks);return 0;
 }

@@ -1,0 +1,8 @@
+{
+  "text": [
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8972242,0,"交替施展魔法与祷告时，分别唤出辉剑阵与黄金落雷\n智力与信仰、强化魔法与强化祷告，均按较高的一方计算",[50,52]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8972242,0,"交替施展魔法與禱告時，分別喚出輝劍陣與黃金落雷\n智力與信仰、強化魔法與強化禱告，均按較高的一方計算",[50,52]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8972242,0,"魔術と祈祷を交互に使用すると、それぞれ輝剣の陣と黄金の落雷を呼び出す\n知力と信仰、魔術強化と祈祷強化は、いずれも高い方の値になる",[50,52]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8972242,0,"Alternating sorceries and incantations summons a glintblade phalanx and golden lightning respectively\nIntelligence and Faith, and Improved Sorceries and Improved Incantations, each use the higher value",[50,52]]
+  ]
+}

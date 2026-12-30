@@ -21,9 +21,12 @@ bool CoopGuardEnabled() noexcept { return enabled.load(); }
 bool IsCoopGuardPacket(uint16_t type) noexcept {
   return type == kRevenantFixSteamControlPacketTypeCoopGuardReport ||
          type == kRevenantFixSteamControlPacketTypeCoopGuardVote ||
-         type == kRevenantFixSteamControlPacketTypeCoopGuardHello;
+         type == kRevenantFixSteamControlPacketTypeCoopGuardHello ||
+         type == kRevenantFixSteamControlPacketTypeCoopGuardRoom ||
+         type == kRevenantFixSteamControlPacketTypeCoopGuardTree;
 }
 
+void SetCoopGuardRoom(bool) {}
 void TickCoopGuardMainThread() {}
 bool CoopGuardRefusesJoin(uint64_t, const char*) { return false; }
 bool CoopGuardBlocksReturn(uint64_t, uint64_t, const char*) { return false; }
@@ -44,5 +47,15 @@ extern "C" __declspec(dllexport) std::uint32_t __cdecl EldenNR_CoopGuardSwitchV1
 }
 
 extern "C" __declspec(dllexport) std::uint32_t __cdecl EldenNR_CoopGuardVoteV1(std::uint32_t) {
+  return 0;
+}
+
+extern "C" __declspec(dllexport) std::uint32_t __cdecl EldenNR_CoopGuardTreeV1(
+    std::uint64_t, std::uint32_t, std::uint32_t, std::uint32_t) { return 0; }
+
+extern "C" __declspec(dllexport) std::uint32_t __cdecl EldenNR_CoopGuardSilentV1(
+    std::uint64_t* subject, std::uint32_t* serial) {
+  if (subject) *subject = 0;
+  if (serial) *serial = 0;
   return 0;
 }

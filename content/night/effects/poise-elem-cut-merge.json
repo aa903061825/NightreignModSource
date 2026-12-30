@@ -1,0 +1,25 @@
+{
+  "text": [
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8200000,0,"提升物理减伤率与强韧度",[51,52,53]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8200000,0,"Improved Physical Damage Negation and Poise",[51]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8200000,0,"Raises physical damage negation and poise",[52,53]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8200000,0,"提升物理減傷率與強韌度",[51,52,53]]
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":8200000,"set":{"toughnessDamageCutRate":0.75}},
+    {"table":"SpEffectParam","id":8200001,"set":{"toughnessDamageCutRate":0.62}},
+    {"table":"ItemTableParam","id":4199900,"occurrence":11,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200000,"occurrence":11,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200000,"occurrence":42,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200100,"occurrence":11,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200103,"occurrence":3,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200300,"occurrence":11,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200303,"occurrence":3,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200680,"occurrence":11,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4299000,"occurrence":11,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4299050,"occurrence":11,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4299050,"occurrence":42,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":16511000,"occurrence":10,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":16511001,"occurrence":47,"set":{"chanceWeight":0}}
+  ]
+}

@@ -24,7 +24,7 @@ enum Stat : unsigned {Strength=3,Dexterity=4,Intelligence=5,Faith=6,Arcane=7,Non
 struct Entry {U32 lo,hi;const Curve* curve;unsigned stat[2];float correct[2];const char* name;};   // curve nullptr = by level
 constexpr Entry Entries[]={
  // NightCurse 震地 (make_prepare.py QUAKE_BLAST holy 150 / QUAKE_B blood 80; its bleed 80 rides the bullet, unscaled);
- //圣光残影 (「受信仰、力气加成」); 血影爆裂; 圣土 / 血池
+ //圣光残影  ; 血影爆裂; 圣土 / 血池
  {1260133,1260133,&Holy,{Faith,Strength},{50,30},"holy"},
  {1260135,1260135,&Physical,{Strength,Arcane},{40,40},"blood"},
  {1260214,1260214,&Holy,{Faith,Strength},{50,30},"blink"},
@@ -51,6 +51,13 @@ constexpr Entry Entries[]={
  {89765100,89765100,nullptr,{None,None},{0,0},"snowdrift"},                    // 连续回蓝 雪花
  {89767100,89767104,nullptr,{None,None},{0,0},"energy"},                       // 强化之能量 版本 (x1.35 rows; 104 = 跳劈风暴)
  {89768600,89768600,nullptr,{None,None},{0,0},"albinauric"},                   // 白金之子 协同箭矢
+ {8972270,8972270,nullptr,{None,None},{0,0},"stormhawk"},
+ {8975300,8975303,nullptr,{None,None},{0,0},"omen-king"},
+ {8975200,8975200,nullptr,{None,None},{0,0},"blind-sword"},
+ {8974068,8974069,nullptr,{None,None},{0,0},"godfrey"},                     // 葛孚雷的盟誓 两段震波
+ {8974146,8974147,nullptr,{None,None},{0,0},"death-knight"},                // 死骑士的巡游 落地死雷 / 瞬雷穿过
+ {8974158,8974158,nullptr,{None,None},{0,0},"dane"},                        // 落叶丹恩的盟誓 气浪
+ {8974168,8974168,nullptr,{None,None},{0,0},"divine-bird"},                 // 神鸟战士的盟誓 飞羽
  {8972180,8972180,nullptr,{None,None},{0,0},"black-knife"},                    // 黑刀之誓
  {9795001,9795001,nullptr,{None,None},{0,0},"blood-star"},                     // 血星之誓
  {9795020,9795020,nullptr,{None,None},{0,0},"all-knowing"},                    // 百智之誓 辉剑
@@ -63,6 +70,7 @@ constexpr Entry Entries[]={
  {9777440,9777454,nullptr,{None,None},{0,0},"malenia"},                        // 玛莲妮亚技艺 技艺 L1-15
  {9777460,9777474,nullptr,{None,None},{0,0},"malenia"},                        // 玛莲妮亚技艺 反击 L1-15
  {8492002,8492024,nullptr,{None,None},{0,0},"colossal-blessing"},              // 巨人祝福 跳劈 / 战技波 (stack tiers stay)
+ {8974318,8974318,nullptr,{None,None},{0,0},"colossal-blessing"},              //  8500000 again, from slashes 2 and 3 of 追踪者 连翻重斩
  {8500000,8500001,nullptr,{None,None},{0,0},"colossal-blessing"},              // 巨人祝福 (fixed, no weapon correction)
  {9793000,9793005,nullptr,{None,None},{0,0},"lunar-princess"},                 // 月之公主 暗月冰霜爆发
  {76140000,76140000,nullptr,{None,None},{0,0},"jiahao-moon"},                  // 嘉豪 黑月大剑 黑月光波
@@ -109,6 +117,7 @@ static_assert(Permille(*Lookup(1263512),51,0)==1981,"Recluse faith Lv15 51");
 static_assert(Permille(*Lookup(1262731),68,0)==1981&&Permille(*Lookup(1262731),9,0)==1130&&Permille(*Lookup(1262731),108,0)==2428,"Raider str: Lv15 68 / Lv1 9 / Lv30 108 (past 99 = top)");
 static_assert(Permille(*Lookup(1262781),50,40)==1982&&Permille(*Lookup(1262796),5,4)==1098&&Permille(*Lookup(1262767),80,65)==2582,"Wylder str+dex: Lv15 50/40 / Lv1 5/4 / Lv30 80/65");
 static_assert(Permille(*Lookup(1260075),50,0)==1980,"琉璃迸裂 Undertaker Lv15 strength 50");
+static_assert(Lookup(8974318)&&!Lookup(8974318)->curve&&!Lookup(8974317)&&!Lookup(8974319),"slash copies: the one flat burst only");
 static_assert(LevelPermille(1)==1000&&LevelPermille(15)==1980&&LevelPermille(30)==2520&&LevelPermille(99)==2520&&LevelPermille(0)==1000,"level curve");
 static_assert(Lookup(1262766)==nullptr&&Lookup(1262797)==nullptr&&Lookup(1263514)==nullptr&&Lookup(1263501)==nullptr,"ranges stay inside");
 static_assert(Lookup(12982000)==nullptr&&Lookup(12982067)==nullptr&&Lookup(9777415)==nullptr&&Lookup(9777439)==nullptr&&Lookup(9777475)==nullptr
@@ -131,6 +140,7 @@ inline bool Stats(UP player,UP data,int (&out)[8]) noexcept {
   }
  }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
  for(int k=0;k<8;++k){const int v=out[k]+add[k];out[k]=v<0?0:v>999?999:v;}
+ all_knowing::ForReader(player,data,out[Intelligence],out[Faith]);
  return true;
 }
 struct Result {unsigned permille{};int s0{},s1{};const char* name{};};

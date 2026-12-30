@@ -24,11 +24,7 @@ static HRESULT STDMETHODCALLTYPE tResize(IDXGISwapChain3* s,UINT a,UINT b,UINT c
 #endif
 }
 static void STDMETHODCALLTYPE tExecute(ID3D12CommandQueue* q,UINT n,ID3D12CommandList*const* p){++hits[2];
-#ifdef ABYSS_TEST_LEGACY
- oExec(q,n,p);
-#else
- hkExec(q,n,p);
-#endif
+ ecl_probe::Forward<0>(q,n,p);
 }
 static DWORD WINAPI tXInput(DWORD n,XINPUT_STATE* s){++hits[3];
 #ifdef ABYSS_TEST_LEGACY
@@ -72,11 +68,18 @@ static LRESULT CALLBACK tWindow(HWND h,UINT m,WPARAM w,LPARAM l){++hits[8];
  return hkWndProc(h,m,w,l);
 #endif
 }
-extern "C" __declspec(dllexport) bool InstallOfflineHooks(const HookTestTargets* t){
+extern "C" __declspec(dllexport) bool InstallOfflineHooks(HookTestTargets* t){
  if(!t || MH_Initialize()!=MH_OK)return false;
  void* detours[]={reinterpret_cast<void*>(tPresent),reinterpret_cast<void*>(tResize),reinterpret_cast<void*>(tExecute),reinterpret_cast<void*>(tXInput),reinterpret_cast<void*>(tDIState),reinterpret_cast<void*>(tDIData),reinterpret_cast<void*>(tKeyboard),reinterpret_cast<void*>(tXInputEx)};
- void** originals[]={reinterpret_cast<void**>(&oPresent),reinterpret_cast<void**>(&oResizeBuffers),reinterpret_cast<void**>(&oExec),reinterpret_cast<void**>(&oXGetState),reinterpret_cast<void**>(&oDIGetState),reinterpret_cast<void**>(&oDIGetData),reinterpret_cast<void**>(&oGetKeyboardState),reinterpret_cast<void**>(&oXGetStateEx)};
- for(int i=0;i<8;++i)if(!Hook(t->functions[i],detours[i],originals[i],kHookTestNames[i]))return false;
+ void** originals[]={reinterpret_cast<void**>(&oPresent),reinterpret_cast<void**>(&oResizeBuffers),nullptr,reinterpret_cast<void**>(&oXGetState),reinterpret_cast<void**>(&oDIGetState),reinterpret_cast<void**>(&oDIGetData),reinterpret_cast<void**>(&oGetKeyboardState),reinterpret_cast<void**>(&oXGetStateEx)};
+ for(int i=0;i<8;++i){
+  if(i==2){
+   // The harness has its own synthetic dispatch slot. Exercise the production
+   // forwarder in both load orders without patching any Execute code.
+   ecl_probe::original[0].store(reinterpret_cast<ecl_probe::Execute>(t->functions[i]));
+   t->functions[i]=detours[i];
+  }else if(!Hook(t->functions[i],detours[i],originals[i],kHookTestNames[i]))return false;
+ }
  gOrigWndProc=t->previousWindow;
  return gOrigWndProc!=nullptr;
 }
@@ -84,7 +87,6 @@ extern "C" __declspec(dllexport) void SetOfflineInputMode(int mode){
 #ifndef ABYSS_TEST_LEGACY
  gUiVisible=mode==1;gSortieFocused=mode==2;gUiHandoff=mode==5;
  // 3: an invalid long deadline; 6: own release debounce; 7: expired.
- // 0/4/8: no owner, including explicit native-backend handoff.
  const auto now=GetTickCount64();
  gBlockUntil=mode==3?now+60000:mode==6?now+300:mode==7?now-1:0;
 #endif
@@ -95,14 +97,19 @@ extern "C" __declspec(dllexport) bool InstallOfflineGraphics(const wchar_t* dire
  if(!directory||MH_Initialize()!=MH_OK)return false;
  gDir=directory;gProgressIni=gDir+L"\\fixture-progress.ini";
  gLog=_wfsopen((gDir+L"\\present-fixture.log").c_str(),L"w",_SH_DENYNO);
- InstallFactoryHook();if(!defer)InstallGraphicsHooks();return defer||oPresent&&oExec;
+ InstallFactoryHook();if(!defer)InstallGraphicsHooks();return defer||oPresent;
 }
 extern "C" __declspec(dllexport) void FinishOfflineGraphics(){InstallGraphicsHooks();}
-// Before the game submits anything, bootstrap must not replace its queue with a dummy.
-// Unbound: `expected` is the only recorded candidate (null: none recorded). Bound: the renderer queue.
 extern "C" __declspec(dllexport) bool OfflineCapturedQueueEquals(ID3D12CommandQueue* expected){
- if(gQueue)return gQueue==expected;
- return expected?QueueCandidateCount()==1&&QueueCandidateCount(expected)==1:QueueCandidateCount()==0;
+ return gQueue==expected;
+}
+extern "C" __declspec(dllexport) bool OfflineResolveQueue(IDXGISwapChain3* swap,ID3D12CommandQueue* expected){
+ ID3D12Device* device=nullptr;
+ if(!swap||FAILED(swap->GetDevice(IID_PPV_ARGS(&device))))return false;
+ auto* q=ecl_probe::RenderQueue(swap,device,QueueLog);
+ device->Release();
+ if(!q)return false;
+ bool same=q==expected;q->Release();return same;
 }
 extern "C" __declspec(dllexport) unsigned long long OfflineRenderFrames(){return gFrameNo;}
 extern "C" __declspec(dllexport) int OfflineRenderStage(){return gFrameStage.load();}
@@ -128,8 +135,8 @@ extern "C" __declspec(dllexport) bool OpenOfflineSortie(){
 // Explicit rendering integration fixture: exercises the unchanged production body
 // without claiming that a third-party-overwritten inline entry is still installed.
 extern "C" __declspec(dllexport) void RenderOfflineDirectFrame(IDXGISwapChain3* swap,ID3D12CommandQueue* queue){
- if(!oExec)oExec=reinterpret_cast<decltype(oExec)>((*(void***)queue)[10]);
- if(!gQueue)RememberQueue(queue);OnPresent(swap);
+ if (!ecl_probe::layout.offset) ecl_probe::Learn(swap,queue,QueueLog);
+ OnPresent(swap);
 }
 extern "C" __declspec(dllexport) bool OfflineFixedFontAtlas(){return gCore.FixedFontAtlas();}
 extern "C" __declspec(dllexport) unsigned OfflineBackendFrameSlot(){return ImGui_ImplDX12_GetFrameSlot();}

@@ -22,27 +22,49 @@ inline UP Bank(UP manager) noexcept {
     return FindBank(manager,[](UP at,auto& out) noexcept {return Checked(at,out);});
 }
 inline void Observe(void* manager) noexcept {
-    capturedManager.store(reinterpret_cast<UP>(manager),std::memory_order_release);
-    capturedAt.store(GetTickCount64(),std::memory_order_release);
+    const UP current=reinterpret_cast<UP>(manager);
+    if(capturedManager.load(std::memory_order_acquire)!=current)
+        capturedManager.store(current,std::memory_order_release);
+    const auto now=GetTickCount64();
+    if(capturedAt.load(std::memory_order_relaxed)!=now)
+        capturedAt.store(now,std::memory_order_release);
 }
 // remote packet view is process-local and short-lived. Never rewrite the
 // game's N bank or let the local hub publisher overwrite an authenticated peer.
 inline SRWLOCK remoteLock=SRWLOCK_INIT;
 inline NetworkView remoteView{};
 inline ULONGLONG remoteUntil{};
-inline bool remoteEngaged{};
+inline std::atomic<bool> remoteEngaged{};
+template<class Extract>
+inline bool RemoteValue(UP manager,U32& value,Extract extract) noexcept {
+    if(!remoteEngaged.load(std::memory_order_acquire))return false;
+    AcquireSRWLockShared(&remoteLock);
+    // A return to local mode while waiting for the lock must still fall back.
+    if(!remoteEngaged.load(std::memory_order_relaxed)){
+        ReleaseSRWLockShared(&remoteLock);return false;
+    }
+    const auto& r=remoteView;
+    const bool matches=r.enabled==1&&r.manager==manager&&r.data&&r.player;
+    const UP data=r.data,player=r.player;
+    const U32 role=r.role;
+    const auto until=remoteUntil;
+    const U32 bits=matches?extract(r):0;
+    ReleaseSRWLockShared(&remoteLock);
+    // An engaged but invalid view masks the bank, including enabled == 0.
+    const bool valid=matches&&data==LocalData()&&player==LocalPlayer()&&role==LocalSlot(data)&&GetTickCount64()<until;
+    value=valid?bits:0;return true;
+}
 inline bool RemoteRead(UP manager,int flag,int& value) noexcept {
     if(flag!=7970&&(flag<NetworkFlag(0)||flag>=NetworkFlag(0)+PacketBits))return false;
-    NetworkView r;ULONGLONG until=0;bool engaged=false;
-    AcquireSRWLockShared(&remoteLock);r=remoteView;until=remoteUntil;engaged=remoteEngaged;ReleaseSRWLockShared(&remoteLock);
-    if(!engaged)return false;
-    const bool valid=r.enabled==1&&r.manager==manager&&r.data&&r.player&&
-        r.data==LocalData()&&r.player==LocalPlayer()&&r.role==LocalSlot(r.data)&&GetTickCount64()<until;
-    value=valid?(flag==7970?1:int(r.bits[flag-NetworkFlag(0)])):0;return true;
+    U32 bit;
+    if(!RemoteValue(manager,bit,[flag](const NetworkView& r) noexcept {
+        return flag==7970?1u:U32(r.bits[flag-NetworkFlag(0)]);
+    }))return false;
+    value=int(bit);return true;
 }
 inline void RemoteSnapshot(abyss_flag_abi::Snapshot& s) noexcept {
     NetworkView r;ULONGLONG until=0;bool engaged=false;
-    AcquireSRWLockShared(&remoteLock);r=remoteView;until=remoteUntil;engaged=remoteEngaged;ReleaseSRWLockShared(&remoteLock);
+    AcquireSRWLockShared(&remoteLock);r=remoteView;until=remoteUntil;engaged=remoteEngaged.load(std::memory_order_relaxed);ReleaseSRWLockShared(&remoteLock);
     if(!engaged)return;
     const bool valid=r.enabled==1&&r.manager==s.manager&&r.data==s.data&&r.player==s.player&&r.role==s.role&&GetTickCount64()<until;
     auto put=[&](int f,bool on){const unsigned n=unsigned(f-7000);const auto mask=std::uint8_t(1u<<(7-n%8));auto& b=s.bytes[n/8];b=on?std::uint8_t(b|mask):std::uint8_t(b&~mask);};
@@ -66,8 +88,15 @@ inline int RawBit(UP bank,int flag) noexcept {
     return Checked(bank+n/8,byte)?int((byte>>(7-(n%8)))&1):-1;
 }
 inline U32 RawToken(UP bank,bool network) noexcept {
-    U32 value=0;for(int i=0;i<TokenBits;++i){int bit=-1;
-        if(!network||!RemoteRead(capturedManager.load(),NetworkFlag(TokenFirst+i),bit))bit=RawBit(bank,network?NetworkFlag(TokenFirst+i):LocalFlag(TokenFirst+i));
+    U32 value=0;
+    // Sample the entire remote token under one lock and one validity check.
+    if(network&&RemoteValue(capturedManager.load(),value,[](const NetworkView& r) noexcept {
+        U32 token=0;
+        for(int i=0;i<TokenBits;++i)token|=U32(r.bits[TokenFirst+i])<<i;
+        return token;
+    }))return value;
+    for(int i=0;i<TokenBits;++i){
+        const int bit=RawBit(bank,network?NetworkFlag(TokenFirst+i):LocalFlag(TokenFirst+i));
         if(bit<0)return 0;value|=U32(bit)<<i;}return value;
 }
 inline bool WriteBit(UP bank,int flag,bool enabled) noexcept {
@@ -113,8 +142,10 @@ inline U32 Dispatch(U32 action,void* value,U32 size) noexcept {
             for(int i=0;i<16;++i)heartbeatWord|=U32(r.bits[SequenceFirst+i])<<i;
             if(!r.bits[0]||!token||!heartbeatWord)return 0;
         }
-        AcquireSRWLockExclusive(&remoteLock);remoteView=r;remoteEngaged=r.enabled!=2;
-        remoteUntil=r.enabled==1?GetTickCount64()+2000:0;ReleaseSRWLockExclusive(&remoteLock);return 1;
+        AcquireSRWLockExclusive(&remoteLock);remoteView=r;
+        remoteUntil=r.enabled==1?GetTickCount64()+2000:0;
+        remoteEngaged.store(r.enabled!=2,std::memory_order_release);
+        ReleaseSRWLockExclusive(&remoteLock);return 1;
     }
     if(action==U32(Action::Lease)&&value&&size==sizeof(Lease)){
         Lease request;if(!CopyBytes(&request,value,sizeof(request))||request.version!=Version||request.size!=sizeof(request))return 0;

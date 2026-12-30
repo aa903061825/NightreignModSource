@@ -18,6 +18,16 @@ TAGS = {111: ART, 112: ART, 122: SKILL, 123: ULT}
 MAGIC_CAT = (0x1e, 0x20, 0x27, 0x2b, 0x49, 0x61, 0x64, 0x65, 0x66, 0x67)
 MAGIC_REF = (0x68, 0x6c, 0x70, 0x78, 0x7c, 0x80, 0x84, 0x88, 0x8c, 0x90)
 THROW_ANIMS = {1, 2, 3, 7, 17, 22, 42, 57, 58, 59, 64}
+ABILITY, MOVE = 1, 2
+
+
+def id_bands(name='kMoveEmitters'):
+    # Single source: the tables in EffectThrottle.cpp.
+    text = (Path(__file__).resolve().parent / 'EffectThrottle.cpp').read_text(encoding='utf-8')
+    body = text.split(f'constexpr IdBand {name}[]={{')[1].split('};')[0]
+    return [(int(a), int(b)) for a, b in re.findall(r'\{(\d+),(\d+)\}', body)]
+
+
 TABLES = ('Bullet', 'AtkParam_Pc', 'BehaviorParam_PC', 'Magic', 'SpEffectParam', 'EquipParamGoods')
 
 
@@ -109,7 +119,11 @@ def check(path, dll):
         for bid in chain(root):
             graph[bid] = max(source, graph.get(bid, NONE))
 
+    ability_rows = id_bands('kAbilityRows')
     for bid, r in bullet.items():
+        if any(lo <= bid <= hi for lo, hi in ability_rows):
+            own[bid] = graph[bid] = PASSIVE
+            continue
         a = i32(r, 0)
         if a > 0 and a in atk:
             tag = max(TAGS.get(atk[a][off], NONE) for off in (0x4e, 0x4f, 0x1c8, 0x1c9, 0x1ca))
@@ -120,8 +134,12 @@ def check(path, dll):
         ref = i32(r, 0x0c)
         if r[9] == 1 and ref > 0 and ref in own:
             behaviors[n] = own[ref]
-    for r in sp.values():
+    bands, users, emitters = id_bands(), {}, {}
+    for sid, r in sp.items():
         n = i32(r, 0x98)
+        if n > 0 and n in beh:
+            users[n] = users.get(n, 0) | (MOVE if any(a <= sid <= b for a, b in bands) else ABILITY)
+            emitters.setdefault(n, []).append(sid)
         if n > 0 and n in beh and n not in behaviors:
             behaviors[n] = PASSIVE
             root = i32(beh[n], 0x0c)
@@ -135,6 +153,33 @@ def check(path, dll):
                     root = ref + v
                     if root in bullet:
                         mark(root, own.get(root, SPELL))
+    # Ability shots are potential/other whatever their tag; so are the tagged rows only they reach.
+    before, moved, row_users = dict(own), {n: behaviors[n] for n, u in users.items() if u == ABILITY and behaviors[n] != PASSIVE}, {}
+    for n in moved:
+        behaviors[n] = PASSIVE
+    for r in magic.values():
+        for cat, off in zip(MAGIC_CAT, MAGIC_REF):
+            ref = i32(r, off)
+            if r[cat] == 1 and ref > 0:
+                for root in (ref + v for v in range(5 if r[0x2e] else 1)):
+                    if root in bullet:
+                        for bid in chain(root):
+                            row_users[bid] = row_users.get(bid, 0) | MOVE
+    for n, r in beh.items():
+        ref = i32(r, 0x0c)
+        if r[9] == 1 and ref in bullet:
+            for bid in chain(ref):
+                row_users[bid] = row_users.get(bid, 0) | (ABILITY if users.get(n) == ABILITY else MOVE)
+    freed = [bid for bid in own if own[bid] != PASSIVE and row_users.get(bid) == ABILITY]
+    for bid in freed:
+        own[bid] = graph[bid] = PASSIVE
+    print('tagged abilities', len(moved), 'ability rows', len(freed) + sum(s == PASSIVE for s in before.values()))
+    for title, pick in (('-> passive', ABILITY), ('keeps its tag', MOVE)):
+        ids = sorted(s for n, u in users.items() if (u == ABILITY) == (pick == ABILITY)
+                     and (n in moved or behaviors[n] != PASSIVE) for s in emitters[n])
+        print('tagged emitters', title, len(ids), ', '.join(ranges(ids)))
+    shared = sorted(b for n in moved for b in chain(i32(beh[n], 0x0c)) if b in before and own[b] != PASSIVE)
+    print('ability rows shared with a move (teammates without ids keep the tag)', ', '.join(ranges(set(shared))))
     summary('own', own)
     summary('behavior', behaviors)
     summary('legacy graph', graph)

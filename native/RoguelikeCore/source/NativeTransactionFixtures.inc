@@ -25,9 +25,10 @@ namespace fixture {
  bool __fastcall status(void*,int kind){*reinterpret_cast<UP*>(menuTask.data()+0x100)=menuOpened?reinterpret_cast<UP>(foreignMenu?otherMenuRecord.data():menuRecord.data()):0;return (kind==44||kind==-1)&&menuOpened;}
  bool __fastcall success(int kind){return kind==8&&result;}
  void __fastcall close(void* state){++closeRequests;menuOpened=false;*static_cast<MenuState*>(state)={};*reinterpret_cast<UP*>(menuTask.data()+0x100)=0;}
+ U32 rejectedTrainingLot{};
  bool __fastcall reward(void* manager,void* source,int lot,bool mode,bool a,bool bypass,bool position,const void*){
   ++factoryCalls;if(source!=player.data()||mode||!a||!bypass||position||recipientScope.thread!=static_cast<LONG>(GetCurrentThreadId())||recipientScope.lot!=static_cast<U32>(lot)||recipientScope.recipient!=LocalSlot(reinterpret_cast<UP>(data.data())))std::abort();
-  if(accepted){
+  if(accepted && static_cast<U32>(lot)!=rejectedTrainingLot){
    ++orbs[recipientScope.recipient];simulatedRewardNodes={};
    for(unsigned index=0;index<PrivateRewardCount(static_cast<U32>(lot));++index){
     auto& node=simulatedRewardNodes[index];
@@ -40,7 +41,7 @@ namespace fixture {
     PrivateRewardGroupHook(manager,node.data(),node.data());
    }
    privateInsert.thread=0;privateInsert.packet=0;privateInsert.manager=0;privateInsert.created=PrivateRewardCount(static_cast<U32>(lot));
-  }return accepted;
+  }return accepted && static_cast<U32>(lot)!=rejectedTrainingLot;
  }
  UP __fastcall change(void* inventory,int id,int amount,bool){if(inventory==data.data()+0x1D8)quantity(id)+=amount;else ++remoteWrites;return 1;}
  UP __fastcall add(void* inventory,void* item,int amount,bool a,bool,bool){int id=*static_cast<int*>(item);if(nested)return ChangeHook(inventory,id,amount,a);return change(inventory,id,amount,a);}
@@ -61,6 +62,63 @@ namespace fixture {
 #include "OnceFixtures.inc"
 #include "TalismanPouchFixtures.inc"
 #include "UsableItemOverflowFixtures.inc"
+// small linked list like the one Walk sees after applying a local SpEffect.
+namespace training_reward_test {
+alignas(16) std::array<UP,4> state{};
+alignas(16) std::array<std::array<UP,8>,4> nodes{};
+unsigned used{};
+UP __fastcall Add(void* who,int effect,bool) {
+    if (who!=fixture::player.data() || used==nodes.size()) return 0;
+    auto& node=nodes[used++];
+    node[1]=U32(effect); node[7]=state[1]; state[1]=reinterpret_cast<UP>(node.data());
+    return state[1];
+}
+template<class Require> void Check(Require& require,UP d,UP p) {
+    namespace tg=training_ground;
+    tg::undoPracticeEffect=[](UP actor,U32 effect) noexcept {
+        if (actor!=reinterpret_cast<UP>(fixture::player.data()) || !state[1]) return false;
+        const auto node=reinterpret_cast<UP*>(state[1]);
+        if (node[1]!=effect) return false;
+        state[1]=node[7];return true;
+    };
+    const auto oldHead=Read<UP>(p+0x190),oldOwner=Read<UP>(p+8);
+    *reinterpret_cast<UP*>(p+8)=0xFFFFFFFF10C00000ULL;
+    *reinterpret_cast<UP*>(p+0x190)=reinterpret_cast<UP>(state.data());
+    fixture::endpoint(selection_abi::effectApplyRva,reinterpret_cast<UP>(&Add));
+    auto ask=[&](U32 id){tg::Request q{};q.kind=tg::KAbilityAdd;q.id=id;return tg::Run(d,p,q,1000);};
+    for(U32 slot:{1u,6u}) {
+        fixture::reset(slot); used=0;state={};state[2]=p;
+        tg::st={};tg::st.inside=true;tg::st.player=p;tg::st.data=d;tg::st.map=lottery::kHubMap;
+        require(ask(ReedsFate)==tg::ROk && tg::CountOn(p,ReedsFate)==1 && fixture::factoryCalls==1 && recipientScope.lot==ReedsFateRewardLot,"training_reeds_gives_blade");
+        require(ask(ReedsFate)==tg::ROk && fixture::factoryCalls==1 && tg::CountOn(p,ReedsFate)==1,"training_no_second_blade");
+        require(ask(TalismanScarab)==tg::ROk && fixture::factoryCalls==3 && recipientScope.lot==89762210u,"training_scarab_gives_pouch_and_choice");
+        require(ask(TalismanScarab)==tg::ROk && fixture::factoryCalls==5 && tg::CountOn(p,TalismanScarabSecond)==1,"training_scarab_second");
+        require(ask(TalismanScarab)==tg::ROk && fixture::factoryCalls==5 && fixture::orbs[slot]==5 && !fixture::debits && !queueSize,"training_scarab_cap_local_only");
+        fixture::reset(slot);used=0;state[1]=0;fixture::accepted=false;
+        tg::st.effectN=0;
+        require(ask(ReedsFate)==tg::RFailed && fixture::factoryCalls==1 && !queueSize,"training_failed_lot_no_success");
+        const auto afterReject=tg::CountOn(p,ReedsFate);
+        fixture::accepted=true;
+        const auto retry=ask(ReedsFate);
+        printf("TRAINING_RETRY|slot=%u|retained=%u|calls=%d|orbs=%d|result=%u\n",slot,afterReject,fixture::factoryCalls,fixture::orbs[slot],unsigned(retry));
+        require(!afterReject && retry==tg::ROk && fixture::factoryCalls==2 && fixture::orbs[slot]==1 && tg::CountOn(p,ReedsFate)==1,"training_retry_after_empty_rejection");
+        fixture::accepted=false;
+        require(ask(TalismanScarab)==tg::RFailed && !tg::CountOn(p,TalismanScarab) && tg::st.effectN==1,"training_no_lost_scarab_tier");
+        fixture::accepted=true;
+        require(ask(TalismanScarab)==tg::ROk && tg::CountOn(p,TalismanScarab)==1 && !tg::CountOn(p,TalismanScarabSecond) && fixture::orbs[slot]==3,"training_retry_same_tier");
+        fixture::reset(slot);used=0;state[1]=0;tg::st.effectN=0;
+        fixture::rejectedTrainingLot=89762210u;
+        require(ask(TalismanScarab)==tg::RFailed && fixture::orbs[slot]==1 && tg::CountOn(p,TalismanScarab)==1 && tg::st.effectN==1 && !queueSize,"training_keep_partial_pouch_no_replay");
+        fixture::rejectedTrainingLot=0;
+    }
+    fixture::endpoint(selection_abi::effectApplyRva,reinterpret_cast<UP>(&fixture::applyEffect));
+    *reinterpret_cast<UP*>(p+0x190)=oldHead;
+    *reinterpret_cast<UP*>(p+8)=oldOwner;
+    tg::undoPracticeEffect=tg::TakeOne;
+    tg::st={};tg::listChanged=false;fixture::reset(1);
+}
+}
+
 unsigned TransactionFixtures() {
  using namespace fixture;
  const auto previousLimit=localSlotLimit.load();localSlotLimit=6;UP previousBase=imageBase;auto memory=VirtualAlloc(nullptr,0x5000000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);if(!memory)std::abort();imageBase=reinterpret_cast<UP>(memory);
@@ -206,6 +264,7 @@ unsigned TransactionFixtures() {
  PrivateRewardMenuFixtures(require,d,p);
  UsableItemOverflowTransactions(require);
  TalismanPouchTransactions(require,d,p);
+ training_reward_test::Check(require,d,p);
  PersonalTierTransactionFixtures(require,d,p);
  FiniteTierEligibilityFixtures(require);
  RootPoolGenerationFixtures(require,d,p);

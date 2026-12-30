@@ -4,7 +4,7 @@
 // Generated weapon affix tier ladders.
 namespace affix_tiers {
 struct Pair {std::uint32_t from,to;};
-inline constexpr std::array<Pair,248> Next={{
+inline constexpr std::array<Pair,251> Next={{
  {8100100u,8100101u},
  {8100101u,8100102u},
  {8100102u,8391000u},
@@ -170,6 +170,9 @@ inline constexpr std::array<Pair,248> Next={{
  {8391223u,8391221u},
  {8391234u,8391236u},
  {8391236u,8391238u},
+ {8391240u,8391241u},
+ {8391241u,8391242u},
+ {8391242u,8391243u},
  {8420000u,8420001u},
  {8420001u,8420002u},
  {8420002u,8391064u},
@@ -254,7 +257,7 @@ inline constexpr std::array<Pair,248> Next={{
  {8852000u,8852050u},
  {8852050u,8391221u},
 }};
-inline constexpr std::array<Pair,248> Gold={{
+inline constexpr std::array<Pair,251> Gold={{
  {8100100u,8391000u},
  {8100101u,8391000u},
  {8100102u,8391000u},
@@ -420,6 +423,9 @@ inline constexpr std::array<Pair,248> Gold={{
  {8391223u,8391221u},
  {8391234u,8391238u},
  {8391236u,8391238u},
+ {8391240u,8391243u},
+ {8391241u,8391243u},
+ {8391242u,8391243u},
  {8420000u,8391064u},
  {8420001u,8391064u},
  {8420002u,8391064u},

@@ -166,6 +166,17 @@ void SyncCases() {
     ++msg.serial; peer.Arm(); CHECK(peer.Receive(msg,client,1250));
     peer.Rise(client,b,other,1300);
     CHECK(peer.Read(b,1300).serial == 2 && peer.Read(b,1300).state == 1 && peer.Read(b,1300).ageMs == 50);
+    // 战绩里记的 MVP：两台机器都是房主定的那位；太久、没定、没有 MVP、认不出、单人、试拍各一
+    auto seen = peer.Read(b,1300);
+    U64 top = 0; for (const auto& m : seen.mates) if (m.mvp) top = m.steamId;
+    CHECK(top && Decided(seen) == top && Decided(origin.Read(a,1300)) == top);
+    seen.ageMs = 60001; CHECK(!Decided(seen)); seen.ageMs = 60000; CHECK(Decided(seen) == top);
+    seen.trigger = Test; CHECK(!Decided(seen)); seen.trigger = Flag;
+    seen.count = 1; CHECK(!Decided(seen)); seen.count = 4;
+    for (auto& m : seen.mates) if (m.mvp) m.steamId = 0;
+    CHECK(!Decided(seen));
+    for (auto& m : seen.mates) m.mvp = 0;
+    CHECK(Decided(seen) == U64(0) && !Decided({}));
     peer.Arm(); peer.Rise(client,b,other,1400); peer.Tick(1400+WaitMs-1);
     CHECK(peer.Read(b,1400+WaitMs-1).state == 0);
     peer.Tick(1400+WaitMs);

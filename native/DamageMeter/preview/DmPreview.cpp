@@ -154,6 +154,7 @@ struct Mock {
 Mock gMock;
 LockedPoise gLockedPoise;
 HudState::Pause gPause{1};   // 全队暂停：预览里设置第一页按暂停／继续切本机暂停，Z 切队友暂停
+HudState::Speed gSpeed{1};   // 缩圈速度：对局页第三行
 HudState::Pause gShrink{1};  // 暂停缩圈：对局页第二行切本机，X 切队友
 // 示意的原生血条：几条 Boss 血条（0 = 没有，按原生布局从下往上排），普通敌人头顶血条锚点（原生 1920×1080 坐标）
 int gBossBars = -1;          // -1 = 跟随“这场是不是 Boss 战”（1 条）
@@ -254,17 +255,44 @@ void DrawBackdrop(ImDrawList* d, ImVec2 size, int bossBars, bool enemyTag) {
         hpBar(kTagX - 94, kTagY - 4, 206, 0.64f);
     }
 }
+// 14 秒一轮：1.5 秒破韧 → 10 秒窗口（条下面渗雾、向左收，韧性照样会被打掉）→ 恢复；最上面一条在第 6 秒再次破韧，换成 15 秒。头顶只有锁定的那个有韧性条
+void DrawBreakScene(ImDrawList* d, ImVec2 size, float t, HudState& state) {
+    float ns, nx, ny; NativeCanvas(size, ns, nx, ny);
+    auto P = [&](float x, float y) { return ImVec2(nx + x * ns, ny + y * ns); };
+    auto hpBar = [&](float x, float y, float w, float frac) {
+        d->AddRectFilled(P(x - 1, y - 1), P(x + w + 1, y + 13), IM_COL32(0, 0, 0, 200));
+        d->AddRectFilled(P(x, y), P(x + w, y + 12), IM_COL32(34, 12, 12, 230));
+        d->AddRectFilled(P(x, y), P(x + w * frac, y + 12), IM_COL32(150, 26, 24, 245));
+        d->AddRectFilled(P(x, y), P(x + w * frac, y + 3), IM_COL32(196, 64, 56, 200));
+    };
+    static const char* const names[3] = {"格拉狄乌斯", "英雄石像鬼", "古达"};
+    const float poise = t < 1.5f ? 240.0f * (1.0f - std::floor(t / 0.3f) / 5.0f) : t < 2.7f ? 0.0f : t < 4 ? 240.0f : 240.0f - 24.0f * std::floor((t - 4) / 1.2f);
+    for (int i = 0; i < 3; ++i) {
+        const int slot = 2 - i;
+        const bool twice = i == 0 && t >= 6.0f;
+        const float hp = 0.90f - 0.26f * float(i) - 0.015f * t, left = twice ? 21.0f - t : 11.5f - t;
+        const float top = 855.0f - 90.0f * float(slot), tx = 480.0f + 480.0f * float(i), ty = 250;
+        d->AddText(gBody, 22 * ns, P(461, top - 34), IM_COL32(230, 226, 214, 255), names[i]);
+        hpBar(461, top, 1000, hp); hpBar(tx - 94, ty - 4, 206, hp);
+        auto& bar = state.poiseBars[size_t(slot)];
+        bar.valid = true; bar.anchor = BossBarAnchor(size, slot); bar.key = U64(100 + slot); bar.remaining = poise; bar.maximum = 240; if (t >= 1.5f && left > 0) { bar.breakLeft = left; bar.breakTotal = twice ? 15.0f : 10.0f; }
+        if (i == 1) { auto& p = state.poiseBars[3]; p.valid = true; p.anchor = EnemyTagAnchor(size, tx, ty); p.key = 77; p.remaining = poise; p.maximum = 240; p.breakLeft = bar.breakLeft; p.breakTotal = bar.breakTotal; }
+    }
+}
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     int argc = 0; LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     std::wstring shotDir, bgFile, benchFile;
-    bool netMode = false, lanReview = false; float hudScale = 1;
+    bool breakMode = false; float breakT = 0;
+    bool netMode = false, lanReview = false, speedMode = false; float hudScale = 1;
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
         if (a == L"--net") netMode = true;
+        if (a == L"--speed") speedMode = true;   // 直接打开 F7「对局」页，停在缩圈速度
         if (a == L"--lan-review") lanReview = true;
+        if (a == L"--break") breakMode = true;   // 破韧破免窗口：Boss 血条和头顶血条
         if (i + 1 >= argc) continue;
         if (a == L"--shot") shotDir = argv[i + 1];
         if (a == L"--assets") g_assetRoot = std::wstring(argv[i + 1]) + L"\\";
@@ -387,7 +415,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
 
     // 截图脚本：每步一个准备动作 + 跑若干帧 + 截图名
     struct Step { std::function<void()> act; int frames; const wchar_t* shot; };
-    auto reset = [&](Mock m) { std::fill(std::begin(ailBuild), std::end(ailBuild), 0.0f); std::fill(std::begin(dotLeft), std::end(dotLeft), 0); hud = Hud{}; gLockedPoise = {}; gPause = HudState::Pause{1}; gShrink = HudState::Pause{1}; gBossBars = -1; tracker = RunTracker{}; runs.clear(); fighting = false; fightT = 0; popups.Clear(); gMock = m; gShotMouse = ImVec2(-1, -1); gShotDown = false; serial = 0; bossIndex = 0; hud.keys = mockKeys(); };
+    auto reset = [&](Mock m) { std::fill(std::begin(ailBuild), std::end(ailBuild), 0.0f); std::fill(std::begin(dotLeft), std::end(dotLeft), 0); hud = Hud{}; gLockedPoise = {}; gPause = HudState::Pause{1}; gShrink = HudState::Pause{1}; gSpeed = HudState::Speed{1}; gBossBars = -1; tracker = RunTracker{}; runs.clear(); fighting = false; fightT = 0; popups.Clear(); gMock = m; gShotMouse = ImVec2(-1, -1); gShotDown = false; serial = 0; bossIndex = 0; hud.keys = mockKeys(); hud.settings.shrinkAllow = 1; };
     auto fightFor = [&](double seconds) { startFight(); fightT = seconds; };
     std::vector<Step> script;
     float netT = 0;   // --net：队友状态循环的时钟
@@ -444,24 +472,56 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             {[&] { gPause = HudState::Pause{1}; gShrink.paused = false; gShrink.mine = false; gShrink.reason = 0; }, 30, L"17k-队友恢复了缩圈"},
             {[] {}, 200, L"17l-恢复提示收起"},
             {[&] { gShrink = HudState::Pause{0}; hud.ToggleSettings(); }, 4, nullptr}, {[&] { gIn.prevPage = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 30, L"17m-对局-没有无缝联机"},
+            {[&] { reset(Mock{3}); hud.ToggleSettings(); }, 4, nullptr}, {[&] { gIn.prevPage = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 30, L"17s1-对局-缩圈速度-原速"},
+            {[&] { gIn.left = true; }, 40, L"17s2-对局-缩圈速度-按左一档"},
+            {[&] { gShotMouse = hud.SpeedStopCenter(60); }, 6, nullptr}, {[&] { gShotDown = true; gIn.pressed = true; }, 3, nullptr}, {[&] { gShotDown = false; }, 40, L"17s3-对局-缩圈速度-点最右一下到60倍"},
+            {[&] { gShotDown = true; gIn.pressed = true; }, 3, nullptr}, {[&] { gShotMouse = hud.SpeedStopCenter(-10); }, 40, L"17s4-对局-缩圈速度-拖到十分之一"},
+            {[&] { gShotDown = false; }, 4, nullptr}, {[&] { gShotMouse = hud.SpeedStopCenter(10); }, 20, L"17s4b-对局-缩圈速度-鼠标指着10倍"},
+            {[&] { gShotMouse = ImVec2(-1, -1); gIn.confirm = true; }, 40, L"17s4c-对局-缩圈速度-回车回原速"},
+            {[&] { gSpeed.value = 60; gSpeed.mine = true; }, 4, nullptr},
+            {[&] { hud.ToggleSettings(); }, 30, L"17s5-缩圈速度-自己调的-小提示"},
+            {[&] { gSpeed.value = -10; gSpeed.mine = false; std::snprintf(gSpeed.by, sizeof gSpeed.by, "灰烬旅人"); }, 30, L"17s6-缩圈速度-队友调的-小提示"},
+            {[&] { gSpeed.value = 0; }, 30, L"17s7-缩圈速度-恢复提示"},
+            {[&] { gSpeed = HudState::Speed{2}; hud.ToggleSettings(); }, 30, L"17s8-对局-缩圈速度-不在出征中"},
+            // 允许调整缩圈：自己的开关、队员看房主的、联机出征途中隐藏
+            {[&] { reset(Mock{3}); hud.settings.shrinkAllow = 0; hud.ToggleSettings(); }, 4, nullptr}, {[&] { gIn.prevPage = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 30, L"17t1-对局-自己关着-缩圈速度不可用"},
+            {[&] { gIn.right = true; }, 20, L"17t2-对局-自己关着-速度按了没反应"},
+            {[&] { gIn.dn = true; }, 30, L"17t3-对局-允许调整缩圈-关"},
+            {[&] { gIn.right = true; }, 40, L"17t4-对局-允许调整缩圈-开"},
+            {[&] { gShrink.ruled = true; gShrink.rule = 0; }, 30, L"17u1-队员-房主关着"},
+            {[&] { gIn.right = true; }, 30, L"17u2-队员-按了也不变"},
+            {[&] { gIn.up = true; }, 30, L"17u3-队员-缩圈速度不可用"},
+            {[&] { gShrink.rule = 1; }, 40, L"17u4-队员-房主开了"},
+            {[&] { gIn.dn = true; }, 30, L"17u5-队员-房主开了-规则行"},
+            {[&] { gShrink.ruleHidden = true; }, 40, L"17v1-联机出征-允许-隐藏规则行"},
+            {[&] { gShrink.rule = 0; }, 40, L"17v2-联机出征-禁止-隐藏规则行"},
             {[&] { reset(Mock{3}); hud.dualGuard = 0; hud.ToggleSettings(); }, 4, nullptr}, {[&] { gIn.prevPage = true; }, 4, nullptr}, {[&] { gIn.prevPage = true; }, 30, L"17n-战斗-左手防御"},
             {[&] { gIn.right = true; }, 30, L"17n2-战斗-左手防御-开"},
             {[&] { hud.dualGuard = -1; }, 30, L"17o-战斗-没有永夜"},
+            {[&] { hud.dualGuard = 0; hud.dodgeReady = true; gIn.dn = true; }, 30, L"17p-战斗-按下即翻滚-关"},
+            {[&] { gIn.right = true; }, 30, L"17q-战斗-按下即翻滚-开"},
+            {[&] { hud.dodgeReady = false; }, 30, L"17r-战斗-按下即翻滚-不可用"},
             {[&] { reset(Mock{3}); hud.ToggleSettings(); }, 30, L"18-F7-第一页画面特效"},
+            {[&] { gIn.up = true; }, 30, L"18-0-按类别调整-入口-原样"},
+            {[&] { gIn.confirm = true; }, 6, L"18-1a-按类别调整-进页动画"}, {[] {}, 30, L"18-1-按类别调整-默认"},
+            {[&] { gIn.back = true; }, 30, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr},
             {[&] { gIn.right = true; }, 30, L"18a-一键设置-省性能"},
             {[&] { gIn.right = true; }, 30, L"18b-一键设置-不刺眼"},
-            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 30, L"18c-改隐藏队友-变成自定义"},
-            {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 30, L"18c2-隐藏队友-全部"},
-            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 30, L"18c3-按来源隐藏-入口"},
-            {[&] { gIn.confirm = true; }, 6, L"18c4a-按来源隐藏-进页动画"},
-            {[] {}, 30, L"18c4-按来源隐藏-页面"},
-            {[&] { gIn.confirm = true; }, 5, L"18c5a-勾上动画"}, {[] {}, 30, L"18c5-勾选潜在能力-队友"},
-            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.confirm = true; }, 30, L"18c6-魔法与祷告-自己"},
-            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.left = true; }, 4, nullptr}, {[&] { gIn.confirm = true; }, 30, L"18c7-技艺-队友"},
-            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.confirm = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.confirm = true; }, 30, L"18c8-绝招-两列都勾"},
-            {[&] { gIn.dn = true; }, 30, L"18c9-回到第一行-说明"},
-            {[&] { gIn.back = true; }, 6, L"18c10a-返回动画"}, {[] {}, 30, L"18c10-返回画面特效-显示已选数量"},
-            {[&] { gIn.dn = true; }, 30, L"18d-队友特效透明度"},
+            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 30, L"18c-精简队友-少量-变成自定义"},
+            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr}, {[] {}, 30, L"18c3-按类别调整-入口-数量"},
+            {[&] { gIn.confirm = true; }, 6, nullptr}, {[] {}, 30, L"18c4-不刺眼-队友很淡-自己半透明"},
+            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[] {}, 20, L"18c4b-光标移到队友隐藏"}, {[&] { gIn.confirm = true; }, 5, L"18c5a-改档动画"}, {[] {}, 30, L"18c5-潜在能力-队友-隐藏"},
+            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.left = true; }, 4, nullptr}, {[&] { gIn.left = true; }, 4, nullptr}, {[&] { gIn.confirm = true; }, 30, L"18c6-魔法与祷告-队友-半透明"},
+            {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.dn = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.right = true; }, 4, nullptr}, {[&] { gIn.confirm = true; }, 30, L"18c7-普通攻击-自己-很淡-说明"},
+            {[&] { gIn.dn = true; }, 4, nullptr}, {[] {}, 30, L"18c8-身上与武器-说明"},
+            {[&] { gIn.dn = true; }, 4, nullptr}, {[] {}, 30, L"18c8b-刀光-说明"},
+            {[&] { gIn.dn = true; }, 4, nullptr}, {[] {}, 30, L"18c9-全部-自己-档位不一"},
+            {[&] { gIn.confirm = true; }, 5, L"18c9a-全部-整列动画"}, {[] {}, 30, L"18c9b-全部-自己-整列很淡"},
+            {[&] { gShotMouse = ImVec2(604, 722); }, 20, L"18c9c-鼠标悬停-刀光-队友半透明"},
+            {[&] { gIn.pressed = true; }, 5, L"18c9d-鼠标点选动画"}, {[] {}, 30, L"18c9e-刀光-队友-半透明"},
+            {[&] { gShotMouse = ImVec2(-1, -1); }, 2, nullptr},
+            {[&] { gIn.back = true; }, 6, L"18c10a-返回动画"}, {[] {}, 30, L"18c10-返回画面特效-显示数量"},
+            {[&] { gIn.dn = true; }, 30, L"18d-回到一键设置-自定义"},
             {[&] { gIn.nextPage = true; }, 6, L"18e-换页动画"},
             {[] {}, 30, L"18f-伤害统计页"},
             {[&] { gIn.nextPage = true; }, 40, L"18g-按键页"},
@@ -513,6 +573,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             {[&] { reset(Mock{1}); fightFor(12); popups.SkillDamage(1, SkillMark, 2350, false, false, nowMs()); }, 3, L"20o-破标-刚出现"},
             {[&] { reset(Mock{1}); fightFor(12); hud.settings.popupMerge = 0; const U64 v[4] = {1460, 512, 157, 305}; for (int i = 0; i < 4; ++i) spawnPopup(v[i], false, 0.12f * float(i));
                    spawnStatus(0, 0.8f, 0.4f); spawnStatus(0, 0.3f, 0.2f); spawnStatus(2, 0.5f, 0.1f); spawnStatus(5, 0.4f, 0.05f); spawnRestage(10, 0.05f); popups.SkillDamage(1, SkillMark, 2350, false, false, nowMs() - 80); }, 4, L"20p-重演破标出血中毒发狂同时"},
+            {[&] { reset(Mock{1}); fightFor(12); spawnPopup(2380, false, 0.02f); popups.SkillDamage(1, SkillCrit, 3150, false, false, nowMs() - 20); }, 3, L"20r-致命-刚出现"},
+            {[&] { reset(Mock{1}); fightFor(12); spawnPopup(2380, false, 0.3f); popups.SkillDamage(1, SkillCrit, 3150, false, false, nowMs() - 300); }, 4, L"20s-致命-单独一条"},
+            {[&] { reset(Mock{1}); fightFor(12); spawnPopup(4860, false, 0.3f); popups.SkillDamage(1, SkillCrit, 12650, true, false, nowMs() - 300); }, 4, L"20t-致命-打死"},
+            {[&] { reset(Mock{1}); fightFor(12); hud.settings.popupMerge = 0; const U64 v[3] = {2380, 1512, 657}; for (int i = 0; i < 3; ++i) spawnPopup(v[i], false, 0.25f + 0.2f * float(i));
+                   spawnStatus(0, 0.8f, 0.5f); spawnStatus(0, 0.3f, 0.3f); spawnStatus(1, 0.5f, 0.2f); spawnRestage(6, 0.05f); popups.SkillDamage(1, SkillMark, 2350, false, false, nowMs() - 200); popups.SkillDamage(1, SkillCrit, 3150, false, false, nowMs() - 250); }, 4, L"20u-致命重演破标出血同时"},
             {[&] { reset(Mock{1}); fightFor(12); spawnRestage(6, 0.1f); popups.SkillDamage(1, SkillRestage, 520, true, false, nowMs()); }, 6, L"20q-重演打死"},
             {[&] { reset(Mock{1}); hud.Toast("这次启动还没有战斗记录"); }, 20, L"21-提示条"},
             {[&] { reset(Mock{4}); playRun(Mock{4}, 7, 3, 1.4, RunOutcome::Victory, now0, true); }, 50, L"21a-结算自动弹出-F7翻看"},
@@ -540,13 +605,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             {[&] { reset(Mock{3}); fightFor(60); gLockedPoise = {true, 85.0f, 120.0f, 1, 0}; hud.settings.position = 3; hud.settings.panelX = 0.53f; hud.settings.panelY = 0.45f; }, 20, L"28-自定义面板位置-韧性仍在血条下"},
             {[&] { gLockedPoise = {true, -1.0f, 120.0f, 1, 0}; }, 20, L"29-锁定读数无效-隐藏"},
         };
-    } else if (!netMode) { seedHistory(); gLockedPoise = {true, 85.0f, 120.0f, 7, -1}; hud.pad.available = 1; hud.dualGuard = 0; }   // 双击预览：手柄页当作装了表情轮盘，战斗页当作有永夜
+    } else if (!netMode) { seedHistory(); gLockedPoise = {true, 85.0f, 120.0f, 7, -1}; hud.pad.available = 1; hud.dualGuard = 0; hud.dodgeReady = true; }   // 双击预览：手柄页当作装了表情轮盘，战斗页当作有永夜
     if (shooting && !netMode) {
         const std::vector<Step> lanSteps = {
             {[&] { reset(Mock{2}); lanLossShot = true; }, 40, L"lan-01-62ms-丢包10%"},
             {[&] { reset(Mock{1}); lanLossShot = false; hud.Toast(T(link::LanBackendNotice(true)),15.0f); }, 60, L"lan-02-模拟器被拦提示"},
         };
-        if (lanReview) script = lanSteps;
+        if (breakMode) script = {{[] {}, 60, L"b0-前"}, {[] {}, 39, L"b1-破韧"}, {[] {}, 8, L"b2-倒地"}, {[] {}, 103, L"b3-窗口"}, {[] {}, 163, L"b4-再次破韧"}, {[] {}, 300, L"b5-快结束"}, {[] {}, 130, L"b6-恢复"}};
+        else if (lanReview) script = lanSteps;
         else script.insert(script.end(),lanSteps.begin(),lanSteps.end());
     }
     size_t stepAt = 0; int stepFrame = 0;
@@ -582,6 +648,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             case 'L': gMock.longNames = !gMock.longNames; break;
             case 'J': fastDot = !fastDot; fastNext = clock; hud.Toast(fastDot ? "快速持续伤害：开（J 关）" : "快速持续伤害：关"); break;
             case 'Y': restageLeft = 16; restageNext = clock; break;
+            case 'C': spawnPopup(U64(1500 + rng() % 2500), false); popups.SkillDamage(1, SkillCrit, U64(1800 + rng() % 3000), false, false, nowMs()); break;
             case 'M': spawnPopup(U64(300 + rng() % 500), false); popups.SkillDamage(1, SkillMark, U64(1800 + rng() % 900), false, false, nowMs()); break;
             case 'B': gMock.big = !gMock.big; break;
             case 'U': gMock.unattr = !gMock.unattr; break;
@@ -589,6 +656,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             case 'H': gMock.boss = !gMock.boss; hud.Toast(gMock.boss ? "下一场：Boss 战" : "下一场：普通战斗"); break;
             case 'Z': gPause.paused = !gPause.paused; gPause.mine = false; gPause.heldSeconds = 0; std::snprintf(gPause.by, sizeof gPause.by, "灰烬旅人"); break;
             case 'X': gShrink.paused = !gShrink.paused; gShrink.mine = false; gShrink.reason = 0; gShrink.heldSeconds = 0; std::snprintf(gShrink.by, sizeof gShrink.by, "灰烬旅人"); break;
+            case 'V': {   // 缩圈规则：自己的 → 队员（房主关、房主开）→ 联机出征隐藏（禁止、允许）→ 自己的
+                static int step = 0; step = (step + 1) % 5;
+                gShrink.ruled = step == 1 || step == 2; gShrink.ruleHidden = step >= 3; gShrink.rule = step == 2 || step == 4 ? 1 : 0;
+                static const char* names[] = {"自己的开关", "队员：房主关着", "队员：房主开了", "联机出征：禁止", "联机出征：允许"};
+                hud.Toast(names[step]); break;
+            }
             case 'G': if (fighting) endFight(); else startFight(); break;
             case 'R': endFight(true); endRun(RunOutcome::Victory, true); break;
             case 'T': endFight(true); endRun(RunOutcome::Defeat, true); break;
@@ -633,7 +706,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         if (gPause.paused && !shooting) gPause.heldSeconds += dt;
         state.pause = gPause;
         if (gShrink.paused && !shooting) gShrink.heldSeconds += dt;
-        state.shrink = gShrink;
+        {   // 房间规则照工作线程的算法：不是队员就看自己的设置，不允许时两行 available = 3
+            auto shrink = gShrink; auto speed = gSpeed;
+            if (!shrink.ruled && !shrink.ruleHidden) shrink.rule = hud.settings.shrinkAllow;
+            if (!shrink.rule) {
+                if (shrink.available) shrink.available = 3;
+                if (speed.available) speed.available = 3;
+                gShrink.paused = shrink.paused = false; gSpeed.value = speed.value = 0;
+            }
+            state.shrink = shrink; state.speed = speed;
+        }
         state.party = PartyOf(gMock);
         state.status.party = gMock.party; state.status.synced = gMock.synced < 0 ? gMock.party - 1 : gMock.synced;
         LARGE_INTEGER benchBegin; QueryPerformanceCounter(&benchBegin);
@@ -642,7 +724,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         ImGui::NewFrame();
         const int bossBars = gBossBars >= 0 ? gBossBars : (fighting && gMock.boss ? 1 : 0);
         const bool enemyTag = gLockedPoise.valid && gLockedPoise.bossSlot < 0;
-        DrawBackdrop(ImGui::GetBackgroundDrawList(), io.DisplaySize, bossBars, enemyTag);
+        DrawBackdrop(ImGui::GetBackgroundDrawList(), io.DisplaySize, breakMode ? 0 : bossBars, enemyTag && !breakMode);
+        if (breakMode) { breakT = std::fmod(breakT + dt, 14.0f); hud.settings.live = 2; DrawBreakScene(ImGui::GetBackgroundDrawList(), io.DisplaySize, breakT, state); }
         if (netMode || lanLossShot) {   // 联机延迟：真实截图里是三个队友（1、2、3），示意画面五个
             const bool real = gBgReal;
             const int count = lanLossShot ? 1 : real ? 3 : 5;
@@ -666,20 +749,26 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         }
         // 和游戏覆盖层同样的规则：Boss 常显时每条 Boss 血条都有（示意读数），锁定的那条用锁定读数；锁定普通敌人放头顶血条下
         const float mockRem[3] = {156, 410, 95}, mockMax[3] = {240, 600, 300};
-        for (int i = 0; i < bossBars && i < 3; ++i) {
+        for (int i = 0; !breakMode && i < bossBars && i < 3; ++i) {
             const bool lockedHere = gLockedPoise.Valid() && gLockedPoise.bossSlot == i;
             if (!lockedHere && hud.settings.poiseBars != 2) continue;
             auto& bar = state.poiseBars[size_t(i)];
             bar.valid = true; bar.anchor = BossBarAnchor(io.DisplaySize, i); bar.key = U64(100 + i);
             bar.remaining = lockedHere ? gLockedPoise.remaining : mockRem[i]; bar.maximum = lockedHere ? gLockedPoise.maximum : mockMax[i];
         }
-        if (gLockedPoise.Valid() && gLockedPoise.bossSlot < 0) {
+        if (!breakMode && gLockedPoise.Valid() && gLockedPoise.bossSlot < 0) {
             auto& bar = state.poiseBars[3];
             bar.valid = true; bar.anchor = EnemyTagAnchor(io.DisplaySize, kTagX, kTagY); bar.key = gLockedPoise.handle;
             bar.remaining = gLockedPoise.remaining; bar.maximum = gLockedPoise.maximum;
         }
         const float s = std::min(io.DisplaySize.x / 1920.0f, io.DisplaySize.y / 1080.0f);
         for (const auto& e : popups.Entries()) state.popups.push_back({e.id, io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.52f - 200 * s, float(nowMs() - e.lastMs) / 1000.0f, e.amount, e.kill, e.summon, e.ailment, e.build, e.proc, e.dot, e.hits, float(nowMs() - (e.bornMs ? e.bornMs : e.lastMs)) / 1000.0f, e.fromAmount, float(e.gapMs) / 1000.0f, e.skill});
+        if (!shooting && speedMode) {
+            static int n = 0; ++n;
+            if (n == 10) hud.ToggleSettings();
+            if (n == 14) gIn.prevPage = true;
+            if (n == 18 || n == 22) gIn.dn = true;
+        }
         UiInput in{}; in.dt = dt; in.mouse = shooting ? gShotMouse : gIn.mouse; in.mouseValid = in.mouse.x >= 0; in.mousePressed = gIn.pressed;
         in.mouseDown = shooting ? gShotDown : (GetForegroundWindow() == gWindow && (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0); in.wheel = gIn.wheel;
         in.up = gIn.up; in.down = gIn.dn; in.left = gIn.left; in.right = gIn.right; in.confirm = gIn.confirm; in.back = gIn.back; in.prevPage = gIn.prevPage; in.nextPage = gIn.nextPage; in.key = captured;
@@ -687,15 +776,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         UiAssets assets; assets.atlas = gAtlas.tex ? ImTextureID(gAtlas.gpu.ptr) : ImTextureID{}; assets.body = gBody; assets.bold = gBold; assets.number = gNumber;
         hud.Frame(ImGui::GetForegroundDrawList(), io.DisplaySize, in, state, assets);
         if (hud.TakePauseRequest()) { gPause.paused = !gPause.paused; gPause.mine = true; gPause.frozen = gPause.paused ? 1 : 0; gPause.heldSeconds = 0; }
+        if (const int v = hud.TakeSpeedRequest(); v != speed::kNone) { gSpeed.value = v; gSpeed.mine = true; gSpeed.reason = 0; }
         if (hud.TakeShrinkRequest()) { gShrink.paused = !gShrink.paused; gShrink.mine = true; gShrink.reason = 0; gShrink.heldSeconds = 0; }
         { int written[hotkeys::kBinds]{}; (void)hud.TakeKeyWrites(written); }   // 预览不写 ini
         if (!shooting && netMode) {
             char note[200]; std::snprintf(note, sizeof note, "联机延迟预览：队友 20 秒一轮（变卡、断开、重连）  现在 %.1f 秒   F7 设置里可以关掉", std::fmod(netT, 20.0f));
             const float w = gBody->CalcTextSizeA(17 * s, FLT_MAX, 0, note).x;
             ImGui::GetForegroundDrawList()->AddText(gBody, 17 * s, ImVec2((io.DisplaySize.x - w) * 0.5f, io.DisplaySize.y - 30 * s), IM_COL32(170, 166, 156, 220), note);
-        } else if (!shooting) {
+        } else if (!shooting && !breakMode) {
             char note[800];
-            std::snprintf(note, sizeof note, "预览（画面是示意）  G 开打/打完   P 锁定/解锁   O 减少韧性   K 换锁定对象(小兵/多Boss)   H 下一场是否 Boss   R 本局胜利结束   T 本局失败结束   1-6 人数(%d)   L 长名字   B 大数字   U 未归属   N 队友没连上   J 快速持续伤害   Y 女爵重演   M 铁之眼破标   Z 队友暂停/继续  ——  F7 设置  F8 显示/隐藏  F9 本局结算  F10 伤害数字  F12 清空本场", gMock.party);
+            std::snprintf(note, sizeof note, "预览（画面是示意）  G 开打/打完   P 锁定/解锁   O 减少韧性   K 换锁定对象(小兵/多Boss)   H 下一场是否 Boss   R 本局胜利结束   T 本局失败结束   1-6 人数(%d)   L 长名字   B 大数字   U 未归属   N 队友没连上   J 快速持续伤害   Y 女爵重演   M 铁之眼破标   C 致命一击   Z 队友暂停/继续  ——  F7 设置  F8 显示/隐藏  F9 本局结算  F10 伤害数字  F12 清空本场", gMock.party);
             const float w = gBody->CalcTextSizeA(17 * s, FLT_MAX, 0, note).x;
             ImGui::GetForegroundDrawList()->AddText(gBody, 17 * s, ImVec2((io.DisplaySize.x - w) * 0.5f, io.DisplaySize.y - 30 * s), IM_COL32(170, 166, 156, 220), note);
         }

@@ -122,6 +122,41 @@ template<std::size_t N> bool RememberInvite(InviteMemo (&memo)[N],std::uint64_t 
     if(!slot) {for(std::size_t i=1;i<N;++i)memo[i-1]=memo[i];slot=&memo[N-1];}
     *slot={asker,request};return true;
 }
+// Real Steam: the game's own 333 handler, the one that enters the room. Calling nrsc's alone passed nrsc's check and
+// joined nobody (LAN ; Steam LAN , 44 of 44 finished requests timed out). nightreign.exe 1.3.3.0:
+// 0x2583970 keeps its Steam event object at 0x46fcb18 and 0x2588b99 registers object+0x200 for 333. The handler
+// (0x258a2a0) hands the 16 bytes to its listeners; the one there is (0x2581470) copies them into a locked queue.
+inline constexpr std::uint64_t GameEventsRva=0x46fcb18,GameJoinVtableRva=0x326a238,GameRunRva=0x2589bb0,
+    GameJoinHandlerRva=0x258a2a0,GameJoinListenerRva=0x2581470;
+inline constexpr unsigned char GameRunEntry[]={0x48,0x8b,0xc1,0x48,0x8b,0x49,0x10,0x48,0xff,0x60,0x18};
+// missing: 0 = usable, otherwise the check that failed (logged; nothing is called then).
+struct GameJoinRoute { std::uint64_t callback=0,entry=0; unsigned missing=1; };
+template<class Read> GameJoinRoute ResolveGameJoinRoute(std::uint64_t game,Read read) {
+    GameJoinRoute out{};
+    if(!game)return out;
+    out.missing=2;
+    const auto object=read(game+GameEventsRva,8);
+    if(!object)return out;
+    const auto callback=object+0x200;
+    out.missing=3;
+    if(read(callback,8)!=game+GameJoinVtableRva || read(game+GameJoinVtableRva+8,8)!=game+GameRunRva)return out;
+    out.missing=4;
+    if((read(callback+8,1)&1)==0 || read(callback+12,4)!=333)return out;
+    out.missing=5;
+    if(read(callback+0x10,8)!=object || read(callback+0x18,8)!=game+GameJoinHandlerRva)return out;
+    out.missing=6;
+    for(unsigned i=0;i<sizeof(GameRunEntry);++i)
+        if(read(game+GameRunRva+i,1)!=GameRunEntry[i])return out;
+    out.missing=7;
+    const auto first=read(object+0x110,8),last=read(object+0x118,8);
+    if(!first || last<=first || ((last-first)&15) || last-first>16*16)return out;
+    for(auto at=first;at<last;at+=16)
+        if(read(at,8)==game+GameJoinListenerRva && read(at+8,8)) {
+            out={callback,game+GameRunRva,0};
+            return out;
+        }
+    return out;
+}
 template<class Call> bool DispatchUserJoinIntent(const UserJoinRoute& route,
     const UserJoinIntent& intent,std::uint64_t self,std::uint64_t owner,
     bool master,Call call) {

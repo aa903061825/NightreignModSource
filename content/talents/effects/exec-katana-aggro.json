@@ -1,0 +1,9 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"EldenNRVariantUpdate/exec-katana-aggro","lines":4,"match":"df2b141b73cd107e8328c4f41287b55e650d6683acd6f20a5a82dae3dcb35b35","edits":[[2,0,["    -- 杀气: ExecutorMindAuthority() already rejected peer copies. Refresh a short synced row, never per frame.","    if technical and alive and not blocked and MALENIA_FORCE_DEMON_SWORD_MODE ~= TRUE","      and env(GetSpEffectID, 1262598) == TRUE and EldenNRNativeCursedSwordActive() == TRUE then","        local wait = (EXEC_AGGRO_WAIT or 0) - GetDeltaTime()","        -- A fresh add is pending. Retry early only on an observed active -> absent edge.","        local visible = env(GetSpEffectID, 1262599) == TRUE","        if wait <= 0 or (EXEC_AGGRO_SEEN == true and not visible) then","            act(AddSpEffect, 1262599)","            wait = 0.34","        end","        EXEC_AGGRO_SEEN = visible","        EXEC_AGGRO_WAIT = wait","    elseif EXEC_AGGRO_WAIT then","        act(ClearSpEffect, 1262599)","        EXEC_AGGRO_SEEN = nil","        EXEC_AGGRO_WAIT = nil","    end"]]]}
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":1262598,"copy":1262504,"sourceMatch":{"stateInfo":0,"spCategory":0,"effectEndurance":-1,"targetPriority":0,"isDisableNetSync":1,"iconId":-1,"effectTargetSelf":1},"afterGroup":true,"set":{},"name":"夜咒 执行者树 杀气"},
+    {"table":"SpEffectParam","id":1262599,"copy":1262504,"sourceMatch":{"stateInfo":0,"spCategory":0,"effectEndurance":-1,"targetPriority":0,"isDisableNetSync":1,"iconId":-1,"effectTargetSelf":1},"afterGroup":true,"set":{"effectEndurance":0.85,"targetPriority":1000,"spCategory":20,"effectTargetFriend":0,"effectTargetEnemy":0,"effectTargetAI":0,"effectTargetOpposeTarget":0,"effectTargetFriendlyTarget":0,"isDisableNetSync":0},"name":"夜咒 执行者树 杀气 拔出妖刀期间仇恨值+1000"}
+  ]
+}

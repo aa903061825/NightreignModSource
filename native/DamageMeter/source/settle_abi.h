@@ -110,4 +110,11 @@ struct KudosV1 {
 using KudosFn = bool(__cdecl*)(KudosV1*);
 inline constexpr const char* kKudosName = "DamageMeterSettleKudosV1";
 
+// ---- r6
+// NightreignDamageMeter.dll. Abyss says once per run who 战绩 crowned (0 = nobody), seq = RunV1.seq; it goes into the run's
+// record (players[].mvp) and the launcher shows that one instead of rating the final numbers again.
+// False: not the run the meter has published.
+using ShownFn = bool(__cdecl*)(uint32_t seq, uint64_t mvp);
+inline constexpr const char* kShownName = "DamageMeterSettleShownV1";
+
 }  // namespace settle_abi

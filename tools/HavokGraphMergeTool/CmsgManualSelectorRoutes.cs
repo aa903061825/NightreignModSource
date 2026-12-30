@@ -56,6 +56,8 @@ internal static partial class CmsgConstantRoutes
             clip.m_animationName=route.PhysicalAnimation;BindStartTime(clip,route);
             string table=@"..\..\..\..\..\Model\chr\"+route.CharacterId+@"\hkx\"+route.PhysicalAnimation.Split('_')[0]+@"\"+route.PhysicalAnimation+".hkx";
             int ai=strings.m_animationNames.IndexOf(table);
+            // ported clips are listed by their bare name (a857_040000): the same existing entry, not a new one
+            if(ai<0&&strings.m_animationNames.Count(x=>x==route.PhysicalAnimation)==1)ai=strings.m_animationNames.IndexOf(route.PhysicalAnimation);
             if(ai<0){
                 Need(p.AppendMissingPhysicalAnimations&&route.PhysicalAnimation==route.LogicalAnimation
                     &&System.Text.RegularExpressions.Regex.IsMatch(route.PhysicalAnimation,@"^a\d{3}_\d{6}$"),

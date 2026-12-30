@@ -28,8 +28,13 @@ U64 teamTx = 0, teamRx = 0, teamUnmatched = 0;
 pause::Sync pauseSync[pause::Kinds];
 U64 pauseTx[pause::Kinds]{}, pauseRx[pause::Kinds]{}, pauseAuthorGoneSince[pause::Kinds]{};
 bool pauseChanged[pause::Kinds]{};   // 收到队友的改动，工作线程取一次
-constexpr const char* kPauseTag[pause::Kinds] = {"PAUSE", "SHRINK"};
-int PauseKind(int kind) noexcept { return kind == pause::Shrink ? pause::Shrink : pause::World; }
+constexpr const char* kPauseTag[pause::Kinds] = {"PAUSE", "SHRINK", "SPEED"};
+int PauseKind(int kind) noexcept { return pause::Clamp(kind); }
+// 缩圈的房间规则（DmPause.h RuleTracker）：本机要发的、房主身份（每秒查一次）；房主发来的那份（谁发的、什么时候收到的）
+pause::RuleTracker ruleTracker;
+bool ruleSend = false, ruleSendKnown = false; int ruleRole = -1; U64 ruleOwner = 0, nextRuleRole = 0;
+int ruleHost = -1; U64 ruleHostFrom = 0, ruleHostAt = 0;
+U64 nextRuleSend = 0, ruleBurstUntil = 0;
 struct LinkSlot { U64 id = 0, at = 0; link::Reading reading; link::Echo echo; };
 std::array<LinkSlot,MaximumMembers> links{};
 U64 nextLinkSummary = 0, echoesRx = 0, echoesTx = 0;
@@ -217,7 +222,21 @@ void ReadRoster(U64 now) noexcept {
     }
     members = next; memberCount = count; nativeCount = static_cast<int>(snapshot.memberCount); unresolved = nextUnresolved;
     rosterReady = true; lastRosterAt = now; lastRosterReason = "ready";
-    if (changed) { lastSend = 0; nextAccept = 0; app::Log("ROSTER_READY native=%d authenticated=%zu unresolved=%d world=0x%llX source=world_direct",nativeCount,memberCount,unresolved,snapshot.world); }
+    // Existing 200 ms worker sample. A lobby-derived identity need not have an actor.
+    static roster::LinkTrace linksTrace;
+    roster::LinkSample view{snapshot.memberCount,static_cast<unsigned>(count),
+        static_cast<unsigned>(nextUnresolved),static_cast<unsigned>(pendingCount)};
+    for (std::size_t i=0;i<count;++i) if (!next[i].local) {
+        const unsigned bit=1u<<i;
+        view.remote|=bit;
+        if (next[i].actor && next[i].handle) view.actor|=bit;
+        if (const auto* peer=peerTable.Find(next[i].id); peer && peer->lastAt && now>=peer->lastAt) {
+            view.seen|=bit;
+            if (now-peer->lastAt<PeerTimeoutMs) view.fresh|=bit;
+        }
+    }
+    linksTrace.Observe(now,view,app::Log);
+    if (changed) { lastSend = 0; nextAccept = 0; if (ruleRole == 1) nextRuleSend = 0; app::Log("ROSTER_READY native=%d authenticated=%zu unresolved=%d world=0x%llX source=world_direct",nativeCount,memberCount,unresolved,snapshot.world); }
 }
 bool Authorized(U64 sender,U64 frameNonce,U64 now) noexcept {
     if (!rosterReady || sender == self || !wire::Individual(sender)) return false;
@@ -308,8 +327,40 @@ void ConsumeTree(U64 sender,const void* data,std::size_t size,U64 now,Lane lane)
     ++loadoutRevision;
     app::Log("TREE_RECEIVED peer=%llu lane=%s bytes=%zu",sender,lane==Lane::Messages?"messages":"legacy",slot->json.size());
 }
-// 全队暂停／暂停缩圈（DmPause.h）：64 字节的包按包头分
+// 天赋树按包头先判、只看长度范围，64 字节也在里面：这几种包的包头不能和它一样
+static_assert(pause::Kinds == 3 && pause::MagicOf[pause::World] != tree_wire::Magic && pause::MagicOf[pause::Shrink] != tree_wire::Magic &&
+              pause::MagicOf[pause::Speed] != tree_wire::Magic && pause::RuleMagic != tree_wire::Magic && pause::Bytes < loadout_wire::MinimumBytes);
+// 缩圈的房间规则：只收房主发的（大厅快照里的 owner）
+void ConsumeRule(U64 sender,const void* data,std::size_t size,U64 now,Lane lane) noexcept {
+    pause::RulePacket p;
+    LobbyIdentity::Snapshot snapshot{};
+    const bool owner = lobby.Fetch(snapshot) && snapshot.owner && snapshot.owner == sender;
+    if (!pause::DecodeRule(data,size,p) || sender != p.sender || !owner || !Authorized(sender,p.nonce,now)) {
+        ++rejected;
+        if (now >= nextError) { nextError = now + 5000; app::Log("SHRINK_RULE_REJECTED sender=%llu owner=%llu bytes=%zu lane=%s",sender,snapshot.owner,size,lane==Lane::Messages?"messages":"legacy"); }
+        return;
+    }
+    const int value = p.allow ? 1 : 0;
+    const bool fresh = ruleHostAt && now >= ruleHostAt && now - ruleHostAt <= pause::RuleStaleMs;
+    if (value != ruleHost || sender != ruleHostFrom || !fresh) app::Log("SHRINK_RULE_REMOTE allow=%d host=%llu lane=%s",value,sender,lane==Lane::Messages?"messages":"legacy");
+    ruleHost = value; ruleHostFrom = sender; ruleHostAt = now;
+}
+// 房主那台：每 2 秒发一次，改了之后 3 秒内每 500ms 一次
+void RuleTick(U64 now) noexcept {
+    if (ruleRole != 1 || !ruleSendKnown || now < nextRuleSend) return;
+    nextRuleSend = now + (now < ruleBurstUntil ? pause::RuleBurstEveryMs : pause::RuleEveryMs);
+    if (!rosterReady || memberCount < 2 || !transport.Ready() || !self) return;
+    pause::RulePacket p; p.allow = ruleSend; p.sender = self; p.nonce = nonce;
+    std::uint8_t bytes[pause::Bytes];
+    pause::EncodeRule(p,bytes);
+    for (std::size_t i = 0; i < memberCount; ++i) if (!members[i].local) {
+        if (transport.Modern()) (void)transport.Send(members[i].id,bytes,sizeof(bytes),Lane::Messages);
+        if (transport.Legacy()) (void)transport.Send(members[i].id,bytes,sizeof(bytes),Lane::Legacy);
+    }
+}
+// 全队暂停／暂停缩圈／缩圈速度（DmPause.h）：64 字节的包按包头分（房间规则也是 64 字节）
 void ConsumePause(U64 sender,const void* data,std::size_t size,U64 now,Lane lane) noexcept {
+    if (pause::IsRule(data,size)) { ConsumeRule(sender,data,size,now,lane); return; }
     pause::Packet p;
     const int k = pause::KindOf(data,size);
     if (k < 0 || !pause::Decode(data,size,p,k) || sender != p.sender || !Authorized(sender,p.nonce,now)) {
@@ -320,9 +371,12 @@ void ConsumePause(U64 sender,const void* data,std::size_t size,U64 now,Lane lane
     ++pauseRx[k];
     auto& sync = pauseSync[k];
     const U64 epoch = sync.Current().epoch;
-    if (sync.Receive(p,now)) {
+    const U64 oldAuthor = sync.Current().author;
+    const bool changed = sync.Receive(p,now);
+    if (k != pause::World && oldAuthor != sync.Current().author) pauseAuthorGoneSince[k] = 0;
+    if (changed) {
         pauseChanged[k] = true;
-        app::Log("%s_REMOTE paused=%u epoch=%llu author=%llu sender=%llu reason=%s held_ms=%u lane=%s",kPauseTag[k],p.paused?1U:0U,p.epoch,p.author,sender,pause::ReasonName(p.reason),p.heldMs,lane==Lane::Messages?"messages":"legacy");
+        app::Log("%s_REMOTE paused=%u value=%d epoch=%llu author=%llu sender=%llu reason=%s held_ms=%u lane=%s",kPauseTag[k],p.paused?1U:0U,p.value,p.epoch,p.author,sender,pause::ReasonName(p.reason),p.heldMs,lane==Lane::Messages?"messages":"legacy");
     } else if (p.epoch > epoch) app::Log("%s_EPOCH epoch=%llu author=%llu sender=%llu paused=%u",kPauseTag[k],p.epoch,p.author,sender,p.paused?1U:0U);
 }
 void SendPause(int k,U64 now) noexcept {
@@ -340,11 +394,19 @@ void SendPause(int k,U64 now) noexcept {
 void PauseTick(int k,U64 now) noexcept {
     auto& sync = pauseSync[k];
     const auto& s = sync.Current();
+    if (sync.Away()) { pauseAuthorGoneSince[k] = 0; return; }
     if (s.paused && s.author != self && s.author != 1 && rosterReady && !Find(s.author)) {
         if (!pauseAuthorGoneSince[k]) pauseAuthorGoneSince[k] = now;
         else if (now - pauseAuthorGoneSince[k] >= pause::AuthorGoneMs) {
             const U64 author = s.author;
-            sync.Set(false,self,now,pause::AuthorLeft); pauseChanged[k] = true; pauseAuthorGoneSince[k] = 0;
+            if (k == pause::World) sync.Set(false,self,now,pause::AuthorLeft);
+            else {
+                LobbyIdentity::Snapshot room{};
+                const bool liveOwner = lobby.Fetch(room) && room.nativeLive && room.expedition &&
+                                       room.owner && room.owner == room.self;
+                sync.RingAuthorGone(self,now,memberCount < 2,liveOwner);
+            }
+            pauseChanged[k] = true; pauseAuthorGoneSince[k] = 0;
             app::Log("%s_AUTO_RESUME reason=author_left author=%llu epoch=%llu",kPauseTag[k],author,sync.Current().epoch);
         }
     } else pauseAuthorGoneSince[k] = 0;
@@ -539,15 +601,50 @@ void Initialize(U64 imageBase) {
 }
 void Tick(U64 now,const Counters& total,std::uint32_t lane,const Counters& baseline,bool fighting,U64 fightAge) {
     PollLanBackend(now);
-    Bind(now); ReadRoster(now); AcceptAndClose(now); Receive(now); PauseTick(pause::World,now); PauseTick(pause::Shrink,now); Publish(now,total,lane); Send(now,baseline,fighting,fightAge); PollLinks(now);
+    Bind(now); ReadRoster(now); AcceptAndClose(now); Receive(now); PauseTick(pause::World,now); PauseTick(pause::Shrink,now); PauseTick(pause::Speed,now); RuleTick(now); Publish(now,total,lane); Send(now,baseline,fighting,fightAge); PollLinks(now);
 }
-bool PauseSet(bool paused,U64 now,int kind) noexcept {
+bool PauseSet(bool paused,U64 now,int kind,std::uint8_t reason) noexcept {
     const int k = PauseKind(kind);
-    if (!pauseSync[k].Set(paused,self,now)) return false;
+    if (!pauseSync[k].Set(paused,self,now,reason)) return false;
     pauseAuthorGoneSince[k] = 0;
-    app::Log("%s_LOCAL paused=%u epoch=%llu self=%llu members=%zu roster=%u",kPauseTag[k],paused?1U:0U,pauseSync[k].Current().epoch,self,memberCount,rosterReady?1U:0U);
+    app::Log("%s_LOCAL paused=%u epoch=%llu self=%llu members=%zu roster=%u reason=%s",kPauseTag[k],paused?1U:0U,pauseSync[k].Current().epoch,self,memberCount,rosterReady?1U:0U,pause::ReasonName(reason));
     PauseTick(k,now);   // 立即发出去
     return true;
+}
+bool SpeedSet(int value,U64 now,std::uint8_t reason) noexcept {
+    constexpr int k = pause::Speed;
+    if (!speed::Valid(value) || !pauseSync[k].Set(value != 0,self,now,reason,value)) return false;
+    pauseAuthorGoneSince[k] = 0;
+    app::Log("SPEED_LOCAL value=%d epoch=%llu self=%llu members=%zu roster=%u reason=%s",value,pauseSync[k].Current().epoch,self,memberCount,rosterReady?1U:0U,pause::ReasonName(reason));
+    PauseTick(k,now);
+    return true;
+}
+bool RingField(bool field,bool table,U64 now) noexcept {
+    static U64 trip = 0, checkAt = 0;
+    static bool in = false;
+    bool reset = table;
+    if (table) trip = 0;
+    if (field && (!in || now >= checkAt)) {
+        checkAt = now + 1000;
+        const U64 id = lobby.Expedition();
+        if (trip && id && id != trip) {
+            reset = true;
+            ruleTracker = {}; ruleHostAt = 0; ruleSendKnown = false;
+            app::Log("SHRINK_NEW_EXPEDITION");
+        }
+        if (id) trip = id;
+    }
+    if (field != in || (reset && field)) nextRuleRole = 0;
+    in = field;
+    for (const int k : {int(pause::Shrink),int(pause::Speed)}) {
+        auto& sync = pauseSync[k];
+        if (reset && sync.Current().epoch) {
+            pauseChanged[k] = true; pauseAuthorGoneSince[k] = 0;
+            app::Log("%s_LEFT epoch=%llu",kPauseTag[k],sync.Current().epoch);
+        }
+        sync.RingField(field,reset,trip);
+    }
+    return reset;
 }
 bool PauseLeave(U64 now,int kind) noexcept {
     const int k = PauseKind(kind);
@@ -563,8 +660,7 @@ void PauseAuthor(U64 author,char* name,std::size_t size) noexcept {
     if (const auto* m = Find(author)) CopyName(name,size,m->name,sizeof(m->name));
     if (!name[0]) if (const auto* peer = peerTable.Find(author)) CopyName(name,size,peer->name,sizeof(peer->name));
 }
-// 暂停缩圈由谁替无缝联机按 F4：RevenantFix 的大厅快照里 owner 就是这场远征（不在出征时是房间）的房主。
-// 读不到快照（没有 RevenantFix）时，名单里只有自己算单人。1 = 本机按，0 = 别人按，-1 = 说不准（不按）
+// Rule authority, also used to invalidate clock evidence on migration.
 int ShrinkRole() noexcept {
     LobbyIdentity::Snapshot snapshot{};
     if (lobby.Fetch(snapshot)) {
@@ -573,6 +669,29 @@ int ShrinkRole() noexcept {
         return -1;
     }
     return rosterReady && memberCount < 2 ? 1 : -1;
+}
+pause::Rule ShrinkRule(bool own,bool atRoundtable,bool inMission,U64 now) noexcept {
+    if (now >= nextRuleRole) {
+        nextRuleRole = now + 1000;
+        LobbyIdentity::Snapshot snapshot{};
+        const U64 owner = lobby.Fetch(snapshot) ? snapshot.owner : 0;
+        const int role = ShrinkRole();
+        if (role != ruleRole || owner != ruleOwner) {
+            app::Log("SHRINK_RULE_ROLE role=%d owner=%llu self=%llu",role,owner,self);
+            if (role == 1) { ruleBurstUntil = now + pause::RuleBurstMs; nextRuleSend = 0; }   // 刚当上房主：马上发
+        }
+        ruleRole = role; ruleOwner = owner;
+    }
+    const bool fresh = ruleHostAt && now >= ruleHostAt && now - ruleHostAt <= pause::RuleStaleMs && ruleOwner && ruleHostFrom == ruleOwner;
+    const bool coop = ruleRole == 0 || (rosterReady && memberCount >= 2) || nativeCount >= 2;
+    const pause::Rule rule = ruleTracker.Update(ruleRole,own,fresh ? ruleHost : -1,coop,atRoundtable,inMission);
+    const bool outgoing = rule.locked ? rule.allow : own;
+    if (!ruleSendKnown || outgoing != ruleSend) {
+        if (ruleSendKnown) app::Log("SHRINK_RULE_LOCAL allow=%u role=%d locked=%u",outgoing?1U:0U,ruleRole,rule.locked?1U:0U);
+        ruleSend = outgoing; ruleSendKnown = true;
+        ruleBurstUntil = now + pause::RuleBurstMs; nextRuleSend = 0;
+    }
+    return rule;
 }
 PauseCounts PauseStats(int kind) noexcept { const int k = PauseKind(kind); return {pauseTx[k],pauseRx[k]}; }
 int TakeLanBackendNotice() noexcept { return backendNotice.exchange(0,std::memory_order_acq_rel); }
@@ -592,6 +711,7 @@ bool PeerByHandle(U64 handle,U64& id,char* name,std::size_t size) noexcept {
     return false;
 }
 std::uint32_t PublishedLane() noexcept { return publishedLane; }
+U64 PublishRevision() noexcept { return publishRevision; }
 U64 Expedition() noexcept { return lobby.Expedition(); }
 lineup::Room ShotRoom() noexcept {
     LobbyIdentity::Snapshot s{};

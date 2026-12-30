@@ -24,10 +24,10 @@ static void TestWylderEnchant() {
         Put(record.data(), 8, row.id);
         Put(effect.data(), 0x13e, row.category);
         Put(effect.data(), 0x140, row.priority);
-        for (int incoming : {7020002, 7020004, 7170102, 7170107, 3148, 3158, 3183, 3198, 3318, 12003019, 12003020})
-            apply(incoming, row.id == incoming || row.category != WylderEnchant::Category(incoming));
+        for (int incoming : {7020002, 7020004, 1267008, 1267009, 7170102, 7170107, 3148, 3158, 3183, 3198, 3318, 12003019, 12003020})
+            apply(incoming, row.id == incoming || row.category != WylderEnchant::Category(incoming) || WylderEnchant::Replaces(incoming, row.id));
     }
-    for (int incoming : {7020002, 7020004, 7170102, 7170107, 3148, 3158, 3183, 3198, 3318, 12003019, 12003020}) {
+    for (int incoming : {7020002, 7020004, 1267008, 1267009, 7170102, 7170107, 3148, 3158, 3183, 3198, 3318, 12003019, 12003020}) {
         Put(record.data(), 8, WylderEnchant::Category(incoming) == 162 ? 989146001 : 99981009);
         Put(effect.data(), 0x13e, WylderEnchant::Category(incoming));
         for (std::uint32_t flags : {1U, 2U, 0x80000000U, 0x80000003U}) {
@@ -71,6 +71,12 @@ static void TestWylderEnchant() {
     Put(effect.data(), 0x13e, std::uint16_t(162));
     Put(record.data(), 8, 12003019); apply(12003019, true); apply(7020002, false);
     Put(record.data(), 8, 7020002); apply(12003019, false);
+    //  the purple fire takes the orange one's place, never the other way round, and keeps off a grease
+    apply(1267008, true); apply(1267009, true); Put(record.data(), 8, 1267008); apply(1267008, true); apply(7020002, false);
+    Put(record.data(), 8, 16440007); apply(1267008, false);
+    Put(effect.data(), 0x13e, std::uint16_t(163)); apply(1267009, false);
+    Put(record.data(), 8, 7020004); apply(1267009, true); apply(1267008, true); Put(record.data(), 8, 1267009); apply(7020004, false);
+    Put(effect.data(), 0x13e, std::uint16_t(162));
     Put(effect.data(), 0x13e, std::uint16_t(163)); Put(record.data(), 8, 12003020); apply(12003020, true); apply(12003019, true);
     Put(effect.data(), 0x13e, std::uint16_t(163)); apply(3198, true);
     Put(effect.data(), 0x13e, std::uint16_t(162)); Put(record.data(), 8, 12536062);

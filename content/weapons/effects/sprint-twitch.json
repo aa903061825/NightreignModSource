@@ -1,0 +1,6 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"SpeedUpdate/sprint-twitch-1","lines":4,"match":"25da20a0e9d62a6e099b59822dc1ca5288fb3e33039ec1cd0dac9b0b5c12f83a","edits":[[1,1,[]]]},
+    {"kind":"hunk","name":"WardrobePoseMove/sprint-twitch-2","lines":3,"match":"404d8ba0f42047b919bf63bc659675fadb538eca3cecc809322634098c955571","edits":[[1,0,["","    if (NRFC_HERO or env(GetHeroID)) == HERO_ATTACKER and UndertakerInTrance() == TRUE then hero = HERO_ATTACKER end"]]]}
+  ]
+}

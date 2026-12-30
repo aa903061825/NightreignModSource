@@ -1,0 +1,7 @@
+{
+  "params": [
+    {"table":"ItemTableParam","id":4200600,"occurrence":21,"set":{"eventFlagId":19532200}},
+    {"table":"ItemTableParam","id":4299040,"occurrence":11,"set":{"eventFlagId":19532200}},
+    {"table":"ItemTableParam","id":16511002,"occurrence":7,"set":{"eventFlagId":19532200}}
+  ]
+}

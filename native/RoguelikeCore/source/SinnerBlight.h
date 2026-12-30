@@ -1,5 +1,10 @@
 #pragma once
 #include <cmath>
+// NpcParam row at ChrIns+0x70 (the character type, always 5); 仇家上门 sinners are PlayerIns and the row is at +0x68. No
+// SINNER_BLIGHT / SINNER_CURSE line exists in any player's log. Now both classes are seen, found through the world's character
+// sets (world+0x170b8, the walk of TrainingGround.h / BlaiddSummon.inc), and 骤死兜底 works. The threshold ladder stays off
+// (LadderOn): it only raises, players already find deathblight on sinners too hard, and what it does in game was never seen;
+// the user decides. SINNER_RESIST logs the threshold each sinner really has.
 //罪人骤死抗性: every loaded sinner
 // (NpcParam 600030000..600039999: field vanilla sinners and 仇家上门 alike) gets a deathblight threshold of
 // clamp(max HP / 10, 200, 999) (floor 350 -> 126:, divisor
@@ -34,15 +39,18 @@
 // Here: the proc count +0x64[3] (both routes raise it, capped by ResistCorrectParam) rising on a sinner that still has
 // HP CurseKillGraceMs later puts 49710 on it (twice at most), on the machine that owns it (solo / room owner; a
 // teammate's copy is left to the owner). Kept as the HKS keeps it: 560, Retaliate / Immortal March 704000 / 705000 /
-// 705010 at the proc or after. Logs SINNER_CURSE_PROC / _KILL / _KEPT.
+// 705010 at the proc or after. Logs SINNER_CURSE_PROC / _KILL / _KEPT / _COPY / _ALIVE.
+// the first try is the ordinary add (0x3C7FD0, what the HKS uses), the second the received one (0x3C8A40).
 namespace sinner_blight {
 namespace N=sinner_native;
 inline constexpr U32 NpcFirst=600030000u,NpcLast=600039999u;
 inline constexpr U32 CoarseRow=1261400u,FineRow=1261410u,CoarseTop=5u,FineTop=9u;
 inline constexpr U32 HpDivisor=10u,MinThreshold=200u,MaxThreshold=999u,MaxStep=CoarseTop*10u+FineTop;
-inline constexpr UP PgdOffset=0x5b8,CurseResistOffset=0x10e;
+inline constexpr bool LadderOn=false;   // see the top
+inline constexpr UP PgdOffset=0x5a0,CurseResistOffset=0x10e;   // PlayerIns
+inline constexpr UP ChrSets=0x170b8,ChrSetVtable=0x2c15d70,OpenFieldChrSetVtable=0x2c19b48;inline constexpr U32 ChrSetGroups=0x85;
 // Resist module [[actor+0x1B8]+0x20] (owner at +8), cached maxima int32 at +0x2C[type] (7 types), deathblight = type 3.
-inline constexpr UP ResistModuleVtable=0x2c113c8,ResistModuleSlot=0x20,MaxOffset=0x2c,CurseMaxOffset=MaxOffset+3*4;
+inline constexpr UP ResistModuleVtable=0x2c113c8,ResistModuleSlot=0x20,MaxOffset=0x2c,CurseMaxOffset=MaxOffset+3*4,CurseLeftOffset=0x10+3*4;
 inline constexpr U32 Types=7,VaccineRow=1261209u;   // + tier 1..3 (SinnerInvasion.h VaccineRow), only named in the check line
 // 0x14042E010 (module): the whole loop head up to the first compare, so a moved build refuses instead of calling elsewhere.
 inline constexpr UP RefreshRva=0x42e010;
@@ -58,7 +66,7 @@ inline constexpr U32 CurseKillRow=49710u,CurseKillTries=2u,CurseLogCap=200u;
 inline constexpr U32 CurseKeepRows[]={560u,704000u,705000u,705010u};
 inline constexpr ULONGLONG CurseKillGraceMs=1000;
 struct CurseState {int procs{-1};ULONGLONG at{};U32 kills{};bool kept{};};
-enum class Curse:U8 {None,Proc,Kill,Kept,Copy};
+enum class Curse:U8 {None,Proc,Kill,Kept,Copy,Alive};
 // Pure (fixtures): one scan of a live sinner (HP > 0) whose proc count reads procs (-1 unreadable).
 inline Curse CurseStep(CurseState& s,int procs,bool keptNow,bool owner,ULONGLONG now) noexcept {
  if(procs<0)return Curse::None;
@@ -67,7 +75,8 @@ inline Curse CurseStep(CurseState& s,int procs,bool keptNow,bool owner,ULONGLONG
  if(!s.at||now-s.at<CurseKillGraceMs)return Curse::None;
  if(!owner){s.at=0;return Curse::Copy;}
  if(s.kept||keptNow){s.at=0;return Curse::Kept;}
- ++s.kills;s.at=s.kills<CurseKillTries?now:0;
+ if(s.kills>=CurseKillTries){s.at=0;return Curse::Alive;}   // both tries failed
+ ++s.kills;s.at=now;
  return Curse::Kill;
 }
 inline constexpr bool IsSinner(U32 npc) noexcept {return npc>=NpcFirst&&npc<=NpcLast;}
@@ -83,13 +92,10 @@ inline constexpr U32 Fine(U32 step) noexcept {return step%10u?FineRow+step%10u:0
 inline float Rate(U32 step) noexcept {return static_cast<float>(1u<<(step/10u))*static_cast<float>(std::exp2(static_cast<double>(step%10u)/10.0));}
 inline U32 Expected(U32 base,U32 step) noexcept {return static_cast<U32>(static_cast<float>(base)*Rate(step));}
 
-struct Entry {UP actor{};std::uint64_t handle{};U32 npc{},step{0xffffffffu},check{};CurseState curse{};};
+struct Entry {UP actor{};std::uint64_t handle{};U32 npc{},step{0xffffffffu},check{};CurseState curse{};int threshold{-2};};
 struct State {ULONGLONG next{};std::array<Entry,Tracked> entries{};U32 logs{},curseLogs{};bool disabled{};int refresh{-1};};   // refresh: -1 unchecked, 0 refused, 1 ok
 inline State state{};
 
-inline bool Code(UP function) noexcept {return function>=imageBase+0x1000&&function<imageBase+0x2690000;}
-inline int GroupCount(UP group,UP fn) noexcept {__try{return reinterpret_cast<int(__fastcall*)(void*)>(fn)(reinterpret_cast<void*>(group));}__except(EXCEPTION_EXECUTE_HANDLER){return -1;}}
-inline UP GroupActor(UP group,UP fn,int index) noexcept {__try{return reinterpret_cast<UP(__fastcall*)(void*,int)>(fn)(reinterpret_cast<void*>(group),index);}__except(EXCEPTION_EXECUTE_HANDLER){return 0;}}
 inline UP Module(UP actor) noexcept {
  const UP module=Read<UP>(Read<UP>(actor+0x1b8)+ResistModuleSlot);
  return module&&Read<UP>(module)==imageBase+ResistModuleVtable&&Read<UP>(module+8)==actor?module:0;
@@ -133,45 +139,69 @@ inline void CurseWatch(Entry& e,UP actor,U32 npc,std::uint64_t handle,U32 hp,U32
  const UP module=Module(actor);const int procs=module?Read<int>(module+CurseProcOffset,-1):-1;
  const Curse what=CurseStep(e.curse,procs,CurseKept(actor),owner,now);
  if(what==Curse::None)return;
- if(what==Curse::Kill)N::ApplyHere(actor,CurseKillRow);
+ if(what==Curse::Kill){if(e.curse.kills==1)N::ApplyEffect(actor,CurseKillRow);else N::ApplyHere(actor,CurseKillRow);}
  if(state.curseLogs>=CurseLogCap)return;++state.curseLogs;
- static constexpr const char* Names[]={"","SINNER_CURSE_PROC","SINNER_CURSE_KILL","SINNER_CURSE_KEPT","SINNER_CURSE_COPY"};
+ static constexpr const char* Names[]={"","SINNER_CURSE_PROC","SINNER_CURSE_KILL","SINNER_CURSE_KEPT","SINNER_CURSE_COPY","SINNER_CURSE_ALIVE"};
  Log("%s|npc=%u|handle=%llx|hp=%u/%u|procs=%d|owner=%u|try=%u",Names[static_cast<U8>(what)],npc,static_cast<unsigned long long>(handle),hp,maxHp,procs,unsigned(owner),e.curse.kills);
 }
-inline void Visit(UP world,UP actor,std::array<bool,Tracked>& seen,bool owner,ULONGLONG now) noexcept {
- if(!actor||Read<UP>(actor)!=imageBase+N::EnemyVtable)return;
- const U32 npc=Read<U32>(actor+0x70);if(!IsSinner(npc))return;
- const UP pgd=Read<UP>(actor+PgdOffset);if(!pgd)return;
- const std::uint64_t handle=Read<std::uint64_t>(actor+8,~std::uint64_t{});if(N::Resolve(world,handle)!=actor)return;
+// What a live sinner looks like in memory (no game calls: fixtures use it). base = its own deathblight resist, PlayerIns only
+// (EnemyIns +0x5B8 is the NpcParam row reference, not a PlayerGameData).
+struct Look {UP actor{};std::uint64_t handle{};U32 npc{},hp{},maxHp{},base{};bool player{};};
+inline bool See(UP actor,Look& out) noexcept {
+ if(!actor)return false;
+ const UP vtable=Read<UP>(actor);out.player=vtable==imageBase+N::PlayerVtable;
+ if(!out.player&&vtable!=imageBase+N::EnemyVtable)return false;
+ out.npc=N::NpcRow(actor);if(!IsSinner(out.npc))return false;
  const UP modules=Read<UP>(actor+0x1b8),battle=Read<UP>(modules);
- if(!modules||!battle||Read<UP>(battle)!=imageBase+N::BattleVtable||Read<UP>(battle+8)!=actor)return;
- const U32 hp=Read<U32>(battle+0x140),maxHp=Read<U32>(battle+0x144);if(!hp||!maxHp||hp>maxHp||maxHp>100000000u)return;
- const U32 base=Read<std::uint16_t>(pgd+CurseResistOffset);if(!base)return;
- Entry* e=Track(actor,handle,npc,seen);
- const U32 target=Target(maxHp),step=Step(base,target);U32 put=0,taken=0;
- const int cached=Threshold(actor);
- Ladder(actor,step,put,taken);
- Refresh(actor,npc,handle);
- if(!e)return;
- CurseWatch(*e,actor,npc,handle,hp,maxHp,owner,now);
- if(e->check&&!--e->check&&state.logs<LogCap){++state.logs;
-  Log("SINNER_BLIGHT_CHECK|npc=%u|handle=%llx|threshold=%d|expected=%u|target=%u|vaccine=%u",npc,static_cast<unsigned long long>(handle),Threshold(actor),Expected(base,step),target,VaccineTier(actor));}
- if(e->step!=step||put||taken){
+ if(!modules||!battle||Read<UP>(battle)!=imageBase+N::BattleVtable||Read<UP>(battle+8)!=actor)return false;
+ out.actor=actor;out.handle=Read<std::uint64_t>(actor+8,~std::uint64_t{});
+ out.hp=Read<U32>(battle+0x140);out.maxHp=Read<U32>(battle+0x144);
+ if(out.player){const UP pgd=Read<UP>(actor+PgdOffset);out.base=pgd?Read<std::uint16_t>(pgd+CurseResistOffset):0u;}
+ return out.hp&&out.maxHp&&out.hp<=out.maxHp&&out.maxHp<=100000000u;
+}
+// One line per sinner and per change of its real threshold. target = what the ladder would raise it to.
+inline void Resist(Entry& e,const Look& s) noexcept {
+ const UP module=Module(s.actor);const int threshold=module?Read<int>(module+CurseMaxOffset,-1):-1;
+ if(threshold==e.threshold||state.logs>=LogCap)return;
+ ++state.logs;const int was=e.threshold;e.threshold=threshold;
+ Log("SINNER_RESIST|npc=%u|handle=%llx|player=%u|hp=%u/%u|threshold=%d|was=%d|left=%d|base=%u|target=%u|vaccine=%u|procs=%d",s.npc,static_cast<unsigned long long>(s.handle),unsigned(s.player),s.hp,s.maxHp,
+     threshold,was,module?Read<int>(module+CurseLeftOffset,-1):-1,s.base,Target(s.maxHp),VaccineTier(s.actor),module?Read<int>(module+CurseProcOffset,-1):-1);
+}
+// The threshold ladder on one sinner (LadderOn).
+inline void Raise(Entry& e,const Look& s) noexcept {
+ if(!s.base)return;
+ const U32 target=Target(s.maxHp),step=Step(s.base,target);U32 put=0,taken=0;
+ const int cached=Threshold(s.actor);
+ Ladder(s.actor,step,put,taken);
+ Refresh(s.actor,s.npc,s.handle);
+ if(e.check&&!--e.check&&state.logs<LogCap){++state.logs;
+  Log("SINNER_BLIGHT_CHECK|npc=%u|handle=%llx|threshold=%d|expected=%u|target=%u|vaccine=%u",s.npc,static_cast<unsigned long long>(s.handle),Threshold(s.actor),Expected(s.base,step),target,VaccineTier(s.actor));}
+ if(e.step!=step||put||taken){
   if(state.logs<LogCap){++state.logs;
-   Log("SINNER_BLIGHT|npc=%u|handle=%llx|hp=%u/%u|base=%u|target=%u|step=%u|was=%d|rows=%u,%u|put=%u|taken=%u|threshold_before=%d",npc,static_cast<unsigned long long>(handle),hp,maxHp,base,target,step,
-       e->step==0xffffffffu?-1:static_cast<int>(e->step),Coarse(step),Fine(step),put,taken,cached);}
-  e->step=step;e->check=2;   // read the refreshed threshold back two scans later (vaccine rows may come in between)
+   Log("SINNER_BLIGHT|npc=%u|handle=%llx|hp=%u/%u|base=%u|target=%u|step=%u|was=%d|rows=%u,%u|put=%u|taken=%u|threshold_before=%d",s.npc,static_cast<unsigned long long>(s.handle),s.hp,s.maxHp,s.base,target,step,
+       e.step==0xffffffffu?-1:static_cast<int>(e.step),Coarse(step),Fine(step),put,taken,cached);}
+  e.step=step;e.check=2;   // read the refreshed threshold back two scans later (vaccine rows may come in between)
+ }
+}
+inline void Visit(UP world,UP actor,std::array<bool,Tracked>& seen,bool owner,ULONGLONG now) noexcept {
+ Look s{};if(!See(actor,s)||actor==LocalPlayer()||N::Resolve(world,s.handle)!=actor)return;
+ Entry* e=Track(actor,s.handle,s.npc,seen);if(!e)return;
+ Resist(*e,s);
+ CurseWatch(*e,actor,s.npc,s.handle,s.hp,s.maxHp,owner,now);
+ if constexpr(LadderOn)Raise(*e,s);
+}
+// Every character of the world's sets (see the top); calls visit(actor) for each used slot.
+template<class F> inline void Walk(UP world,F&& visit) noexcept {
+ for(U32 g=0;g<ChrSetGroups;++g){
+  const UP set=Read<UP>(world+ChrSets+g*8);if(!set)continue;
+  const UP vtable=Read<UP>(set);if(vtable!=imageBase+ChrSetVtable&&vtable!=imageBase+OpenFieldChrSetVtable)continue;
+  const U32 count=Read<U32>(set+0x10);const UP table=Read<UP>(set+0x18);if(!table||count>4096)continue;
+  for(U32 i=0;i<count;++i)if(const UP actor=Read<UP>(table+static_cast<UP>(i)*16))visit(actor);
  }
 }
 inline void Scan(UP world,bool owner,ULONGLONG now) noexcept {
  std::array<bool,Tracked> seen{};
- const int groups=Read<int>(world+0x16438,-1);
- if(groups>=0&&groups<=64)for(int g=0;g<groups;++g){
-  const UP group=Read<UP>(world+0x16440+g*0x18),table=Read<UP>(group);
-  const UP countFunction=Read<UP>(table),atFunction=Read<UP>(table+0x10);if(!group||!Code(countFunction)||!Code(atFunction))continue;
-  const int count=GroupCount(group,countFunction);if(count<0||count>8192)continue;
-  for(int i=0;i<count;++i)Visit(world,GroupActor(group,atFunction,i),seen,owner,now);
- }
+ Walk(world,[&](UP actor){Visit(world,actor,seen,owner,now);});
  for(U32 i=0;i<Tracked;++i)if(!seen[i])state.entries[i]={};
 }
 // owner: this machine owns the sinners it sees (solo / room owner), not a teammate (SinnerInvasion.h coop::Client).
@@ -211,8 +241,8 @@ inline int Fixtures() noexcept {
   ok&=CurseStep(s,2,false,true,6999)==Curse::None;
   ok&=CurseStep(s,2,false,true,7000)==Curse::Kill&&s.kills==1&&s.at==7000;
   ok&=CurseStep(s,2,false,true,7500)==Curse::None;
-  ok&=CurseStep(s,2,false,true,8000)==Curse::Kill&&s.kills==2&&s.at==0;
-  ok&=CurseStep(s,2,false,true,20000)==Curse::None;
+  ok&=CurseStep(s,2,false,true,8000)==Curse::Kill&&s.kills==2&&s.at==8000;
+  ok&=CurseStep(s,2,false,true,9000)==Curse::Alive&&s.at==0&&CurseStep(s,2,false,true,20000)==Curse::None;
   require(ok,"curse_kill_rise_grace_two_tries");}
  {CurseState s{};CurseStep(s,0,false,true,0);bool ok=CurseStep(s,1,true,true,100)==Curse::Proc&&s.kept;
   ok&=CurseStep(s,1,false,true,1100)==Curse::Kept&&s.at==0&&s.kills==0;          // 704000 at the proc: spared, as the HKS does
@@ -222,6 +252,30 @@ inline int Fixtures() noexcept {
   ok&=CurseStep(s,1,false,true,6000)==Curse::None&&s.procs==1;                   // count went down: new character, rebase
   require(ok,"curse_kill_kept_copy_rebase");}
  require(CurseProcOffset==0x70&&CurseKillRow==49710u&&CurseKillGraceMs>=ScanMs*2,"curse_offsets_rows");
+ // The real layout (disassembly, not this file): NpcParam row +0x68, character type +0x70 = 5, handle +8, modules +0x1B8
+ // (battle first, resist module at +0x20), PlayerGameData +0x5A0; sets at world+0x170B8, count +0x10, 16-byte slots at +0x18.
+ {static U8 world[0x17500],sets[3][0x20],slots[3][16*8],actors[7][0x640],mods[7][0x40],battles[7][0x150],resist[7][0xc0],pgd[0x120];
+  const auto at=[](auto& a){return reinterpret_cast<UP>(&a[0]);};
+  const auto put=[](UP a,auto v){memcpy(reinterpret_cast<void*>(a),&v,sizeof v);};
+  const auto chr=[&](U32 i,UP vtable,U32 npc,U32 hp){const UP a=at(actors[i]);put(a,imageBase+vtable);put(a+8,std::uint64_t{0x100}+i);put(a+0x68,npc);put(a+0x70,U32{5});
+   put(a+0x1b8,at(mods[i]));put(a+0x5a0,at(pgd));put(at(mods[i]),at(battles[i]));put(at(mods[i])+0x20,at(resist[i]));
+   put(at(battles[i]),imageBase+N::BattleVtable);put(at(battles[i])+8,a);put(at(battles[i])+0x140,hp);put(at(battles[i])+0x144,U32{2097});
+   put(at(resist[i]),imageBase+ResistModuleVtable);put(at(resist[i])+8,a);put(at(resist[i])+0x1c,int{40});put(at(resist[i])+0x38,int{150});put(at(resist[i])+0x70,int{1});return a;};
+  put(at(pgd)+0x10e,std::uint16_t{136});
+  const UP invader=chr(0,N::PlayerVtable,600031110u,2097),field=chr(1,N::EnemyVtable,600030000u,900),player=chr(2,N::PlayerVtable,0u,1200),
+           clone=chr(3,N::PlayerVtable,1263500u,1),dead=chr(4,N::PlayerVtable,600031510u,0),typed=chr(5,N::PlayerVtable,1263500u,500),stray=chr(6,N::PlayerVtable,600031310u,500);
+  put(typed+0x70,U32{600031110u});   // a sinner row where the old code looked
+  const U32 groups[3]={0,0x84,7};const UP kinds[3]={0x2c15d70,0x2c19b48,0x2c18120};
+  for(U32 g=0;g<3;++g){put(at(world)+0x170b8+groups[g]*8,at(sets[g]));put(at(sets[g]),imageBase+kinds[g]);put(at(sets[g])+0x10,U32{8});put(at(sets[g])+0x18,at(slots[g]));}
+  put(at(slots[0])+16*1,field);put(at(slots[0])+16*4,player);put(at(slots[0])+16*7,typed);
+  put(at(slots[1])+16*0,clone);put(at(slots[1])+16*3,dead);put(at(slots[1])+16*7,invader);
+  put(at(slots[2])+16*2,stray);      // not a character set
+  U32 met=0,sinners=0;Look a{},b{};
+  Walk(at(world),[&](UP actor){++met;Look s{};if(!See(actor,s))return;++sinners;if(actor==invader)a=s;if(actor==field)b=s;});
+  require(met==6&&sinners==2,"walk_finds_both_sinners_only");
+  require(a.actor==invader&&a.player&&a.npc==600031110u&&a.handle==0x100&&a.hp==2097&&a.maxHp==2097&&a.base==136&&b.actor==field&&!b.player&&b.hp==900&&b.base==0,"look_real_layout");
+  require(Module(invader)==at(resist[0])&&Threshold(invader)==150&&Read<int>(Module(invader)+CurseLeftOffset)==40&&Read<int>(Module(invader)+CurseProcOffset)==1,"resist_real_layout");}
+ require(!LadderOn,"ladder_waits_for_the_user");
  if(!failures)printf("SINNER_BLIGHT_SELFTEST_PASS|checks=%d|worst=%.4f\n",checks,worst);
  return failures;
 }

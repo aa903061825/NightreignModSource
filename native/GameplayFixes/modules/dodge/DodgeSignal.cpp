@@ -210,7 +210,7 @@ void* LocalPlayer() noexcept {
     const auto* world=*reinterpret_cast<uint8_t* const*>(gameBase+kWorldGlobalRva);
     return world?*reinterpret_cast<void* const*>(world+kWorldLocalPlayer):nullptr;
 }
-// Every true result for the local player: known sites go to the verdict, any other caller is counted with its return RVA
+
 // (diagnosis if dodges still go unseen).
 void OnInvincible(void* chr,void* desc,uintptr_t ret) noexcept {
     __try{
@@ -233,7 +233,7 @@ __declspec(noinline) bool HookPred(void* chr,void* desc) {
 DWORD WINAPI Control(void*) {
     LONG last=-1;
     for(;;){
-        Sleep(2000);
+        Sleep(60000);
         const LONG s=siteTrue,t=tokens,f=faults,p=sitePlayer;
         if(s+t+f+p==last)continue;
         last=s+t+f+p;

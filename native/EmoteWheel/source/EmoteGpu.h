@@ -57,6 +57,9 @@ public:
     Stats Snapshot() const noexcept { return stats_; }
     // True while an upload is queued (the owner must submit a list to record it).
     bool Pending() const noexcept { return !wanted_.empty(); }
+    //  (low-VRAM cards): textures not drawn for idleMs go (freed by Retire once the GPU is past them);
+    // the next Get() decodes and uploads them again. Returns how many went.
+    unsigned EvictIdle(U64 nowMs, U64 idleMs) noexcept;
     bool HasGarbage() const noexcept { return !garbage_.empty(); }
 private:
     struct Entry {

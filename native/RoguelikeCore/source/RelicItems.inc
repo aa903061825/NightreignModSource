@@ -11,8 +11,14 @@
 //            game's drop menus 0x1407E91A0 / 0x1407F8F40 -> 0x140574A60, three call sites) and what of ours missed the bag and
 //            lay down at the feet is owed back: a pickup of that 道具 takes the owed count first and only the rest may roll
 //            (per 道具 id, not per ground item: dropping one and then picking up a fresh stack of the same uses the mark up).
-//   定时补给 : the 道具 held when the run went live, given again in the same counts through the get-item route (full
-//            stacks drop at the feet) every 8 / 8 / 6 / 6 / 5 / 5 min (I..VI, the catalog value) on the run's clock, as
+
+//            goes into a chosen slot (0x14057CA60 -> 0x14057A470, slot >= 0) and pushes the stack there out to the ground
+//            through the same 0x140574A60 (call 0x14057A673, record built like 0x140578950); that drop was not marked, so
+//            two 道具 swapped back and forth rolled on every pickup. It is the fourth drop site now. Without the marks
+//            (any site's bytes differ) pickups do not roll at all.
+//   定时补给 : the 道具 held when the run went live (counted at the stack size without 携带上限, BaseOf / Start),
+//            given again in the same counts through the get-item route (one slot
+//            a call, NextShare; what a full bag can't take drops at the feet) every 8 / 8 / 6 / 6 / 5 / 5 min (I..VI, the catalog value) on the run's clock, as
 //            many times as the run lasts.
 
 // Topping up to the sortie counts every N levels would restore discarded items.
@@ -60,7 +66,10 @@ inline constexpr DropSite kDropSites[] = {
     {0x7E925F, {0x48, 0x8B, 0x0D, 0x15, 0x79, 0x42, 0x03, 0x44, 0x0F, 0xB6, 0xCE, 0x45, 0x33, 0xC0, 0x48, 0x8D, 0x54, 0x24, 0x30, 0xE8, 0xFC, 0xB7, 0xD8, 0xFF}, 24},
     {0x7F92E5, {0x48, 0x8B, 0x0D, 0x90, 0x78, 0x41, 0x03, 0x45, 0x33, 0xC9, 0x41, 0xB0, 0x01, 0x48, 0x8D, 0x95, 0x80, 0x00, 0x00, 0x00, 0xE8, 0x76, 0xB7, 0xD7, 0xFF}, 25},
     {0x7F9607, {0x48, 0x8B, 0x0D, 0x6E, 0x75, 0x41, 0x03, 0x45, 0x33, 0xC9, 0x41, 0xB0, 0x01, 0x48, 0x8D, 0x95, 0x80, 0x00, 0x00, 0x00, 0xE8, 0x54, 0xB4, 0xD7, 0xFF}, 25},
+    // the full-bar pickup's push-out (0x14057A470: xor r9d,r9d / xor r8d,r8d / lea rdx,[rbp-70h] / mov rcx,r13 / call)
+    {0x57A673, {0x45, 0x33, 0xC9, 0x45, 0x33, 0xC0, 0x48, 0x8D, 0x55, 0x90, 0x49, 0x8B, 0xCD, 0xE8, 0xE8, 0xA3, 0xFF, 0xFF}, 18},
 };
+inline constexpr UP SwapDropRet = 0x57A678;
 // Core near page after the engine hooks (..0xF940)
 inline constexpr UP CapTramp = 0xF940, CapRelay = 0xF960, ScholarRelay = 0xF970, OrdinaryStub = 0xF980, PickupRelay = 0xF9C0, NearEnd = 0xF9D0;
 inline constexpr UP DropRelay = 0xFB30, DropEnd = 0xFB40;   // after RelicLevels (..0xFB20)
@@ -78,11 +87,65 @@ inline void PublishCarry(int grade, const char* why) noexcept {
         Log("RELIC_ITEMS_CAP|why=%s|grade=%d|pct=%d->%d", why, grade, was, pct);
 }
 inline std::atomic<bool> capHook{}, shopHook{}, pickupHook{}, dropHook{};
-inline int Scale(int base) noexcept {
-    const int p = carryPct.load(std::memory_order_relaxed);
+inline int ScaleBy(int base, int p) noexcept {
     if (p <= 0 || base <= 0) return base;
     const long long v = (static_cast<long long>(base) * (100 + p) + 99) / 100;
     return static_cast<int>(v > 32767 ? 32767 : v);
+}
+inline int Scale(int base) noexcept { return ScaleBy(base, carryPct.load(std::memory_order_relaxed)); }
+//   定时补给 gives the sortie 道具 at the stack
+// size they would have without 携带上限, so the two lines add up instead of multiplying (both full in 15 / 15 per grant
+// before, 15 / 6 now for 3 groups of 火焰壶 at VI). The hero's own bag (scholar) stays. The sortie grant (GroupAmount,
+// after StartHook said it is the local player's) notes per 道具 the stack it laid down (cap) and the one without the line
+// (base); Start takes held × base / cap, rounded up (whole groups: clicks × base). 道具 not noted are given as held.
+inline int BaseOf(int cap, int ordinary, int scholar, int p) noexcept {   // the stack without the line; 0 = not known
+    if (cap <= 0) return 0;
+    if (ordinary > 0 && ScaleBy(ordinary, p) == cap) return ordinary;   // ScaleBy is strictly increasing: one match at most
+    if (scholar > 0 && ScaleBy(scholar, p) == cap) return scholar;
+    return 0;
+}
+inline U32 RegrantCount(U32 held, int cap, int base) noexcept {
+    if (!held || cap <= 0 || base <= 0 || base >= cap) return held;
+    const U32 n = static_cast<U32>((static_cast<unsigned long long>(held) * static_cast<unsigned>(base) + static_cast<unsigned>(cap) - 1) / static_cast<unsigned>(cap));
+    return n ? n : 1;
+}
+//  back in a run after a restart there was no sortie grant in this process, so no
+// notes, and the bag's raised stacks became the supply unless the run file was taken back. The same rule then works from the
+// raised stack the bag has now (StackNow). What is left in the bag says less than a sortie grant: up to one ordinary stack
+// stays as it is, more never falls below one.
+inline U32 ResumeCount(U32 held, int cap, int base) noexcept {
+    if (cap <= 0 || base <= 0 || base >= cap || held <= static_cast<U32>(base)) return held;
+    return std::max<U32>(RegrantCount(held, cap, base), static_cast<U32>(base));
+}
+struct Stack { U32 id; int cap, base; };
+inline Stack stacks[48]{}; inline SRWLOCK stackLock = SRWLOCK_INIT;
+inline std::atomic<bool> stackNotes{};
+inline void NoteStacks(bool local) noexcept {   // StartHook, right before each 0x673AF0: a fresh table for the local player's grant
+    stackNotes.store(false);
+    if (!local) return;
+    AcquireSRWLockExclusive(&stackLock); for (Stack& s : stacks) s = Stack{}; ReleaseSRWLockExclusive(&stackLock);
+    stackNotes.store(true);
+}
+inline void NoteStack(U32 packed, int cap, int base) noexcept {
+    if (!stackNotes.load() || base <= 0 || cap <= base) return;
+    AcquireSRWLockExclusive(&stackLock);
+    Stack* slot = nullptr;
+    for (Stack& s : stacks) if (s.id == packed) { slot = &s; break; }
+    if (!slot) for (Stack& s : stacks) if (!s.id) { slot = &s; break; }
+    if (slot) *slot = Stack{packed, cap, base};
+    ReleaseSRWLockExclusive(&stackLock);
+}
+inline bool StackOf(U32 packed, int& cap, int& base) noexcept {
+    bool found = false;
+    AcquireSRWLockShared(&stackLock);
+    for (const Stack& s : stacks) if (s.id == packed) { cap = s.cap; base = s.base; found = true; break; }
+    ReleaseSRWLockShared(&stackLock);
+    return found;
+}
+inline bool AnyStack() noexcept {
+    bool any = false;
+    AcquireSRWLockShared(&stackLock); for (const Stack& s : stacks) any |= s.id != 0; ReleaseSRWLockShared(&stackLock);
+    return any;
 }
 using CapFn = int(__fastcall*)(const U32*, bool);
 inline CapFn origCap = nullptr;
@@ -128,7 +191,7 @@ inline U32 Repay(U32 id, U32 got) noexcept {   // -> how many of `got` were owed
 using GiveFn = void(__fastcall*)(void*, const void*, const void*, const int*, const float*, bool, int);
 inline U32 extra[16]{}; inline std::atomic<U32> extraIn{}, extraOut{};
 inline void __fastcall PickupHook(void* man, const U8* packet, const void* src, const int* block, const float* pos, bool b, int i) noexcept {
-    const int pct = pickupPct.load(std::memory_order_relaxed);
+    const int pct = dropHook.load(std::memory_order_relaxed) ? pickupPct.load(std::memory_order_relaxed) : 0;   // no marks, no rolls
     U32 id = 0; int before = -1;
     if (pct > 0) {
         __try { if (packet && packet[0] == 1) { const U32 p = *reinterpret_cast<const U32*>(packet + 8); if (Packed(p)) id = p; } }
@@ -143,17 +206,18 @@ inline void __fastcall PickupHook(void* man, const U8* packet, const void* src, 
     if (paid) Log("RELIC_ITEMS_PICKUP_MARKED|goods=%u|got=%u|owed=%u", id & 0x0FFFFFFFu, got, paid);
     if (got > paid && rng(100) < pct && extraIn.load() - extraOut.load() < 16) { extra[extraIn.load() % 16] = id; extraIn.fetch_add(1); }
 }
-// the bag drops (three call sites of 0x140574A60): the one record's 道具 and count (+0x48, as the drop menu writes it), owed
-// once it is on the ground
+// the bag drops (three menu call sites of 0x140574A60, and the full-bar pickup's push-out): the one record's 道具 and count
+// (+0x48, as the drop menu writes it), owed once it is on the ground
 using DropFn = void(__fastcall*)(void*, const U8*, bool, bool);
 inline void __fastcall DropHook(void* man, const U8* record, bool a, bool b) noexcept {
+    const bool swapped = reinterpret_cast<UP>(_ReturnAddress()) == imageBase + SwapDropRet;   // reached by jumps: the native caller
     U32 id = 0, n = 0;
     if (pickupPct.load(std::memory_order_relaxed) > 0) {
         __try { if (record) { const U32 p = *reinterpret_cast<const U32*>(record); if (Packed(p)) { id = p; n = *reinterpret_cast<const std::uint16_t*>(record + 0x48); } } }
         __except (EXCEPTION_EXECUTE_HANDLER) { id = 0; }
     }
     Fn<DropFn>(DropRva)(man, record, a, b);
-    if (id && n) Owe(id, n, "dropped");
+    if (id && n) Owe(id, n, swapped ? "swapped" : "dropped");
 }
 // n of one 道具 through the game's get-item route (as quest::get_item::Give, with a count)
 inline int GiveRaw(U32 packed, U32 n) noexcept {
@@ -173,15 +237,84 @@ inline int GiveRaw(U32 packed, U32 n) noexcept {
     } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
 }
 // ... and what did not go into the bag lies at the feet: marked while 拾取多得 is on
-inline int Give(UP data, U32 packed, U32 n, const char* why) noexcept {
+inline int Give(UP data, U32 packed, U32 n, const char* why, U32* took = nullptr) noexcept {   // took: how many the bag took (n when it can't be counted)
     const int before = Count(data, packed & 0x0FFFFFFFu);
     const int r = GiveRaw(packed, n);
-    if (r > 0 && before >= 0 && pickupPct.load() > 0) {
+    if (took) *took = n;
+    if (r > 0 && before >= 0) {
         const int after = Count(data, packed & 0x0FFFFFFFu);
         const U32 in = after > before ? static_cast<U32>(after - before) : 0;
-        if (after >= 0 && in < n) Owe(packed, n - in, why);
+        if (after >= 0 && in < n) { if (took) *took = in; if (pickupPct.load() > 0) Owe(packed, n - in, why); }
     }
     return r;
+}
+
+// bag slot only (0x14057A0F0: the first open stack of the 道具, else one new stack) and 0x14057CBD1 lays the rest at the feet,
+// so 定时补给's several groups of one 道具 in one record fell with the bag half empty. The pass now hands over what one slot
+// takes per call: the room 0x1401F5470 reports for the open stack (the same query 0x14057A0F0 makes), else one full stack at
+// the game's cap. Once the bag takes less than that it is full, and the rest goes in one call, to lie at the feet.
+struct Pass { U32 at{~0u}, left{}; bool full{}; };   // at: the 道具 index being given
+inline U32 SlotShare(const Pass& p, int room, int cap) noexcept {
+    const int fits = room > 0 ? room : cap;
+    return p.full || fits <= 0 ? p.left : std::min<U32>(p.left, static_cast<U32>(fits));
+}
+inline bool Took(Pass& p, U32 part, U32 in) noexcept {   // -> this 道具 is done
+    p.left -= std::min(p.left, part); if (in < part) p.full = true;
+    return !p.left;
+}
+inline constexpr UP OpenStackRva = 0x1F5470, FullStackRva = 0x1F5B50;
+inline constexpr U8 OpenStackBytes[] = {0x48, 0x89, 0x6C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x48, 0x89, 0x7C, 0x24, 0x20,
+                                        0x41, 0x56, 0x48, 0x83, 0xEC, 0x20, 0x41, 0xC7, 0x00, 0x00, 0x00, 0x00, 0x00};
+inline constexpr U8 FullStackBytes[] = {0x83, 0x3A, 0xFF, 0x4C, 0x8B, 0xC2, 0x74, 0x3D, 0x80, 0x79, 0x78, 0x00};
+inline bool SlotAbi() noexcept {
+    static const bool ok = [] {
+        const bool v = ExactGuard(OpenStackRva, OpenStackBytes, sizeof OpenStackBytes) && ExactGuard(FullStackRva, FullStackBytes, sizeof FullStackBytes);
+        Log("RELIC_ITEMS_SLOT_ABI|ok=%d", v ? 1 : 0);
+        return v;
+    }();
+    return ok;
+}
+inline U32 NextShare(UP data, U32 packed, const Pass& p) noexcept {
+    if (!SlotAbi() || !data || data != LocalData()) return p.left;
+    __try {
+        const UP list = Fn<UP(__fastcall*)(void*)>(abi::inventoryListRva)(reinterpret_cast<void*>(data + 0x1D8));
+        if (!list) return p.left;
+        U32 item = packed; int room = 0;
+        const int slot = Fn<int(__fastcall*)(UP, const U32*, int*, int)>(OpenStackRva)(list, &item, &room, static_cast<int>(p.left));
+        return SlotShare(p, slot >= 0 ? room : 0, static_cast<int>(Fn<U32(__fastcall*)(UP, U32*)>(FullStackRva)(list, &item)));
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return p.left; }
+}
+//  what falls lies where the player is, so a
+// grant waits while the player is in the air or a cutscene plays; the clock runs on. On the ground = the byte HKS
+// env(IsTruelyLanding) reads (id 248 at 0x1403F8554: ChrIns +0x1B8 -> +0x68 -> +0x1E5; not the contact-normal flag, that stays on
+// through a jump). Cutscene = bit 0 of CSRemo (*0x143C17EB0) +0x10 -> +0x178, as 0x140BC7F90 -> 0x140BD5480 answers it. At most
+// kHoldMaxMs in a row, so a state that never reads as landed can't swallow the supply.
+inline constexpr ULONGLONG kHoldMaxMs = 120000;
+inline constexpr UP GroundEnvRva = 0x3F8554, RemoAskRva = 0xBC7F90, RemoFlagRva = 0xBD5480, RemoManRva = 0x3C17EB0;
+inline constexpr U8 GroundEnvBytes[] = {0x48, 0x8B, 0x06, 0x48, 0x8B, 0x88, 0xB8, 0x01, 0x00, 0x00, 0x48, 0x8B, 0x49, 0x68, 0x40, 0x38, 0xB9, 0xE5, 0x01, 0x00, 0x00};
+inline constexpr U8 RemoAskBytes[] = {0x48, 0x8B, 0x49, 0x10, 0x48, 0x85, 0xC9, 0x0F, 0x85, 0xE3, 0xD4, 0x00, 0x00, 0x32, 0xC0, 0xC3};
+inline constexpr U8 RemoFlagBytes[] = {0x0F, 0xB6, 0x81, 0x78, 0x01, 0x00, 0x00, 0x24, 0x01, 0xC3};
+inline const char* WaitWhy() noexcept {   // nullptr = give now
+    static const int guards = [] {
+        const int v = (ExactGuard(GroundEnvRva, GroundEnvBytes, sizeof GroundEnvBytes) ? 1 : 0) |
+                      (ExactGuard(RemoAskRva, RemoAskBytes, sizeof RemoAskBytes) && ExactGuard(RemoFlagRva, RemoFlagBytes, sizeof RemoFlagBytes) ? 2 : 0);
+        Log("RELIC_ITEMS_WAIT_ABI|ground=%d|cutscene=%d", v & 1, v >> 1);
+        return v;
+    }();
+    if (guards & 2) {
+        const UP man = Read<UP>(imageBase + RemoManRva), remo = man ? Read<UP>(man + 0x10) : 0;
+        if (remo && (Read<U8>(remo + 0x178) & 1)) return "cutscene";
+    }
+    if (guards & 1) {
+        const UP chr = LocalPlayer(), modules = chr ? Read<UP>(chr + 0x1B8) : 0, physics = modules ? Read<UP>(modules + 0x68) : 0;
+        if (physics && !Read<U8>(physics + 0x1E5)) return "air";
+    }
+    return nullptr;
+}
+inline bool Hold(ULONGLONG& since, bool wait, ULONGLONG now) noexcept {   // since: when this wait began, 0 = none
+    if (!wait) { since = 0; return false; }
+    if (!since) since = now;
+    return now - since < kHoldMaxMs;
 }
 
 //the clock stops while the world is paused. CSPauseManImp (*0x143C10A98)
@@ -201,7 +334,7 @@ inline bool Paused() noexcept {
     const UP man = Read<UP>(imageBase + PauseManRva);
     return man && Read<U8>(man + 8) != 0;
 }
-struct Run { bool live{}, paused{}; U32 n{}; U32 id[48]{}; U32 count[48]{}; U32 grants{}, next{~0u}, ms{}; ULONGLONG last{}; };   // next: the grant pass; ms: the run's clock
+struct Run { bool live{}, paused{}; U32 n{}; U32 id[48]{}; U32 count[48]{}; U32 grants{}, next{~0u}, ms{}; ULONGLONG last{}, wait{}; Pass pass{}; };   // next: the grant pass; ms: the run's clock; wait: Hold
 inline Run run{};
 struct Flask { bool done{}, restored{}, faulted{}; U8 capMax{}; };   // 圣杯瓶次数＋1 (FlaskTick, end of this file)
 inline Flask flask{};
@@ -216,12 +349,15 @@ inline constexpr U32 kMerchantStages = 5;
 //every stage doubled, 170000 -> +300 %.
 //  (->): higher goals, +275 % at the top: a sale then fetches 75 % of the
 // shop price, what a shop asks under the 核心遗物's 25 % shop 调律 (the relic shop lines stack further; left as it is for now).
+// with teammates each carrier has 20 % more than an even share of every sale (WeaponSell.h Split), solo as before.
+//  the runes are the room's: every machine counts every sale, its own and the
+// teammates' (WeaponSell.h SaleTake), with or without the line, and the price is up for everybody while anyone in the room has the line.
 inline constexpr U32 kMerchantGoals[kMerchantStages] = {40000, 70000, 110000, 160000, 220000}, kMerchantPct[kMerchantStages] = {50, 100, 175, 225, 275};
-inline std::atomic<bool> merchantQuest{};
+inline std::atomic<bool> merchantQuest{}, merchantMate{};   // this player / a teammate (WeaponSell.h PeerTick) has the line
 inline std::atomic<U32> merchantRunes{};
 inline U32 MerchantStage() noexcept { const U32 r = merchantRunes.load(); U32 n = 0; while (n < kMerchantStages && r >= kMerchantGoals[n]) ++n; return n; }
 inline int MerchantPrice(int base) noexcept {
-    const U32 n = merchantQuest.load() ? MerchantStage() : 0;
+    const U32 n = merchantQuest.load() || merchantMate.load() ? MerchantStage() : 0;
     return n ? base * static_cast<int>(100 + kMerchantPct[n - 1]) / 100 : base;
 }
 inline void MerchantEarned(int runes) noexcept {
@@ -229,6 +365,11 @@ inline void MerchantEarned(int runes) noexcept {
     const U32 was = merchantRunes.fetch_add(static_cast<U32>(runes)), now = was + static_cast<U32>(runes);
     for (U32 t = 0; t < kMerchantStages; ++t)
         if (was < kMerchantGoals[t] && now >= kMerchantGoals[t]) Log("RELIC_MERCHANT_STAGE|%u|runes=%u|pct=%u|quest=%d", t + 1, now, kMerchantPct[t], merchantQuest.load() ? 1 : 0);
+}
+inline void MerchantRaise(U32 to) noexcept {   // the room is further on (back in the run, or sales that never arrived)
+    U32 was = merchantRunes.load();
+    while (was < to && !merchantRunes.compare_exchange_weak(was, to)) {}
+    if (was < to) Log("RELIC_MERCHANT_RAISE|runes=%u->%u", was, to);
 }
 inline void MerchantTick(int grade) noexcept {
     const bool on = grade > 0;
@@ -245,15 +386,45 @@ inline void Off() noexcept {
     if (merchantRunes.load() || merchantQuest.load()) Log("RELIC_MERCHANT_END|runes=%u|quest=%d", merchantRunes.load(), merchantQuest.load() ? 1 : 0);
     merchantQuest = false; merchantRunes = 0; quest::Relic(7, false, 0, 0, nullptr, 0);
 }
-inline void Start(UP data) noexcept {   // the 道具 held when the run went live
+inline bool StackNow(UP data, U32 packed, int& cap, int& base) noexcept;   // after GroupAmount
+inline void Start(UP data) noexcept {   // the 道具 held when the run went live (the 携带上限 of the equipped lines is published)
     run = Run{}; run.live = true;
+    const bool noted = AnyStack();
     char t[200] = {}; size_t o = 0;
     for (int g : kGoods) {
         const int c = Count(data, static_cast<U32>(g)); if (c <= 0 || run.n >= 48) continue;
-        run.id[run.n] = 0x40000000u | static_cast<U32>(g); run.count[run.n++] = static_cast<U32>(c);
+        const U32 packed = 0x40000000u | static_cast<U32>(g);
+        int cap = 0, base = 0; U32 give = static_cast<U32>(c);
+        if (StackOf(packed, cap, base)) {   // at the stack size without 携带上限
+            give = RegrantCount(give, cap, base);
+            Log("RELIC_ITEMS_REGRANT_BASE|goods=%d|held=%d|cap=%d|base=%d|give=%u", g, c, cap, base, give);
+        } else if (!noted && StackNow(data, packed, cap, base)) {   // no sortie grant in this process
+            give = ResumeCount(give, cap, base);
+            Log("RELIC_ITEMS_REGRANT_RESUME|goods=%d|held=%d|cap=%d|base=%d|give=%u", g, c, cap, base, give);
+        }
+        run.id[run.n] = packed; run.count[run.n++] = give;
         if (o < sizeof t - 16) o += static_cast<size_t>(sprintf_s(t + o, sizeof t - o, "%d*%d ", g, c));
     }
     Log("RELIC_ITEMS_START|held=%u|%s|cap_hook=%u|shop_hook=%u|pickup_hook=%u", run.n, t, unsigned(capHook.load()), unsigned(shopHook.load()), unsigned(pickupHook.load()));
+}
+// the owner's run id came after this client had gone on with a number of its own (runsave::LateOwner). The kept supply
+// comes back by 道具, because a pass may be under way: known ones take their kept count, missing ones are added, what only the
+// bag had counts 0 (a pass skips it). The clock went on from 0 since the rejoin, so both parts add up: one grant due at most.
+inline void SupplyBack(const U32* id, const U32* count, U32 n, U32 ms, U32 grants) noexcept {
+    if (n > std::size(run.id)) return;
+    for (U32 i = 0; i < run.n; ++i) {
+        U32 c = 0; for (U32 k = 0; k < n; ++k) if (id[k] == run.id[i]) c = count[k];
+        run.count[i] = c;
+    }
+    const bool idle = run.next >= run.n;
+    for (U32 k = 0; k < n; ++k) {
+        bool known = false; for (U32 i = 0; i < run.n; ++i) known |= run.id[i] == id[k];
+        if (!known && run.n < std::size(run.id)) { run.id[run.n] = id[k]; run.count[run.n++] = count[k]; }
+    }
+    if (idle) run.next = ~0u;   // the added ones wait for the next grant
+    else if (run.pass.at < run.n) run.pass.left = std::min(run.pass.left, run.count[run.pass.at]);
+    run.ms += ms; run.grants += grants;
+    Log("RELIC_ITEMS_SUPPLY_BACK|items=%u|kept=%u|clock_s=%u|grants=%u", run.n, n, run.ms / 1000, run.grants);
 }
 // grades of the equipped lines (0 = none): 携带上限 / 定时补给 / 拾取
 inline void Tick(UP data, int carryGrade, int regrantLine, int regrantGrade, int pickupLine, int pickupGrade, ULONGLONG now) noexcept {
@@ -279,14 +450,25 @@ inline void Tick(UP data, int carryGrade, int regrantLine, int regrantGrade, int
         }
         quest::Relic(5, every > 0, sec, run.grants * every, goals, n);
     }
-    // one native grant a tick: the grant pass first (each 道具 in its sortie count), then the pickup extras
+    // one native grant a tick: the grant pass first (each 道具 in its sortie count, one bag slot a tick; not in the air or in a
+    // cutscene), then the pickup extras
     bool gave = false;
-    while (run.next < run.n) {
-        const U32 k = run.next; const int r = Give(data, run.id[k], run.count[k], "grant_feet");
-        Log("RELIC_ITEMS_GRANT_GIVE|goods=%u|n=%u|ran=%d", run.id[k] & 0x0FFFFFFFu, run.count[k], r);
-        if (r != 0) ++run.next;   // 0: a manager missing, next tick
-        gave = true; break;
-    }
+    while (run.next < run.n && !run.count[run.next]) ++run.next;
+    if (run.next < run.n) {
+        const char* why = WaitWhy(); const ULONGLONG was = run.wait;
+        const bool hold = Hold(run.wait, why != nullptr, now);
+        if (hold && !was) Log("RELIC_ITEMS_GRANT_WAIT|why=%s|at=%u", why, run.next);
+        if (!hold && was && run.wait != was) Log("RELIC_ITEMS_GRANT_WAIT_END|ms=%llu", now - was);
+        if (!hold) {
+            const U32 k = run.next; U32 in = 0;
+            if (run.pass.at != k) run.pass = Pass{k, std::min<U32>(run.count[k], 99), false};   // 99: what one record holds
+            const U32 part = NextShare(data, run.id[k], run.pass);
+            const int r = Give(data, run.id[k], part, "grant_feet", &in);
+            Log("RELIC_ITEMS_GRANT_GIVE|goods=%u|n=%u|in=%u|of=%u|ran=%d", run.id[k] & 0x0FFFFFFFu, part, in, run.count[k], r);
+            if (r != 0 && (Took(run.pass, part, in) || r < 0)) { ++run.next; run.pass = Pass{}; }   // 0: a manager missing, next tick
+            gave = true;
+        }
+    } else run.wait = 0;   // a wait that ran out must not spoil the next pass's
     if (!gave && extraOut.load() != extraIn.load()) {
         const U32 id = extra[extraOut.load() % 16]; const int r = Give(data, id, 1, "extra_feet");
         Log("RELIC_ITEMS_PICKUP_EXTRA|goods=%u|chance=%d|ran=%d", id & 0x0FFFFFFFu, pickupPct.load(), r);
@@ -310,6 +492,10 @@ inline U32 GroupCount(U32 amount, int max, int cap) noexcept {   // the amount t
     const U32 n = amount / static_cast<U32>(max) * static_cast<U32>(cap);
     return n > 99 ? 99 : n;
 }
+inline int BagcraftCap(void* handle) noexcept {   // the scholar bag size of a Goods row handle (0 if the getter is not ours)
+    static const bool ok = ExactGuard(BagcraftRva, BagcraftBytes, sizeof BagcraftBytes);
+    return ok ? Fn<int(__fastcall*)(void*)>(BagcraftRva)(handle) : 0;
+}
 inline U32 __fastcall GroupAmount(UP list, U32 packed, U32 amount) noexcept {
     if (!list || !Packed(packed)) return amount;
     __try {
@@ -322,8 +508,28 @@ inline U32 __fastcall GroupAmount(UP list, U32 packed, U32 amount) noexcept {
         const U32 n = GroupCount(amount, max, cap);
         if (n != amount && groupLines.fetch_add(1) < 64)
             Log("RELIC_ITEMS_GROUP|goods=%u|amount=%u|max=%d|cap=%d|give=%u", packed & 0x0FFFFFFFu, amount, max, cap, n);
+        if (n != amount && stackNotes.load()) {   // the stack without 携带上限, for 定时补给
+            const int p = carryPct.load(std::memory_order_relaxed);
+            const int base = p > 0 && CarryPacked(packed) ? BaseOf(cap, max, BagcraftCap(&row), p) : cap;
+            if (base > 0 && base < cap) NoteStack(packed, cap, base);
+            else if (base == 0) Log("RELIC_ITEMS_STACK_UNKNOWN|goods=%u|cap=%d|max=%d|pct=%d", packed & 0x0FFFFFFFu, cap, max, p);
+        }
         return n;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return amount; }
+}
+inline bool StackNow(UP data, U32 packed, int& cap, int& base) noexcept {   // the raised stack now and the one without the line
+    const int p = carryPct.load(std::memory_order_relaxed);
+    if (p <= 0 || !CarryPacked(packed) || !groupHook.load() || !SlotAbi() || !data || data != LocalData()) return false;
+    __try {
+        const UP list = Fn<UP(__fastcall*)(void*)>(abi::inventoryListRva)(reinterpret_cast<void*>(data + 0x1D8));
+        struct { int id; U32 occurrence; UP fields; } row{-1, 0, 0};
+        Fn<UP(__fastcall*)(void*, int)>(GoodsLookupRva)(&row, static_cast<int>(packed & 0x0FFFFFFFu));
+        if (!list || !row.fields) return false;
+        U32 item = packed;
+        cap = static_cast<int>(Fn<U32(__fastcall*)(UP, U32*)>(StackCapRva)(list, &item));
+        base = BaseOf(cap, Read<std::int16_t>(row.fields + 0x3A), BagcraftCap(&row), p);
+        return base > 0 && base < cap;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 inline bool Relay(U8* memory, UP at, UP target) noexcept { Code c; c.absolute(target); if (c.b.size() > 0x10) return false; memcpy(memory + at, c.b.data(), c.b.size()); return true; }
 inline void Prepare(U8* memory, UP start, std::vector<Patch>& patches) noexcept {

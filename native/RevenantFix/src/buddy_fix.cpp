@@ -976,19 +976,6 @@ int MirroredPlayerAvatarSlotForMarker(int marker_index) {
 }
 
 
-// Original src/dllmain.cpp:5953
-uint32_t NormalizeExpandedPlayerAvatarIconId(uint32_t icon_id) {
-  // FUN_14066c6f0 returns a player portrait column id, not the final
-  // MENU_MenuIcon_416xx resource id. Players can move between marker slots as
-  // ownership/order changes, so fold by the returned player column rather than
-  // the marker index. Keep iconType unchanged to preserve the class portrait row.
-  if (icon_id >= 4 && icon_id <= 6) {
-    return icon_id - 3;
-  }
-  return icon_id;
-}
-
-
 // Original src/dllmain.cpp:5964
 uint32_t ReadChrIconIdForWorldMap(void* chr) {
   if (chr == nullptr || g_chr_icon_id == nullptr) {
@@ -1095,8 +1082,8 @@ void RepairWorldMapMarkerAvatarResource(
     return;
   }
 
-  const uint32_t raw_icon_id = ReadChrIconIdForWorldMap(chr);
-  const uint32_t icon_id = NormalizeExpandedPlayerAvatarIconId(raw_icon_id);
+  // FUN_14066c6f0 returns the player number; 01_common has portraits for 1..6.
+  const uint32_t icon_id = ReadChrIconIdForWorldMap(chr);
   const uint8_t icon_type = ReadChrIconTypeForWorldMap(chr);
   if (icon_id == kInvalidEntityPart || icon_type == 0xff ||
       g_world_map_set_icon_id == nullptr || g_world_map_set_icon_type == nullptr) {

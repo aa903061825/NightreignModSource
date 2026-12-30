@@ -96,6 +96,14 @@ inline Order Pick(const settle_abi::RunV1& run, const Roster& roster) noexcept {
     return order;
 }
 
+// 战绩里记的 MVP：7513 那次阵容选的人，0 = 评了没有。圆桌试拍、单人、认不出是谁、隔太久（和 Abyss ReadLineup 一样 60 秒）都不算
+inline std::optional<U64> Decided(const LineupV1& l) noexcept {
+    if (!l.state || l.trigger != Flag || l.count < 2 || l.count > 4 || l.ageMs > 60000) return {};
+    for (unsigned i = 0; i < l.count; ++i)
+        if (l.mates[i].mvp) return l.mates[i].steamId ? std::optional<U64>(l.mates[i].steamId) : std::nullopt;
+    return 0;
+}
+
 // DML1 只传房主认定的身份和站位。句柄、local、ageMs、对外 serial 均由各机填写。
 constexpr std::uint32_t Magic = 0x314C4D44U;
 constexpr std::size_t Bytes = 80;

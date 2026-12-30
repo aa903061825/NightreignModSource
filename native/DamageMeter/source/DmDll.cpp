@@ -42,7 +42,7 @@ void OfflineScene(int scene) {
     RunRecord previous = *current; previous.serial = 1; previous.fights.push_back(view->live); previous.finished = true; previous.outcome = RunOutcome::Victory;
     history->push_back(previous); view->runs = history;
     if (scene) view->lockedPoise = {true,156,240,0x10000001ULL,0};   // 锁定第一条 Boss 血条上的敌人：位置按原生布局，不读游戏内存
-    if (scene == 2) view->lockedPoise = {true,0,240,0x10000001ULL,0};
+    if (scene == 2) view->lockedPoise = {true,0,240,0x10000001ULL,0,6.5f,10.0f};   // 破韧，破免窗口开着
     if (scene == 3) view->lockedPoise = {};
     if (scene == 4) {
         PopupEntry damage; damage.id = 1; damage.target = 91; damage.amount = 18452; damage.hits = 7; damage.lastMs = view->now;
@@ -55,18 +55,19 @@ void OfflineScene(int scene) {
 }
 
 extern "C" __declspec(dllexport) unsigned __cdecl DamageMeterWireVersion() noexcept { return dm::wire::Version; }
-// 全队暂停给别的 DLL 用（深渊「本局诅咒」）：DmRuntime.h TeamPauseRequest／TeamPauseState
+// 全队暂停给别的 DLL 用 DmRuntime.h TeamPauseRequest／TeamPauseState
 extern "C" __declspec(dllexport) int __cdecl DamageMeterTeamPause(int want, int quiet) noexcept { return dm::app::TeamPauseRequest(want,quiet); }
 extern "C" __declspec(dllexport) unsigned long long __cdecl DamageMeterInvasionPauseV1() noexcept { return dm::app::InvasionPause(); }
 extern "C" __declspec(dllexport) bool __cdecl DamageMeterSendKudosV1(std::uint64_t to) noexcept { return dm::app::SendKudos(to); }
 extern "C" __declspec(dllexport) bool __cdecl DamageMeterSettleKudosV1(settle_abi::KudosV1* out) noexcept { return dm::app::SettleKudos(out); }
 extern "C" __declspec(dllexport) bool __cdecl DamageMeterSettleRunV1(settle_abi::RunV1* out) noexcept { return dm::app::SettleRun(out); }
 extern "C" __declspec(dllexport) bool __cdecl DamageMeterSettleLineupV1(settle_abi::LineupV1* out) noexcept { return dm::app::SettleLineup(out); }
+extern "C" __declspec(dllexport) bool __cdecl DamageMeterSettleShownV1(std::uint32_t seq, std::uint64_t mvp) noexcept { return dm::app::SettleShown(seq,mvp); }
 extern "C" __declspec(dllexport) std::uint32_t __cdecl DamageMeterSettleTestV1() noexcept { return dm::app::SettleTest(); }
 extern "C" __declspec(dllexport) int __cdecl DamageMeterTableV1(int op) noexcept { return dm::app::SettleTable(op); }
 extern "C" __declspec(dllexport) void __cdecl DamageMeterSettleOwnerV1(int on) noexcept { dm::app::SettleOwner(on); }
 extern "C" __declspec(dllexport) int __cdecl DamageMeterTeamPauseState() noexcept { return dm::app::TeamPauseState(); }
-// 统计面板让位（永夜遗物「查看」盖在统计面板下面）：1 = 别的 DLL 的局内面板开着，0 = 关了
+// 统计面板让位 1 = 别的 DLL 的局内面板开着，0 = 关了
 extern "C" __declspec(dllexport) void __cdecl DamageMeterYield(int on) noexcept { dm::app::YieldPanel(on); }
 // 一局结束、战绩写盘以后加一（给玩家自制的结算动画）：说明见 DmRuntime.h SettledRun
 extern "C" __declspec(dllexport) unsigned __cdecl DamageMeterSettledRunV1(wchar_t* path, unsigned capacity, int* outcome) noexcept { return dm::app::SettledRun(path,capacity,outcome); }
@@ -87,21 +88,28 @@ extern "C" __declspec(dllexport) int __cdecl DamageMeterSelfTestW(const wchar_t*
         check(!game::Install(reinterpret_cast<U64>(GetModuleHandleW(nullptr))),"wrong_game_skips_native_install");
         check(game::Stats().hooks == 0 && !game::Ready(),"wrong_game_has_zero_native_hooks");
         ui::Settings settings; settings.position = 3; settings.panelX = .34f; settings.panelY = .42f; settings.popupMerge = 3;
-        settings.poiseBars = 0; settings.statusPopups = 0; settings.showTaken = 1; settings.settle = 2; settings.mateHide = 3; settings.selfHide = 1; settings.mateFade = 3; settings.selfFade = 4; settings.mateSources = 85; settings.selfSources = 42;
+        settings.poiseBars = 0; settings.statusPopups = 0; settings.showTaken = 1; settings.settle = 2; settings.mateHide = 2; settings.selfHide = 1; settings.shrinkAllow = 1;
+        for (int i = 0; i < ui::Settings::kFxCount; ++i) { settings.fxMate[i] = std::uint8_t(i % 4); settings.fxSelf[i] = std::uint8_t((i + 3) % 4); }
         check(store::SaveSettings(directory,settings),"ini_atomic_save");
         const auto loaded = store::LoadSettings(directory);
         check(store::EncodeSettings(settings) == store::EncodeSettings(loaded),"all_settings_roundtrip");
-        const auto invalid = store::DecodeSettings("Live=999\nPanelX=nan\nPopupMerge=-4\nPoiseBars=1\n");
-        check(invalid.live == 2 && invalid.panelX == -1 && invalid.popupMerge == 0 && invalid.poiseBars == 1,"settings_validation");
+        const auto invalid = store::DecodeSettings("Live=999\nPanelX=nan\nPopupMerge=-4\nPoiseBars=1\nAllowShrinkPause=9\n");
+        check(invalid.live == 2 && invalid.panelX == -1 && invalid.popupMerge == 0 && invalid.poiseBars == 1 && invalid.shrinkAllow == 1,"settings_validation");
+        check(store::DecodeSettings("").shrinkAllow == 0 && store::DecodeSettings("AllowShrinkPause=-3\n").shrinkAllow == 0 && loaded.shrinkAllow == 1,"shrink_allow_default_and_roundtrip");
         check(store::DecodeSettings("PoiseBars=7\n").poiseBars == 2 && store::DecodeSettings("ShowLockedPoise=1\n").poiseBars == 2,"poise_bars_default_boss");
         check(store::DecodeSettings("").poiseNumbers == 1 && store::DecodeSettings("PoiseNumbers=0\n").poiseNumbers == 0 && store::DecodeSettings("PoiseNumbers=5\n").poiseNumbers == 1,"poise_numbers_default_on");
-        { const auto none = store::DecodeSettings(""), one = store::DecodeSettings("Effects=1\n"), two = store::DecodeSettings("Effects=2\n"), kept = store::DecodeSettings("Effects=2\nHideTeam=0\nHideSelf=0\n"), big = store::DecodeSettings("HideTeam=9\nHideSelf=9\nFadeTeam=9\nFadeSelf=-3\n");
-          check(none.mateHide == 0 && none.selfHide == 0 && none.mateFade == 0 && none.selfFade == 0,"effects_default_off");
+        { using S = ui::Settings;
+          auto column = [](const std::uint8_t (&fx)[S::kFxCount]) { char t[S::kFxCount + 1]; ui::FxDigits(fx,t); return std::string(t); };
+          const auto none = store::DecodeSettings(""), one = store::DecodeSettings("Effects=1\n"), two = store::DecodeSettings("Effects=2\n"), kept = store::DecodeSettings("Effects=2\nHideTeam=0\nHideSelf=0\n"), big = store::DecodeSettings("HideTeam=2\nHideSelf=9\nFxTeam=39x1\nFxSelf=0123012301239\n");
+          check(none.mateHide == 0 && none.selfHide == 0 && column(none.fxMate) == "0000000000" && column(none.fxSelf) == "0000000000","effects_default_off");
           check(one.mateHide == 1 && one.selfHide == 0 && two.mateHide == 1 && two.selfHide == 1 && kept.mateHide == 0 && kept.selfHide == 0,"effects_legacy_migration");
-          check(big.mateHide == 3 && big.selfHide == 2 && big.mateFade == 4 && big.selfFade == 0 && loaded.mateHide == 3 && loaded.selfHide == 1 && loaded.mateFade == 3 && loaded.selfFade == 4,"effects_clamp_roundtrip");
-          const auto src = store::DecodeSettings("HideSourcesTeam=128\nHideSourcesSelf=-1\n");
-          check(none.mateSources == 0 && none.selfSources == 0 && loaded.mateSources == 85 && loaded.selfSources == 42 &&
-                src.mateSources == 0 && src.selfSources == 0,"effects_sources_roundtrip"); }
+          check(big.mateHide == 2 && big.selfHide == 2 && column(big.fxMate) == "3001000000" && column(big.fxSelf) == "0123012301" && loaded.mateHide == 2 && loaded.selfHide == 1 &&
+                column(loaded.fxMate) == "0123012301" && column(loaded.fxSelf) == "3012301230","effects_clamp_roundtrip");
+          //  前的 ini：按来源隐藏的位 → 隐藏，透明度 1–2 → 半透明、3–4 → 很淡，HideTeam 3 → 整列隐藏，新键写了就不换算
+          const auto old = store::DecodeSettings("HideTeam=1\nFadeTeam=2\nFadeSelf=4\nHideSourcesTeam=5\nHideSourcesSelf=66\n"), all = store::DecodeSettings("HideTeam=3\nFadeTeam=1\n"),
+                     bad = store::DecodeSettings("HideSourcesTeam=128\nHideSourcesSelf=-1\n"), fresh = store::DecodeSettings("HideTeam=3\nFadeTeam=4\nHideSourcesTeam=1\nFxTeam=0000000001\n");
+          check(old.mateHide == 1 && column(old.fxMate) == "3131111111" && column(old.fxSelf) == "2322223222" && all.mateHide == 0 && column(all.fxMate) == "3333333333" &&
+                column(bad.fxMate) == "0000000000" && column(bad.fxSelf) == "0000000000" && fresh.mateHide == 0 && column(fresh.fxMate) == "0000000001","effects_fx_migration"); }
         Ledger ledger; game::Event event; event.kind = game::EventKind::Owned; event.amount = 420; event.target = 99; event.direct = true;
         event.types[0] = 420; event.status[0] = {37,1,1,true};
         ledger.Apply(event,ui::Settings{},1000);

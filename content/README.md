@@ -1,9 +1,10 @@
 # 效果生成脚本
 
-各目录记录一组局部改动。它们分别以已含前置效果的不同底包为起点。先选效果，再按该目录的说明准备输入。跨目录没有统一的执行顺序。
+各目录记录一组局部改动。它们分别以已含前置效果的不同底包为起点。先选效果，再按该目录的说明准备输入。各系统的旧配方按本页和子目录说明使用。后续改动按 [order.json](order.json) 排列。
 
 | 系统 | 目录 | 主要内容 |
 | --- | --- | --- |
+| 战斗 | [combat](combat/) | 异常免疫、触发间隔和额外效果削韧。 |
 | 深渊参数与事件 | [abyss](abyss/) | 从模型和编号生成难度参数、事件、选项奖励及运行时表。 |
 | 永夜层数、成长与诅咒 | [night](night/) | 追踪分层成长，区分出击模式，给装备掉落指定诅咒。 |
 | 天赋树、出击和转职 | [talents](talents/) | 把十名角色的节点、装备和转职选择映射到头文件和参数行。 |
@@ -38,3 +39,27 @@ nr-regulation apply --input $env:REGULATION --config out/rows.json --schema-dir 
 - `operations` 配置供 `Nightreign-Regulation-CLI` 的 `apply` 使用。`PARAM_ROWS`、`FMG_ROWS`、`HKS_FUNCTIONS` 等记录描述逐行或逐函数修改，可对照工具目录下的适配器应用。`effects.json` 是各例的局部改动清单。游戏内 Binder 成员名中的虚拟盘符属于格式的一部分。
 
 本目录自写代码采用根目录 MIT 许可。外部工具、游戏及其他 MOD 归各自权利人所有，依赖与许可见工具说明。部分代码与图标改编自『漫步深渊』，经原作者授权。塔之镇署名见 [地图说明](maps/)。
+
+## 效果增量
+
+[order.json](order.json) 按修改顺序列出各系统的 `effects/` 文件。同一编号可多次修改。查撞号时先搜行号和函数名，再按顺序核对后续改动。
+
+在本目录用 Python 3.11 以上版本运行。下面两条命令分别展开一组改动和整个列表，各自使用新的输出目录。
+
+```powershell
+py -3 expand.py latent/effects/oath-cards.json out/oath
+py -3 expand.py order.json out/all --marker inputs/marker.json
+```
+
+- `params` 保留表名、行号、同号行次序、复制来源和字段差值。`copy`、`sourceOccurrence` 和 `sourceMatch` 指向本地源行。`set` 覆盖字段。`remove` 的完整选择条件由 `selectorSha256` 校验，使用 `expand.digest` 对本地选择条件计算摘要。武器切换标记另需本地 PortKit 标记模板，传入字段字典或带 `reference.cells` 的配置。
+- `text` 每条按语言文件、行号、出现次序、内容和成员编号排列。相同内容合并成员列表。
+- `hks` 只记录改动。给 `expand.edit_script` 传入原函数或调用片段和一条改动，核对摘要后应用。`insert`、`append` 和 `global` 分别记录插入函数、尾部单元和全局量。源片段按 LF 计算摘要。
+- `events` 在本地事件上更新指令和参数，使用 `expand.edit_event`。`actions` 列出受影响的 TAE 成员和动作编号，具体编辑见各系统的 `authoring/`。`names` 是行为名称，`icons` 是图集键。
+
+`expand.py` 输出便于检查和继续编辑的 JSON。需自备对应阶段的参数、事件、脚本、动作和资源。改动中的来源编号和成员名不附带整行或完整资源。
+
+## 动作与特效
+
+在每个效果目录运行脚本。`scripts/tae_plan.py` 从自备的动作数据生成编辑计划，`tae_build.ps1` 写入动作，`beh.py` 或 `route.py` 追加行为路由。用 `py -3`、PowerShell 7 和 [HavokGraphMergeTool](../tools/HavokGraphMergeTool/) 的 Release 构建。需要时提供 NumPy 和 `tools/deps/` 下的 `HavokTypeRegistry20180100_Nightreign.xml`、`TAE.Template.ERNR.xml`，设置 `NR_SOULS_DLL`、`NR_OODLE_DLL` 指向自己的 Andre.SoulsFormats 和 Oodle。
+
+FXR 脚本使用 Node.js 24。将 CCCode FXR 的构建放在 `tools/deps/CCCode-FXR/dist/fxr.js`，原效果、图集和选择文件按各脚本的本地路径准备。脚本引用的源效果与贴图由使用者提供。依赖许可见 [工具说明](../tools/README.md)。

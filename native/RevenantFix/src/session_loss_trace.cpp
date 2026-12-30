@@ -1,5 +1,7 @@
 #include "expedition_solo.hpp"
 #include "session_loss_trace.hpp"
+#include "pair_relink.hpp"
+#include "stale_match.hpp"
 #include "core.hpp"
 #include <MinHook.h>
 #include <wincrypt.h>
@@ -101,8 +103,25 @@ Scope Window() {
 Scope Trigger(Addr manager, uint32_t id) {
   if (!g_config.enable_logging || !ready.load() || !id || id == unknown) return {};
   const Addr ss = Global(kNetModeManagerPtrRva);
-  if (!ss || D(ss, 8) != id) return {};
-  // Only an RF-committed expedition with a distinct A and B can arm a window.
+  if (!ss) return {};
+  // A matching operation owns a real B before authority exists (and before
+  // the join token becomes S+8). This evidence is read-only, for tracing.
+  uint64_t lobby{}, self{};
+  Addr bound = manager;
+  if (stale_match::Trace(ss,bound,id,lobby,self)) {
+    const auto now = GetTickCount64();
+    AcquireSRWLockExclusive(&scope_lock);
+    if (current.manager != bound || current.session != ss || current.id != id ||
+        current.lobby != lobby || current.self != self || now > until.load()) {
+      current = {ss,bound,lobby,self,id,++epoch_counter};
+      first_sent = false;
+    }
+    const auto w = current;
+    until.store(now+duration);
+    ReleaseSRWLockExclusive(&scope_lock);
+    return w;
+  }
+  if (D(ss, 8) != id) return {};
   // Never take a blocking authority lock inside the game's provider lock.
   if (!TryAcquireSRWLockShared(&g_bhrc_native_expedition_authority_lock)) {
     const auto w = Window();
@@ -298,9 +317,10 @@ void EndExit(const Start& s, const char* path, uint64_t reason, uint32_t token) 
   const bool first = queued && a.epoch == current.epoch && !first_sent;
   if (first) first_sent = true;
   ReleaseSRWLockExclusive(&scope_lock);
-  LOSS_LOG(Exit,a,"path=%s callerRva=%llx via=%llx origin=%llx reason=%016llx state=%u>%u pending838=%u>%u queued=%u first=%u task=%llx job28=%016llx job30=%016llx token=%u now=%llu stamp828=%llu limit49c=%u",
+  LOSS_LOG(Exit,a,"path=%s callerRva=%llx via=%llx origin=%llx reason=%016llx state=%u>%u pending838=%u>%u queued=%u first=%u task=%llx job28=%016llx job30=%016llx token=%u now=%llu stamp828=%llu limit49c=%u flags60=%x block4a4=%u owner=%016llx",
            path,s.caller,s.via,s.origin,reason,s.state,D(m,0x69c),s.pending,Byte(m,0x838),
-           unsigned(queued),unsigned(first),task,job_reason,handle,token,Now(m),Q(m,0x828),D(m,0x49c));
+           unsigned(queued),unsigned(first),task,job_reason,handle,token,Now(m),Q(m,0x828),D(m,0x49c),
+           D(m,0x60),Byte(m,0x4a4),Q(m,0x8a0));
   ObserveWorld(a,"exitIn",s.world);
 }
 uint32_t __fastcall Request(Addr m, uint64_t reason, uint32_t timeout) {
@@ -438,6 +458,7 @@ void OnPop(Addr caller, Addr result, uint32_t id) {
   if (caller == 0xdf2eda) ++batch;
   const auto type = D(result,0);
   if (type < 2 || type > 4) return;
+  if (type == 2) stale_match::Removed(id,Q(result,0x10));
   const auto a = Trigger(0,id);
   if (!a) return;
   const auto e = EventAt(result);
@@ -662,11 +683,51 @@ const Site sites[] = {
 #undef LOSS_CHECK
 constexpr size_t site_count = sizeof(sites)/sizeof(*sites);
 
+// Core's RewardEligibilityFlagHook owns the getter. This is a read-only
+// layout check for the 7598 mirror, never an observer site. Accept only
+// Core's exact seven-byte detour with intact continuation and saved prefix.
+// No call through the detour, no relocation and no patch at this address.
+bool CoreFlagGetter(const Site& s, const uint8_t* live) {
+  if (s.observer || s.rva!=0x60ce40 || s.size!=32 ||
+      live[0]!=0x90 || live[1]!=0x90 || live[2]!=0xe9 ||
+      std::memcmp(live+7,s.bytes+7,s.size-7)) return false;
+  int32_t rel{};
+  std::memcpy(&rel,live+3,sizeof rel);
+  const Addr resume=g_game_base+s.rva+7, relay=resume+rel;
+  constexpr uint8_t indirect[]={0xff,0x25,0,0,0,0};
+  uint8_t jump[14]{}, saved[21]{};
+  if (relay<0x100 || !ReadBhrcHookEntryBytes(relay,jump,sizeof jump) ||
+      !ReadBhrcHookEntryBytes(relay-0x100,saved,sizeof saved) ||
+      std::memcmp(jump,indirect,sizeof indirect) ||
+      std::memcmp(saved,s.bytes,7) ||
+      std::memcmp(saved+7,indirect,sizeof indirect) ||
+      std::memcmp(saved+13,&resume,sizeof resume)) return false;
+  Addr callback{};
+  std::memcpy(&callback,jump+6,sizeof callback);
+#ifdef ELDENNR_RF_MAINTENANCE_TESTING
+  const auto core=GetModuleHandleW(nullptr); // fixture::Prepare in the test executable
+#else
+  const auto core=GetModuleHandleW(L"NightreignRoguelikeCore.dll");
+#endif
+  MEMORY_BASIC_INFORMATION mbi{};
+  if (!core || !VirtualQuery(reinterpret_cast<void*>(callback),&mbi,sizeof mbi) ||
+      mbi.AllocationBase!=core || mbi.State!=MEM_COMMIT || mbi.Type!=MEM_IMAGE ||
+      (mbi.Protect&PAGE_GUARD)) return false;
+  const DWORD prot=mbi.Protect&0xff;
+  return prot==PAGE_EXECUTE_READ || prot==PAGE_EXECUTE || prot==PAGE_EXECUTE_WRITECOPY ||
+         prot==PAGE_EXECUTE_READWRITE;
+}
+
 Addr Mismatch() {
   for (const auto& s : sites) {
     uint8_t bytes[32]{};
-    if (!ReadBhrcHookEntryBytes(g_game_base + s.rva,bytes,s.size) ||
-        std::memcmp(bytes,s.bytes,s.size)) return s.rva;
+    const bool read=ReadBhrcHookEntryBytes(g_game_base+s.rva,bytes,s.size);
+    if (read && !std::memcmp(bytes,s.bytes,s.size)) continue;
+    const bool core=read && CoreFlagGetter(s,bytes);
+    Log("SESSION_LOSS_GUARD rva=%llx read=%u observer=%u prefix=%02x%02x%02x coreGetter=%u",
+        s.rva,unsigned(read),unsigned(!!s.observer),unsigned(bytes[0]),unsigned(bytes[1]),
+        unsigned(bytes[2]),unsigned(core));
+    if (!core) return s.rva;
   }
   return 0;
 }
@@ -753,7 +814,11 @@ void Install() {
   Addr bad = 0;
   int status = -1;
   const char* result = "refused_image";
-  if (CorrectImage()) {
+  const bool correct_image = CorrectImage();
+  pair_relink::Install(correct_image); // Independent of optional diagnostic sites.
+  if (correct_image) InstallRejoinNumberHook();
+  if (correct_image) {
+    stale_match::Install();
     if (!ExistingControllerHooks()) result = "missing_controller_hooks";
     else if (InstallBatch(bad,status)) result = "ready";
     else result = status == -1 ? "signature_mismatch" : "batch_failed";

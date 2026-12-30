@@ -1,0 +1,12 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":8975315,"set":{"changeHpRate":0.2}},
+    {"table":"SpEffectParam","id":8975316,"set":{"changeHpRate":0.2}},
+    {"table":"SpEffectParam","id":8975317,"set":{"changeHpRate":0.2}},
+    {"table":"SpEffectParam","id":8975318,"set":{"changeHpRate":0.2}},
+    {"table":"SpEffectParam","id":8975319,"set":{"changeHpRate":0.2}},
+    {"table":"SpEffectParam","id":8975320,"set":{"changeHpRate":0.2}},
+    {"table":"SpEffectParam","id":8975321,"set":{"changeHpRate":0.2}},
+    {"table":"SpEffectParam","id":8975322,"set":{"changeHpRate":0.2}}
+  ]
+}

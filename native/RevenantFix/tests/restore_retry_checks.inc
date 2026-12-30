@@ -103,6 +103,11 @@ static void TestRestoreRetry() {
   put(session, 8, 10u); put(session, 0x60, &network[0]); put(session, 0x78, &record[0]);
   put(session, 0x80, record + sizeof(record)); put(record, 0x10, self);
   put(record, 0xc0, 1ull); put(record, 0xc8, 1ull); record[0xe1] = 1;
+  Check(IsBhrcLocalSessionRecordLive(record) && !IsBhrcLocalSessionRecordLive(nullptr), "own row lives without a transport");
+  record[0xe1] = 0; Check(!IsBhrcLocalSessionRecordLive(record), "a teammate's row is not the own one"); record[0xe1] = 1;
+  record[0xe5] = 1; Check(!IsBhrcLocalSessionRecordLive(record), "own row on its way out"); record[0xe5] = 0;
+  put(record, 0xc8, 0ull); Check(!IsBhrcLocalSessionRecordLive(record), "own row without a provider"); put(record, 0xc8, 1ull);
+  put(record, 0xd4, 5); put(pgd, 8, 5);  // the number of this session; the saved body has 2
   put(network, 0x938, &registry[0]); put(network, 0x940, 1u); put(network, 0x944, 1u);
   put(registry, 0, &manager[0]); put(manager, 0, g_game_base + kNativeSteamLobbyManagerVtableRva);
   put(manager, 0x69c, 2u); put(data, 8, &pgd[0]); put(data, 0x150, &descriptor[0]); data[0x158] = 1;
@@ -119,17 +124,25 @@ static void TestRestoreRetry() {
   g_native_read_stream_destroy = [](void*) {};
   g_player_game_data_full_deserialize = [](void* target, void* reader, uint32_t) -> uint8_t {
     ++calls;
+    const int old_number = 2;
+    std::memcpy(static_cast<uint8_t*>(target) + 8, &old_number, 4);
     return target == pgd && *static_cast<uint8_t*>(reader) == 17;
   };
-  g_player_game_data_post_load_refresh = g_player_game_data_post_load_rebuild = [](void*) {};
+  static int refresh_number = 0;
+  g_player_game_data_post_load_refresh = g_player_game_data_post_load_rebuild = [](void* target) {
+    std::memcpy(&refresh_number, static_cast<uint8_t*>(target) + 8, 4);
+  };
   TryApplyBhrcFullPgdRestoreMainThread(false);
   Check(ticket.ready_player_game_data == pgd, "native local record and target matched");
   ticket.ready_since_tick_ms -= 2000;
   TryApplyBhrcFullPgdRestoreMainThread(false);
+  Check(refresh_number == 5 && ReadI32(pgd + 8) == 5, "seed keeps this session's player number");
   Check(ticket.applied && !IsBhrcFullPgdFinalRestoreAppliedForProbe(p), "seed alone cannot pass final gate");
+  refresh_number = 0;
   TryApplyBhrcFullPgdRestoreMainThread(true);
   Check(calls == 2 && p.full_pgd_restore_finished && IsBhrcFullPgdFinalRestoreAppliedForProbe(p),
         "final_pgd_validation passed on same native world");
+  Check(refresh_number == 5 && ReadI32(pgd + 8) == 5, "final pass keeps this session's player number");
   ++phase.local_base_registration_seq;
   Check(!IsBhrcFullPgdFinalRestoreAppliedForProbe(p), "another registration fails final gate");
   receive(active); arm(Trigger::FriendJoin);

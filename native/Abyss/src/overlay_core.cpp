@@ -1,5 +1,6 @@
 #include "overlay_core.h"
 #include "imgui.h"
+#include "pack_fonts.h"
 #include "imgui_impl_dx12.h"
 #include "imgui_impl_win32.h"
 #include "ui_text_scale.h"
@@ -79,6 +80,7 @@ bool OverlayCore::Init(HWND hwnd, ID3D12Device* dev, ID3D12CommandQueue* queue, 
     fontScale = s;
     io.Fonts->TexDesiredFormat = ImTextureFormat_Alpha8;   // before any glyph is packed: Build() clears an atlas of another format
     io.Fonts->TexMaxWidth = io.Fonts->TexMaxHeight = 16384;
+    io.Fonts->TexMinWidth = 4096; io.Fonts->TexMinHeight = 8192;   // what it grows to on every machine seen; the steps there cost 30 MB and 10 % of the build
     const float top = std::round(std::min(48.f * s * uitext::scale, 60.f)); // the largest size most pages use (capped: a 4K 96 px bake would
                                                             // take a third of the atlas for a few titles); the fonts' own size
     ImFontConfig fc;
@@ -92,7 +94,8 @@ bool OverlayCore::Init(HWND hwnd, ID3D12Device* dev, ID3D12CommandQueue* queue, 
     //  i18n: 繁中／日文再合并 *-i18n.ttf（译表用到、上面两份都没有的字）；简中不加载，图集和以前一样
     const bool i18nFonts = nri::Language() == nri::Lang::ZhTw || nri::Language() == nri::Lang::Ja;
     int i18nSource = -1;   // its index in body->Sources (ImFontGlyph::SourceIdx)
-    auto add = [&](const char* name, const char* more, const char* i18n) {
+    const pack_bridge::Fonts packFonts;
+    auto add = [&](const char* name, const char* more, const char* i18n, bool semiBold) {
         ImFont* f = io.Fonts->AddFontFromFileTTF((fdir + name).c_str(), top, &fc, ranges);
         // fdir is UTF-8 for ImGui; an ANSI check fails on any non-ASCII install path (黑夜君临...) and the
         // missing glyphs then draw as '?' (player), so the check goes through the wide path.
@@ -103,10 +106,11 @@ bool OverlayCore::Init(HWND hwnd, ID3D12Device* dev, ID3D12CommandQueue* queue, 
         if (f && i18nFonts && GetFileAttributesW((dataDir + L"\\fonts\\" + wi).c_str()) != INVALID_FILE_ATTRIBUTES &&
             io.Fonts->AddFontFromFileTTF((fdir + i18n).c_str(), top, &extra, ranges) && i18nSource < 0)
             i18nSource = f->Sources.Size - 1;
+        if(f&&packFonts.n)packFonts.Merge(io.Fonts,top,extra,ranges,semiBold,i18nFonts);
         return f;
     };
-    ImFont* body = add("NotoSerifSC-Regular.ttf", "NotoSerifSC-Regular-relic.ttf", "NotoSerifSC-Regular-i18n.ttf");
-    ImFont* bold = add("NotoSerifSC-SemiBold.ttf", "NotoSerifSC-SemiBold-relic.ttf", "NotoSerifSC-SemiBold-i18n.ttf");
+    ImFont* body = add("NotoSerifSC-Regular.ttf", "NotoSerifSC-Regular-relic.ttf", "NotoSerifSC-Regular-i18n.ttf",false);
+    ImFont* bold = add("NotoSerifSC-SemiBold.ttf", "NotoSerifSC-SemiBold-relic.ttf", "NotoSerifSC-SemiBold-i18n.ttf",true);
     if (!body || !bold) { error = "fonts missing in " + fdir; return false; }
     body_ = body; bold_ = bold;
 
@@ -374,7 +378,14 @@ bool OverlayCore::BuildFrame(const UiInput& inRaw, bool drawMouseCursor, ImVec2 
     // The open 命运轮盘 panel takes every key; the screens below get none. Then the LAN list and card.
     UiInput lotIn = in;
     UiInput lanIn = ui.LotteryOwnsInput() ? UiInput{} : in;
-    if (!rlOn && !keyHint && !ui.Visible() && !sy.Visible() && !sortieOn && !hudOn && !inviteOn && !lanOn && !questOn && !runOn && !ui.DepartActive() && !ui.ResultActive() && !ui.LotteryActive() && !rl.IntroOn()) {
+    // 加载提示: one read of the loading screen's state a frame (abyss_loading.h); while a tip shows a frame is built.
+    // 设置 加载提示 off : no load is seen, so none starts and one on screen fades out
+    const bool tipsOn = tips.Update(rl.LoadingTips() ? abyss_loading::Query() : abyss_loading::Info{}, in.padActive);
+    // 潜在能力 刷新 : over the native dialog; under a screen of ours it fades away
+    const bool rerollOn = reroll.Update(rerollView, rerollFresh, rlOn || ui.Visible() || sy.Visible() || ui.LotteryOwnsInput() ||
+                                        ui.LanPanelOpen() || sy.RunViewOwnsInput() || ui.DepartActive(), in,
+                                        displaySize.x > 0 && displaySize.y > 0 ? displaySize : ImGui::GetIO().DisplaySize);
+    if (!tipsOn && !rerollOn && !rlOn && !keyHint && !ui.Visible() && !sy.Visible() && !sortieOn && !hudOn && !inviteOn && !lanOn && !questOn && !runOn && !ui.DepartActive() && !ui.ResultActive() && !ui.LotteryActive() && !rl.IntroOn()) {
         if (sortie) ui.FrameSortie(*sortie, in, 0, nullptr, {});  // resets the entry's focus; draws nothing
         if (hud && hud->lan) ui.FrameLan(*hud->lan, lanIn, 0, nullptr, {});   // the list key opens it for the next frame
         if (hud) ui.FrameInvite(hud->invite, lanIn, 0, nullptr, {}); // follows the owner's screen; draws nothing
@@ -395,12 +406,14 @@ bool OverlayCore::BuildFrame(const UiInput& inRaw, bool drawMouseCursor, ImVec2 
         const Sprite& bg = sprites.Get(backdrop);
         if (bg) dl->AddImage(bg.tex, {0, 0}, io.DisplaySize);
     }
+    if (tipsOn) tips.Draw(dl, &sprites, io.DisplaySize, body_, bold_);   // under all of ours
+    if (rerollOn) reroll.Draw(dl, &sprites, io.DisplaySize, body_, bold_);
     bool wasOpen = ui.Visible(), syWasOpen = sy.Visible();
     // The open LAN list owns the keys; the expedition list behind it gets none.
     if (sortie) ui.FrameSortie(*sortie, ui.LanPanelOpen() || ui.LotteryOwnsInput() ? UiInput{} : in, io.DeltaTime, dl, io.DisplaySize);
     if (hud && hud->lan) ui.FrameLan(*hud->lan, lanIn, io.DeltaTime, dl, io.DisplaySize);
     // Under the settings screen, whose opaque backdrop covers the invitation as it opens.
-    if (hud) ui.FrameVote(hud->vote, lanIn, io.DeltaTime, dl, io.DisplaySize);   // takes the key before the invitation
+    if (hud) ui.PresentVote(hud->vote, lanIn, io.DeltaTime, dl, io.DisplaySize);   // takes the key before the invitation
     if (hud) ui.FrameInvite(hud->invite, lanIn, io.DeltaTime, dl, io.DisplaySize);
     ui.FrameSortieHint(io.DeltaTime, dl, io.DisplaySize);
     // the press that opened the oath screen must not also act inside it

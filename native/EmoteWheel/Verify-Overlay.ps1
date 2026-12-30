@@ -21,7 +21,7 @@ function Register-OverlayVerification([string]$ResultPath){
     if((Get-FileHash -LiteralPath $build.output -Algorithm SHA256).Hash -ine $build.sha256){throw 'Built DLL identity changed.'}
     $raw=Get-Content -LiteralPath (Join-Path $result.output 'fixture-result.txt') -Raw
     $inputRaw=Get-Content -LiteralPath (Join-Path $result.output 'input-result.txt') -Raw
-    if($raw-match '(?m)^FAIL' -or $raw-notmatch 'PASS real Present reaches' -or $raw-notmatch 'PASS Present1 callback' -or $raw-notmatch 'PASS every built-in sticker uploaded' -or $raw-notmatch 'PASS stickers re-decoded and re-uploaded' -or $raw-notmatch 'PASS fixture_v4 ' -or $raw-notmatch 'PASS fixture_v6 ' -or $raw-notmatch 'PASS fixture_v7 ' -or $raw-notmatch 'PASS fixture_v8 ' -or $raw-notmatch 'PASS settings panel hides the gamepad' -or $raw-notmatch 'PASS closed wheel records and submits nothing' -or $raw-notmatch 'PASS open wheel is drawn on every frame' -or $inputRaw-notmatch 'Input checks: 30, failures: 0'){throw 'Raw overlay/input checks are not passing.'}
+    if($raw-match '(?m)^FAIL' -or $raw-notmatch 'PASS two direct queues preserve swapchain ownership' -or $raw-notmatch 'PASS Present1 callback' -or $raw-notmatch 'PASS every built-in sticker uploaded' -or $raw-notmatch 'PASS stickers re-decoded and re-uploaded' -or $raw-notmatch 'PASS fixture_v4 ' -or $raw-notmatch 'PASS fixture_v6 ' -or $raw-notmatch 'PASS fixture_v7 ' -or $raw-notmatch 'PASS fixture_v8 ' -or $raw-notmatch 'PASS settings panel hides the gamepad' -or $raw-notmatch 'PASS closed wheel records and submits nothing' -or $raw-notmatch 'PASS open wheel is drawn on every frame' -or $inputRaw-notmatch 'Input checks: 30, failures: 0'){throw 'Raw overlay/input checks are not passing.'}
     $build.inputTestsPassed=$true
     $build|Add-Member overlayVerification ([ordered]@{fixturePassed=$true;inputTestsPassed=$true;inputChecks=30;evidencePath=[IO.Path]::GetFullPath($ResultPath);evidenceSha256=(Get-FileHash -LiteralPath $ResultPath -Algorithm SHA256).Hash.ToLowerInvariant();actualPresentHooks=$true;multipleDirectQueues=$true;present1=$true;stickerGpuUploads=$true;pngReadbacks=7;inGameSettingsPanel=$true;idleSkip=$true;stickerPrewarm=$true;noDroppedFrames=$true;resizeReinitialized=$true;stickerReupload=$true;gameLaunched=$false;coOpValidated=$false}) -Force
     [IO.File]::WriteAllText((Join-Path $BuildDirectory 'build-result.json'),($build|ConvertTo-Json -Depth 12)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
@@ -60,10 +60,14 @@ try{
     $link=Join-Path (Split-Path -Parent $cl) 'link.exe'
     & $link /nologo /MACHINE:X64 /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /GUARD:CF /INCREMENTAL:NO "/OUT:$exe" $obj @objects @($build.linkedLibraries)
     if($LASTEXITCODE -ne 0){throw 'Overlay fixture link failed.'}
-    $lines=@(& $exe $out (Join-Path $BuildDirectory 'fixtures') 2>&1)
-    $code=$LASTEXITCODE
-    $lines | Set-Content -LiteralPath (Join-Path $out 'fixture-result.txt') -Encoding UTF8
-    $lines | Write-Output
+    # Native output goes straight to disk. Piping every frame through PowerShell can block the decoder.
+    $fixtureLog=Join-Path $out 'fixture-result.txt'
+    $fixtureErrors=Join-Path $out 'fixture-stderr.txt'
+    $fixtureAssets=Join-Path $BuildDirectory 'fixtures'
+    $proc=Start-Process -FilePath $exe -ArgumentList @('"' + $out + '" "' + $fixtureAssets + '"') -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput $fixtureLog -RedirectStandardError $fixtureErrors
+    $code=$proc.ExitCode
+    Get-Content $fixtureLog
+    Get-Content $fixtureErrors
     if($code -ne 0 -or $inputCode -ne 0){throw 'Affected overlay/input sweep failed; see fixture-result.txt and input-result.txt.'}
     $sources=@($TestSource,$inputSource,(Join-Path $PSScriptRoot 'source/EmoteOverlay.cpp'),(Join-Path $PSScriptRoot 'source/EmoteApi.h'),(Join-Path $PSScriptRoot 'source/EmoteUi.cpp'),(Join-Path $PSScriptRoot 'source/EmoteGpu.cpp'),(Join-Path $PSScriptRoot 'source/EmotePages.h'),(Join-Path $PSScriptRoot 'source/EmoteSettingsUi.cpp'),(Join-Path $PSScriptRoot 'source/EmoteSettingsUi.h'))
     $sources+=@(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'source') -Filter 'Emote*Input*.h' -File | Select-Object -ExpandProperty FullName)

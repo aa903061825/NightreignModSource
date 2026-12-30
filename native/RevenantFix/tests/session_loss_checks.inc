@@ -89,6 +89,39 @@ void Run() {
   Addr bad{};
   int status = -1;
   Require(!CorrectImage(),"non-game process refused");
+  // Core's flag getter redirects through a relay and preserves the original
+  // seven bytes in the preceding trampoline. No synthetic code is called.
+  constexpr Addr getter=0x60ce40, relay=0x6b2300, saved=relay-0x100;
+  Map(relay);
+  const auto flagEntry=g_game_base+getter, dst=g_game_base+relay, copy=g_game_base+saved;
+  uint8_t native[32]{};
+  std::memcpy(native,reinterpret_cast<void*>(flagEntry),sizeof native);
+  std::memcpy(reinterpret_cast<void*>(copy),native,7);
+  auto indirect=[](Addr where,Addr value){
+    Set(where,0,uint32_t(0x25ff)); Set(where,4,uint16_t(0)); Set(where,6,value);
+  };
+  indirect(copy+7,flagEntry+7);
+  indirect(dst,reinterpret_cast<Addr>(&Prepare)); // test executable stands in for Core
+  Set(flagEntry,0,uint16_t(0x9090)); Set(flagEntry,2,uint8_t(0xe9));
+  Set(flagEntry,3,int32_t(relay-getter-7));
+  if (Mismatch()!=0) {
+    std::fprintf(stderr,"SESSION_LOSS_FAIL Core getter rejected by read-only guard\n");
+    std::exit(1);
+  }
+  Set(flagEntry,7,uint8_t(0xcc));
+  Require(Mismatch()==getter,"native tail still checked"); Set(flagEntry,7,native[7]);
+  indirect(dst,dst);
+  Require(Mismatch()==getter,"foreign relay rejected");
+  indirect(dst,reinterpret_cast<Addr>(&Prepare));
+  indirect(copy+7,flagEntry+8);
+  Require(Mismatch()==getter,"wrong continuation rejected");
+  indirect(copy+7,flagEntry+7);
+  Set(copy,1,uint8_t(0xcc));
+  Require(Mismatch()==getter,"wrong original rejected");
+  Set(copy,1,native[1]);
+  Set(flagEntry,3,int32_t(0x4000000));
+  Require(Mismatch()==getter,"unreadable relay rejected");
+  Set(flagEntry,3,int32_t(relay-getter-7));
   const auto last = sites[site_count-1].rva;
   Set(g_game_base,last,uint8_t(0));
   Require(!InstallBatch(bad,status) && bad == last && !ready && !originalRequest,
@@ -117,6 +150,9 @@ void Run() {
     Require(MH_RemoveHook(reinterpret_cast<void*>(g_game_base+site.rva))==MH_OK,"remove fake hook");
   }
   Require(!Mismatch(),"exact restoration");
+  Require(Byte(flagEntry,2)==0xe9,"never touch Core relay");
+  std::memcpy(reinterpret_cast<void*>(flagEntry),native,sizeof native);
+  Require(!Mismatch(),"unmodified getter remains supported");
   Prepare();
   Require(!Trigger(m+8,8) && !Trigger(m,7) && !Active(),"other manager excluded");
   data[0xdc]=1;

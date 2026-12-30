@@ -22,6 +22,7 @@
 #include "imgui_impl_dx11.h"
 #include "imgui_impl_win32.h"
 #include "relic_model.h"
+#include "abyss_i18n.generated.h"
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "shcore.lib")
@@ -73,9 +74,20 @@ std::string Clip(ImFont* f, float px, const char* t, float w) {
     return s + "…";
 }
 // up to two lines in w: broken after a "，" when both halves fit, else where the first fills; the second is cut short
-std::vector<std::string> Wrap2(ImFont* f, float px, const char* t, float w) {
+std::vector<std::string> Wrap2(ImFont* f, float px, const char* t, float w, bool ascetic = false) {
     if (TextW(f, px, t) <= w) return {t};
     const std::string s = t;
+    if (ascetic) {
+        // Keep the effect and the per-orb condition intact on separate lines when possible.
+        for (const char* sep : {"、", " per ", ". ", ", ", " "}) {
+            for (size_t at = s.find(sep); at != std::string::npos; at = s.find(sep, at + 1)) {
+                const size_t left = at + (*sep == ' ' ? 0 : *sep == '.' || *sep == ',' ? 1 : strlen(sep));
+                const size_t right = at + (*sep == ' ' ? 1 : strlen(sep));
+                if (TextW(f, px, s.substr(0, left).c_str()) <= w && TextW(f, px, s.c_str() + right) <= w)
+                    return {s.substr(0, left), s.substr(right)};
+            }
+        }
+    }
     size_t comma = std::string::npos;
     for (size_t at = s.find("，"); at != std::string::npos && TextW(f, px, s.substr(0, at + 3).c_str()) <= w; at = s.find("，", at + 3)) comma = at + 3;
     if (comma != std::string::npos && TextW(f, px, s.c_str() + comma) <= w) return {s.substr(0, comma), s.substr(comma)};
@@ -216,17 +228,31 @@ std::string RecLine(int colour, const int (&line)[3]) {
 // a 核心遗物: "c uid engine 品阶 flags got tune:step x3" - the 调律 first, "-1:0" for the rest (Core's Legal wants them so)
 std::string CoreLine(int engine, const int (&tune)[3], const int (&step)[3]) {
     std::string t; int n = 0;
-    for (int i = 0; i < 3; ++i) if (tune[i] >= 0) { t += ' ' + std::to_string(tune[i]) + ':' + std::to_string(step[i]); ++n; }
+    for (int i = 0; i < 3; ++i) if (tune[i] >= 0) { t += ' ' + std::to_string(tune[i]) + ':' + std::to_string(tune_rank::Store(tune[i], step[i])); ++n; }
     for (int i = n; i < 3; ++i) t += " -1:0";
     return "c 0 " + std::to_string(engine) + ' ' + std::to_string(n) + " 0 0" + t + "\n";
 }
 // ---- 调律
+const char* MakerText(const char* key) {
+    static constexpr nri::Entry labels[] = {
+        {"存档", "Save", "存檔", "セーブ"},
+        {" 件", " relics", " 件", "個"},
+        {"待入库 ", "Pending ", "待入庫 ", "未受取 "},
+        {"制作", "Create", "製作", "作成"},
+    };
+    return nri::Lookup(nri::Lookup(key, labels), kAbyssI18n);
+}
+bool Reworked(int e) { return e == kPeak || e == kEarly || e == kThin || e == kGamble; }
+const char* TuneWords(int t, const char* text) {
+    return (Reworked(relic_cat_ui::kTune[t].engine) || t == 22 || t == 30 || t == 31) ? nri::Lookup(text, kAbyssI18n) : text;
+}
 int Steps(int t) { const auto& T = relic_cat_ui::kTune[t]; return T.step > 0 ? int(std::lround((T.hi - T.lo) / T.step)) : 0; }
 int BestStep(int t) { return strcmp(relic_cat_ui::kTune[t].unit, "N") ? Steps(t) : 0; }   // "N" (every N / from level N): fewer is better
 std::string TuneValue(int t, int step) {   // as the relic shows it ("+8%", "1个"); an "N" one: its number
     const int e = TuneEffect(t, step);
     if (e < 0) return "";
     const Effect& f = kEffects[size_t(e)];
+    if (t == 32) return "";
     if (!f.fmt) { char b[16]; snprintf(b, sizeof b, "%g", double(f.v[0])); return b; }
     return Fmt(f.fmt, f.v[0]);
 }
@@ -237,12 +263,12 @@ Words TuneRange(int t) {   // the list: its words and range (relic_ui TuneRange,
     std::string r = num(T.lo);
     if (T.hi != T.lo) r += "～" + num(T.hi);
     const std::string u = T.unit;
-    if (u == "N") { std::string s = T.text; const size_t n = s.find('N'); if (n != std::string::npos) s.replace(n, 1, r); return {s, ""}; }
-    if (u == "%") return {T.text, std::string(strstr(T.text, "减少") ? "-" : "+") + r + "%"};
+    if (u == "N") { std::string s = TuneWords(t, T.text); const size_t n = s.find('N'); if (n != std::string::npos) s.replace(n, 1, r); return {s, ""}; }
+    if (u == "%") return {TuneWords(t, T.text), std::string(strstr(T.text, "减少") ? "-" : "+") + r + "%"};
     if (u == "%/层") return {T.text, "+" + r + "%/层"};
-    if (u == "级") return {T.text, "+" + r + " 级"};
+    if (u == "级") return {TuneWords(t, T.text), "+" + r};
     if (u == "个") return {T.text, r + " 个"};
-    return {T.text, r};
+    return {TuneWords(t, T.text), r};
 }
 bool Append(const std::wstring& save, const std::string& text) {
     HANDLE h = CreateFileW((save + L".inbox").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -431,7 +457,7 @@ void Maker::Frame(ImVec2 size) {
     d->AddRectFilledMultiColor({0, 0}, size, Col({16, 13, 28}), Col({22, 16, 38}), Col({12, 10, 20}), Col({10, 9, 16}));
     const float m = 40 * S, top = 34 * S;
     // 存档: the last played; a list when there are several (the window's title already says 自制遗物)
-    Text(d, gBody, 19, {m, top + 6 * S}, Col(kDim), "存档");
+    Text(d, gBody, 19, {m, top + 6 * S}, Col(kDim), core ? MakerText("存档") : "存档");
     const float sx = m + 64 * S;
     Recount();
     bool accts = false;
@@ -440,8 +466,8 @@ void Maker::Frame(ImVec2 size) {
         Text(dl, gBody, 18, {x, y}, Col(kText), Clip(gBody, 18, s.name.c_str(), 212 * S).c_str()); x += 226 * S;
         if (accts) { Text(dl, gBody, 18, {x, y}, Col(kDim), Clip(gBody, 18, s.acct.c_str(), 100 * S).c_str()); x += 114 * S; }
         Text(dl, gBody, 18, {x, y}, Col(kDim), s.when.c_str()); x += 116 * S;
-        Text(dl, gBody, 18, {x, y}, Col(kDim), (std::to_string(s.relics) + " 件").c_str()); x += 66 * S;
-        if (s.pending) Text(dl, gBody, 18, {x, y}, Col(kGold), ("待入库 " + std::to_string(s.pending)).c_str());
+        Text(dl, gBody, 18, {x, y}, Col(kDim), (std::to_string(s.relics) + (core ? MakerText(" 件") : " 件")).c_str()); x += 66 * S;
+        if (s.pending) Text(dl, gBody, 18, {x, y}, Col(kGold), ((core ? MakerText("待入库 ") : "待入库 ") + std::to_string(s.pending)).c_str());
     };
     if (saves.empty()) Text(d, gBody, 19, {sx, top + 6 * S}, Col(kBad), "找不到存档");
     else if (saves.size() == 1) row(d, sx + 10 * S, top + 6 * S, saves[0]);
@@ -469,7 +495,7 @@ void Maker::Frame(ImVec2 size) {
     {
         float x = lx;
         for (int k = 0; k < 2; ++k) {
-            const char* label = k ? "核心遗物" : "遗物";
+            const char* label = MakerText(k ? "核心遗物" : "遗物");
             const float w = TextW(gBold, 21, label);
             ImGui::SetCursorScreenPos({x - 10 * S, y0 - 20 * S});
             char id[8]; sprintf_s(id, "##m%d", k);
@@ -499,13 +525,16 @@ void Maker::Frame(ImVec2 size) {
             Text(d, gBody, 19, {p.x + 34 * S, p.y + sz.y * .5f}, Col(c == colour || hov ? kText : kDim), kColorWord[c]);
         }
     } else {   // the engine: its 调律 go with it
-        const float gap = 6 * S, w = (lw - 4 * gap) / 5;
+        const float gap = 4 * S;
+        const bool two = nri::Language() == nri::Lang::En || nri::Language() == nri::Lang::Ja;
+        const int cols = two ? 4 : kEngineCount;
+        const float w = (lw - (cols - 1) * gap) / static_cast<float>(cols);
         for (int k = 0; k < kEngineCount; ++k) {
-            const ImVec2 p = {lx + k * (w + gap), yc - 17 * S}, sz = {w, 34 * S};
+            const ImVec2 p = {lx + (k % cols) * (w + gap), yc + (two ? (k / cols) * 34 - 29.f : -17.f) * S}, sz = {w, (two ? 30 : 34) * S};
             char id[8]; sprintf_s(id, "##e%d", k);
             bool hov = false;
             if (pill(id, p, sz, k == engine, hov) && k != engine) { engine = k; for (int i = 0; i < 3; ++i) tune[i] = -1; slot = 0; }
-            Text(d, gBody, 18, {p.x + w * .5f, p.y + sz.y * .5f}, Col(k == engine ? kCoreGold : hov ? kText : kDim), kEngines[k].name, .5f);
+            Text(d, gBody, 18, {p.x + w * .5f, p.y + sz.y * .5f}, Col(k == engine ? kCoreGold : hov ? kText : kDim), MakerText(kEngines[k].name), .5f);
         }
     }
     // the three slots: the lit one takes the next line from the list; right click clears; a 调律's value steps with ‹ ›
@@ -538,7 +567,7 @@ void Maker::Frame(ImVec2 size) {
         d->AddRect(p, {p.x + sz.x, p.y + sz.y}, on ? Col({235, 228, 255}, .85f) : Col({255, 255, 255}, hov ? .35f : .14f), 3 * S, 0, (on ? 1.6f : 1.f) * S);
         if (core) {   // no label (the list says 调律): the words get the room, on two lines when long
             if (t < 0) { Text(d, gBody, 20, {p.x + 40 * S, cy}, Col(kDim, .5f), "—"); continue; }
-            const char* words = kEffects[size_t(TuneEffect(t, step[s]))].text;
+            const char* words = TuneWords(t, kEffects[size_t(TuneEffect(t, step[s]))].text);
             for (int k = 0; k < (n > 0 ? 2 : 0); ++k) {
                 const float ax = k ? right - aw * .5f : tvx - tvw * .5f - 4 * S - aw * .5f, r = 5.5f * S;
                 const ImU32 c = Col(kCoreGold, aCan[k] ? (aHov[k] ? 1.f : .55f) : .15f);
@@ -548,7 +577,7 @@ void Maker::Frame(ImVec2 size) {
             Text(d, gBody, 18, {tvx, cy}, Col(Mix(kText, kCoreGold, .5f)), TuneValue(t, step[s]).c_str(), .5f);
             const float tx = p.x + 42 * S, tw = tvx - tvw * .5f - (n > 0 ? aw + 14 * S : 16 * S) - tx;
             Diamond(d, {p.x + 24 * S, cy}, 5 * S, Col(kTuneDot));
-            const auto ls = Wrap2(gBody, 19, words, tw);
+            const auto ls = Wrap2(gBody, 19, words, tw, Reworked(engine) || t == 22 || t == 30);
             for (size_t i = 0; i < ls.size(); ++i) Text(d, gBody, 19, {tx, ls.size() > 1 ? cy + (i ? 12 : -12) * S : cy}, Col(kText), ls[i].c_str());
             if (ImGui::IsItemHovered() && !ls.back().empty() && ls.back().size() >= 3 && ls.back().compare(ls.back().size() - 3, 3, "…") == 0 && ImGui::BeginTooltip()) {
                 ImGui::TextUnformatted(words); ImGui::EndTooltip();
@@ -570,36 +599,36 @@ void Maker::Frame(ImVec2 size) {
     {
         const float by = yc + 46 * S + 3 * 78 * S + 30 * S;
         const int nt = Tunes();
-        const std::string gt = !core ? "品阶 VI" : nt ? std::string("品阶 ") + kGradeName[nt] : "";
+        const std::string gt = !core ? "品阶 VI" : nt ? std::string(MakerText("品阶 ")) + kGradeName[nt] : "";
         if (!gt.empty()) Text(d, gBold, 24, {lx, by + 25 * S}, Col(core ? kCoreGradeRgb[nt] : kVI), gt.c_str());
         const bool any = Any();
         if (any && Odd()) Text(d, gBold, 19, {lx + TextW(gBold, 24, gt.c_str()) + 18 * S, by + 26 * S}, Col(kBad), "非常规");
-        if (Button(d, "##make", {lx + lw - 200 * S, by}, {200 * S, 50 * S}, "制作", any)) Craft();
+        if (Button(d, "##make", {lx + lw - 200 * S, by}, {200 * S, 50 * S}, core ? MakerText("制作") : "制作", any)) Craft();
         const double t = double(GetTickCount64()) / 1000 - statusAt;
         if (t < 3) Text(d, gBody, 19, {lx + lw - 100 * S, by + 80 * S}, Col(statusOk ? kOk : kBad, float(std::min(1.0, (3 - t) * 2))), status.c_str(), .5f);
     }
     // 核心遗物: the engine's 固有效果 (and its cost), then its 调律 with their ranges (one already on goes dim)
     if (core) {
         const EngineDef& en = kEngines[engine];
-        Text(d, gBody, 19, {rx, y0}, Col(kDim), "固有效果");
+        Text(d, gBody, 19, {rx, y0}, Col(kDim), MakerText("固有效果"));
         float yy = y0 + 38 * S;
-        Diamond(d, {rx + 8 * S, yy}, 5 * S, Col(kCoreGold));
-        Text(d, gBody, 19, {rx + 24 * S, yy}, Col(kText), Clip(gBody, 19, en.boon, rw - 24 * S).c_str());
-        if (en.boon2) {
-            yy += 32 * S;
-            Diamond(d, {rx + 8 * S, yy}, 5 * S, Col(kCoreGold));
-            Text(d, gBody, 19, {rx + 24 * S, yy}, Col(kText), Clip(gBody, 19, en.boon2, rw - 24 * S).c_str());
-        }
-        if (en.bane) {
-            yy += 32 * S;
-            Diamond(d, {rx + 8 * S, yy}, 5 * S, Col(kBane));
-            Text(d, gBody, 19, {rx + 24 * S, yy}, Col(kBane), Clip(gBody, 19, en.bane, rw - 24 * S).c_str());
-        }
+        auto inherent = [&](const char* raw, Rgb colour, bool translate) {
+            Diamond(d, {rx + 8 * S, yy}, 5 * S, Col(colour));
+            const auto lines = Wrap2(gBody, 19, translate ? nri::Lookup(raw, kAbyssI18n) : raw, rw - 24 * S, true);
+            for (size_t i = 0; i < lines.size(); ++i) {
+                if (i) yy += 22 * S;
+                Text(d, gBody, 19, {rx + 24 * S, yy}, Col(colour), lines[i].c_str());
+            }
+        };
+        inherent(en.boon, kText, Reworked(engine));
+        if (en.boon2) { yy += 32 * S; inherent(en.boon2, kText, Reworked(engine) || engine == kAscetic); }
+        if (en.boon3) { yy += 32 * S; inherent(en.boon3, kText, true); }
+        if (en.bane) { yy += 32 * S; inherent(en.bane, kBane, Reworked(engine)); }
         yy += 30 * S;
         d->AddLine({rx, yy}, {rx + rw, yy}, Col({200, 190, 235}, .14f), 1);
         const float rh = 42 * S, w = rw - 16 * S;
         yy += 8 * S;
-        Text(d, gBold, 18, {rx + 6 * S, yy + rh * .5f + 4 * S}, Col(kGold, .85f), "调律");
+        Text(d, gBold, 18, {rx + 6 * S, yy + rh * .5f + 4 * S}, Col(kGold, .85f), MakerText("调律"));
         yy += rh;
         for (unsigned t = 0; t < relic_cat_ui::kTunes; ++t) {
             if (relic_cat_ui::kTune[t].engine != engine) continue;
@@ -614,7 +643,12 @@ void Maker::Frame(ImVec2 size) {
             const float vw = wd.value.empty() ? 0 : TextW(gBody, 17, wd.value.c_str()) + 24 * S, tw = w - 38 * S - 16 * S - vw;
             const float a = used ? .4f : 1.f;
             Diamond(d, {rx + 20 * S, cy}, 5 * S, Col(kTuneDot, .95f * a));
-            Text(d, gBody, 19, {rx + 38 * S, cy}, Col(hov ? kText : Rgb{214, 208, 194}, a), Clip(gBody, 19, wd.text.c_str(), tw).c_str());
+            if (Reworked(engine) || t == 22 || t == 30) {
+                const auto ls = Wrap2(gBody, 19, wd.text.c_str(), tw, true);
+                for (size_t j = 0; j < ls.size(); ++j)
+                    Text(d, gBody, 19, {rx + 38 * S, ls.size() > 1 ? cy + (j ? 10 : -10) * S : cy},
+                         Col(hov ? kText : Rgb{214, 208, 194}, a), ls[j].c_str());
+            } else Text(d, gBody, 19, {rx + 38 * S, cy}, Col(hov ? kText : Rgb{214, 208, 194}, a), Clip(gBody, 19, wd.text.c_str(), tw).c_str());
             if (!wd.value.empty()) Text(d, gBody, 17, {rx + w - 14 * S, cy}, Col(Mix(kText, kCoreGold, .5f), a), wd.value.c_str(), 1);
             if (ImGui::IsItemHovered() && TextW(gBody, 19, wd.text.c_str()) > tw && ImGui::BeginTooltip()) { ImGui::TextUnformatted(wd.text.c_str()); ImGui::EndTooltip(); }
             yy += rh;
@@ -792,12 +826,18 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (demo == 2) strcpy_s(mk.query, "14000");
         if (demo == 3) strcpy_s(mk.query, "血量");
         if (demo == 4) mk.Say("制作完成", true);
-        // 10 / 11: 核心遗物 (登峰造极 with three 调律; 苦行 with an "N" one and two of three); 12: a relic Core takes as legal
+        // 10 / 11: 核心遗物 (登峰造极 with three 调律; 苦行 with the two per-orb tunes); 12: a relic Core takes as legal
         if (demo == 10 || demo == 11) {
             mk.core = true; mk.engine = demo == 10 ? 2 : 4;
-            const int pick[2][3] = {{11, 12, 14}, {24, 25, -1}};
+            const int pick[2][3] = {{11, 12, 14}, {22, 30, -1}};
             for (int i = 0; i < 3; ++i) if (pick[demo - 10][i] >= 0) { mk.slot = i; mk.PutTune(pick[demo - 10][i]); }
             if (demo == 11) { mk.step[1] = 1; mk.slot = 2; }
+        }
+        if (demo >= 15 && demo <= 17) {
+            const int demos[][4] = {{kEarly, 17, 18, 29}, {kThin, 32, 36, 42}, {kGamble, 38, 39, 43}};
+            const auto& row = demos[demo == 17 ? 0 : demo - 14];
+            mk.core = true; mk.engine = row[0];
+            for (int i = 0; i < 3; ++i) { mk.slot = i; mk.PutTune(row[i + 1]); }
         }
         if (demo == 12) {
             auto first = [](int s, int a) {   // a pool line that sits in slot s at VI, not attack line a's partner in budget

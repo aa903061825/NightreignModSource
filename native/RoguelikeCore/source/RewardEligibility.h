@@ -1,17 +1,43 @@
 #pragma once
 #include "RewardEligibility.generated.h"
+#include "AbilityDeck.h"
+#include "TarnishedFate.h"
 #include "RewardRouteTrace.h"
 #include "LocalRewardEligibilityAbi.generated.h"
 #include "RewardEligibilityExtensions.h"
 #include "QuestPolicy.generated.h"
-#include "QuestJiahaoPolicy.h"   //  嘉豪之路 / quest copies
+#include "QuestJiahaoPolicy.h"
 #include "AbilityBatch10Policy.h"   //  潜在能力十张
-#include "QuestCardOdds.h"   //  任务卡权重
-#include "SchoolOdds.h"   //  魔法学派／祷告信仰掉落权重
+#include "QuestCardOdds.h"   // ItemTable row access
+#include "SchoolOdds.h"
+#include "StyleLean.h"
 // Read-only additional eligibility, scoped to the ACTUAL recipient passed by
 // both native per-recipient factories. Never write a shared world flag or
 // borrow local ownership for an unknown/remote reward recipient.
 namespace reward_eligibility {
+namespace card_ready {
+enum : U32 { Stamina=1, Dodge=2, Mana=4, Sense=8, Observer=16, Steer=32 };
+#ifdef NATIVE_SELFTEST
+inline std::atomic<U32> mask{63};
+#else
+inline std::atomic<U32> mask{};
+#endif
+inline bool Ok(U32 id) noexcept {
+ U32 need=0;
+ switch(id){
+ case 8974000:need=Stamina;break;
+ case 8974002:need=Dodge;break;
+ case 8974004:need=Mana;break;
+ case 8974102:need=Sense|Observer;break;
+ case 8974001:case 8974003:case 8974035:case 8974033:case 8974038:need=Observer;break;
+ case 8974031:case 8974036:need=Dodge;break;   // blocked hits / the jump's i-frames
+ case 8974034:need=Steer;break;
+ case 8974029:need=Observer|Steer;break;
+ default:return true;
+ }
+ return (mask.load()&need)==need;
+}
+}
 inline constexpr U32 resolveFirstFlag=19539900u;
 //  武器大师: inclusion flag of the rows offering card 8972160 (virtual, never stored).
 inline constexpr U32 weaponMasterFlag=19530081u,weaponMasterCard=8972160u;
@@ -53,6 +79,7 @@ bool Has(UP actor,U32 effect) noexcept {
  __except(EXCEPTION_EXECUTE_HANDLER){return false;}
  return ability_roots::SavedOwns(actor,effect)||ability_roots::Selected(actor,effect);
 }
+inline bool PackEligible(const pack_v1::Card& card) noexcept;
 #include "OnceRoute.h"
 //a once-only ability that already
 // sits in one of the local player's unopened rewards counts as held. Originally choices were fixed at generation.
@@ -64,7 +91,7 @@ bool Has(UP actor,U32 effect) noexcept {
 namespace pending_rewards {
 inline constexpr UP itemManager=0x3C10B68,choiceList=0x58;
 inline constexpr unsigned capacity=256;
-struct State {std::array<U32,capacity> goods{};unsigned count{};U32 records{},foreign{};bool active{},masterWaiting{};};
+struct State {std::array<U32,capacity> goods{};unsigned count{};U32 records{},foreign{};bool active{};};
 thread_local State state{};
 std::atomic<unsigned> reports{};
 void Collect(UP actor,const UP* skip=nullptr,unsigned skipCount=0) noexcept {
@@ -83,8 +110,6 @@ void Collect(UP actor,const UP* skip=nullptr,unsigned skipCount=0) noexcept {
    if(!once::Mine(me,node)){++state.foreign;continue;}
    ++state.records;
    bool seen=false;
-   // A private 6999670 group can contain just one choice. Check the lot before goods deduplication/capacity.
-   if(id==quest_master::Card||Read<U32>(node+0xD8)%100000000u==quest_master::Lot)state.masterWaiting=true;
    for(unsigned n=0;n<state.count;++n)if(state.goods[n]==id){seen=true;break;}
    if(!seen&&state.count<capacity)state.goods[state.count++]=id;
   }
@@ -96,20 +121,50 @@ bool Holds(U32 id) noexcept {
  return false;
 }
 }
-//  任务大师 (QuestJiahaoPolicy.h): bit k = quest_master::Quests[k] held, or waiting in one of the local player's unopened rewards
-// (pending_rewards, read for this generation); an unknown recipient has none taken.
-U32 QuestMasterTaken(UP actor,bool valid) noexcept {
- U32 taken=0;if(!valid)return 0u;
- for(U32 k=0;k<quest_master::Quests.size();++k)if(Has(actor,quest_master::Quests[k])||pending_rewards::Holds(quest_master::Quests[k]))taken|=1u<<k;
- return taken;
+inline bool PackHeld(UP actor,const pack_v1::Card& card) noexcept {
+ if(Has(actor,card.v.effect))return true;
+ for(U32 j=0;j<card.v.alsoCount;++j)if(Has(actor,card.also[j]))return true;
+ return false;
+}
+inline bool PackEligible(const pack_v1::Card& card) noexcept {
+ const UP actor=recipient;
+ if(!ValidRecipient(actor)||!pack_v1::Enabled(card.owner+1)||ab10_policy::MimicDraw(generationLot))return false;
+ const bool local=actor==LocalPlayer();
+ if(!local&&!pack_v1::Remote(actor,card.owner))return false;
+ const U32 hero=Read<U8>(Read<UP>(actor+0x5A0)+0xC7);
+ const auto& v=card.v;const bool onceOnly=!(v.flags&ENR_REPEAT);
+ return pack_v1::Allowed(card,true,hero,true,onceOnly&&PackHeld(actor,card),
+     local&&onceOnly&&pending_rewards::Holds(v.item));
+}
+inline draw_sword::Verdict SwordEligibility(UP actor) noexcept {
+ draw_sword::Verdict v{};v.actor=actor;
+ if(actor&&actor==LocalPlayer()&&ValidRecipient(actor)){
+  v.local=true;v.count=draw_sword::Snapshot();v.held=Has(actor,draw_sword::Card);
+  v.pending=pending_rewards::Holds(draw_sword::Card);
+ }else if(actor&&ValidRecipient(actor)&&relic_sys::peers::RecipientSword(actor)){
+  // Its unopened orbs aren't known here; a second copy is swapped out when that player opens the orb (OnceMenu.h), as for every once-only card.
+  v.mate=true;v.held=Has(actor,draw_sword::Card);
+ }
+ return v;
+}
+inline thread_local const draw_sword::Verdict* swordDraw{};
+// 弹幕大师 (QuestJiahaoPolicy.h) is held: it weighs quest_master::Again times as much for this recipient (StyleLean.h).
+bool QuestMasterAgain(UP actor) noexcept {
+ for(const U32 id:quest_master::Tiers)if(Has(actor,id))return true;
+ return false;
+}
+// 残影释放 the same way, by its own card
+U32 HeldAgain(UP actor) noexcept {
+ const U32 held=QuestMasterAgain(actor)?style::MasterHeld:0u;
+ for(const U32 id:echo_release::Tiers)if(Has(actor,id))return held|style::EchoHeld;
+ return held;
 }
 // 质变 draws (lot of the generation context) get their own log budget; the shared one is spent long before.
 constexpr bool TransmutationLot(U32 lot) noexcept {return lot==6999590u||lot==6999600u||lot==6999610u;}
-// 如履薄冰's 潜在能力 given at once (RelicEngine.inc ThinPower, AwardItemLot on this thread): what the generation of that lot
+// A lot given at once (RelicEngine.inc AwardLotMade, AwardItemLot on this thread): what the generation of that lot
 // made (context +0x14), ~0 while no generation of it went through here
 thread_local U32 watchLot{},watchCount{~0u};
 std::atomic<unsigned> transmutationReports{},pendingScanReports{},orbChoiceReports{},masterReports{};
-std::atomic<U32> lastMasterDecision{~0u};
 // Mirror 8972033's Attack 122 routes. The single row in each pool is gated
 // on the actual recipient's PlayerGameData, including the three transmutations.
 inline bool SkillRoute(UP actor) noexcept {
@@ -123,8 +178,23 @@ template<class HasEffect> bool AllowsMaleniaResolve(bool valid,HasEffect has) {
  //never a host/global preference. 1262500 = the tree's 技艺「强化防御」 pick; missing fails closed.
  return valid && has(1262500u) && !has(8979030u);
 }
+//  亚历山大 stops all status buildup, 休里耶 lives on it. Holding one, the other is not offered.
+constexpr U32 Excludes(U32 id) noexcept {return id==8974003u?8974014u:id==8974014u?8974003u:0u;}
+//  石像鬼的觉悟 takes the i-frames off rolls and backsteps (until the rolls themselves); 米莉森的觉悟 and 强化闪避 are about those. Holding one, the others are not offered. 女爵's 8974039 goes with it since   .
+template<class HasEffect> bool Excluded(U32 id,HasEffect has) {
+ if(const U32 other=Excludes(id);other&&has(other))return true;
+ if(id==gargoyleCard)return has(8974002u)||has(8410000u);
+ return id==8974002u&&has(gargoyleCard);
+}
 template<class HasEffect,class OriginalFlag> bool Evaluate(U32 flag,bool valid,HasEffect has,OriginalFlag original) {
  const Rule* found=FindRule(flag);if(!found)return original(flag);
+ if(!card_ready::Ok(found->item))return false;
+ if(found->item==tarnished_fate::Card)return false;   // never in an orb: 回归基本功 + 白狼战鬼的觉悟 bring it (TarnishedFate.inc)
+ if(valid&&Excluded(found->item,has))return false;
+ if(flag==19531000u)return true;
+ if(flag==19531015u)return valid&&has(8974000u);
+ if(flag==draw_sword::Flag)return valid && recipient && recipient==LocalPlayer() &&
+     draw_sword::Snapshot().Qualified() && !has(draw_sword::Card);
  const auto& r=*found;
  if(personal_tier::Family(r.item)>=0)
   return personal_tier::Eligible(r.item,valid,has); // FINITE_TIER_RECIPIENT_POLICY_V1
@@ -149,7 +219,7 @@ extern "C" __declspec(dllexport) U32 RewardEligibilityPolicyProbe(U32 flag,U32 v
 #endif
 }
 namespace reward_eligibility {
-//  任务卡权重: the day flags QuestCardOdds.h reads, from the game's event flag manager (the one the ItemTable pick passes)
+// Event flags RecluseTree.h reads, from the game's event flag manager (the one the ItemTable pick passes)
 U32 PhaseFlag(U32 flag) noexcept {
  const UP manager=Read<UP>(imageBase+quest_odds::FlagManRva);if(!manager||!originalFlag)return 0u;
  __try{return originalFlag(reinterpret_cast<void*>(manager),flag);}__except(EXCEPTION_EXECUTE_HANDLER){return 0u;}
@@ -161,12 +231,13 @@ U32 ReadRewardInclusion(void* manager,U32 flag) {
  if(!abyss_core_flags::PermitRead(manager,flag))return 0u;
  int remote=-1;if(abyss_core_flags::RemoteRead(reinterpret_cast<UP>(manager),flag,remote))return U32(remote);
  using namespace reward_eligibility;
+ if(const auto* card=pack_v1::Flag(flag))return PackEligible(*card)?1u:0u;
  if(flag==reeds_once::Flag){
   const UP actor=recipient;
   return reeds_once::Inclusion(ValidRecipient(actor),[&](U32 id){return Has(actor,id)||pending_rewards::Holds(id);},[&](){return originalFlag(manager,flag);});
  }
  // Improved Dodging was formerly excluded by Radahn; movement is now allowed.
- if(flag==19539904u)return ValidRecipient(recipient)&&(Has(recipient,8410000u)||pending_rewards::Holds(8410000u))?0u:1u;
+ if(flag==19539904u)return ValidRecipient(recipient)&&(Has(recipient,8410000u)||pending_rewards::Holds(8410000u)||Has(recipient,gargoyleCard))?0u:1u;
  if(flag==energyFlag&&ValidRecipient(recipient)&&(Has(recipient,energyCard)||pending_rewards::Holds(energyCard)))return 0u;
  if(flag==maleniaSkillUseFlag){
   const UP actor=recipient;
@@ -177,14 +248,12 @@ U32 ReadRewardInclusion(void* manager,U32 flag) {
   return AllowsMaleniaResolve(ValidRecipient(actor),[&](U32 id){return Has(actor,id)||(id==8979030u&&pending_rewards::Holds(id));})?1u:0u;
  }
  if(flag==quest_master::Flag){
+  // 弹幕大师: offered until this recipient is at +4. One waiting in an unopened orb takes nothing away from it, as with every card that
+  // can be picked again; an offer that came to nothing meanwhile is swapped when its orb is opened (OnceMenu.h, reason cap).
   const UP actor=recipient;const bool valid=ValidRecipient(actor);
-  const U32 taken=QuestMasterTaken(actor,valid);
-  const bool waiting=valid&&(pending_rewards::state.masterWaiting||pending_rewards::Holds(quest_master::Card)||QuestMasterQueued(actor));
-  const bool allowed=quest_master::Offered(taken,waiting);
-  const U32 decision=taken|(U32(waiting)<<3)|(U32(valid)<<4);
-  if(lastMasterDecision.exchange(decision,std::memory_order_relaxed)!=decision||masterReports.fetch_add(1,std::memory_order_relaxed)<100)
-   Log("QUEST_MASTER_INCLUSION|lot=%u|flag=%u|recipient=%p|valid=%d|taken=%u|waiting=%d|allowed=%d|flags_written=0",generationLot,flag,reinterpret_cast<void*>(actor),valid?1:0,taken,waiting?1:0,allowed?1:0);
-  return allowed?1u:0u;
+  const bool full=valid&&Has(actor,quest_master::Tiers.back());
+  if(masterReports.fetch_add(1,std::memory_order_relaxed)<100)Log("QUEST_MASTER_INCLUSION|lot=%u|flag=%u|recipient=%p|valid=%d|full=%d|flags_written=0",generationLot,flag,reinterpret_cast<void*>(actor),valid?1:0,full?1:0);
+  return full?0u:1u;
  }
  if(quest_policy::CardFlag(flag)||flag==quest_jiahao::CardFlag){
   // Quest cards (射手大师 / 升级！大饼超进化！ / 多重咏唱; 嘉豪之路): a recipient already holding the card is not offered it again.
@@ -222,8 +291,8 @@ U32 ReadRewardInclusion(void* manager,U32 flag) {
  }
  if(ab10_policy::CardFlag(flag)||ab10_policy::RowFlag(flag)){
   //  潜在能力十张 (AbilityBatch10Policy.h): 质变：仿身 needs two held entries it could give again, its rows one each;
-  // the unique cards are not offered held or in an unopened local reward; 调香师 is weighted like the quest cards (
-  // QuestCardOdds.h; 7499 no longer closes it);
+  // the unique cards are not offered held or in an unopened local reward; 调香师 stays open all run (
+  // 7499 no longer closes it);
   // 指巫女 / 协力 only with a teammate in the room.
   const UP actor=recipient;const bool valid=ValidRecipient(actor);
   const bool closed=false;
@@ -251,7 +320,15 @@ U32 ReadRewardInclusion(void* manager,U32 flag) {
   return allowed?1u:0u;
  }
 
+ if(const auto* r=FindRule(flag);r&&!card_ready::Ok(r->item))return 0u;
+ if(flag==19531000u)return 1u;
+ if(flag==19531015u)return ValidRecipient(recipient)&&Has(recipient,8974000u);
+ if(flag==draw_sword::Flag){
+  if(swordDraw&&swordDraw->actor==recipient&&once::draw&&once::draw->site!=once::Menu)return swordDraw->Allowed();
+  return SwordEligibility(recipient).Allowed();
+ }
  const Rule* rule=FindRule(flag);if(!rule)return originalFlag(manager,flag);
+ if(ab10_policy::MimicDraw(generationLot))return 0u;
  const UP actor=recipient;
  if(rule->item==pouchItem){
   const bool allowed=!PouchAtCapacity(actor);
@@ -260,6 +337,14 @@ U32 ReadRewardInclusion(void* manager,U32 flag) {
  }
  const bool valid=ValidRecipient(actor);
  // Only gate the class here. Use the common pending set, which excludes the group being opened.
+ if(flag==heroAFlag&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=heroAClass[flag-heroAFlag]))return 0u;
+ if(HeroPlayerFlag(flag)&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=heroPlayerClass[flag-heroPlayerFlag]))return 0u;
+ if(flag==beastChewFlag&&!::beast_ride::Together())return 0u;   // 大狗嚼嚼嚼: alone there is nobody to take in the mouth
+ if(flag==steleFlag&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=5))return 0u;   // 8974037: 无赖 only
+ if(flag==duchessFlag&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=4))return 0u;   // 8974039: 女爵 only
+ if(flag==clawFlag&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=1||!(Has(actor,7020000u)||Has(actor,1267001u))))return 0u;   // 【追踪者】技艺后的追击视为蓄力攻击: 追踪者 with 火焰追斩 or 连翻重斩, the two attacks it is about
+ if(flag==beastChewFlag&&Has(actor,1262501u))return 0u;   // 大狗嚼嚼嚼: with 玛莲妮亚's 水鸟回旋 as the ultimate there is no beast
+ if(flag==hawkFlag&&(!valid||U32(Read<U8>(Read<UP>(actor+0x5A0)+0xC7))-1u>=10u))return 0u;
  if(flag==hpSkillFlag&&(!valid||!SkillRoute(actor)))return 0u;
  // Once-only rows (owned effect = the item itself) also count an unopened local reward offering it. Tier and
  // capped-repeat families (owned effect = a cap/next marker) stay repeatable and never read pending rewards.
@@ -291,7 +376,7 @@ UP __fastcall RewardAcquisitionFlagHook(void* manager,const U32* id,bool enabled
  using namespace reward_eligibility;
  const U32 raw=Read<U32>(reinterpret_cast<UP>(id),0xFFFFFFFFu);
 
- if(ResolveFlag(raw)||raw==19539904u||raw==maleniaResolveFlag||raw==maleniaSkillUseFlag||quest_policy::CardFlag(raw)||raw==quest_jiahao::CardFlag||raw==quest_master::Flag||raw==weaponMasterFlag||raw==blackKnifeOathFlag||raw==levelDownFlag||recluse_latent::IsVirtualFlag(raw)||ab10_policy::CardFlag(raw)||ab10_policy::RowFlag(raw)){
+ if(pack_v1::Flag(raw)||ResolveFlag(raw)||raw==19539904u||raw==maleniaResolveFlag||raw==maleniaSkillUseFlag||quest_policy::CardFlag(raw)||raw==quest_jiahao::CardFlag||raw==quest_master::Flag||raw==weaponMasterFlag||raw==blackKnifeOathFlag||raw==levelDownFlag||recluse_latent::IsVirtualFlag(raw)||ab10_policy::CardFlag(raw)||ab10_policy::RowFlag(raw)){
   const U32 noStoredFlag=0;
   return originalSetter(manager,&noStoredFlag,enabled,detail,a,b);
  }
@@ -317,20 +402,35 @@ UP ScopedGenerate(void* context,int mode,bool allow,void* option,int index,UP ac
  const auto& scan=reward_eligibility::pending_rewards::state;
  if(scan.active&&reward_eligibility::pendingScanReports.fetch_add(1,std::memory_order_relaxed)<200)
   Log("PENDING_REWARD_SCAN|lot=%u|local_records=%u|other_records=%u|goods=%u",traceKey,scan.records,scan.foreign,scan.count);
- // Only the six weighted pools change. Eligibility is independent of the day weight.
- quest_odds::Frame odds{};
  school_odds::Frame schoolOdds{};
- quest_odds::Apply(actor,&reward_eligibility::PhaseFlag,traceKey,odds);
+ style::Frame lean{};
+ reward_eligibility::once::Draw drawing{};drawing.site=site;
+ UP result{};
+ reward_eligibility::once::equipment::Enter();
+ __try {
  {const bool valid=reward_eligibility::ValidRecipient(actor);
-  school_odds::Apply(actor,valid,[&](U32 id){return reward_eligibility::Has(actor,id);},traceKey,schoolOdds);}
+  school_odds::Apply(actor,valid,[&](U32 id){return reward_eligibility::Has(actor,id);},traceKey,schoolOdds);
+  style::Level level{};const int source=valid?style::Of(actor,level):0;
+  style::Apply(level,valid?reward_eligibility::HeldAgain(actor):0u,traceKey,source,lean);}
+
  namespace route=reward_eligibility::once;
- route::Draw drawing{};drawing.site=site;
  drawing.batch.player=actor;drawing.batch.slot=slot;drawing.batch.lot=traceKey%100000000u;
  auto* parent=route::draw;route::draw=&drawing;
- UP result{};
+ const auto sword=reward_eligibility::SwordEligibility(actor);
+ const auto* oldSword=reward_eligibility::swordDraw;reward_eligibility::swordDraw=&sword;
+ draw_sword::Report(sword,traceKey,slot);
  __try {result=Fn<reward_eligibility::GenerateFn>(0x56ABB0)(context,mode,allow,option,index);}
- __finally {route::draw=parent;school_odds::Restore(schoolOdds);quest_odds::Restore(odds);reward_eligibility::recipient=previous;reward_eligibility::generationLot=oldLot;reward_eligibility::pending_rewards::state=savedPending;}
- if(site==route::Enemy||site==route::Object)route::generated=drawing.batch;
+ __finally {reward_eligibility::swordDraw=oldSword;route::draw=parent;style::Restore(lean);school_odds::Restore(schoolOdds);reward_eligibility::recipient=previous;reward_eligibility::generationLot=oldLot;reward_eligibility::pending_rewards::state=savedPending;}
+ } __finally {reward_eligibility::once::equipment::Leave();}
+ namespace route=reward_eligibility::once;
+ if(site==route::Enemy||site==route::Object){
+  route::generated=drawing.batch;
+  route::equipment::CaptureResult(reinterpret_cast<UP>(context),site,schoolOdds.appliedMask,
+    // F6 panel rewards carry a rewrite hook but no expected count, and Bind still compares the
+    // inserted item. Workbench requests (one built item, template rows poked) are never replayed.
+    !mode&&allow&&!option&&index==-1&&(!core_services::activeRequest||!core_services::activeRequest->rewrite||
+    !core_services::activeRequest->expectedCount));
+ }
  // Direct grants do not use a list node. Identify their selected stack records:
  // 573399 ctx=rbp-8, 5733DD packet=rbp+70; 581885 ctx=rsp+50, 5818C1 packet=rsp+90.
  if(site==route::Direct||site==route::Award)

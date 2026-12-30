@@ -1,0 +1,13 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"NRJumpCardsUpdate/jump-poise-1","lines":12,"match":"f6d0de88a0af456d285b883c44661b1ef24e971a8ef9622a1f758a7c15dda76a","edits":[[9,1,["        local cleft = s.bolt >= 0 and s.slam >= 0 and s.now - s.slam < 0.4   -- that cleave has just landed: its lightning strikes a few frames later","        if (touch or cleft) and s.stack >= 3 and not s.late then"]],[1,1,["            s.late = attack and not (s.bolt >= 0 and s.leap)"]]]}
+  ],
+  "params": [
+    {"table":"AtkParam_Pc","id":8974068,"set":{"atkSuperArmor":8}},
+    {"table":"AtkParam_Pc","id":8974069,"set":{"atkSuperArmor":6}},
+    {"table":"AtkParam_Pc","id":8974146,"set":{"atkSuperArmor":7}},
+    {"table":"AtkParam_Pc","id":8974147,"set":{"atkSuperArmor":3}},
+    {"table":"AtkParam_Pc","id":8974158,"set":{"atkSuperArmor":6}},
+    {"table":"AtkParam_Pc","id":8974168,"set":{"atkSuperArmor":1}}
+  ]
+}

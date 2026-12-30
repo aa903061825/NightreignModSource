@@ -177,6 +177,12 @@ int main(){
   v=dep;v.scope.depth=1;v.scope.manager=depAManager;v.scope.owned_lobby=depA;
   Check(EvaluateBhrcHostDepartureMasterLeave(v)==nullptr,"native_A_manager_retire_holds_A");
   v=dep;v.host_in_expedition_b=true;Check(pass(v,"host_still_present"),"guest_own_exit_passes");
+  // NRSC already got "host left" while both member lists still name it.
+  v.host_peer_lost=true;Check(EvaluateBhrcHostDepartureMasterLeave(v)==nullptr,"host_event_before_lists_holds_A");
+  v.scope.depth=1;v.scope.manager=depManager;v.scope.owned_lobby=depA;
+  Check(pass(v,"expedition_manager_leaving"),"host_event_own_B_exit_passes");
+  v=dep;v.host_in_expedition_b=true;v.host_peer_lost=true;v.authority.valid=false;
+  Check(pass(v,"no_expedition_for_master"),"host_event_after_quit_passes");
   v=dep;v.nrsc.owner_steam_id=depGuest;v.authority.owner_steam_id=depGuest;
   Check(pass(v,"local_is_master_owner"),"host_own_exit_passes");
   v=dep;v.leave_lobby_id=depB;Check(pass(v,"not_tracked_master"),"expedition_B_leave_not_held");
@@ -415,6 +421,46 @@ int main(){
     ArmBhrcTitleStaleMasterWatch(retired);DisarmBhrcTitleStaleMasterWatch(0,"fixture_join");
     Check(!g_bhrc_title_stale_master.armed,"explicit_join_disarms");
     BhrcNativeExpeditionAuthorityState no_b=retired;no_b.lobby_id=0;ArmBhrcTitleStaleMasterWatch(no_b);
+    // the host drops out of A in a live run and re-enters: NRSC zeroes its mode on the
+    // leave and sets only 0x1 on the way back, so the run bits are put back once.
+    {
+      auto& mode=*reinterpret_cast<uint64_t*>(nrsc_state);
+      const auto original=g_nrsc_leave_lobby_detour;
+      g_nrsc_leave_lobby_detour=[](void*,void*,uint64_t lobby){
+        ++leave_calls;last_leave=lobby;
+        if(*reinterpret_cast<uint64_t*>(nrsc_state+0x120)==lobby){
+          *reinterpret_cast<uint64_t*>(nrsc_state)=0;
+          *reinterpret_cast<uint64_t*>(nrsc_state+0x120)=0;*reinterpret_cast<uint64_t*>(nrsc_state+0x128)=0;}};
+      // Same state behind the scan context the tick reads (ctx-0x78).
+      alignas(16) static uint8_t scan[0x100]{};
+      *reinterpret_cast<uint64_t*>(scan+0x100-0x78)=reinterpret_cast<uint64_t>(nrsc_state);
+      const auto enter=[&](uint64_t a){mode|=1;set_a(a,depHost);};
+      auto run=dep.authority;run.owner_steam_id=depGuest;  // this PC is the host
+      const auto leave=[&](uint64_t before_mode,const BhrcNativeExpeditionAuthorityState& auth){
+        g_bhrc_nrsc_mode_keep={};g_bhrc_title_stale_master={};
+        g_bhrc_native_expedition_authority=auth;mode=before_mode;set_a(depA,depGuest);
+        const unsigned calls=leave_calls;HookNrscLeaveLobbyDetour(context,mm,depA);
+        g_nrsc_steam_control_state.scan_context=scan+0x100;
+        return leave_calls==calls+1&&mode==0;};
+      Check(leave(0x45,run)&&g_bhrc_nrsc_mode_keep.bits==0x44,"host_blip_keeps_run_bits");
+      RestoreBhrcNrscModeAfterRejoin(run);Check(mode==0&&g_bhrc_nrsc_mode_keep.bits==0x44,"mode_waits_outside_A");
+      enter(depA);Check(mode==1,"native_rejoin_sets_online_only");
+      RestoreBhrcNrscModeAfterRejoin(run);Check(mode==0x45&&g_bhrc_nrsc_mode_keep.bits==0,"host_mode_back_after_rejoin");
+      mode=0x5;RestoreBhrcNrscModeAfterRejoin(run);Check(mode==0x5,"mode_restore_is_one_shot");
+      Check(leave(0x61,run)&&g_bhrc_nrsc_mode_keep.bits==0x60,"guest_blip_keeps_run_bits");
+      enter(depA);RestoreBhrcNrscModeAfterRejoin(run);Check(mode==0x61,"guest_mode_back_without_host_bit");
+      Check(leave(0x45,run),"blip_then_other_room");enter(0x186000000002009ull);
+      RestoreBhrcNrscModeAfterRejoin(run);Check(mode==1,"other_room_mode_untouched");
+      auto next=run;next.commit_seq=run.commit_seq+1;set_a(depA,depGuest);
+      RestoreBhrcNrscModeAfterRejoin(next);Check(mode==1&&g_bhrc_nrsc_mode_keep.bits==0,"next_run_drops_kept_mode");
+      Check(leave(0x45,BhrcNativeExpeditionAuthorityState{})&&g_bhrc_nrsc_mode_keep.bits==0,"menu_quit_keeps_nothing");
+      Check(leave(0x5,run),"hall_bits");enter(depA);RestoreBhrcNrscModeAfterRejoin(run);
+      Check(mode==0x5,"only_kept_bits_added");
+      g_bhrc_nrsc_mode_keep={};g_bhrc_native_expedition_authority={};mode=0;
+      g_nrsc_steam_control_state.scan_context=nullptr;g_nrsc_leave_lobby_detour=original;
+      g_bhrc_title_stale_master={};
+      ArmBhrcTitleStaleMasterWatch(no_b);
+    }
     Check(!g_bhrc_title_stale_master.armed,"no_B_no_watch");
     g_nrsc_leave_lobby_detour=nullptr;g_bhrc_nrsc_leave_hook_context=nullptr;g_bhrc_nrsc_leave_matchmaking=nullptr;
     g_nrsc_steam_control_state={};
@@ -509,7 +555,7 @@ int main(){
     lgv=lg;lgv.authority_local=7;Check(guest_gate(lgv,false,"authority_not_local"),"foreign_authority_not_guest");
     lgv=lg;lgv.authority_valid=false;Check(guest_gate(lgv,false,"no_authority"),"restarted_guest_may_return");
 
-    // six players: A went to one guest, B (native host) to another.
+
     using MA=BhrcMasterOwnerAlignAction;
     BhrcMasterOwnerAlignFacts m{};m.local_is_a_owner=true;m.native_b_live=true;m.local=7;m.departed_owner=9;
     m.b_owner=8;m.b_owner_in_a=true;m.b_owner_native_live=true;m.now_ms=100000;

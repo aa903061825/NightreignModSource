@@ -3,6 +3,8 @@ template<class Require>void FiniteTierEligibilityFixtures(Require& require){
  unsigned checks=0;
  for(unsigned f=0;f<personal_tier::families.size();++f){
   const auto& family=personal_tier::families[f];const auto length=personal_tier::lengths[f];
+  if(echo_release::Rank(family[0]))continue;   // its own flag: EchoReleaseFixtures
+  if(quest_master::Rank(family[0]))continue;   // its own flag, no pool rule: RootPoolGenerationFixtures, QuestMasterFixtures
   for(unsigned previous=0;previous<=length;++previous)
    for(unsigned cumulative=0;cumulative<2;++cumulative)
     for(unsigned hostFlag=0;hostFlag<2;++hostFlag)

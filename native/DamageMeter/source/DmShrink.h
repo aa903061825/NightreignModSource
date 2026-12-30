@@ -1,11 +1,5 @@
-// 暂停缩圈（F7「对局」页，）：房主那台怎么替无缝联机按 F4。纯逻辑，单元测试直接用。
-//
-// 无缝联机（nrsc.dll）自带「房主按 F4 停住夜晚推进」，每帧用 GetAsyncKeyState(VK_F4) 查一次，按一下切换一次，
-// 不告诉别人现在停没停。2.6.9 F4 被我们滤掉了（玩家按 F4 不再切换），所以现在只有这里按的才算，
-// 本机记的「无缝联机现在停着没有」（applied）就能一直准。
-// 回圆桌不清（实测：一局里停着回圆桌，下一局不缩圈，无缝那边的暂停跨局留着）：applied 留着，
-// 下一局一进场地 want（全队暂停已清）和 applied 不同，照常按一次 F4 放开。
-//
+// Legacy tap model for the original hook tests. The worker never arms F4:
+// it now applies an absolute rate and observes the play-area clock.
 // 按一下（tap）：工作线程把它设成 Armed；nrsc 下一次查 F4 时包装函数回「按下」并改成 Down，
 // 再下一次回「松开」并改成 Delivered；工作线程看到 Delivered 才算切换了一次，改回 Idle。
 // nrsc 没在查（加载中等）就一直等着；等的时候想要的状态又变回去了，就撤掉（Armed 还没被读到才撤得掉）。
@@ -52,7 +46,7 @@ public:
         }
         carried_ = false;
         if (waiting_) {
-            if (want == applied_ && t == Armed && tap.compare_exchange_strong(t, Idle, std::memory_order_acq_rel)) {
+            if ((!mine || !inMission || !ready || want == applied_) && t == Armed && tap.compare_exchange_strong(t, Idle, std::memory_order_acq_rel)) {
                 waiting_ = false; out.cancelled = true;
             } else if (!slowLogged_ && now >= armedAt_ && now - armedAt_ >= SlowTapMs) {
                 slowLogged_ = true; out.slow = true;

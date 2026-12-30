@@ -1,4 +1,5 @@
 #include "DmRuntime.h"
+#include "DmStatusGap.h"
 #include "DmStorage.h"
 #include "DmRecords.h"
 #include "DmLedger.h"
@@ -23,8 +24,11 @@ SRWLOCK viewLock = SRWLOCK_INIT, settingsLock = SRWLOCK_INIT;
 std::shared_ptr<const View> published;
 kudos::Sync votes; // 与 published 共用 viewLock。网络和文件只在工作线程、锁外处理。
 lineup::Sync shots; // viewLock；锁内不做汇总、访问游戏对象或收发
+struct { std::uint32_t seq = 0; U64 id = 0; } shownMvp; // viewLock
+std::atomic_bool shownPending{false};
 ui::Settings pendingSettings;
 std::atomic_bool settingsPending{false}, discardPending{false}, pausePending{false}, shrinkPending{false};
+std::atomic<int> speedPending{speed::kNone};
 // 别的 DLL 要的全队暂停：-1 没有，0 放开，1 停；quiet 本机不显示横幅。工作线程发布的状态：DmPause.h PublicState
 std::atomic_int externalPause{-1}, publicPause{-1};
 std::atomic<U64> invasionPause{}; // accumulated paused ms << 1 | current hold, one consistent sample
@@ -198,11 +202,15 @@ void SaveCheckpoint(const std::wstring& directory,const std::vector<RunRecord>& 
     if (!store::SaveHistory(directory,checkpoint)) Log("HISTORY_WRITE_FAILED error=%lu",GetLastError());
 }
 // 画面特效由 GameplayFixes 执行，这里只把设置交给它（按模块名和导出名找，找不到就不管）。
-// 新 GF 导出 SetEffectOptions(队友隐藏, 自己隐藏, 队友透明度%, 自己透明度%)；旧 GF 只有 SetEffectThrottleLevel(0..2)，透明度不支持。
-// 按来源隐藏另走 SetEffectSources(队友位, 自己位)（起的 GF；旧 GF 没有就不管）。
-int EffectsKey(const ui::Settings& s) noexcept {
-    return s.mateHide | s.selfHide << 4 | s.mateFade << 8 | s.selfFade << 12 | s.mateSources << 16 | s.selfSources << 21;
+//  起：SetEffectOptions(队友精简, 自己精简, 0, 0) 管精简，SetEffectCategories(队友[10], 自己[10], 10) 管每类的透明百分比（100 = 不创建）。
+// 没有 SetEffectCategories 的旧 GF：隐藏的前 7 类走 SetEffectSources(队友位, 自己位)，透明度取没隐藏的类里最淡的（最多 80%），队友整列隐藏 = 精简 3。
+// 再旧的只有 SetEffectThrottleLevel(0..2)。
+U64 EffectsKey(const ui::Settings& s) noexcept {
+    U64 key = U64(s.mateHide) | U64(s.selfHide) << 2;
+    for (int i = 0; i < ui::Settings::kFxCount; ++i) key |= U64(s.fxMate[i] & 3) << (4 + 2 * i) | U64(s.fxSelf[i] & 3) << (24 + 2 * i);
+    return key;
 }
+const char* FxLog(const std::uint8_t (&fx)[ui::Settings::kFxCount], char (&out)[ui::Settings::kFxCount + 1]) noexcept { ui::FxDigits(fx,out); return out; }
 // 全队暂停的冻结由 GameplayFixes 做：SetWorldPause(1) 拿住／续上租约（停续 3 秒游戏自己恢复），(0) 放掉；
 // GetWorldPause 是它上一帧的结果（-1 没装上，0 在跑，1 停住，2 游戏自己的暂停，3 游戏不让停，4 没有本机角色）。
 // 找不到导出（旧 GF）就当没有暂停；每 2 秒再找一次（GF 可能比本 DLL 晚就绪）
@@ -231,15 +239,42 @@ struct WorldPause {
         else if (held) { (void)set(0); held = false; }
     }
 };
+// 按下即翻滚：GameplayFixes 的 SetInstantDodge(0／1) 设，-1 问；返回现在的值，-1 = 还没装上
+int InstantDodge(int on) noexcept {
+    using SetFn = int(*)(int);
+    const HMODULE fixes = GetModuleHandleW(L"NightreignGameplayFixes.dll");
+    const auto set = fixes ? reinterpret_cast<SetFn>(reinterpret_cast<void*>(GetProcAddress(fixes,"SetInstantDodge"))) : nullptr;
+    return set ? set(on) : -1;
+}
 bool ApplyEffects(const ui::Settings& s) noexcept {
+    using S = ui::Settings;
     const HMODULE fixes = GetModuleHandleW(L"NightreignGameplayFixes.dll");
     if (!fixes) return false;
     using SetOptions = int(*)(int,int,int,int);
     using SetSources = int(*)(int,int);
+    using SetCategories = int(*)(const int*,const int*,int);
+    const auto options = reinterpret_cast<SetOptions>(reinterpret_cast<void*>(GetProcAddress(fixes,"SetEffectOptions")));
+    if (const auto categories = reinterpret_cast<SetCategories>(reinterpret_cast<void*>(GetProcAddress(fixes,"SetEffectCategories")))) {
+        int mate[S::kFxCount]{}, self[S::kFxCount]{};
+        for (int i = 0; i < S::kFxCount; ++i) {
+            mate[i] = S::kFxFadePct[std::min<int>(s.fxMate[i],S::kFxLevels - 1)];
+            self[i] = S::kFxFadePct[std::min<int>(s.fxSelf[i],S::kFxLevels - 1)];
+        }
+        if (options && options(s.mateHide,s.selfHide,0,0) != 0) return false;
+        return categories(mate,self,S::kFxCount) == 0;
+    }
+    int mask[2]{}, fade[2]{}, hidden[2]{};
+    for (int c = 0; c < 2; ++c) {
+        const std::uint8_t (&fx)[S::kFxCount] = c ? s.fxSelf : s.fxMate;
+        for (int i = 0; i < S::kFxCount; ++i) {
+            const int level = std::min<int>(fx[i],S::kFxLevels - 1);
+            if (level == S::FxHide) { ++hidden[c]; if (i < S::kSourceCount) mask[c] |= 1 << i; }
+            else fade[c] = std::max(fade[c],std::min(80,S::kFxFadePct[level]));
+        }
+    }
     if (const auto sources = reinterpret_cast<SetSources>(reinterpret_cast<void*>(GetProcAddress(fixes,"SetEffectSources"))))
-        (void)sources(s.mateSources,s.selfSources);
-    if (const auto set = reinterpret_cast<SetOptions>(reinterpret_cast<void*>(GetProcAddress(fixes,"SetEffectOptions"))))
-        return set(s.mateHide,s.selfHide,ui::Settings::kFadePct[s.mateFade],ui::Settings::kFadePct[s.selfFade]) == 0;
+        (void)sources(mask[0],mask[1]);
+    if (options) return options(hidden[0] == S::kFxCount ? 3 : s.mateHide,s.selfHide,fade[0],fade[1]) == 0;
     using SetLevel = int(*)(int);
     const auto set = reinterpret_cast<SetLevel>(reinterpret_cast<void*>(GetProcAddress(fixes,"SetEffectThrottleLevel")));
     const int level = s.selfHide ? 2 : s.mateHide ? 1 : 0;
@@ -294,6 +329,14 @@ bool SettleLineup(settle_abi::LineupV1* out) noexcept {
     const auto result = shots.Read(published ? published->shotRoster : lineup::Roster{},GetTickCount64());
     ReleaseSRWLockShared(&viewLock);
     *out = result; return true;
+}
+bool SettleShown(std::uint32_t seq, U64 mvp) noexcept {
+    AcquireSRWLockExclusive(&viewLock);
+    const bool ok = seq && !stopping.load() && published && published->settle.seq == seq;
+    if (ok) shownMvp = {seq,mvp};
+    ReleaseSRWLockExclusive(&viewLock);
+    if (ok) shownPending.store(true,std::memory_order_release);
+    return ok;
 }
 std::uint32_t SettleTest() noexcept {
     AcquireSRWLockShared(&viewLock);
@@ -351,6 +394,7 @@ void SettingsChanged(const ui::Settings& settings) noexcept {
 void DiscardFight() noexcept { discardPending.store(true,std::memory_order_release); }
 void PauseRequested() noexcept { pausePending.store(true,std::memory_order_release); }
 void ShrinkPauseRequested() noexcept { shrinkPending.store(true,std::memory_order_release); }
+void ShrinkSpeedRequested(int value) noexcept { speedPending.store(value,std::memory_order_release); }
 int TeamPauseRequest(int want, int quiet) noexcept {
     if (want != 0 && want != 1) return -1;
     if (want == 1 && publicPause.load(std::memory_order_acquire) < 0) return -1;
@@ -456,6 +500,7 @@ DWORD WINAPI Worker(void* argument) {
         std::shared_ptr<const RunRecord> currentView;
         FightTracker fight;
         Ledger ledger;
+        detail::Detail splitStaged;   // 已随累计发布、还没记进哪场的本机明细
         game::State state;
         std::vector<Sample> samples;
         std::vector<game::ResistObservation> observations; observations.reserve(16*7);
@@ -482,14 +527,34 @@ DWORD WINAPI Worker(void* argument) {
         U64 nextFlagTrace = 0; bool flagTraceReset = false;
         nlentry::Tracker entryTracker; EntryLog entryLog(directory + L"NightlordEntry.log");
         // 特效精简：GameplayFixes 可能比本 DLL 晚就绪，没交上就每 2 秒再试；改了设置重新交
-        int effectsApplied = -1; U64 nextEffects = 0, effectsSince = GetTickCount64(); bool effectsMissingLogged = false;
+        U64 effectsApplied = ~U64(0); U64 nextEffects = 0, effectsSince = GetTickCount64(); bool effectsMissingLogged = false;
+        int dodgeApplied = 0; U64 nextDodge = 0;   // 按下即翻滚：GameplayFixes 默认就是关，开着才要交
         // 全队暂停：GameplayFixes 的租约；本机此刻停着没有（日志只记变化，停着时每 10 秒记一条）
         WorldPause worldPause; bool pauseHeld = false; U64 pauseHeldSince = 0, nextPauseLog = 0; int pauseGfLogged = -2;
         U64 quietEpoch = 0;   // the pause another DLL asked for quietly: this player's banner stays hidden while it lasts
-        // 暂停缩圈：nrsc 查 F4 的导入槽（DmNrscKey.h，没装上每 3 秒再试）；房主那台替它按 F4 的状态机（DmShrink.h）
-        shrink::Driver shrinkDriver; auto shrinkHook = nrsckey::Install::Failed; bool shrinkHookLogged = false; U64 nextShrinkHook = 0;
+        // Keep the physical F4 filter. Never issue a toggle, even when nrsc stops polling.
+        speed::ClockProof proof; auto shrinkHook = nrsckey::Install::Failed; bool shrinkHookLogged = false; U64 nextShrinkHook = 0;
         pause::InvasionClock invasionClock;
-        bool shrinkShown = false; int shrinkRole = -2; U64 nextShrinkLog = 0, nextShrinkRole = 0;
+        speed::Keeper speedKeeper; int speedShown = 0, speedLogged = -1; U64 nextSpeedLog = 0;   // 缩圈速度（DmShrinkSpeed.h）
+        pause::Rule shrinkRule; bool shrinkRuleLogged = false;   // 缩圈的房间规则（DmPause.h RuleTracker），管暂停缩圈和缩圈速度
+        bool shrinkShown = false; U64 nextShrinkLog = 0;
+        auto adjust = [&](int value,U64 clock,bool hold) {
+            float baseRate = 0, liveRate = 0;
+            auto sample = [&](U64 at,float& v) {
+                if (!native::Read(at,v)) return false;
+                (at == clock + speed::kRate ? liveRate : baseRate) = v;
+                return true;
+            };
+            return speedKeeper.Tick(value,clock,sample,[&](U64 at,float v) {
+                return game::ClockObject() == clock &&
+                    native::ReplaceRate(at,at == clock + speed::kRate ? liveRate : baseRate,v);
+            },hold);
+        };
+        // Also release our own zero when the worker stops or unwinds.
+        struct RestoreClock {
+            speed::Keeper& keeper; decltype(adjust)& apply;
+            ~RestoreClock() { if (keeper.Changed()) apply(0,game::ClockObject(),false); }
+        } restoreClock{speedKeeper,adjust};
         bool loadoutSent = false;
         // 本机在哪场（Boss 血条名字 ID，0 = 小怪），见 FightTracker
         std::uint32_t laneKey = 0, loggedFightSerial = 0; U64 laneSeen = 0, nextExpedition = 0, nextResumeNote = 0, nextLive = 0;
@@ -543,6 +608,19 @@ DWORD WINAPI Worker(void* argument) {
                 else Log("RECORD_KUDOS serial=%u count=%zu",record->serial,record->kudos.size());
             }
         };
+        // 结算页可能比 RUN_FINISHED 早，也可能晚：还没收尾就先记着，收尾了就改写那份战绩
+        auto flushMvp = [&] {
+            if (!shownPending.exchange(false,std::memory_order_acq_rel)) return;
+            AcquireSRWLockShared(&viewLock);
+            const auto shown = shownMvp;
+            ReleaseSRWLockShared(&viewLock);
+            if (run.InRun()) { if (run.Current().serial == shown.seq) run.NoteMvp(shown.id); }
+            else if (!session.empty() && session.back().serial == shown.seq && session.back().mvp != shown.id) {
+                session.back().mvp = shown.id;
+                if (!store::SaveRecord(directory,session.back())) Log("RECORD_WRITE_FAILED error=%lu",GetLastError());
+            } else return;
+            Log("RECORD_MVP serial=%u source=page mvp=%llu",shown.seq,shown.id);
+        };
         while (!stopping.load(std::memory_order_acquire)) {
             const auto began = std::chrono::steady_clock::now();
             sectionAt = began;
@@ -557,7 +635,8 @@ DWORD WINAPI Worker(void* argument) {
             if (settingsDue && now >= settingsDue) {
                 settingsDue = 0;
                 if (!store::SaveSettings(directory,settings)) Log("SETTINGS_WRITE_FAILED error=%lu",GetLastError());
-                Log("SETTINGS_SAVED live=%d poise_bars=%d popups=%d status=%d merge=%d position=%d x=%.4f y=%.4f hide=%d/%d fade=%d/%d sources=%d/%d",settings.live,settings.poiseBars,settings.popups,settings.statusPopups,settings.popupMerge,settings.position,double(settings.panelX),double(settings.panelY),settings.mateHide,settings.selfHide,settings.mateFade,settings.selfFade,settings.mateSources,settings.selfSources);
+                char fm[ui::Settings::kFxCount + 1], fs[ui::Settings::kFxCount + 1];
+                Log("SETTINGS_SAVED live=%d poise_bars=%d popups=%d status=%d merge=%d position=%d x=%.4f y=%.4f hide=%d/%d fx=%s/%s shrink_allow=%d",settings.live,settings.poiseBars,settings.popups,settings.statusPopups,settings.popupMerge,settings.position,double(settings.panelX),double(settings.panelY),settings.mateHide,settings.selfHide,FxLog(settings.fxMate,fm),FxLog(settings.fxSelf,fs),settings.shrinkAllow);
             }
             if (padPending.exchange(false,std::memory_order_acq_rel)) {
                 AcquireSRWLockShared(&settingsLock); padWanted = pendingPad; ReleaseSRWLockShared(&settingsLock);
@@ -579,10 +658,15 @@ DWORD WINAPI Worker(void* argument) {
                     Log("HOTKEY_SAVED ok=%d error=%lu bind=%d vk=%d value=%s",ok ? 1 : 0,ok ? 0UL : GetLastError(),keys[i][0],keys[i][1],hotkeys::Value(keys[i][0],keys[i][1]).c_str());
                 }
             }
+            if (dodgeApplied != settings.instantDodge && now >= nextDodge) {
+                nextDodge = now + 2000;
+                if (InstantDodge(settings.instantDodge) == settings.instantDodge) { dodgeApplied = settings.instantDodge; Log("INSTANT_DODGE_APPLIED on=%d",dodgeApplied); }
+            }
             if (effectsApplied != EffectsKey(settings) && now >= nextEffects) {
                 nextEffects = now + 2000;
-                if (ApplyEffects(settings)) { effectsApplied = EffectsKey(settings); Log("EFFECTS_APPLIED hide=%d/%d fade=%d/%d sources=%d/%d",settings.mateHide,settings.selfHide,settings.mateFade,settings.selfFade,settings.mateSources,settings.selfSources); }
-                else if (!effectsMissingLogged && now - effectsSince > 30000) { effectsMissingLogged = true; Log("EFFECTS_PROVIDER_MISSING hide=%d/%d fade=%d/%d",settings.mateHide,settings.selfHide,settings.mateFade,settings.selfFade); }
+                char fm[ui::Settings::kFxCount + 1], fs[ui::Settings::kFxCount + 1];
+                if (ApplyEffects(settings)) { effectsApplied = EffectsKey(settings); Log("EFFECTS_APPLIED hide=%d/%d fx=%s/%s",settings.mateHide,settings.selfHide,FxLog(settings.fxMate,fm),FxLog(settings.fxSelf,fs)); }
+                else if (!effectsMissingLogged && now - effectsSince > 30000) { effectsMissingLogged = true; Log("EFFECTS_PROVIDER_MISSING hide=%d/%d fx=%s/%s",settings.mateHide,settings.selfHide,FxLog(settings.fxMate,fm),FxLog(settings.fxSelf,fs)); }
             }
             if (now >= nextGame) {
                 nextGame = now + 50; game::Poll(state,settings.poiseBars);
@@ -614,8 +698,20 @@ DWORD WINAPI Worker(void* argument) {
             Counters baseline; U64 hintAge = 0;
             const bool hinting = fight.Hint(net::Self(),now,baseline,hintAge);
             if (state.valid && state.place == game::Place::Roundtable) flushKudos(true);
+            const U64 publishedBefore = net::PublishRevision();
+            const bool resetRing = net::RingField(state.valid && state.place == game::Place::Field,
+                                                   state.valid && state.place == game::Place::Roundtable,now);
+            if (resetRing) {
+                shrinkPending.store(false,std::memory_order_release);
+                speedPending.store(speed::kNone,std::memory_order_release);
+                if (shrinkShown || speedShown || proof.Paused()) dirty = true;
+                shrinkShown = false; speedShown = 0;
+            }
             net::Tick(now,ledger.total,lane,baseline,hinting,hintAge);
+            // 战斗按发布出去的累计分场：明细跟着同一拍切，每场才和总数对得上
+            if (net::PublishRevision() != publishedBefore) { splitStaged.Merge(ledger.split); ledger.split.Clear(); }
             flushKudos(false);
+            flushMvp();
             if (net::Self() && !knownSelf) {
                 knownSelf = net::Self();
                 net::Samples(samples,false,now);
@@ -625,6 +721,8 @@ DWORD WINAPI Worker(void* argument) {
             if (knownSelf) {
                 game::Event event; unsigned budget = 0;
                 while (budget++ < 2048 && game::Pop(event)) {
+                    static statusgap::Trace statusTrace;
+                    statusTrace.Observe(event,Log);
                     ledger.Apply(event,settings,now); dirty = dirty || event.kind != game::EventKind::Synced;
                     if (event.kind == game::EventKind::Owned && event.direct && event.amount) game::WatchTarget(event.targetActor,event.target,now);
                 }
@@ -687,47 +785,83 @@ DWORD WINAPI Worker(void* argument) {
                 if (hold && gf != pauseGfLogged) { pauseGfLogged = gf; Log("PAUSE_GF_STATE gf=%d",gf); }
                 if (!hold) pauseGfLogged = -2;
             }
-            // 暂停缩圈（DmPause.h 的 Shrink 那份 + DmShrink.h）：谁按都行，状态和全队暂停一样对齐、每台都显示横幅；
-            // 真正停缩圈的是无缝联机的「房主 F4」，只有房主（单人时就是自己）那台替它按，按一下切换一次。
+            // 缩圈的房间规则：房主的「允许调整缩圈」管全队，暂停缩圈和缩圈速度都看它
             {
-                const bool atRoundtable = state.valid && roundtable;
+                const pause::Rule rule = net::ShrinkRule(settings.shrinkAllow != 0,state.valid && roundtable,state.valid && mission,now);
+                if (!shrinkRuleLogged || rule.allow != shrinkRule.allow || rule.ruled != shrinkRule.ruled || rule.locked != shrinkRule.locked || rule.role != shrinkRule.role || rule.known != shrinkRule.known) {
+                    shrinkRuleLogged = true; dirty = true;
+                    Log("SHRINK_RULE allow=%u ruled=%u locked=%u role=%d own=%d",rule.allow?1U:0U,rule.ruled?1U:0U,rule.locked?1U:0U,rule.role,settings.shrinkAllow);
+                }
+                shrinkRule = rule;
+            }
+            // DMR1 and DMX1 express intent. Each updated peer applies the same absolute
+            // clock rate. No host-only F4 state can survive a migration or a new run.
+            {
                 if (shrinkHook != nrsckey::Install::Done && now >= nextShrinkHook) {
                     nextShrinkHook = now + 3000;
                     const auto r = nrsckey::TryInstall();
                     if (r != shrinkHook || !shrinkHookLogged) { shrinkHookLogged = true; Log("SHRINK_HOOK state=%s",nrsckey::InstallName(r)); }
                     shrinkHook = r;
                 }
-                const bool hookReady = shrinkHook == nrsckey::Install::Done;
+                const bool canChange = mission && shrinkRule.CanChange() && game::ClockReady();
                 if (shrinkPending.exchange(false,std::memory_order_acq_rel)) {
-                    const auto current = net::PauseState(pause::Shrink);
-                    if (current.paused || (hookReady && !atRoundtable)) { if (net::PauseSet(!current.paused,now,pause::Shrink)) dirty = true; }
-                    else Log("SHRINK_REQUEST_REFUSED hook=%s roundtable=%u",nrsckey::InstallName(shrinkHook),atRoundtable?1U:0U);
+                    const bool already = net::PauseState(pause::Shrink).paused;
+                    if (already || (canChange && shrinkHook == nrsckey::Install::Done)) {
+                        if (net::PauseSet(!already,now,pause::Shrink)) dirty = true;
+                    } else Log("SHRINK_REQUEST_REFUSED role=%d allow=%u",shrinkRule.role,canChange?1U:0U);
+                }
+                const int asked = speedPending.exchange(speed::kNone,std::memory_order_acq_rel);
+                if (asked != speed::kNone) {
+                    if (canChange) { if (net::SpeedSet(asked,now)) dirty = true; }
+                    else Log("SPEED_REQUEST_REFUSED value=%d role=%d allow=%u",asked,shrinkRule.role,canChange?1U:0U);
                 }
                 if (net::TakePauseChanged(pause::Shrink)) dirty = true;
-                if (atRoundtable && net::PauseLeave(now,pause::Shrink)) dirty = true;
-                const auto ss = net::PauseState(pause::Shrink);
-                const bool want = ss.paused && !atRoundtable;
-                invasionPause.store(invasionClock.Sample(now, pauseHeld, want),std::memory_order_release);
-                const bool roleDue = (want || shrinkDriver.Applied() || shrinkDriver.Waiting()) && (now >= nextShrinkRole || shrinkRole == -2);   // 房主身份最多每秒查一次
-                if (roleDue) nextShrinkRole = now + 1000;
-                const int role = roleDue ? net::ShrinkRole() : shrinkRole;
-                if (role != shrinkRole && (want || shrinkDriver.Applied())) Log("SHRINK_ROLE role=%d",role);
-                shrinkRole = role;
-                const auto step = shrinkDriver.Tick(nrsckey::tap,want,role == 1,mission,atRoundtable,hookReady,now);
-                const U64 polls = nrsckey::f4Polls.load(std::memory_order_relaxed);
-                if (step.armed) Log("SHRINK_TAP armed=1 want=%u applied=%u polls=%llu",want?1U:0U,shrinkDriver.Applied()?1U:0U,polls);
-                if (step.toggled) { Log("SHRINK_TAP delivered=1 applied=%u polls=%llu epoch=%llu",shrinkDriver.Applied()?1U:0U,polls,ss.epoch); dirty = true; }
-                if (step.cancelled) Log("SHRINK_TAP cancelled=1 applied=%u",shrinkDriver.Applied()?1U:0U);
-                if (step.slow) Log("SHRINK_TAP_SLOW waited_ms=%llu polls=%llu place=%u",U64(shrink::SlowTapMs),polls,unsigned(place));
-                if (step.carried) Log("SHRINK_CARRY applied=1 role=%d",shrinkRole);   // 停着回圆桌，下一局进场地放开
-                if (want != shrinkShown) {
-                    shrinkShown = want; dirty = true; nextShrinkLog = now + 30000;
-                    Log("SHRINK_SHOWN on=%u epoch=%llu author=%llu self=%llu role=%d applied=%u hook=%s",want?1U:0U,ss.epoch,ss.author,net::Self(),role,shrinkDriver.Applied()?1U:0U,nrsckey::InstallName(shrinkHook));
-                } else if (want && now >= nextShrinkLog) {
-                    nextShrinkLog = now + 30000;
-                    const auto counts = net::PauseStats(pause::Shrink);
-                    Log("SHRINK_HELD seconds=%llu role=%d applied=%u polls=%llu tx=%llu rx=%llu",now >= ss.since ? (now - ss.since) / 1000 : 0,role,shrinkDriver.Applied()?1U:0U,polls,counts.tx,counts.rx);
+                if (net::TakePauseChanged(pause::Speed)) dirty = true;
+                if (mission && shrinkRule.role == 1 && !shrinkRule.allow) {
+                    if (net::PauseSet(false,now,pause::Shrink,pause::Ruled)) dirty = true;
+                    if (net::SpeedSet(0,now,pause::Ruled)) dirty = true;
                 }
+                const auto ss = net::PauseState(pause::Shrink);
+                const auto vs = net::PauseState(pause::Speed);
+                // Keep an existing setting through a brief identity gap. Never
+                // acquire a new hold until the role and room rule are known.
+                const bool keep = !roundtable && (!mission || shrinkRule.role < 0);
+                const bool want = ss.paused && (canChange || (keep && shrinkShown));
+                const int value = canChange ? vs.value : (keep && vs.value ? speedShown : 0);
+                if (want != shrinkShown) {
+                    shrinkShown = want; dirty = true; nextShrinkLog = now + 5000;
+                    Log("SHRINK_REQUEST on=%u epoch=%llu role=%d",want?1U:0U,ss.epoch,shrinkRule.role);
+                }
+                if (resetRing) proof = {};
+                const bool active = mission && state.ringDay != 0;
+                const bool cleanup = roundtable || (mission && state.flagsValid && !state.ringDay);
+                // If the flag reader temporarily drops out, an explicit release may
+                // still restore our own zero. Never acquire one without the day gate.
+                const bool release = mission && !want && speedKeeper.Held();
+                const U64 clock = active || release || (cleanup && speedKeeper.Changed()) ? game::ClockObject() : 0;
+                const auto done = clock ? adjust(active ? value : 0,clock,active && want) : speed::Keeper::None;
+                if (done != speed::Keeper::None && (done != speedLogged || now >= nextSpeedLog)) {
+                    Log("SPEED_APPLY result=%s value=%d target=%.3f held=%u owed=%u",done==speed::Keeper::Odd?"odd":"wrote",
+                        value,speedKeeper.Target(),speedKeeper.Held()?1U:0U,speedKeeper.Pending()?1U:0U);
+                    nextSpeedLog = now + 30000;
+                }
+                if (done != speed::Keeper::None) speedLogged = done;
+                if (speed::ShowsRequest(active,clock != 0,done,speedKeeper)) {
+                    if (value != speedShown) { speedShown = value; dirty = true; }
+                }
+                if (want || proof.Paused() || proof.Pending()) {
+                    const auto c = active && clock ? game::ProbeClock() : game::ClockProbe{};
+                    const bool valid = c.valid && c.object == clock && !pauseHeld && done != speed::Keeper::Odd &&
+                        (c.stop & 4u) && (want ? speedKeeper.Held() : !speedKeeper.Held() && !speedKeeper.Pending());
+                    const bool confirmed = proof.Observe(want,clock,state.ringDay,shrinkRule.role,c.ms,c.rate,valid,now);
+                    if (confirmed || now >= nextShrinkLog) {
+                        Log("SHRINK_CLOCK want=%u paused=%u pending=%u role=%d day=%u ms=%u rate=%.3f base=%.3f stop=0x%X",
+                            want?1U:0U,proof.Paused()?1U:0U,proof.Pending()?1U:0U,shrinkRule.role,state.ringDay,c.ms,c.rate,c.base,c.stop);
+                        nextShrinkLog = now + 30000;
+                    }
+                    if (confirmed) dirty = true;
+                }
+                invasionPause.store(invasionClock.Sample(now,pauseHeld,speedKeeper.Held()),std::memory_order_release);
             }
             auto beginRun = [&](U64 start) {
                 flushKudos(true); // 收清上一局在本拍最后一次点击，发新快照前不再受理
@@ -831,14 +965,15 @@ DWORD WINAPI Worker(void* argument) {
             if (run.InRun() || (!roundtable && !endedHere)) {
                 const auto publishedLane = net::PublishedLane();
                 fight.Update(now,samples,publishedLane,state.bossMaximum,
-                    settle::NightlordBar(state.mapRaw,state.nightlordPhase,state.boss,laneKey,publishedLane));
+                    settle::NightlordBar(state.mapRaw,state.nightlordPhase,state.boss,laneKey,publishedLane),&splitStaged);
+                if (state.boss && !endDeadline) for (std::size_t i = 0; i < state.bossHandleCount; ++i) fight.NoteBossBody(laneKey,state.bossHandles[i]);
                 if (state.boss && !endDeadline) for (const auto& name : state.bossNames) fight.NoteBossName(laneKey,name.data());
                 // 队友那边亮的 Boss 血条，本机没亮：按名字 ID 查名字
                 for (const auto key : fight.UnnamedBossLanes()) { std::array<char,wire::NameBytes> name{}; if (game::BossNameOf(key,name)) fight.NoteBossName(key,name.data()); }
                 if (!run.InRun() && fight.Active()) beginRun(fight.StartMs());
             } else {
                 // Roundtable HP changes never manufacture an expedition record.
-                fight.Update(now,samples,false,0); fight.Discard(); segment.clear();
+                fight.Update(now,samples,false,0,false,&splitStaged); fight.Discard(); segment.clear();
             }
             if (fight.Serial() != loggedFightSerial) { loggedFightSerial = fight.Serial(); Log("FIGHT_BEGIN serial=%u lane=%u local_lane=%u peers=%zu",fight.Serial(),fight.SerialLane(),net::PublishedLane(),samples.size()); }
             if (discardPending.exchange(false,std::memory_order_acq_rel)) {
@@ -876,6 +1011,11 @@ DWORD WINAPI Worker(void* argument) {
                     if (mission) game::CaptureResult(capture,true);
                     if (mission) game::ReadPowers(capture);
                     AttachResult(result,capture,net::Self());
+                    if (!result.mvp && result.outcome == RunOutcome::Victory) {
+                        settle_abi::LineupV1 order{}; order.size = sizeof order;
+                        if (SettleLineup(&order)) result.mvp = lineup::Decided(order);
+                        if (result.mvp) Log("RECORD_MVP serial=%u source=lineup mvp=%llu",result.serial,*result.mvp);
+                    }
                     patchUntil = now + 180000; seenLoadouts = net::LoadoutRevision();
                     int weapons = 0; for (const auto& w : capture.self.weapons) weapons += w.Valid() ? 1 : 0;
                     int relics = 0; for (const auto& r : capture.self.relics.slots) relics += r.Valid() ? 1 : 0;
@@ -990,11 +1130,21 @@ DWORD WINAPI Worker(void* argument) {
                 {
                     const auto ss = net::PauseState(pause::Shrink);
                     auto& p = view->shrink;
-                    p.available = shrinkHook != nrsckey::Install::Done ? 0 : (state.valid && state.place == game::Place::Roundtable) ? 2 : 1;
-                    p.paused = shrinkShown; p.reason = ss.reason; p.role = shrinkRole; p.applied = shrinkDriver.Applied();
+                    p.rule = shrinkRule.allow ? 1 : 0; p.ruled = shrinkRule.ruled; p.ruleHidden = shrinkRule.locked;
+                    p.available = shrinkHook != nrsckey::Install::Done ? 0 : !shrinkRule.allow ? 3 :
+                        !mission || !shrinkRule.CanChange() || !game::ClockReady() ? 2 : 1;
+                    p.paused = shrinkShown; p.reason = ss.reason; p.role = shrinkRule.role; p.applied = proof.Paused();
                     p.mine = ss.author == 1 || (ss.author && ss.author == net::Self());
                     p.heldSeconds = shrinkShown && now >= ss.since ? float(now - ss.since) / 1000.0f : 0.0f;
                     if (ss.epoch && !p.mine) net::PauseAuthor(ss.author,p.by,sizeof(p.by));
+                }
+                {
+                    const auto vs = net::PauseState(pause::Speed);
+                    auto& p = view->speed;
+                    p.available = !game::ClockReady() ? 0 : !shrinkRule.allow ? 3 : !mission || !shrinkRule.CanChange() ? 2 : 1;
+                    p.value = speedShown; p.reason = vs.reason;
+                    p.mine = vs.author == 1 || (vs.author && vs.author == net::Self());
+                    if (vs.epoch && !p.mine) net::PauseAuthor(vs.author,p.by,sizeof(p.by));
                 }
                 // 联机延迟：游戏左侧每个在显示的队友面板 → 句柄认出是谁 → 这个人的会话读数
                 int panels = 0, unmatched = 0;

@@ -1,0 +1,19 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":9797002,"copy":9797000,"set":{"effectEndurance":15.0},"name":"[Break Immunity] window visual, break 2"},
+    {"table":"SpEffectParam","id":9797003,"copy":9797000,"set":{"effectEndurance":20.0},"name":"[Break Immunity] window visual, break 3"},
+    {"table":"SpEffectParam","id":9797004,"copy":9797000,"set":{"effectEndurance":25.0},"name":"[Break Immunity] window visual, break 4"},
+    {"table":"SpEffectParam","id":9797005,"copy":9797000,"set":{"effectEndurance":30.0},"name":"[Break Immunity] window visual, break 5"},
+    {"table":"SpEffectParam","id":9797006,"copy":9797000,"set":{"effectEndurance":35.0},"name":"[Break Immunity] window visual, break 6"},
+    {"table":"SpEffectParam","id":9797007,"copy":9797000,"set":{"effectEndurance":40.0},"name":"[Break Immunity] window visual, break 7"},
+    {"table":"SpEffectParam","id":9797008,"copy":9797000,"set":{"effectEndurance":45.0},"name":"[Break Immunity] window visual, break 8"},
+    {"table":"SpEffectParam","id":9797009,"copy":9797000,"set":{"effectEndurance":50.0},"name":"[Break Immunity] window visual, break 9"},
+    {"table":"SpEffectParam","id":9797010,"copy":9797000,"set":{"effectEndurance":55.0},"name":"[Break Immunity] window visual, break 10"},
+    {"table":"SpEffectParam","id":9797011,"copy":9797000,"set":{"effectEndurance":60.0},"name":"[Break Immunity] window visual, break 11"},
+    {"table":"SpEffectParam","id":9797012,"copy":9797000,"set":{"effectEndurance":65.0},"name":"[Break Immunity] window visual, break 12"},
+    {"table":"SpEffectParam","id":9797013,"copy":9797000,"set":{"effectEndurance":70.0},"name":"[Break Immunity] window visual, break 13"},
+    {"table":"SpEffectParam","id":9797014,"copy":9797000,"set":{"effectEndurance":75.0},"name":"[Break Immunity] window visual, break 14"},
+    {"table":"SpEffectParam","id":9797015,"copy":9797000,"set":{"effectEndurance":80.0},"name":"[Break Immunity] window visual, break 15"},
+    {"table":"SpEffectParam","id":9797016,"copy":9797000,"set":{"effectEndurance":85.0},"name":"[Break Immunity] window visual, break 16"}
+  ]
+}

@@ -14,7 +14,7 @@ using lords::kLords; using lords::kLevels; using lords::kPlain;
 namespace {
 constexpr const char* kPageName[OddsUI::kPages] = {"特异地形", "夜王"};
 // layout (1920 x 1080 canvas)
-constexpr float kTabW = 168, kTabGap = 20, kTabX = 960 - (OddsUI::kPages * kTabW + (OddsUI::kPages - 1) * kTabGap) * .5f;
+constexpr float kTabW = 168, kTabGap = 20, kTabX = 960 - (float(OddsUI::kPages) * kTabW + (OddsUI::kPages - 1) * kTabGap) * .5f;
 constexpr float kTabY = 18, kTabH = 108, kTabWordY = 80, kTabFootY = 132;
 constexpr float kCardW = 270, kCardGap = 18, kCardX = 960 - (kKinds * kCardW + (kKinds - 1) * kCardGap) * .5f, kCardY = 222, kCardH = 470;
 constexpr float kRowW = kKinds * kCardW + (kKinds - 1) * kCardGap;

@@ -22,8 +22,9 @@ public:
     bool ImportNetwork(std::uint64_t lobby,std::uint64_t owner,std::uint64_t self,std::uint32_t token,std::uint16_t sequence,const abyss::Layers& layers);
     void ClearNetwork(bool localView=false);
     bool SetDiscovery(bool enabled);
-    bool SetTalk(int flag,bool on); // NPC's talk handshake (abyss_npc_talk.h), flags 7400–7449 only
-    bool SetTalent(int flag,bool on); // 夜咒 talent markers: lit built nodes, flags 7450–7481 and 7064–7095 only (common EMEVD keeps the SpEffects)
+    bool SetTalk(int flag,bool on);
+    bool SetLordGuard(int flag,bool on); // wrong-nightlord guard (abyss_lord_guard.h), flags 7540–7542 only
+    bool SetTalent(int flag,bool on); // 夜咒 talent markers : lit built nodes, flags 7450–7481 and 7064–7095 only (v31) (common EMEVD keeps the SpEffects)
     bool SetLocal(bool mode,const abyss::Layers& layers);
     bool ReadLocal(bool& mode,abyss::Layers& layers)const;
     bool ReadNetwork(bool& mode,abyss::Layers& layers)const;

@@ -213,6 +213,9 @@ inline void NativePulse(UP node,std::uint64_t now) noexcept {
  ReleaseSRWLockExclusive(&lock);
  if(reports.fetch_add(1)<96)Log("IRONEYE_POISON_NATIVE_HP_PULSE|effect=%u|matched_local_mark=%d|native_damage_unchanged=1",BurstEffect,selected.node?1:0);
 }
+// 技艺雷击 (skill_proc::FixedHp) needs this same callsite. One patch only: this hook runs it in place of the bare native
+// function. Two patches at 50BCCE meant the later one silently replaced the other, and 技艺雷击 kept its flat 114.
+inline int __fastcall SkillProcPoint(UP node) {return skill_proc::FixedHp(reinterpret_cast<void*>(node));}
 inline int __fastcall PointHook(UP node) {
  const int result=originalPoint(node);NativePulse(node,GetTickCount64());return result;
 }
@@ -240,7 +243,10 @@ inline bool Prepare(U8* memory,UP start,std::vector<Patch>& patches) {
  originalPoint=Fn<PointFn>(0x510130);
  Code relay;relay.absolute(reinterpret_cast<UP>(&PointHook));memcpy(memory+0xDC00,relay.b.data(),relay.b.size());
  auto patch=JumpPatch(imageBase+call,context.data()+3,5,start+0xDC00);
- if(!patch.address)return false;patch.after[0]=0xE8;patches.push_back(patch);
- Log("IRONEYE_POISON_PULSE_PREPARED|callsite=50BCCE|native_activation_and_pulse_gate_retained=1");return true;
+ if(!patch.address)return false;patch.after[0]=0xE8;
+ const auto shared=std::find_if(patches.begin(),patches.end(),[&](const Patch& p){return p.address==patch.address;});
+ const bool chained=shared!=patches.end();
+ if(chained){originalPoint=&SkillProcPoint;*shared=patch;}else patches.push_back(patch);
+ Log("IRONEYE_POISON_PULSE_PREPARED|callsite=50BCCE|native_activation_and_pulse_gate_retained=1|skill_proc_chained=%d",chained?1:0);return true;
 }
 }

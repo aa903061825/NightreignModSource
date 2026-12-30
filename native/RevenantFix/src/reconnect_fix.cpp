@@ -1,8 +1,11 @@
 #include "reconnect_fix.hpp"
 #include "transport_diag.hpp"
+#include "pair_relink.hpp"
 #include "expedition_solo.hpp"
 #include "session_loss_trace.hpp"
+#include "stale_match.hpp"
 #include "reconnect_world_readiness.hpp"
+#include "reconnect_record_store.hpp"
 #ifdef ELDENNR_ROOM_CAPTURE_VARIANT
 #include "room_capture.hpp"
 #endif
@@ -1728,7 +1731,7 @@ bool __fastcall HookPlayerStatusComplete(int32_t player_index) {
   const uint8_t after_status = ReadBhrcPlayerStatusByte(player_index);
   const uint8_t missing =
       after_status != 0xff ? static_cast<uint8_t>(0x1f & ~after_status) : 0xff;
-  // Route-2 P2P relax (user-directed): the reconnecting client can stall
+  // Route-2 P2P relax  the reconnecting client can stall
   // forever with only status bit0 missing (missing==0x01, status==0x1e) — bit0
   // is the "full 0x1f8 0x0c received+validated" gate that never completes on
   // reconnect. In a P2P friend room the other four readiness bits are set, so
@@ -2664,6 +2667,22 @@ void TryApplyBhrcFullPgdRestoreMainThread(bool post_native_update) {
   } __except (LogSehException(
       "BHRC full PlayerGameData deserialize", GetExceptionInformation())) {
     applied = false;
+  }
+  // there), so each pass brings back the player number of the lost session. The
+  // game gave this PGD the number of the own session row (1FC40A), looks people
+  // up by it (66C6F0, 5197E0), and ResolveBhrcAuthorizedFullPgdRestoreTarget
+  // refuses the final pass while the two differ. Put it back before the refresh,
+  // after a partial read too.
+  if (initialized) {
+    const int32_t saved_number =
+        ReadI32(static_cast<const uint8_t*>(local_pgd) + 8, -1);
+    if (saved_number != local_record_d4_id) {
+      const bool kept = WriteI32(static_cast<uint8_t*>(local_pgd) + 8,
+                                 local_record_d4_id);
+      Log("BHRC restore_player_number final=%u saved=%d current=%d ok=%u",
+          final_stage ? 1u : 0u, saved_number, local_record_d4_id,
+          kept ? 1u : 0u);
+    }
   }
   if (initialized) {
     __try {
@@ -4948,7 +4967,7 @@ bool HandleRevenantFixFullPgdChunk(
 
 // ---------------------------------------------------------------------------
 // Periodic full-PGD publication as deltas.
-//
+
 // Before: every changed one-second capture (about 230 KB) went whole to the
 // host, and the host relayed every member's copy whole to every other
 // member, all on the reliable stream the game's own reliable packets share.
@@ -9062,6 +9081,80 @@ uint64_t RequestNrscMasterLobbyJoin(uint64_t lobby_id, const char* reason) {
 }
 
 
+namespace reconnect_records {
+bool ReadStateText(const wchar_t* path, std::string* out) {
+  if (path == nullptr || out == nullptr) return false;
+  out->clear();
+  const HANDLE file = CreateFileW(path, GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return false;
+  constexpr LONGLONG kMaxStateBytes = 64ll * 1024 * 1024;
+  LARGE_INTEGER size{};
+  bool ok = GetFileSizeEx(file, &size) && size.QuadPart >= 0 &&
+      size.QuadPart <= kMaxStateBytes;
+  if (ok) {
+    try {
+      out->resize(static_cast<size_t>(size.QuadPart));
+    } catch (...) {
+      ok = false;
+    }
+  }
+  DWORD read = 0;
+  ok = ok && (out->empty() ||
+      (ReadFile(file, out->data(), static_cast<DWORD>(out->size()), &read,
+           nullptr) && read == out->size()));
+  CloseHandle(file);
+  // The profile API writes plain bytes; a UTF-16 file is not ours to parse.
+  if (ok && out->size() >= 2 && (*out)[0] == '\xff' && (*out)[1] == '\xfe') {
+    ok = false;
+  }
+  if (!ok) out->clear();
+  return ok;
+}
+
+bool ReplaceStateText(const wchar_t* path, std::string_view text) {
+  wchar_t temp[MAX_PATH + 8]{};
+  if (path == nullptr || text.size() > MAXDWORD || wcslen(path) >= MAX_PATH ||
+      swprintf_s(temp, L"%s.tmp", path) < 0) {
+    return false;
+  }
+  const HANDLE file = CreateFileW(temp, GENERIC_WRITE, 0, nullptr,
+      CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return false;
+  DWORD written = 0;
+  const bool ok = WriteFile(file, text.data(),
+                      static_cast<DWORD>(text.size()), &written, nullptr) &&
+      written == text.size() && FlushFileBuffers(file);
+  CloseHandle(file);
+  if (ok && MoveFileExW(temp, path,
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    return true;
+  }
+  DeleteFileW(temp);
+  return false;
+}
+}  // namespace reconnect_records
+
+
+// Caller holds the exclusive BhrcStateFileGuard.  Failure leaves the file as it
+// was; the title return does not depend on it being small.
+static void DropStaleReconnectTeammates(
+    const wchar_t* path, uint64_t keep_lobby, const char* reason) {
+  std::string text;
+  if (!reconnect_records::ReadStateText(path, &text)) return;
+  uint32_t removed = 0;
+  const std::string kept = reconnect_records::DropStaleTeammates(
+      text, keep_lobby, kBhrcRecordRoleSelf, &removed);
+  if (removed == 0) return;
+  const bool replaced = reconnect_records::ReplaceStateText(path, kept);
+  Log("BHRC reconnect_records edge=%s removed=%u bytes=%zu->%zu keepB=%016llx reason=%s",
+      replaced ? "pruned" : "prune_failed", removed, text.size(), kept.size(),
+      static_cast<unsigned long long>(keep_lobby),
+      reason != nullptr ? reason : "unknown");
+}
+
+
 // 7a66e71 src/dllmain.cpp:17527
 void PersistNrscSteamControlState(const char* reason) {
   wchar_t state_path[MAX_PATH]{};
@@ -9080,6 +9173,9 @@ void PersistNrscSteamControlState(const char* reason) {
       (transport.last_master_lobby_id && stored_master != transport.last_master_lobby_id)) {
     // A partial observation for a new room must not retain the old room's B
     // and owner on disk. Disconnects keep the last complete pair unchanged.
+    // The old room's teammates go with it: nothing reads them without its B.
+    DropStaleReconnectTeammates(
+        state_path, transport.expedition_lobby_id, reason);
     WriteIniU64Hex(state_path, kSection, L"expeditionLobbyId", 0);
     WriteIniU64Hex(state_path, kSection, L"ownerSteamId", 0);
     WriteIniU64Hex(state_path, kSection, L"lastObservedLobbyId", 0);
@@ -9116,7 +9212,6 @@ void PersistNrscSteamControlState(const char* reason) {
       transport.last_seen_ms);
   WriteIniU64Hex(state_path, kSection, L"schemaVersion", 1);
   WritePrivateProfileStringW(nullptr, nullptr, nullptr, state_path);
-  (void)reason;
 }
 
 
@@ -9889,7 +9984,6 @@ bool ReleaseBhrcStartupReturnIfAbandonedInHall(
       probe.request_nonce, probe.host_steam_id, reason);
   // Left in place for its 300 s lifetime, the same-tuple probe would be reused
   // by that fresh title request without ever sending again. Retire it the way a
-  // finished handoff is retired; a FriendJoin replaces it anyway.
   BhrcExpeditionProbeAttempt retired{};
   bool changed = false;
   AcquireSRWLockExclusive(&g_bhrc_expedition_probe_lock);
@@ -10079,7 +10173,6 @@ bool PrepareBhrcStartupPreflightAttempt(
       previous.stage == BhrcStartupHostPreflightStage::Pending &&
       (previous.title_request_epoch == 0 || !same_tuple ||
        BhrcStartupResponseHasExpired(previous, now));
-  // A finished handoff does not own later title requests: after the next
   // disconnect the same process must be able to ask again.
   const bool handed_off =
       previous.stage == BhrcStartupHostPreflightStage::HandedOff;
@@ -10932,7 +11025,9 @@ void ProcessBhrcStartupP2PReceives() {
       continue;
     }
 
-    if (header->type ==
+    if (header->type == pair_relink::packet_type) {
+      pair_relink::Receive(actual_sender, payload, received_size, true);
+    } else if (header->type ==
             kRevenantFixSteamControlPacketTypeStartupHostPreflightRequest &&
         received_size ==
             sizeof(RevenantFixStartupHostPreflightRequestPacket)) {
@@ -12114,7 +12209,6 @@ bool BhrcProbeForbidsGenericState7Event94(
   // zero serial is therefore an isolation marker, not permission for the old
   // generic state-7 reader to consume the host's 0x94 payload.  Letting that
   // reader win here recreates the lobby GuestReady/Matching owner before the
-  // cancel -> idle -> previous-session adapter handoff can run.
   if (probe.previous_session_owner_only) {
     return true;
   }
@@ -12933,7 +13027,6 @@ bool HoldBhrcNrscQuickMatchFinalizer(
       completed_previous_session_probe) {
     // This callback belongs to the superseded NRSC QuickMatch context.  The
     // previous-session owner never uses NRSC's disposition-2/route-7
-    // finalizer, so it is discarded for the complete scalar handoff lifetime,
     // including nonce rotation after PeerLost.
     Log(
         "BHRC active_friend_admission edge=terminal_finalizer_discard reason=previous_session_owner_only schedulerStage=%s observerNonce=%08x activeNonce=%08x context=%p probeNonce=%08x probeStage=%s attemptSerial=%llu matchingRoute7=0",
@@ -13454,7 +13547,6 @@ const bool identity_exact = identity_player_match &&
     identity.generation == probe.client_generation &&
     identity.record_hash32 == probe.identity_hash32;
 if (!identity_loaded) {
-  // Minimal synthetic self identity for descriptor restore / handoff when the
   // local ini is missing fields but host already authorized returning.
   identity.record_key = probe.record_key;
   identity.host_steam_id = probe.host_steam_id;
@@ -13882,7 +13974,6 @@ bool TryBeginBhrcAuthorizedOldMemberHandoff() {
     if (!fresh_observer) {
       // PeerLost/expiry rotates the active P2P nonce in place. That transport
       // generation change cannot give ordinary Matching permission while the
-      // previous-session scheduler still owns this handoff.
       return true;
     }
 
@@ -13905,7 +13996,6 @@ bool TryBeginBhrcAuthorizedOldMemberHandoff() {
   // Second line behind the lobby-scan gate: never schedule the native
   // previous-session owner (cancel + FUN_140b51070) in a process that still
   // hosts its live native B, or is still a guest in it (guest blip). No
-  // handoff state is created, so nothing native runs, and fail-closed's own
   // cancel is not reached either.
   const char* live_host_reason = nullptr;
   if (IsLocalBhrcLiveNativeMember(observer.master_lobby_id, &live_host_reason)) {
@@ -14034,8 +14124,6 @@ void ProcessBhrcAuthorizedOldMemberHandoff() {
   if (handoff.stage == BhrcOldMemberHandoffStage::NativeOwnerSubmitted) {
     BhrcExpeditionProbeAttempt active{};
     BhrcOldMemberHandoffState submitted_handoff{};
-    // Rearm publishes probe -> handoff in this lock order. Snapshot the pair
-    // under the same order so a main tick cannot compare the old handoff nonce
     // with its already-rotated exact probe successor.
     AcquireSRWLockShared(&g_bhrc_expedition_probe_lock);
     active = g_bhrc_expedition_probe;
@@ -14180,7 +14268,6 @@ void ProcessBhrcAuthorizedOldMemberHandoff() {
     bool terminal_committed = false;
     BhrcExpeditionProbeAttempt failed_probe{};
     BhrcOldMemberHandoffState terminal_handoff{};
-    // Rearm publishes probe -> handoff. Keep the same order from terminal
     // commit through deferred retirement so no successor nonce can be
     // published between marking Failed and selecting the exact attempt to
     // retire.
@@ -14676,12 +14763,22 @@ int NativeMainGameUpdateSehFilter(EXCEPTION_POINTERS* info) {
 }
 
 // 7a66e71 src/dllmain.cpp:24081
+// The callback queue can keep running while the main-update admission
+// check has not run for seconds. Compare samples in the same tick domain.
+alignas(8) static volatile LONG64 returnMainTick = 0;
+static thread_local ULONGLONG returnMainGap = 0;
+
 void __fastcall HookNativeMainGameUpdate(void* game, void* frame) {
   if (g_native_main_game_update == nullptr) {
     LogError("BHRC FUN_140c3a900 original missing game=%p frame=%p", game, frame);
     return;
   }
   ObserveBhrcPersistentSessionDescriptorLifecycle("main_update_pre_original");
+  if (g_config.enable_logging) {
+    const auto now = GetTickCount64();
+    const auto prior = static_cast<ULONGLONG>(InterlockedExchange64(&returnMainTick,static_cast<LONG64>(now)));
+    returnMainGap = prior && now >= prior ? now-prior : 0;
+  }
   TryRestoreBhrcAuthorizedNativeDescriptor();
   TryBeginBhrcAuthorizedOldMemberHandoff();
   ResolveBhrcHeldQuickMatchFinalizer();
@@ -14720,6 +14817,7 @@ void __fastcall HookNativeMainGameUpdate(void* game, void* frame) {
   TraceBhrcEffectsAfterWorldMainThread();
   TickLanPartyMainThread();
   TickCoopGuardMainThread();
+  stale_match::AfterUpdate();
   expedition_solo::AfterUpdate();
   if (g_native_main_game_update_fault_log.total != 0) {
     FlushNativeMainGameUpdateFaultRepeats(true);
@@ -14732,7 +14830,15 @@ bool LoadBhrcStartupReconnectCandidate(
     PersistedReconnectIdentity* identity_out,
     uint64_t* host_candidates_out,
     uint32_t host_candidate_capacity,
-    uint32_t* host_candidate_count_out) {
+    uint32_t* host_candidate_count_out,
+    const char** refusal_out) {
+  // Each refusal is a distinct literal: the title gates log it as is.
+  const auto refuse = [refusal_out](const char* reason) {
+    if (refusal_out != nullptr) {
+      *refusal_out = reason;
+    }
+    return false;
+  };
   if (identity_out != nullptr) {
     *identity_out = PersistedReconnectIdentity{};
   }
@@ -14745,7 +14851,7 @@ bool LoadBhrcStartupReconnectCandidate(
       LoadPersistedReconnectIdentity(&reconnect);
   wchar_t path[MAX_PATH]{};
   if (!BuildReconnectStatePath(path, _countof(path))) {
-    return false;
+    return refuse("no_reconnect_candidate cause=state_path");
   }
 
   PersistedReconnectIdentity identity{};
@@ -14777,7 +14883,7 @@ bool LoadBhrcStartupReconnectCandidate(
   const uint64_t local = runtime_local != 0 ? runtime_local : persisted_local;
   if (transport_master == 0 || transport_b == 0 ||
       transport_master == transport_b || local == 0) {
-    return false;
+    return refuse("no_reconnect_candidate cause=no_previous_run");
   }
 
   const bool reconnect_current = reconnect_loaded &&
@@ -14812,7 +14918,7 @@ bool LoadBhrcStartupReconnectCandidate(
   if (identity.record_key != local || identity.generation == 0 ||
       identity.record_hash32 == 0 ||
       identity.record_role != kBhrcRecordRoleSelf) {
-    return false;
+    return refuse("no_reconnect_candidate cause=own_record");
   }
   identity.master_lobby_id = transport_master;
   identity.lobby_id = transport_b;
@@ -14823,31 +14929,22 @@ bool LoadBhrcStartupReconnectCandidate(
   }
   add_candidate(ReadIniU64(path, L"Transport", L"ownerSteamId", 0));
 
-  wchar_t section_names[8192]{};
-  const DWORD section_chars = GetPrivateProfileSectionNamesW(
-      section_names, static_cast<DWORD>(_countof(section_names)), path);
-  if (section_chars >= _countof(section_names) - 2) {
-    return false;
-  }
-  for (const wchar_t* section = section_names;
-       section != nullptr && *section != L'\0';
-       section += wcslen(section) + 1) {
-    if (_wcsnicmp(section, L"Record_", 7) != 0) {
-      continue;
-    }
-    const uint64_t steam_id =
-        ReadIniU64(path, section, L"steamId", 0);
-    const uint64_t record_key =
-        ReadIniU64(path, section, L"recordKey", 0);
-    const uint64_t lobby_id =
-        ReadIniU64(path, section, L"lobbyId", 0);
-    if (steam_id != 0 && steam_id == record_key &&
-        steam_id != local && lobby_id == transport_b) {
-      add_candidate(steam_id);
-    }
+  // Teammates of that run are extra hosts to ask.  The host and owner above are
+  // enough on their own, so an unreadable list never refuses the return.
+  std::string state_text;
+  if (reconnect_records::ReadStateText(path, &state_text)) {
+    reconnect_records::ForEachSection(state_text,
+        [&](std::string_view, bool is_record,
+            const reconnect_records::Row& row) {
+          if (is_record && row.steam_id != 0 &&
+              row.steam_id == row.record_key && row.steam_id != local &&
+              row.lobby_id == transport_b) {
+            add_candidate(row.steam_id);
+          }
+        });
   }
   if (candidate_count == 0) {
-    return false;
+    return refuse("no_reconnect_candidate cause=no_teammate");
   }
 
   identity.host_steam_id = candidates[0];
@@ -14992,8 +15089,10 @@ uint64_t* InvokeBhrcNativeTitleOnlineGraphGate(
   PersistedReconnectIdentity identity{};
   const char* const refusal_edge =
       edge != nullptr ? edge : "native_title_online_graph_gate";
-  if (!LoadBhrcStartupReconnectCandidate(&identity)) {
-    LogBhrcStartupTitleRefusal(refusal_edge, "no_reconnect_candidate");
+  const char* refusal = "no_reconnect_candidate";
+  if (!LoadBhrcStartupReconnectCandidate(
+          &identity, nullptr, 0, nullptr, &refusal)) {
+    LogBhrcStartupTitleRefusal(refusal_edge, refusal);
     return result;
   }
   if (!IsBhrcOldMemberRouteReady()) {
@@ -15408,7 +15507,6 @@ uint64_t* __fastcall HookNativeTitleDescriptorGate(
       preflight.title_request_epoch != SnapshotBhrcStartupTitleRequestEpoch()) {
     InterlockedExchange(&g_bhrc_startup_title_provider_nonce, 0);
     if (preflight.stage == BhrcStartupHostPreflightStage::HandedOff) {
-      // The finished handoff's join ownership must not outlive it.
       ReleaseBhrcStartupJoinOwnership(
           preflight.request_nonce, preflight.host_steam_id,
           "new_formal_title_request_after_handoff");
@@ -20297,6 +20395,7 @@ static void __fastcall HookReturningEvent1dControllerTick(
     void* controller,
     void* frame_delta) {
   session_loss::Controller(controller);
+  stale_match::Controller(controller);
   if (g_returning_event_1d_controller_tick == nullptr) {
     LogError(
         "BHRC returning_event_1d_transaction original_missing function=FUN_140b5da90 controller=%p",
@@ -20901,6 +21000,13 @@ void TraceBhrcAdmissionBlocker(const BhrcExpeditionProbeAttempt& probe, const ch
 }
 
 // 7a66e71 src/dllmain.cpp:30969
+// The own row of the session: local providers instead of a transport.
+bool IsBhrcLocalSessionRecordLive(const uint8_t* record) {
+  return record != nullptr && ReadU64(record + 0xc0, 0) != 0 &&
+      ReadU64(record + 0xc8, 0) != 0 && ReadU8(record + 0xe1, 0) == 1 &&
+      ReadU8(record + 0xe5, 0xff) == 0;
+}
+
 void CompleteBhrcClientAdmissionIfWorldReady() {
   if (IsLocalNrscHost()) {
     return;
@@ -20974,10 +21080,14 @@ void CompleteBhrcClientAdmissionIfWorldReady() {
       continue;
     }
     ++active_count;
-    if (ReadU64(record + 0x00, 0) == 0 ||
-        ReadU64(record + 0x08, 0) == 0) {
-      TraceBhrcAdmissionBlocker(probe, "record_header", key,
-                                ReadU64(record, 0), ReadU64(record + 8, 0));
+    // has none, ever. It has its local providers, as the restore target checks.
+    const bool self_row = key == local;
+    if (self_row ? !IsBhrcLocalSessionRecordLive(record)
+                 : ReadU64(record + 0x00, 0) == 0 ||
+                       ReadU64(record + 0x08, 0) == 0) {
+      TraceBhrcAdmissionBlocker(probe, self_row ? "self_record" : "record_header", key,
+                                ReadU64(record + (self_row ? 0xc0 : 0x00), 0),
+                                ReadU64(record + (self_row ? 0xc8 : 0x08), 0));
       return;
     }
     const BhrcPlayerIdentitySnapshot identity =
@@ -21044,7 +21154,6 @@ void CompleteBhrcClientAdmissionIfWorldReady() {
     matching_fence_completed = ClearBhrcOldMemberMatchingFenceForExactProbe(
         completed_probe, "native_world_entered_verified");
     // Publish completion and retire its temporary manual owner atomically,
-    // in the same probe -> handoff lock order used by rearm. A later PeerLost
     // must not turn this already-established session into a failed admission.
     AcquireSRWLockExclusive(&g_bhrc_old_member_handoff_lock);
     if (g_bhrc_old_member_handoff.stage ==
@@ -22909,7 +23018,6 @@ void ObserveNativeExpeditionSubmitEvidence(
   g_bhrc_native_expedition_owner_evidence = evidence;
   ReleaseSRWLockExclusive(&g_bhrc_native_expedition_authority_lock);
 
-  // The title task can submit several native managers under ONE handoff/nonce.
   // Only a real failed leave followed by a different submit buys another window.
   BhrcExpeditionProbeAttempt retry{};
   AcquireSRWLockExclusive(&g_bhrc_expedition_probe_lock);
@@ -23243,6 +23351,30 @@ bool BhrcAuthorizedReturningCandidateMatchesProbe(
 
 // 7a66e71 src/dllmain.cpp:34260
 // 7a66e71 src/dllmain.cpp:34284
+static void TraceReturnGate(const BhrcExpeditionProbeAttempt& p, const char* gate,
+                            unsigned mask=0, unsigned native=UINT32_MAX, unsigned mid=0) {
+  if (!g_config.enable_logging || !p.request_nonce ||
+      p.membership!=BhrcExpeditionMembership::ReturningSameB ||
+      p.stage!=BhrcExpeditionProbeStage::HandedOff) return;
+  const auto attempt=(uint64_t(p.request_nonce)<<32)|p.client_generation;
+  const unsigned flags=unsigned(p.native_owner_ready) | (unsigned(p.authority_observer_only)<<1) |
+      (unsigned(p.host_phase==BhrcExpeditionHostPhase::RunningExpedition)<<2) |
+      (unsigned(p.record_key!=0)<<3) | (unsigned(p.identity_hash32!=0)<<4) |
+      (unsigned(p.authority_commit_seq!=0)<<5) | (unsigned(p.manager_id!=0)<<6);
+  struct Last { uint64_t attempt; const char* gate; unsigned mask,native,mid,flags; };
+  static thread_local Last last{};
+  if (last.attempt==attempt && last.gate==gate && last.mask==mask && last.native==native &&
+      last.mid==mid && last.flags==flags && returnMainGap<1000) return;
+  last={attempt,gate,mask,native,mid,flags};
+  static volatile LONG count=0;
+  LONG seq=0;
+  if (!BhrcDiagnosticBudget(&count,96,"return_gate",&seq)) return;
+  const auto now=GetTickCount64(), start=p.full_pgd_restore_started_tick_ms;
+  Log("BHRC_RETURN_GATE seq=%ld nonce=%08x generation=%u gate=%s tickMs=%llu mainGapMs=%llu restoreAgeMs=%llu ownerReady=%u flags=%02x mid=%u state=%u mask=%u",
+      seq,p.request_nonce,p.client_generation,gate,now,returnMainGap,
+      start && now>=start ? now-start : 0ull,unsigned(p.native_owner_ready),flags,mid,native,mask);
+}
+
 bool TryPublishBhrcAuthorizedReturningAuthorityCandidate() {
   if (IsLocalNrscHost()) {
     return false;
@@ -23255,6 +23387,7 @@ bool TryPublishBhrcAuthorizedReturningAuthorityCandidate() {
       !probe.native_owner_ready || probe.authority_commit_seq == 0 ||
       probe.manager_id == 0 || probe.record_key == 0 ||
       probe.client_generation == 0 || probe.identity_hash32 == 0) {
+    TraceReturnGate(probe,"probe");
     return false;
   }
   const uint64_t local = SnapshotNrscSteamControlState().local_steam_id;
@@ -23266,6 +23399,7 @@ bool TryPublishBhrcAuthorizedReturningAuthorityCandidate() {
       probe.expedition_lobby_id == 0 ||
       probe.expedition_lobby_id == probe.master_lobby_id ||
       !IsNrscPeerActive(probe.host_steam_id)) {
+    TraceReturnGate(probe,"transport");
     TraceBhrcAdmissionBlocker(probe, "native_B_transport_tuple", owner, master,
                               probe.master_lobby_id, IsNrscPeerActive(probe.host_steam_id));
     return false;
@@ -23290,6 +23424,7 @@ bool TryPublishBhrcAuthorizedReturningAuthorityCandidate() {
        probe.trigger ==
            BhrcExpeditionProbeTrigger::StartupPreviousSession);
   if (!previous_session_owner) {
+    TraceReturnGate(probe,"handoff");
     TraceBhrcAdmissionBlocker(probe, "native_B_previous_owner", 0,
                               static_cast<uint64_t>(handoff.stage), handoff.active_nonce,
                               probe.request_nonce);
@@ -23346,10 +23481,12 @@ bool TryPublishBhrcAuthorizedReturningAuthorityCandidate() {
         (!lookup.read_fault && lookup.provider != nullptr && lookup.manager != nullptr ? 64u : 0u) |
         (manager_id != 0 && manager.manager_id == manager_id ? 128u : 0u) |
         (RvaOf(reinterpret_cast<const void*>(manager.manager_vtable)) == kNativeSteamLobbyManagerVtableRva ? 256u : 0u);
+    TraceReturnGate(probe,"tuple",gates,manager.native_state,manager_id);
     TraceBhrcAdmissionBlocker(probe, "native_B_tuple", reinterpret_cast<uint64_t>(lookup.manager),
                               gates, 511, manager.native_state, true);
     return false;
   }
+  TraceReturnGate(probe,"tuple",511,manager.native_state,manager_id);
 
   const BhrcNativeExpeditionAuthorityState current =
       SnapshotNativeExpeditionAuthority();
@@ -25467,6 +25604,7 @@ int __fastcall HookNativeOperationSubmit(
       : nullptr;
   const BhrcNativeJoinOwnershipSnapshot resolved_owner =
       ReadBhrcNativeJoinOwnershipSnapshot(registered_manager);
+  stale_match::Submitted(caller_rva,payload_lobby,result,registered_manager);
   ObserveNativeExpeditionSubmitEvidence(
       caller_rva, payload_lobby, payload_size, result, registered_manager,
       resolved_owner);
@@ -25784,6 +25922,15 @@ void TraceBhrcNativeReturnManager(const char* edge, void* manager,
     FormatBhrcDiagnosticAddress(caller, origin, sizeof(origin));
     void* const session = ReadGameGlobalPtr(kNetModeManagerPtrRva);
     const auto* self = FindSessionRecordByKey(session, probe.record_key);
+    const auto sampled=GetTickCount64();
+    const auto mainTick=static_cast<ULONGLONG>(InterlockedCompareExchange64(&returnMainTick,0,0));
+    const auto desc=ReadCommittedNativeExpeditionDescriptor();
+    const auto* pgd=static_cast<const uint8_t*>(GetPlayerGameDataManager());
+    Log("BHRC_RETURN_SAMPLE seq=%ld nonce=%08x generation=%u tickMs=%llu mainSeen=%u mainAgeMs=%llu ownerReady=%u observer=%u descMatch=%u selfC8=%u localPgd=%u",
+        seq,probe.request_nonce,probe.client_generation,sampled,unsigned(mainTick!=0),
+        mainTick && sampled>=mainTick ? sampled-mainTick : 0ull,unsigned(probe.native_owner_ready),
+        unsigned(probe.authority_observer_only),unsigned(desc.valid && desc.lobby_id==probe.expedition_lobby_id),
+        unsigned(self && ReadU64(self+0xc8,0)!=0),unsigned(pgd && ReadU64(pgd+8,0)!=0));
     Log("BHRC_RETURN_TRACE seq=%ld edge=%s nonce=%08x generation=%u stage=%s caller=%s host=%016llx local=%016llx masterA=%016llx targetB=%016llx manager=%p managerId=%u nativeState=%u ownedLobby=%016llx payloadLobby=%016llx asyncCall=%016llx operation=%016llx callbackRva=%llx eventType=%u eventWord08=%016llx eventWord10=%016llx eventWord18=%u queueResultAL=%d session=%p sessionId=%u sessionState=%u selfRecord=%p selfE1=%u selfE5=%u selfProvider=%016llx behaviorMutation=0",
         seq, edge, probe.request_nonce, probe.client_generation, BhrcExpeditionProbeStageName(probe.stage),
         origin, static_cast<unsigned long long>(probe.host_steam_id),
@@ -25992,6 +26139,15 @@ void LogSteamJoinDiagNativeLeave(void* manager, uint64_t owned_lobby,
       static_cast<unsigned long long>(owned_lobby), owned_count, owned_limit,
       static_cast<unsigned long long>(lobby_a), a_count, a_limit,
       static_cast<unsigned long long>(owner_a));
+  const auto probe=SnapshotBhrcExpeditionProbe();
+  const auto authority=SnapshotNativeExpeditionAuthority();
+  const auto desc=ReadCommittedNativeExpeditionDescriptor();
+  Log("STEAM_JOIN_DIAG leave_context seq=%ld tickMs=%llu nonce=%08x generation=%u trigger=%u stage=%s A=%u returnB=%u liveB=%u descB=%u commit=%llu",
+      seq,GetTickCount64(),probe.request_nonce,probe.client_generation,unsigned(probe.trigger),
+      BhrcExpeditionProbeStageName(probe.stage),unsigned(owned_lobby && lobby_a==owned_lobby),
+      unsigned(owned_lobby && owned_lobby==probe.expedition_lobby_id),
+      unsigned(owned_lobby && authority.valid && authority.lobby_id==owned_lobby),
+      unsigned(owned_lobby && desc.valid && desc.lobby_id==owned_lobby),authority.commit_seq);
   LogBhrcDiagnosticStack("native_join_leave", seq);
 }
 
@@ -26154,7 +26310,6 @@ bool ShouldHoldAuthorizedExpeditionBLeave(
     *probe_out = probe;
   }
   // Prefer an exact authorized-returning probe, but once NativeOwnerSubmitted
-  // the handoff itself is enough to protect expedition B.
   if (handoff.stage == BhrcOldMemberHandoffStage::NativeOwnerSubmitted) {
     return true;
   }
@@ -26442,7 +26597,8 @@ const char* EvaluateBhrcHostDepartureMasterLeave(
   if (!facts.steam_members_read || !facts.local_in_expedition_b) {
     return "expedition_members_unknown";
   }
-  if (facts.host_in_master_a && facts.host_in_expedition_b) {
+  if (facts.host_in_master_a && facts.host_in_expedition_b &&
+      !facts.host_peer_lost) {
     return "host_still_present";
   }
   return nullptr;
@@ -26486,6 +26642,7 @@ bool TryHoldBhrcMasterLeaveAfterHostDeparture(
     facts.host_in_expedition_b = host_in_b;
     // An unreadable A list proves nothing; B alone must show the departure.
     facts.host_in_master_a = a_read ? host_in_a : true;
+    facts.host_peer_lost = !IsNrscPeerActive(nrsc_before.owner_steam_id);
   }
 
   const char* const pass_reason = EvaluateBhrcHostDepartureMasterLeave(facts);
@@ -26528,14 +26685,14 @@ bool TryHoldBhrcMasterLeaveAfterHostDeparture(
   ReleaseSRWLockExclusive(&g_bhrc_host_departure_hold_lock);
   if (armed) {
     LogWarn(
-        "BHRC host_departure edge=master_leave_held masterA=%016llx expeditionB=%016llx departedHost=%016llx local=%016llx authoritySeq=%llu scopeDepth=%u hostInA=%d hostInB=%d originalNrscLeaveCall=0",
+        "BHRC host_departure edge=master_leave_held masterA=%016llx expeditionB=%016llx departedHost=%016llx local=%016llx authoritySeq=%llu scopeDepth=%u hostInA=%d hostInB=%d hostPeerLost=%d originalNrscLeaveCall=0",
         static_cast<unsigned long long>(lobby_id),
         static_cast<unsigned long long>(authority.lobby_id),
         static_cast<unsigned long long>(nrsc_before.owner_steam_id),
         static_cast<unsigned long long>(nrsc_before.local_steam_id),
         static_cast<unsigned long long>(authority.commit_seq),
         facts.scope.depth, facts.host_in_master_a ? 1 : 0,
-        facts.host_in_expedition_b ? 1 : 0);
+        facts.host_in_expedition_b ? 1 : 0, facts.host_peer_lost ? 1 : 0);
   }
   // Steam may already have passed A to this guest before NRSC asked to leave.
   RefreshBhrcMasterLobbyOwnerFromSteam(
@@ -26599,6 +26756,94 @@ void AdvanceBhrcHostDepartureHold() {
   ReleaseSRWLockExclusive(&g_bhrc_host_departure_hold_lock);
   RefreshBhrcMasterLobbyOwnerFromSteam(
       hold.master_lobby_id, "host_departure_hold_tick");
+}
+
+
+uint64_t EvaluateBhrcNrscModeRestore(const BhrcNrscModeKeep& keep,
+    uint64_t commit_seq, uint64_t master_lobby_id, uint64_t nrsc_master,
+    uint64_t mode, bool* done) {
+  *done = keep.bits == 0 || commit_seq == 0 || keep.commit_seq != commit_seq ||
+      keep.master_lobby_id == 0 || keep.master_lobby_id != master_lobby_id;
+  if (*done) return 0;
+  // Still outside, in another room, or NRSC's own LobbyEnter is not done yet.
+  if (nrsc_master != master_lobby_id || (mode & kBhrcNrscModeOnline) == 0) return 0;
+  *done = true;
+  return keep.bits & kBhrcNrscModeRunBits & ~mode;
+}
+
+void KeepBhrcNrscModeOnMasterLeave(
+    uint64_t lobby_id, const BhrcNrscOwnershipSnapshot& nrsc_before) {
+  const BhrcNativeExpeditionAuthorityState authority =
+      SnapshotNativeExpeditionAuthority();
+  uint64_t mode = 0;
+  BhrcNrscModeKeep keep{};
+  // A quit retires B first, so its A leave finds no authority and keeps nothing.
+  if (g_config.enable_nrsc_steam_control && lobby_id != 0 &&
+      lobby_id == nrsc_before.master_lobby && nrsc_before.state != 0 &&
+      authority.valid && authority.commit_seq != 0 && authority.lobby_id != 0 &&
+      authority.master_lobby_id == lobby_id && authority.lobby_id != lobby_id &&
+      TryReadU64(reinterpret_cast<const void*>(nrsc_before.state), &mode) &&
+      (mode & kBhrcNrscModeOnline) != 0) {
+    keep.bits = mode & kBhrcNrscModeRunBits;
+    keep.master_lobby_id = lobby_id;
+    keep.commit_seq = authority.commit_seq;
+  }
+  AcquireSRWLockExclusive(&g_bhrc_host_blip_lock);
+  g_bhrc_nrsc_mode_keep = keep;
+  ReleaseSRWLockExclusive(&g_bhrc_host_blip_lock);
+  if (keep.bits != 0) {
+    LogWarn("BHRC nrsc_mode edge=kept mode=%llx masterA=%016llx expeditionB=%016llx authoritySeq=%llu",
+        static_cast<unsigned long long>(mode),
+        static_cast<unsigned long long>(lobby_id),
+        static_cast<unsigned long long>(authority.lobby_id),
+        static_cast<unsigned long long>(authority.commit_seq));
+  }
+}
+
+void RestoreBhrcNrscModeAfterRejoin(
+    const BhrcNativeExpeditionAuthorityState& authority) {
+  AcquireSRWLockShared(&g_bhrc_host_blip_lock);
+  const BhrcNrscModeKeep keep = g_bhrc_nrsc_mode_keep;
+  ReleaseSRWLockShared(&g_bhrc_host_blip_lock);
+  if (keep.bits == 0) return;
+  void* const scan_context = SnapshotNrscSteamControlState().scan_context;
+  uint64_t nrsc_state = 0;
+  uint64_t nrsc_master = 0;
+  uint64_t mode = 0;
+  if (scan_context == nullptr ||
+      !TryReadU64(static_cast<const uint8_t*>(scan_context) - 0x78, &nrsc_state) ||
+      nrsc_state == 0 ||
+      !TryReadU64(reinterpret_cast<const void*>(nrsc_state + 0x120), &nrsc_master) ||
+      !TryReadU64(reinterpret_cast<const void*>(nrsc_state), &mode)) {
+    return;
+  }
+  bool done = false;
+  const uint64_t missing = EvaluateBhrcNrscModeRestore(keep, authority.commit_seq,
+      authority.master_lobby_id, nrsc_master, mode, &done);
+  if (!done) return;
+  bool written = missing == 0;
+  if (missing != 0) {
+    __try {
+      InterlockedOr64(reinterpret_cast<volatile LONG64*>(nrsc_state),
+          static_cast<LONG64>(missing));
+      written = true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+      written = false;
+    }
+  }
+  AcquireSRWLockExclusive(&g_bhrc_host_blip_lock);
+  if (g_bhrc_nrsc_mode_keep.commit_seq == keep.commit_seq &&
+      g_bhrc_nrsc_mode_keep.master_lobby_id == keep.master_lobby_id) {
+    g_bhrc_nrsc_mode_keep = BhrcNrscModeKeep{};
+  }
+  ReleaseSRWLockExclusive(&g_bhrc_host_blip_lock);
+  if (missing != 0) {
+    LogWarn("BHRC nrsc_mode edge=restored before=%llx added=%llx written=%d masterA=%016llx authoritySeq=%llu",
+        static_cast<unsigned long long>(mode),
+        static_cast<unsigned long long>(missing), written ? 1 : 0,
+        static_cast<unsigned long long>(authority.master_lobby_id),
+        static_cast<unsigned long long>(authority.commit_seq));
+  }
 }
 
 
@@ -27012,6 +27257,8 @@ void AdvanceBhrcHostBlipAsGuest(
   }
 }
 
+} // namespace
+
 // Same switch as PeerSessionRepair: LAN runs carry ELDENNR_LAN_MODE=esl.
 bool IsBhrcLanEslRun() {
   if (IsLanPartyEslBackend()) return true;
@@ -27020,6 +27267,7 @@ bool IsBhrcLanEslRun() {
   return n > 0 && n < 16 && _wcsicmp(mode, L"esl") == 0;
 }
 
+namespace {
 // Unknown counts as logged on, so a missing export never blocks the rejoin.
 bool ReadBhrcSteamLoggedOn() {
   HMODULE api = GetModuleHandleW(L"steam_api64.dll");
@@ -27052,14 +27300,21 @@ void AdvanceBhrcGuestBlipRooms(
   if (!real_steam || !g_config.enable_nrsc_steam_control) return;
   const uint64_t local = transport.local_steam_id;
   const uint64_t host = authority.owner_steam_id;
-  const auto in_room = [&](uint64_t lobby_id) {
-    return LocalInBhrcSteamLobby(matchmaking, lobby_id, local) ||
-        ReadBhrcSteamLobbyOwnerForDiagnostics(lobby_id) != 0;
+  // Keep the existing fallback. A visible owner and a confirmed entry
+  // for the local member are different evidence after a Steam outage.
+  unsigned roomEvidence=0;
+  const auto in_room = [&](uint64_t lobby_id, unsigned shift) {
+    bool listed=false, unused=false;
+    const bool read=ReadBhrcSteamLobbyMembership(matchmaking,lobby_id,local,0,&listed,&unused);
+    const bool member=read && listed;
+    const bool fallback=!member && ReadBhrcSteamLobbyOwnerForDiagnostics(lobby_id)!=0;
+    roomEvidence|=(unsigned(read)|(unsigned(member)<<1)|(unsigned(fallback)<<2))<<shift;
+    return member || fallback;
   };
   const uint64_t nrsc_a = transport.current_master_lobby_id;
   const bool in_a = nrsc_a == authority.master_lobby_id &&
-      in_room(authority.master_lobby_id);
-  const bool in_b = in_room(authority.lobby_id);
+      in_room(authority.master_lobby_id,0);
+  const bool in_b = in_room(authority.lobby_id,3);
   const bool missing = native_b_live && !(in_a && in_b);
   const bool host_live = missing && IsBhrcPeerNativeLive(host);
   const bool logged_on = missing ? ReadBhrcSteamLoggedOn() : true;
@@ -27119,6 +27374,22 @@ void AdvanceBhrcGuestBlipRooms(
     state.guest_offline_logged = false;
   }
   ReleaseSRWLockExclusive(&g_bhrc_host_blip_lock);
+
+  if (g_config.enable_logging) {
+    static thread_local uint64_t lastSeq=0;
+    static thread_local unsigned lastFacts=UINT32_MAX;
+    const unsigned sample=roomEvidence|(unsigned(missing)<<6)|(unsigned(host_live)<<7)|
+        (unsigned(logged_on)<<8)|(unsigned(facts.nrsc_holds_master)<<9)|(unsigned(action)<<10);
+    if (lastSeq!=authority.commit_seq || lastFacts!=sample) {
+      lastSeq=authority.commit_seq; lastFacts=sample;
+      static volatile LONG count=0;
+      LONG seq=0;
+      if (BhrcDiagnosticBudget(&count,96,"guest_membership",&seq))
+        Log("BHRC_GUEST_MEMBERSHIP seq=%ld tickMs=%llu commit=%llu nrscA=%u aEvidence=%u bEvidence=%u missing=%u hostLive=%d loggedOn=%d action=%u reason=%s",
+            seq,now,authority.commit_seq,unsigned(facts.nrsc_holds_master),roomEvidence&7u,roomEvidence>>3,
+            unsigned(missing),missing?int(host_live):-1,missing?int(logged_on):-1,unsigned(action),missing?reason:"rooms_present");
+    }
+  }
 
   if (first_episode_edge) {
     LogWarn(
@@ -27557,7 +27828,20 @@ void AdvanceBhrcHostBlip() {
   if (!due) return;
 
   const bool native_b_live = IsBhrcAuthorityNativeBLive(authority);
+  if (g_config.enable_logging) {
+    static thread_local uint64_t lastCommit=0;
+    static thread_local bool lastLive=false;
+    if (lastCommit!=authority.commit_seq || lastLive!=native_b_live) {
+      lastCommit=authority.commit_seq; lastLive=native_b_live;
+      static volatile LONG count=0;
+      LONG seq=0;
+      if (BhrcDiagnosticBudget(&count,64,"blip_authority",&seq))
+        Log("BHRC_BLIP_AUTHORITY seq=%ld tickMs=%llu commit=%llu mid=%u localHost=%u nativeLive=%u",
+            seq,now,authority.commit_seq,authority.manager_id,unsigned(authority.owner_steam_id==local),unsigned(native_b_live));
+    }
+  }
   if (!native_b_live) return;
+  RestoreBhrcNrscModeAfterRejoin(authority);
   void* const matchmaking = transport.steam_matchmaking != nullptr
       ? transport.steam_matchmaking
       : ResolveSteamMatchmakingForProbe("host_blip");
@@ -27813,6 +28097,7 @@ void __fastcall HookNrscLeaveLobbyDetour(
     return;
   }
   if (before.master_lobby != 0 && before.master_lobby == lobby_id) {
+    KeepBhrcNrscModeOnMasterLeave(lobby_id, before);
     ClearNrscActivePeers("nrsc_tracked_master_leave_enter");
     DisarmBhrcTitleStaleMasterWatch(lobby_id, nullptr);
   }
@@ -28221,6 +28506,7 @@ void __fastcall HookNativePeerEventType1(
   }
 
   if (RvaOf(_ReturnAddress()) == kNativePeerEventType1CallerReturnRva) {
+    if (pair_relink::Consume(manager, peer_key, comparison_key, role_flag)) return;
     ObserveNativeExpeditionD1Evidence(
         manager, ReadBhrcNativeJoinOwnershipSnapshot(manager));
   }
@@ -28255,6 +28541,7 @@ uint64_t __fastcall HookNativeLobbyMemberEventQueue(
       ? ReadU32(static_cast<const uint8_t*>(event_data) + 0x18, UINT32_MAX)
       : UINT32_MAX;
 
+  if (event_type == 1) stale_match::MemberEvent(lobby_id,steam_id,state_flags);
   if (event_type == 1 && IsBhrcReturningMemberTransportLoss(state_flags)) {
     CaptureLiveRemoteReconnectIdentities(
         ReadGameGlobalPtr(kNetModeManagerPtrRva),
@@ -29972,7 +30259,6 @@ bool ArmBhrcExpeditionProbe(
         (previous.expedition_lobby_id == 0 || expedition_lobby_id == 0 ||
          previous.expedition_lobby_id == expedition_lobby_id)) {
       // A replacement after a failed native leave can accept the new
-      // owner's pinned body before handoff. Receipt itself never starts time.
       if (!previous.full_pgd_restore_join_failed || previous.full_pgd_restore_finished) {
         next.full_pgd_restore_started_tick_ms = previous.full_pgd_restore_started_tick_ms;
         next.full_pgd_restore_expired = previous.full_pgd_restore_expired;
@@ -30747,6 +31033,7 @@ void LogNr6pfAliveFlagsIfDueMainThread() {
   }
   g_nr6pf_alive_trace.next_sample_ms =
       now + kNr6pfAliveSampleIntervalMs;
+  pair_relink::Dispatch(now); // Deliver due messages only, after the existing 1s gate.
 
   void* const world_chr_man = ReadGameGlobalPtr(kWorldChrManPtrRva);
   void* const session_mgr = ReadGameGlobalPtr(kNetModeManagerPtrRva);
@@ -30885,6 +31172,7 @@ void LogNr6pfAliveFlagsIfDueMainThread() {
     return;
   }
 
+  pair_relink::OnBindings(now, authority, identities, identity_count);
   g_nr6pf_alive_trace.valid = true;
   g_nr6pf_alive_trace.last_log_ms = now;
   g_nr6pf_alive_trace.nr6pf_ipc = nr6pf_ipc;

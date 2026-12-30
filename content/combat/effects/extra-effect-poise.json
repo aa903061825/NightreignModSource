@@ -1,0 +1,33 @@
+{
+  "params": [
+    {"table":"AtkParam_Pc","id":1267050,"set":{"atkSuperArmorCorrection":500}},
+    {"table":"AtkParam_Pc","id":1267060,"set":{"atkSuperArmorCorrection":60}},
+    {"table":"AtkParam_Pc","id":1267061,"set":{"atkSuperArmorCorrection":80}},
+    {"table":"AtkParam_Pc","id":1267062,"set":{"atkSuperArmorCorrection":120}},
+    {"table":"AtkParam_Pc","id":1267200,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267201,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267202,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267203,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267204,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267205,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267206,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267207,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267208,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267209,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267210,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267211,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267212,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267213,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267214,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267215,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267216,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267217,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267218,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267219,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267220,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":1267221,"set":{"atkSuperArmorCorrection":300}},
+    {"table":"AtkParam_Pc","id":9795001,"set":{"atkSuperArmor":2}},
+    {"table":"AtkParam_Pc","id":89765100,"set":{"atkSuperArmor":1}},
+    {"table":"AtkParam_Pc","id":209836683,"set":{"atkSuperArmorCorrection":150}}
+  ]
+}

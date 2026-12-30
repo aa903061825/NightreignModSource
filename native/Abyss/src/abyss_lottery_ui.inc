@@ -417,7 +417,7 @@ void AbyssUI::DrawLottery(float a) {
         Streak(kLotCx, cy - 50, 360 * pop, 2, win.r, win.g, win.b, .8f * ca);
         Streak(kLotCx, cy + 50, 360 * pop, 2, win.r, win.g, win.b, .5f * ca);
         const std::string title = std::string(win.rarity) + (win.rarity[0] ? " · " : "") + win.kind;
-        const char* sub = lotView_.direct && lotPrize_ >= LotteryPrize::SkillBlue ? "奖励已获得" : "奖励已在身旁出现";
+        const char* sub = lotView_.direct && lotPrize_ == LotteryPrize::Item ? "奖励已获得" : "奖励已在身旁出现";
         const float box = 76, gap = 26;
         const float textW = std::max(TextW(bold_, 40, title.c_str()), TextW(body_, 22, sub));
         const float left = kLotCx - (box + gap + textW) / 2, fx = left + box / 2;

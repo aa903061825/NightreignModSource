@@ -1,0 +1,12 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"RoguelikeRevenantUltimateUpdate/family-immortal-pulse","lines":4,"match":"049bacb158908d21bfc135e0a916fd78dbca6f62e535a8ae55bbe2c374b4ac86","edits":[[3,0,["","            -- 1263234: 2 s later one 30 m ally pulse gives them 705000 (immortality + aura) for the remaining 13 s.","","            if ROGUE_REV_ALL == 1 and (NRFC_ROLE or env(9901)) == 1","              and (ROGUE_REV_PRE_HELEN == 0 or ROGUE_REV_PRE_FREDERICK == 0 or ROGUE_REV_PRE_SEBASTIAN == 0) then","                act(AddSpEffect, 1263234)","            end"]]]}
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":1263234,"copy":7031201,"sourceMatch":{"stateInfo":275,"behaviorId":600000280,"effectEndurance":0.0,"motionInterval":1.5,"dmypolyId":900,"spCategory":20,"invocationConditionsStateChange1":2020,"isWaitModeDelete":1,"replaceSpEffectId":-1,"vfxId":-1,"iconId":-1},"afterGroup":true,"set":{"effectEndurance":2.0,"motionInterval":0.0,"behaviorId":-1,"stateInfo":0,"dmypolyId":-1,"invocationConditionsStateChange1":0,"isWaitModeDelete":0,"replaceSpEffectId":1263235},"name":"复仇者 不死行军 家人补挂 等出场（2 秒）：家人齐聚补召的家人淡入约 1.7 秒，赶不上开大那一发 0.2 秒脉冲，等出场完再放"},
+    {"table":"SpEffectParam","id":1263235,"copy":7031201,"sourceMatch":{"stateInfo":275,"behaviorId":600000280,"effectEndurance":0.0,"motionInterval":1.5,"dmypolyId":900,"spCategory":20,"invocationConditionsStateChange1":2020,"isWaitModeDelete":1,"replaceSpEffectId":-1,"vfxId":-1,"iconId":-1},"afterGroup":true,"set":{"behaviorId":1262977,"invocationConditionsStateChange1":0,"isWaitModeDelete":0},"name":"复仇者 不死行军 家人补挂 放一发脉冲（照原版遗物不死赞歌 7031201，只放一次，去掉遗物条件）"},
+    {"table":"BehaviorParam_PC","id":1262977,"copy":600000280,"sourceMatch":{"refType":1,"refId":30905100},"afterGroup":true,"set":{"refId":1262977},"name":"复仇者 不死行军 家人补挂脉冲 → Bullet 1262977（照 600000280）"},
+    {"table":"Bullet","id":1262977,"copy":30905100,"sourceMatch":{"atkId_Bullet":790000006,"life":0.2,"hitRadius":30.0,"spEffectId0":7031202,"sfxId_Bullet":450181},"afterGroup":true,"set":{"spEffectId0":1263236,"sfxId_Bullet":-1},"name":"复仇者 不死行军 家人补挂脉冲（30 米友方，照 30905100，去掉爆点特效）"},
+    {"table":"SpEffectParam","id":1263236,"copy":705000,"sourceMatch":{"stateInfo":143,"effectEndurance":15.0,"spCategory":201,"categoryPriority":201,"vfxId":503550,"invocationConditionsStateChange1":624,"effectTargetPlayer":1,"effectTargetAI":1,"replaceSpEffectId":705001},"afterGroup":true,"set":{"effectEndurance":13.0,"effectTargetPlayer":0},"name":"复仇者 不死行军 家人不死（补召，13 秒）：原版 705000 只改时长和只对 AI，死灵和英雄不算；两秒内手动召出的家人也一样带上"}
+  ]
+}

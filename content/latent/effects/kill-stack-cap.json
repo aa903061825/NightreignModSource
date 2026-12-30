@@ -1,0 +1,14 @@
+{
+  "params": [
+    {"table":"AttachEffectParam","id":89743100,"set":{"unknown_9d":1}},
+    {"table":"AttachEffectParam","id":89743101,"set":{"unknown_9d":1}},
+    {"table":"AttachEffectParam","id":89743102,"set":{"unknown_9d":1}},
+    {"table":"AttachEffectParam","id":89743103,"set":{"unknown_9d":1}},
+    {"table":"AttachEffectParam","id":89743104,"set":{"unknown_9d":1}},
+    {"table":"AttachEffectParam","id":89743105,"set":{"unknown_9d":1}},
+    {"table":"AttachEffectParam","id":89743106,"set":{"unknown_9d":1}},
+    {"table":"AttachEffectParam","id":89743107,"set":{"unknown_9d":1}},
+    {"table":"AttachEffectParam","id":89743108,"set":{"unknown_9d":1}},
+    {"table":"AttachEffectParam","id":89743109,"set":{"unknown_9d":1}}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"NRBladeCoatUpdate/coat-keep-on-reset","lines":6,"match":"b7709a9768d09d3b10de25693babcd9d79ccc52e437bd27de18627239fb1d319","edits":[[3,1,["            if env(GetSpEffectID, id) == TRUE then","                if s.on then act(ClearSpEffect, id) else s.on = id; s.last = id - 8975220 end","            end"]],[2,0,[""]],[0,1,["        s = { on = false, last = 0, gone = 0, wait = 0, clock = 0, tries = 0, kept = 0 }"]]]},
+    {"kind":"hunk","name":"NRBladeCoatUpdate/coat-retry-limit","lines":8,"match":"7c56ecc2d30691def55da4107e45a1f93408947e445ccec23e9bddea55a6b974","edits":[[5,0,["            s.tries = s.tries - 1","            s.kept = 0"]],[3,1,["        elseif env(GetSpEffectID, s.on) == TRUE then","            s.kept = s.kept + dt","            if s.kept >= 10 then s.tries = 2 end","        elseif s.wait <= 0 and s.tries > 0 then",""]],[1,0,["            s.tries = 2","            s.kept = 0"]]]},
+    {"kind":"hunk","name":"NRBladeCoatUpdate/coat-gap-grace","lines":3,"match":"bfbe13973ae4735b82a63d9c92874efb9ff7cab37d43b722668eabb85dedffe2","edits":[[0,1,["        if s.gone >= 0.2 then"]]]}
+  ]
+}

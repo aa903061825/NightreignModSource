@@ -189,7 +189,7 @@ void Spaced(ImFont* f, float px, float x, float y, ImU32 col, const char* s, flo
 bool Hit(ImVec2 m, float x, float y, float w, float h) { return m.x >= x && m.x < x + w && m.y >= y && m.y < y + h; }
 
 // Text vertically centred on `cy`. ImGui's font size is the full line height (ascent+descent), so the CJK glyph
-// centre sits ~0.54 x size below the draw origin (measured against the reference screenshots).
+// centre sits ~0.54 x size below the draw origin  .
 float TextMid(ImFont* f, float px, float x, float cy, ImU32 col, const char* str, float align = 0) {
     px = std::max(px, kMinReadablePx);
     return Text(f, px, x, cy - px * uitext::scale * 0.54f, col, str, align);
@@ -380,7 +380,8 @@ void AbyssUI::UsePreset(int s,bool save) {
     }
     block+=L"Saved=";block+=stamp;block.push_back(L'\0');block.push_back(L'\0');
     if(!WritePrivateProfileSectionW(section,block.c_str(),ini_.c_str())){notice("保存失败",AbyssUiCue::LayerLimit);return;}
-    presets_[s].layers=layers;presets_[s].saved=std::string(stamp,stamp+wcslen(stamp));
+    presets_[s].layers=layers;presets_[s].saved.clear();
+    for(const wchar_t* p=stamp;*p;++p)presets_[s].saved.push_back(static_cast<char>(*p));
     notice("已保存",AbyssUiCue::Confirm);
 }
 
@@ -733,8 +734,9 @@ void AbyssUI::DrawList(float a) {
         const bool focused = focus_ == i, sw = IsSwitch(o), sl = o.boostCap > 0;
         if (v) dl_->AddRectFilled(g.P(rx, y + 5), g.P(rx + 3, y + h - 5), Alpha(v < 0 ? C_BOOST : sl ? C_COST : C_ABYSS, .9f * la));
         const bool tag = o.period != abyss::Period::AllDays;
-        TextMid(bold_, 24, rx + 26, tag ? cy - 8 : cy, Alpha(focused ? C_TEXT : C_DIM, la), o.name);
-        if (tag) TextMid(body_, 14, rx + 26, cy + 13, Alpha(C_GOLD, .85f * la), abyss::PeriodLabel(o.period));
+        const float spread = (uitext::scale - 1) * 9;   // 字号: the name and its period line part as they grow
+        TextMid(bold_, 24, rx + 26, tag ? cy - 8 - spread : cy, Alpha(focused ? C_TEXT : C_DIM, la), o.name);
+        if (tag) TextMid(body_, 14, rx + 26, cy + 13 + spread, Alpha(C_GOLD, .85f * la), abyss::PeriodLabel(o.period));
         // ---- bar
         const float bx = rx + 270, bw = kListW - 270 - 184, by = cy - 5;
         const bool flashOn = flashT_[i] < .28f; const float flash = flashOn ? 1 - flashT_[i] / .28f : 0;
@@ -930,7 +932,7 @@ void AbyssUI::DrawDetail(float a) {
     // ---- tier rewards: reached rows light up, the next tier fills as the difficulty climbs
     TextMid(body_, 15, x + w, 242, Alpha(C_DIM, a), "120 点以后，每多 50 点再升一级", 1);
     for (int i = 0; i < int(std::size(kDifficultyRewards)); ++i) {
-        const float ty = 262 + i * 38, h = 32, cy = ty + h * .5f;
+        const float ty = float(262 + i * 38), h = 32, cy = ty + h * .5f;
         const int thr = kDifficultyThresholds[i], lo = i ? kDifficultyThresholds[i - 1] : 0;
         const bool on = p >= thr, isNext = !on && p >= lo;
         dl_->AddRectFilled(g.P(x - 8, ty), g.P(x + w + 8, ty + h), Tint(14, 13, 30, .55f * a));
@@ -958,7 +960,8 @@ void AbyssUI::DrawDetail(float a) {
     sprintf_s(line, "×%s", m); TextMid(bold_, 32, x, 512, Alpha(C_GOLD, a), line);
     sprintf_s(line,"暗痕 ×%.2f · %s",1.0+(mult-1.0)/3.0,
         murkState_==MurkUiState::Applied?"已加上":murkState_==MurkUiState::Unavailable?"这次没有加成":"结算时加成");
-    TextMid(body_, 14, x+170, 514, Alpha(murkState_==MurkUiState::Applied?C_BOOST:murkState_==MurkUiState::Unavailable?C_COST:C_DIM, a), line);
+    {   uitext::Cap cap(TextW(body_, 14, line) / uitext::scale, w * .55f - 170 - 14);   // 字号: stops short of 胜利积分's number
+        TextMid(body_, 14, x+170, 514, Alpha(murkState_==MurkUiState::Applied?C_BOOST:murkState_==MurkUiState::Unavailable?C_COST:C_DIM, a), line); }
     TextMid(body_, 16, x + w * .55f, 480, Alpha(C_DIM, a), "胜利积分");
     sprintf_s(line, "+%llu", static_cast<unsigned long long>(WinPoints(layers))); TextMid(bold_, 32, x + w * .55f, 512, Alpha(C_ABYSS, a), line);
     Img("MENU_In_Line_00", x, 546, w, 3, Tint(210, 210, 235, .55f * a));
@@ -1116,7 +1119,7 @@ void AbyssUI::DrawDialog() {
     sprintf_s(b,"胜利可得 %llu 永夜积分，输了或退出都不扣分",static_cast<unsigned long long>(abyss::WinPoints(layers)));
     Text(body_,21,960,511,Alpha(C_DIM,a),b,.5f);
     for(int i=0;i<2;++i){
-        const float x=700+i*280;
+        const float x=float(700+i*280);
         const char* sprite=i!=dialogFocus_?"ETERNAL_BUTTON_NORMAL":
             dialogPressed_&&i==0?"ETERNAL_BUTTON_PRESSED":
             i==1?"ETERNAL_BUTTON_HOVER":"ETERNAL_BUTTON_FOCUS";
@@ -1424,7 +1427,7 @@ bool AbyssUI::FrameHud(const HudState& hud,float dt,ImDrawList* dl,ImVec2 screen
     BeginCanvas(dl,screen);
     if(hud.debug){
         const int lines=1+int(std::count(hud.debugText.begin(),hud.debugText.end(),'\n'));
-        dl->AddRectFilled(g.P(14,14),g.P(925,30+lines*21),IM_COL32(4,5,10,220));
+        dl->AddRectFilled(g.P(14,14),g.P(925,float(30+lines*21)),IM_COL32(4,5,10,220));
         TextRaw(body_,17,24,23,IM_COL32(226,230,240,255),hud.debugText.c_str(),0,0,1.35f,false);
     }
     //深渊 shows nothing at the top right in a run; 永夜 keeps its emblem
@@ -1721,11 +1724,9 @@ bool AbyssUI::FrameDepart(const SortieState& st, float dt, ImDrawList* dl, ImVec
     if(debugLoopHold_>0&&!departing_&&(debugLoopGap_+=dt)>=.8f){debugLoopGap_=0;StartNativeDeparture();}
     if(departing_ && !departFrozen_) {
         const float duration=fullDeparturePreview_?20.5f:kVeilIn+kVeilOut;
-        // Hold on the loading loop while the committed handoff is pending;
         // the exit plays once the native screen owns input again.
         // Party all-ready veil: 10 s at most in total, then it plays out even before HeroSelect.
         // no cap on the hand-off hold any more. At 30 s it used to play out and leave the board's still with a status
-        // line until the game took over; dll_main now drops a solo hand-off after 60 s (ABYSS_HANDOFF_DROPPED).
         constexpr float kPartyMaxHold=10.f-kVeilIn-kVeilOut;
         // 勇敢举动: the veil stays until the last drawn card has turned over (about 5 s at most);
         // before, the intro clock stopped during the hold and the cards froze mid-flight.
@@ -1852,19 +1853,19 @@ bool AbyssUI::FrameDepart(const SortieState& st, float dt, ImDrawList* dl, ImVec
             if(t<6.f){
                 const float sil=smooth((t-.9f-.12f*std::abs(i-1.5f))/.9f);
                 const float f=smooth((t-2.3f-.18f*i)/1.f);
-                if(sil>0.f)slice(part.x0,698,part.x1,764,part.x0,698,Tint(5,5,12,sil*opacity));
+                if(sil>0.f)slice(float(part.x0),698,float(part.x1),764,float(part.x0),698,Tint(5,5,12,sil*opacity));
                 if(f>0.f)for(int y=698;y<764;y+=2){
                     const float v=(763.f-(y+.5f))/66.f, advance=f*1.25f;
                     const float lit=smooth((advance-v)/.12f);
                     const float edge=expf(-powf((advance-v-.05f)/.06f,2.f))*(1.f-f);
-                    if(lit>0.f)slice(part.x0,float(y),part.x1,float(std::min(y+2,764)),part.x0,float(y),
+                    if(lit>0.f)slice(float(part.x0),float(y),float(part.x1),float(std::min(y+2,764)),float(part.x0),float(y),
                         Tint(255,255,255,lit*opacity));
-                    if(edge>.01f)slice(part.x0,float(y),part.x1,float(std::min(y+2,764)),part.x0,float(y),
+                    if(edge>.01f)slice(float(part.x0),float(y),float(part.x1),float(std::min(y+2,764)),float(part.x0),float(y),
                         Tint(255,214,160,std::min(1.f,.8f*edge)*opacity));
                 }
             }else{
                 const float e=t<18.f?0.f:smooth((titleExit-.25f-.12f*i)/1.1f);
-                slice(part.x0,698,part.x1,764,part.x0,698-14.f*e,
+                slice(float(part.x0),698,float(part.x1),764,float(part.x0),698-14.f*e,
                     Tint(int(255.f*(1.f-.35f*e)+.35f*e*89.f),
                          int(255.f*(1.f-.35f*e)+.35f*e*102.f),
                          int(255.f*(1.f-.35f*e)+.35f*e*153.f),(1.f-e)*opacity));
@@ -1897,14 +1898,14 @@ bool AbyssUI::FrameDepart(const SortieState& st, float dt, ImDrawList* dl, ImVec
             const float center=.5f*(part.x0+part.x1);
             const float dx=t<6.f?(center-960.f)*.6f*(1.f-latinIn):0.f;
             const float dy=t>=18.f?-4.f*(1.f-latinOut):0.f;
-            slice(part.x0,766,part.x1,788,part.x0+dx,766+dy,
+            slice(float(part.x0),766,float(part.x1),788,float(part.x0)+dx,766+dy,
                 Tint(255,255,255,powf(latinIn,1.4f)*latinOut*opacity));
         }
         for(int i : {1,3}){
             const auto part=kV65Tally[i];
             const float in=smooth((t-3.9f-.16f*i)/.8f);
             const float out=t>=18.f?1.f-smooth(titleExit/.9f):1.f;
-            slice(part.x0,850,part.x1,888,part.x0,850+8.f*(1.f-in)-4.f*(1.f-out),
+            slice(float(part.x0),850,float(part.x1),888,float(part.x0),850+8.f*(1.f-in)-4.f*(1.f-out),
                 Tint(255,255,255,in*out*opacity));
         }
         for(int i=0;i<6;++i){
@@ -1913,7 +1914,7 @@ bool AbyssUI::FrameDepart(const SortieState& st, float dt, ImDrawList* dl, ImVec
             const float blink=.28f+.72f*powf(.5f-.5f*cosf(tau*p),1.5f);
             const float in=smooth((t-5.f-.1f*i)/.4f);
             const float out=t>=18.f?1.f-smooth(titleExit/.9f):1.f;
-            slice(dot.x0,906,dot.x1,938,dot.x0,906,Tint(255,255,255,in*out*blink*opacity));
+            slice(float(dot.x0),906,float(dot.x1),938,float(dot.x0),906,Tint(255,255,255,in*out*blink*opacity));
         }
     }
     // Tally remains live game data; the three authored groups stagger separately.
@@ -1994,11 +1995,11 @@ void AbyssUI::DrawDepartLoading(const SortieState& st) {
         for(int i=0;i<4;++i){
             const auto part=kV65Title[i];
             const float in=smooth((life-.35f-.1f*i)/.6f);
-            slice(part.x0,698,part.x1,764,titleScale,0,titleY+14.f*(1.f-in)-10.f*out,in*opacity);
+            slice(float(part.x0),698,float(part.x1),764,titleScale,0,titleY+14.f*(1.f-in)-10.f*out,in*opacity);
         }
         const float latinIn=smooth((life-.8f)/.6f);
         for(const auto& part:kV65Latin)
-            slice(part.x0,766,part.x1,788,1.2f,(.5f*(part.x0+part.x1)-960.5f)*.35f*(1.f-latinIn),
+            slice(float(part.x0),766,float(part.x1),788,1.2f,(.5f*(float(part.x0)+float(part.x1))-960.5f)*.35f*(1.f-latinIn),
                   titleY+titleH+16.f,.85f*latinIn*opacity);
     }
     // Divider opens from a small diamond at the centre.

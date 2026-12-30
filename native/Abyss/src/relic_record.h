@@ -83,7 +83,7 @@ inline void PutTune(std::string& o, bool& first, int t, int step) {
     namespace cat = relic_cat_ui;
     if (t < 0 || t >= int(cat::kTunes)) return;
     const cat::Tune& T = cat::kTune[t];
-    const int top = T.step > 0 ? int(std::lround((T.hi - T.lo) / T.step)) : 0, s = std::clamp(step, 0, 4 * top);
+    const int top = T.step > 0 ? int(std::lround((T.hi - T.lo) / T.step)) : 0, s = std::clamp(tune_rank::Read(t, step, top), 0, 4 * top);
     const float val = std::round((T.lo + T.step * float(s)) * 10.f) / 10.f;
     char num[16]; snprintf(num, sizeof num, "%g", double(val));
     std::string text = T.text;
@@ -96,7 +96,7 @@ inline void PutTune(std::string& o, bool& first, int t, int step) {
     else fmt = "+%g";
     std::vector<Pair> x;
     if (fmt) x.push_back({"", relic::Fmt(fmt, val)});
-    PutLine(o, first, "t" + std::to_string(t) + ":" + std::to_string(s), text, 'c', x);
+    PutLine(o, first, "t" + std::to_string(t) + ":" + std::to_string(tune_rank::LegacyTop(t) ? step : s), text, 'c', x);
 }
 // 非常规: why (as the page's WhyText); a Core-made one was legal when it was made, so the rules changed since
 inline const char* Why(bool made, unsigned why) {
@@ -123,6 +123,7 @@ inline void PutRelic(std::string& o, const relic_api::Rec& r, bool bad, unsigned
         const auto& en = relic::kEngines[r.engine < relic::kEngineCount ? r.engine : 0];
         PutLine(o, first, "", en.boon, 'u', {});
         if (en.boon2) PutLine(o, first, "", en.boon2, 'u', {});
+        if (en.boon3) PutLine(o, first, "", en.boon3, 'u', {});
         if (en.bane) PutLine(o, first, "", en.bane, 'p', {});
         for (int i = 0; i < 3; ++i) PutTune(o, first, r.tune[i], r.step[i]);
     } else for (int i = 0; i < 3; ++i) PutCatalog(o, first, r.line[i], r.var[i], r.grade);
@@ -159,6 +160,7 @@ inline void PutSum(std::string& o, const relic_api::Rec* const* recs, unsigned b
         const auto& en = relic::kEngines[r.core >= 0 && r.core < relic::kEngineCount ? r.core : 0];
         cat[0].push_back({en.boon, ""});
         if (en.boon2) cat[0].push_back({en.boon2, ""});
+        if (en.boon3) cat[0].push_back({en.boon3, ""});
         if (en.bane) { cat[0].push_back({en.bane, ""}); cat[0].back().bane = true; }
         for (int e : r.val) if (e >= 0 && e < relic::eCount) cat[0].push_back({kEffects[e].text, relic::ValueText(e, r.grade)});
     }

@@ -1,0 +1,5 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"NRWeaponMasterCost","lines":2,"match":"2a7c1460afdafd695da900c1420116debe91ef8c85129fc2a96f6a6ac84edd27","edits":[[0,2,["","    return 5 * math.min(NRWeaponMasterChain, 6)"]]]}
+  ]
+}

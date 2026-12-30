@@ -16,6 +16,7 @@
 #include <vector>
 #include "relic_api.h"
 #include "relic_catalog.generated.h"
+#include "tune_rank.h"
 #include "relic_custom.generated.h"   // 自制: every AttachEffect that puts a SpEffect on, by ID (gen/build_custom.py)
 
 namespace relic {
@@ -155,6 +156,13 @@ inline int TuneEffect(int t, int step) {
     gTuneEff[t * 256 + step] = eCount - 1;
     return eCount - 1;
 }
+inline int PlanTune(int t, int raw) {
+    if (t < 0 || t >= int(relic_cat_ui::kTunes)) return -1;
+    const auto& T = relic_cat_ui::kTune[t];
+    const int top = T.step > 0 ? int(std::lround((T.hi - T.lo) / T.step)) : 0;
+    return TuneEffect(t, tune_rank::Read(t, raw, top));
+}
+
 //  抽取's 排除 (relic_api kBan*): an entry = one effect of the pool (a 〈…〉 line's variants one by one). Its pool: its
 // colour's 特色 (0..3) or the numbers (4), as Core counts them (RelicSystem.h BanPool)
 inline int BanPool(int e) { const Effect& f = kEffects[e]; return f.slot == 0 && f.colour >= 0 && f.colour < 4 ? f.colour : 4; }
@@ -207,16 +215,16 @@ struct EngineDef {
     const char* item;    // the relic's name
     const char* boon;    // 固有效果
     const char* bane;    // its cost (nullptr: none)
-    const char* boon2 = nullptr;   // a second 固有效果 line, drawn under the first (少年得志 at its cap:  also the gold orb)
+    const char* boon2 = nullptr, *boon3 = nullptr;   // boon3 : one more line under it (一掷千金). a second 固有效果 line, drawn under the first (少年得志 at its cap:  also the gold orb)
 };
 inline constexpr EngineDef kEngines[kEngineCount] = {
     {"大器晚成", "未烧成的陶罐", "升级时，获得潜在能力球", "获得的卢恩减少45%"},
-    {"猎首", "刻痕兽颅", "击败强敌时，额外获得潜在能力球，获得的卢恩增加60%", "击败强敌以外的敌人时，获得的卢恩减少60%"},
-    {"登峰造极", "星顶方尖碑", "等级上限提升至30，达到等级20、25、30时获得紫色潜在能力球", "初始日，攻击力降低15%，受到的伤害增加15%"},
+    {"猎首", "刻痕兽颅", "击败恐怖强敌时，额外获得潜在能力球，获得的卢恩增加60%", "击败恐怖强敌以外的敌人时，获得的卢恩减少60%"},
+    {"登峰造极", "星顶方尖碑", "等级上限提升至30，达到等级18、22、26、30时获得紫色潜在能力球", "初始日，攻击力降低15%，受到的伤害增加15%"},
     {"少年得志", "贴金的木剑", "出击时，等级提升至5，并获得金色潜在能力球和可出现失色战技的蓝色武器球", "等级上限降低至10", "达到等级上限后，获得金色潜在能力球，攻击力提升15%，减伤率提升10%"},
     {"苦行", "七符念珠", "达到等级上限后，在赐福每次升级换取一个潜在能力球", "等级上限降低至7", "每换一个球单价上涨，换取越多紫色几率越高，并可使用所有武器"},
-    {"如履薄冰", "龟裂的冰镜", "升级或击败强敌时积攒潜在能力或装备，击败夜晚首领后全部获得", "血量上限降低20%，倒地时失去50%的积攒，至多3个"},
-    {"一掷千金", "镀金的骰子", "所有商人都可以转动命运轮盘，价格涨幅降低，奖励直接获得，轮盘券半价","升级所需的卢恩增加100%"},
+    {"如履薄冰", "龟裂的冰镜", "升级或击败恐怖强敌时积攒潜在能力或装备，击败夜晚首领后全部获得", "倒地时失去50%的积攒，至多3个"},
+    {"一掷千金", "镀金的骰子", "所有商人都可以转动命运轮盘，价格涨幅降低，装备和道具直接获得，轮盘券半价","升级所需的卢恩增加75%", "获得的卢恩增加30%，转动命运轮盘3次后可以使用紫色武器，6次后可以使用金色武器", "刷新次数不足时，可以消耗10000卢恩刷新潜在能力，价格每次增加1000"},
 };
 inline const char* EngineName(int k) { return k >= 0 && k < kEngineCount ? kEngines[k].name : nullptr; }
 
@@ -256,7 +264,7 @@ inline Relic FromRec(const relic_api::Rec& x) {
             if (x.tune[i] < 0 || x.tune[i] >= int(relic_cat_ui::kTunes)) continue;
             const auto& T = relic_cat_ui::kTune[x.tune[i]];
             const int top = T.step > 0 ? int(std::lround((T.hi - T.lo) / T.step)) : 0;
-            r.val[i] = int16_t(TuneEffect(x.tune[i], std::clamp<int>(x.step[i], 0, 4 * top)));
+            r.val[i] = int16_t(TuneEffect(x.tune[i], std::clamp(tune_rank::Read(x.tune[i], x.step[i], top), 0, 4 * top)));
         }
     } else {
         r.color = uint8_t(x.colour & 3);

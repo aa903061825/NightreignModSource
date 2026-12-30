@@ -46,7 +46,7 @@ inline constexpr std::uint64_t kMoonIcdMs = 1500, kMoonClaimMs = 1500, kRestoreI
                                kReviveIcdMs = 5000, kRescuerMs = 5000, kMimicGapMs = 1500, kPollMs = 100, kMateMs = 500, kBitsMs = 2000;
 inline constexpr float kMoonRange2 = 100.0f, kRescueScale = 1.6f, kRestoreSkillSec = 5.0f;
 inline constexpr U32 kPerfumerGoals[3] = {10u, 25u, 50u}, kPerfumerPct[4] = {20u, 35u, 50u, 65u};
-inline constexpr U32 kQuestIndex = 8u;   // quest::Relic k (board quest 13)
+inline constexpr U32 kQuestIndex = quest::kPerfumerSlot;   // quest::Relic k (board quest 13)
 inline constexpr U8 kPeerType = 10;      // RelicPeers.inc message type (older Cores drop it)
 inline constexpr U8 BitMaiden = 1, BitCoop = 2, BitMoon = 4;
 enum : U32 { HMimic = 1, HMoon = 2, HDeath = 4, HPerfumer = 8, HMaiden = 16, HCoop = 32, HRestore = 64 };
@@ -165,7 +165,7 @@ void RescueAfter(UP hit, float saved) noexcept {
     const LocalDown d = localHit; localHit = LocalDown{};
     if (!d.victim) return;
     float after = d.gauge;
-    __try { after = Read<float>(d.victim + 0x714); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
+    __try { after = Read<float>(d.victim + 0x714, d.gauge); } __except (EXCEPTION_EXECUTE_HANDLER) { return; }
     if (!(after < d.gauge)) return;   // no rescue progress: not a rescue hit
     localHits.fetch_add(1, std::memory_order_relaxed);
     if (after <= 0.f) localRevive.store(d.victim, std::memory_order_relaxed);
@@ -293,7 +293,7 @@ inline void LocalFrame(std::uint64_t now) noexcept {
     if (!allyUp) return;
     int hp = -1; bool same = false;
     __try { same = Read<UP>(allyUp) == imageBase + sinner_native::PlayerVtable; hp = same ? Hp(allyUp) : -1; } __except (EXCEPTION_EXECUTE_HANDLER) { same = false; }
-    if (same && hp > 0) { Apply(allyUp, kMaidenMate, "maiden_ally", true); Renew(allyUp, kMaidenBuff, "maiden_ally_buff"); Log("AB10_LOCAL_ALLY_BUFF|ally=%p|hp=%d|on=%u", reinterpret_cast<void*>(allyUp), hp, unsigned(Has(allyUp, kMaidenBuff))); allyUp = 0; }
+    if (same && now < allyUntil && hp > 0) { Apply(allyUp, kMaidenMate, "maiden_ally", true); Renew(allyUp, kMaidenBuff, "maiden_ally_buff"); Log("AB10_LOCAL_ALLY_BUFF|ally=%p|hp=%d|on=%u", reinterpret_cast<void*>(allyUp), hp, unsigned(Has(allyUp, kMaidenBuff))); allyUp = 0; }
     else if (!same || now >= allyUntil) { Log("AB10_LOCAL_ALLY_BUFF|ally=%p|dropped=%s", reinterpret_cast<void*>(allyUp), same ? "timeout" : "gone"); allyUp = 0; }
 }
 // 嘉豪之路: revives by a revive marker, not by hits:
@@ -312,9 +312,10 @@ inline MarkNote markNote{};
 inline MarkNote MarkReviver(UP chr, U32 mark, std::uint64_t now) noexcept {
     MarkNote best{}; best.at = now; best.mark = mark; best.distance = -1.f;
     UP actor[6]{}; std::uint64_t steam[6]{}; U32 n = 0;
-    AcquireSRWLockShared(&mateLock);
-    n = std::min<U32>(mateN, 6); for (U32 i = 0; i < n; ++i) { actor[i] = mateActor[i]; steam[i] = mateSteam[i]; }
-    ReleaseSRWLockShared(&mateLock);
+    // A revive mark is rare. Resolve the current group before asking for positions.
+    const UP world = sinner_native::World();
+    if (world && sinner_native::RosterAbi()) n = sinner_native::Teammates(world, actor, 6);
+    for (U32 i = 0; i < n; ++i) steam[i] = sinner_native::SteamOf(actor[i]);
     best.mates = n;
     ::fate_signals::Position me{};
     if (!::fate_signals::GetPosition(chr, me)) return best;
@@ -419,6 +420,7 @@ inline bool Decide(U32 id, U32 m, const char* path) noexcept {
 }
 void __fastcall ConsumeHook(UP player, U32 item, int amount) noexcept {
     const U32 id = UseId(item), m = heldMask.load(std::memory_order_relaxed);
+    if (amount == 1) ::style::Used(player, id);
     if (amount != 1 || !Counts(player, id, m) || !Decide(id, m, "item")) consumeOriginal(player, item, amount);
 }
 //0x140669AE0 also takes the bag item a
@@ -437,6 +439,7 @@ bool __fastcall ConsumeAtHook(UP player, const U32* item, int index) noexcept {
     U32 packed = 0;
     __try { packed = item ? *item : 0; } __except (EXCEPTION_EXECUTE_HANDLER) { packed = 0; }
     const U32 id = UseId(packed), m = heldMask.load(std::memory_order_relaxed);
+    if (packed && index >= 0 && UseCaller(ret)) ::style::Used(player, id);
     if (!packed || index < 0 || !Counts(player, id, m)) return consumeAtOriginal(player, item, index);
     if (!UseCaller(ret)) {
         if (Budget()) Log("AB10_ITEM_TAKE_NOT_USE|goods=%u|index=%d|ret=%llX", id, index, static_cast<unsigned long long>(ret - imageBase));
@@ -516,6 +519,16 @@ inline void MimicFrame(UP data, UP chr, std::uint64_t now) noexcept {
 }
 
 // ---- per frame while the run is live (RelicSystem.h Tick), and at the hub
+// quest::Tick runs before this module's 100 ms poll and departure Off. Retire only this
+// card on a station change, including the shared hooks' cached answer for the last use.
+inline void PracticePerfumer(bool on, const char* why) noexcept {
+    if (!on) heldMask.fetch_and(~U32(HPerfumer));
+    const U32 previous = uses.exchange(0);
+    lastUseId = 0; lastUseAt = 0; lastUseKept = false;
+    if (on) heldMask.fetch_or(HPerfumer);
+    quest::Relic(kQuestIndex, on, 0, 0, kPerfumerGoals, 3);
+    Log("AB10_PERFUMER_PRACTICE|on=%u|why=%s|previous_uses=%u", on ? 1u : 0u, why, previous);
+}
 inline std::uint64_t pollAt{}, mateAt{};
 inline U32 heldLogged{~0u};
 inline U32 NodeCount(UP chr, U32 id) noexcept {
@@ -543,10 +556,13 @@ inline void Poll(UP chr, std::uint64_t now, bool hub) noexcept {
         const bool r = mateN > 0 || sinner_invasion::coop::party.count >= 2;
         if (room.exchange(r) != r) Log("AB10_ROOM|on=%d|mates=%u", r ? 1 : 0, mateN);
     }
-    if (!hub) quest::Relic(kQuestIndex, (m & HPerfumer) != 0, uses.load(), uses.load(), kPerfumerGoals, 3);   // the board is a run's
+    if (!hub || (quest::state.practice & quest::kPracticePerfumer)) {
+        const U32 count = uses.load();
+        quest::Relic(kQuestIndex, (m & HPerfumer) != 0, count, count, kPerfumerGoals, 3);
+    }
 }
 // RelicSystem.h runs Frame in the roundtable
-// too (hub = true: no quest board), and Off at the run's start so nothing from there rides in.
+// too, and Off at the run's start so nothing from there rides in.
 void Frame(UP data, UP chr, std::uint64_t now, bool hub) noexcept {
     if (!chr || chr != LocalPlayer()) return;
     live = true;

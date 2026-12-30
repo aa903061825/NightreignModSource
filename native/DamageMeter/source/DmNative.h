@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -16,6 +17,15 @@ inline bool Copy(U64 address, void* output, std::size_t size) noexcept {
     __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 template<class T> bool Read(U64 address, T& out) noexcept { return Copy(address, &out, sizeof(out)); }
+// Do not overwrite a concurrent stop, day init or peer correction.
+inline bool ReplaceRate(U64 address, float expected, float value) noexcept {
+    if (address < 0x10000 || (address & 3)) return false;
+    LONG before, after;
+    std::memcpy(&before,&expected,sizeof(before));
+    std::memcpy(&after,&value,sizeof(after));
+    __try { return InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(address),after,before) == before; }
+    __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 template<std::size_t N> bool Bytes(U64 address, const unsigned char (&expected)[N]) noexcept {
     std::array<unsigned char,N> actual{};
     return Copy(address, actual.data(), N) && std::memcmp(actual.data(), expected, N) == 0;
@@ -71,9 +81,22 @@ inline Victim ActorHp(U64 base, U64 actor) noexcept {
     out.valid = Read(out.data + 0x140,out.hp) && Read(out.data + 0x144,out.maximum) && out.maximum > 0 && out.maximum < 100000000 && out.hp <= out.maximum;
     return out;
 }
+// Same NPC family as Core SinnerBlight::See. Keep roster, boss bars and lock-on unchanged.
+inline bool MeterEnemy(U64 base, U64 actor, U64 vt) noexcept {
+    if (vt == base + 0x02C18120) return true;
+    std::uint32_t row = 0;
+    return vt == base + 0x02C307F8 && Read(actor + 0x68,row) && row >= 600030000u && row <= 600039999u;
+}
+inline Victim MeterHp(U64 base, U64 actor) noexcept {
+    auto hp = ActorHp(base,actor);
+    U64 vt = 0;
+    if (hp.valid && !hp.enemy && Read(actor,vt) && vt == base + 0x02C307F8)
+        hp.enemy = MeterEnemy(base,actor,vt);
+    return hp;
+}
 inline Victim ModuleHp(U64 base, U64 module) noexcept {
     U64 actor = 0;
-    return Pointer(module) && Read(module + 8,actor) ? ActorHp(base,actor) : Victim{};
+    return Pointer(module) && Read(module + 8,actor) ? MeterHp(base,actor) : Victim{};
 }
 // 韧性：registry(actor+0x1B8) 槽 8 的 SuperArmor 模块，+0x10 剩余、+0x14 最大（RTTI + owner==actor）
 inline bool ActorPoise(U64 base, U64 actor, float& remaining, float& maximum) noexcept {
@@ -98,6 +121,30 @@ inline ui::LockedPoise LockedPoise(U64 base) noexcept {
         Read(actor + 8,targetAgain) && targetAgain == target.handle;
     out.handle = handle;
     return out.Valid() ? out : ui::LockedPoise{};
+}
+// 身上的破韧破免窗口（ui::IsBreakEffect）：1 有，0 没有，-1 没读成（链表正在变，调用方重读）。
+// ChrIns+0x190 → 效果管理器：+0x10 回指本体、+8 第一个节点；节点 +0 参数行、+8 ID、+0x38 下一个、+0x4C 剩余秒数、+0x68 标志
+// （最高位 = 正在移除）；参数行 +8 = effectEndurance。总时长取参数行的：中途加入的人节点里只有剩下那一截。
+inline int BreakWindow(U64 actor, float& left, float& total) noexcept {
+    left = total = 0;
+    U64 effects = 0, owner = 0, head = 0, again = 0;
+    if (!Read(actor + 0x190,effects) || !Pointer(effects) || !Read(effects + 0x10,owner) || owner != actor || !Read(effects + 8,head)) return -1;
+    U64 node = head;
+    for (unsigned visited = 0; node; ++visited) {
+        std::array<unsigned char,0x70> raw{};
+        if (visited >= 512 || !Pointer(node) || !Copy(node,raw.data(),raw.size())) return -1;
+        U64 row = 0, next = 0; std::int32_t id = 0; float seconds = 0, whole = 0; std::uint32_t flags = 0;
+        std::memcpy(&row,raw.data(),8); std::memcpy(&id,raw.data() + 8,4); std::memcpy(&next,raw.data() + 0x38,8);
+        std::memcpy(&seconds,raw.data() + 0x4C,4); std::memcpy(&flags,raw.data() + 0x68,4);
+        if (next == node) return -1;
+        if (ui::IsBreakEffect(id) && !(flags & 0x80000000u) && Pointer(row) && Read(row + 8,whole) &&
+            std::isfinite(whole) && whole >= 1 && whole <= 120 && std::isfinite(seconds) && seconds > left) {
+            left = std::min(seconds,whole); total = whole;
+        }
+        node = next;
+    }
+    if (!Read(effects + 8,again) || again != head) return -1;
+    return left > 0 ? 1 : 0;
 }
 // CSFeManImp（base+0x3C14A70）的 8 个敌人头顶血条：+0x1468 起每个 0xA8；+0x80 显示中、+0x81 已初始化、+0x88 句柄、
 // +0x90/+0x94 原生界面坐标（1920×1080 画布，int32）。渲染线程每帧读一次 1344 字节，

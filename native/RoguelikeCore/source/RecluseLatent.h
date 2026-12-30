@@ -33,7 +33,7 @@ inline constexpr U32 kOverloadGuard = 8973230u;
 
 inline constexpr std::array<U32, 4> kResidueEffects = {706000u, 706001u, 706002u, 706003u};
 inline constexpr U32 kWitchQuestSlot = 10u;        // quest::Relic k=10 -> board quest 15
-inline constexpr U32 kWitchMaxStacks = 200u;  // 
+inline constexpr U32 kWitchMaxStacks = 200u;
 inline constexpr U32 kWitchPermillePerStack = 3u;  // +0.3% per stack (was 1 = +0.1%)
 inline constexpr std::array<U32, 5> kWitchGoals = {40u, 80u, 120u, 160u, 200u};   //  (was 100..500)
 
@@ -105,8 +105,11 @@ constexpr U32 CardForFlag(U32 flag) noexcept {
     default:              return 0u;
     }
 }
+constexpr bool IsOverloadAtk(U32 attack) noexcept {
+    return (attack >= 9795060u && attack <= 9795068u) || (attack >= 9795200u && attack <= 9795212u);
+}
 constexpr bool IsCocktailAtk(U32 attack) noexcept {
-    return attack >= 80000u && attack <= 82311u;
+    return (attack >= 80000u && attack <= 82311u) || IsOverloadAtk(attack);
 }
 constexpr bool IsLatentExtraAtk(U32 attack) noexcept {
     return attack >= 9795000u && attack <= 9795099u;
@@ -242,7 +245,8 @@ inline std::atomic<std::uint64_t> lastFpAt{0u};
 inline std::atomic<U32> pendingEnchantElem{0u};         // 1=Magic, 2=Fire, 3=Lightning, 4=Holy (reported by GF)
 inline std::atomic<std::uint64_t> pendingEnchantAt{0u};
 
-inline std::atomic<U32> witchStacks{0u};
+using quest::witchStacks;
+static_assert(kWitchMaxStacks == quest::kWitchCap && kWitchMaxStacks <= 255u);
 inline std::atomic<bool> witchShown{false};
 inline std::atomic<bool> witchTrainingHeld{false};
 
@@ -257,6 +261,7 @@ inline TickState tick{};
 
 inline void ResetWitch(const char* why) noexcept {
     const U32 prev = witchStacks.exchange(0u, std::memory_order_relaxed);
+    quest::witchNoted = 0u;
     const bool wasShown = witchShown.exchange(false, std::memory_order_relaxed);
     witchTrainingHeld.store(false, std::memory_order_relaxed);
     tick.prevResidueMask = 0u;
@@ -443,6 +448,8 @@ inline int Fixtures() noexcept {
         if (!CarriesStaffAndSeal(both, 6) || CarriesStaffAndSeal(staffs, 6) || CarriesStaffAndSeal(seal, 6)) return 2;
     }
     if (!IsCocktailAtk(82311u) || IsCocktailAtk(9795030u)) return 3;
+    if (!IsCocktailAtk(9795060u) || !IsCocktailAtk(9795068u) || !IsCocktailAtk(9795200u) || !IsCocktailAtk(9795212u)) return 3;
+    if (IsCocktailAtk(9795059u) || IsCocktailAtk(9795069u) || IsCocktailAtk(9795199u) || IsCocktailAtk(9795213u) || IsCocktailAtk(9795022u)) return 3;
     // Damage scale: 7A (+30%), Witch Path (0..200 -> +0.3%..+60%), combined (1.30 * 1.60 = 2.08x)
     U32 num = 0u, den = 1u;
     if (!ComputeDamageScale(true, false, 0u, true, false, num, den) || num != 1300u || den != 1000u) return 4;
@@ -463,8 +470,8 @@ inline int Fixtures() noexcept {
         quest::atHub.store(hubWas);
         if (!keptInRun || !clearedAtHub) return 9;
     }
-    // Quest View v10 & v9 ABI sizes
-    static_assert(sizeof(quest::View) == 2320u && sizeof(quest::ViewV9) == 2176u);
+    // Quest View v11, v10 and v9 ABI sizes
+    static_assert(sizeof(quest::View) == 2464u && sizeof(quest::ViewV10) == 2320u && sizeof(quest::ViewV9) == 2176u);
     return 0;
 }
 #endif

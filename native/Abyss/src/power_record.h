@@ -11,6 +11,7 @@
 #include "training_ui.h"
 #include "training_catalog.generated.h"
 #include "curse_record.h"  // Str: the same JSON escaping as the run's curses
+#include "favor_text.h"
 
 namespace power_record {
 namespace R = abyss_record_abi;
@@ -19,24 +20,36 @@ inline std::string Build(const R::View& view) {
     std::string out;
     for (std::uint32_t i = 0; i < view.rows; ++i) {  // oldest first, including separate grants of the same goods
         const auto& r = view.row[i];
-        if (r.kind != R::KindPower || r.lost || (r.item >> 28) != 4 || !r.count) continue;
-        const auto goods = r.item & 0x0fffffffU;
+        const auto category = r.item >> 28;
+        const bool favor = category == R::kFavorCategory;
+        if (r.kind != R::KindPower || r.lost || (!favor && category != 4) || !r.count) continue;
+        const auto id = r.item & 0x0fffffffU;
         const char* name = nullptr;
-        for (const auto& a : training_cat::kAbilities) if (a.goods == goods) { name = a.name; break; }
-        // AbilityInfo also matches by name for preview rows. An unknown goods id must never borrow another card's text.
-        const char* info = name ? training::AbilityInfo(goods, name) : nullptr;
+        const char* info = nullptr;
+        if (favor) {
+            if (const auto* f = favor_text::Find(id)) { name = f->name; info = f->info; }
+        } else {
+            for (const auto& a : training_cat::kAbilities) if (a.goods == id) {
+                name = a.name;
+                info = training::AbilityInfo(id, name);
+                break;
+            }
+        }
         if (!name) {
             if (r.name >= view.names) continue;
             name = view.name[r.name];
             if (!*name || !std::memchr(name, 0, R::kNameBytes)) continue;
         }
         out += out.empty() ? "{\"v\":1,\"list\":[" : ",";
-        out += "{\"id\":" + std::to_string(goods) + ",\"n\":";
+        out += favor ? "{\"k\":1,\"id\":" : "{\"id\":";
+        out += std::to_string(id) + ",\"n\":";
         curse_record::Str(out, name);
         if (info && *info) { out += ",\"e\":"; curse_record::Str(out, info); }
         out += ",\"r\":" + std::to_string(r.tier <= 3 ? r.tier : 0) +
                ",\"d\":" + std::to_string(r.day <= 2 ? r.day : 0) +
-               ",\"t\":" + std::to_string(r.sec) + ",\"c\":" + std::to_string(r.count) + '}';
+               ",\"t\":" + std::to_string(r.sec) + ",\"c\":" + std::to_string(r.count);
+        if (r.from >= R::FromPick && r.from <= R::FromOther) out += ",\"s\":" + std::to_string(r.from);  // none = an older Core
+        out += '}';
     }
     if (!out.empty()) out += "]}";
     return out;

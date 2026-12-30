@@ -193,6 +193,7 @@ static void UpdateContinuation(const abyss::ExpeditionObservation& o){
         seen[i]=v;
     }
 }
+#include "abyss_lord_guard_poll.inc"
 static void RunPoll(bool force) {
     const ULONGLONG now=GetTickCount64();if(!force&&now<gRunNextPoll)return;gRunNextPoll=now+250;
     abyss_slow::PollScope pollTiming;   // ABYSS_SLOW (dll_main.cpp)
@@ -228,6 +229,7 @@ static void RunPoll(bool force) {
     if(gSessionAllowed.load(std::memory_order_acquire))gRun.Observe(o);
     pollTiming.Enter(abyss_slow::Session);
     PollSessionPermission(o,now);
+    PollLordGuard(o,now);
     pollTiming.Enter(abyss_slow::Network);
     { bool openingMode=false;abyss::Layers openingLayers{};
       const bool openingReadable=gFlags.ReadNetwork(openingMode,openingLayers);

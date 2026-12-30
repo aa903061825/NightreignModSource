@@ -60,7 +60,7 @@ int wmain(int argc,wchar_t** argv){try{
   for(int i=0;i<kHookTestCount;++i){beforeNative[i]=nativeHits[i];beforeA[i]=abyss.hits(i);beforeL[i]=legacy.hits(i);}
   check(NativePresent(nullptr,3,DXGI_PRESENT_TEST)==kPresentReturn+3,"Present changed original HRESULT/arguments");
   check(NativeResize(nullptr,2,1280,720,DXGI_FORMAT_UNKNOWN,8)==kResizeReturn+2+1280+720+8,"ResizeBuffers changed original HRESULT/arguments");
-  ID3D12CommandList* list=nullptr;NativeExecute(queue,0,&list);check(lastExecuteCount==0&&lastExecuteLists==&list,"ExecuteCommandLists changed arguments");
+  ID3D12CommandList* list=nullptr;reinterpret_cast<decltype(&NativeExecute)>(targets.functions[2])(queue,0,&list);check(lastExecuteCount==0&&lastExecuteLists==&list,"ExecuteCommandLists changed arguments");
   for(int index:{3,7}){
    XINPUT_STATE value,prior;std::memset(&value,0x67,sizeof value);prior=value;
    DWORD result=index==3?NativeXInput(0,&value):NativeXInputEx(0,&value);

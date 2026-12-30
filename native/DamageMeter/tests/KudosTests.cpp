@@ -135,6 +135,24 @@ void Records() {
     run.AddFight(fight,1760000001);
     const auto empty = records::Json(run.Current());
     CHECK(JsonObjectOk(empty) && empty.find(R"("kudos":[],"fights":)") != std::string::npos);
+    // players[].mvp：没定过就不写；定了每人都写，至多一个 true；0 = 没有 MVP
+    const auto crowns = [&](const std::string& json, const char* key) {
+        unsigned n = 0; for (std::size_t at = 0; (at = json.find(key,at)) != std::string::npos; ++at) ++n; return n;
+    };
+    CHECK(!crowns(empty,R"("mvp")"));
+    {
+        RunTracker other = run;
+        other.NoteMvp(B);
+        const auto json = records::Json(other.Current());
+        CHECK(JsonObjectOk(json) && crowns(json,R"("mvp":true)") == 1 && crowns(json,R"("mvp":false)") == 2);
+        CHECK(json.find(R"("mvp":true)") > json.find(std::to_string(B)) && json.find(R"("mvp":true)") < json.find(std::to_string(C)));
+        other.NoteMvp(0);
+        const auto none = records::Json(other.Current());
+        CHECK(JsonObjectOk(none) && !crowns(none,R"("mvp":true)") && crowns(none,R"("mvp":false)") == 3);
+        other.End(3000,RunOutcome::Defeat);
+        RunRecord done; CHECK(other.TakeFinished(done) && done.mvp == U64(0));
+        other.Begin(9000,1760000009); CHECK(!other.Current().mvp);
+    }
     std::vector<RunRecord> session;
     kudos::Sync sync; kudos::Batch batch;
     const auto seq = run.Current().serial;

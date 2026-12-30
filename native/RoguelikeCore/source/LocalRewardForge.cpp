@@ -25,20 +25,31 @@ void TickFateSignals(UP player) noexcept;
 namespace ironeye_poison {void Tick(UP player) noexcept;void ExplicitlyRemoved(UP player) noexcept;}
 namespace undertaker_blink {void Tick(UP player,std::uint64_t now) noexcept;}
 namespace undertaker_ult_iframes {void Tick(UP player) noexcept;}
+namespace jiahao_spawn {inline void PerfumeTick(UP player) noexcept;}
 namespace private_trance {void AwakenTick(UP player) noexcept;void GroundTick(UP player) noexcept;}
 void TickRaiderHitRock(UP player) noexcept;
 namespace raider_rock {void AfterFlight(UP,int) noexcept;}
 namespace raider_rock {bool Birth(UP body,int fx) noexcept;}
 void GlintReturnPassBirth(UP body,int fx) noexcept;
 void TickSinnerInvasion() noexcept;   // SinnerInvasion.h (Abyss sinner invasion, moved from the test runtime)
+namespace relic_sys::hawk {inline void Between(UP player) noexcept;}   // Stormhawk.inc
 namespace relic_sys {void Tick(UP data,UP player,std::uint64_t now) noexcept;}   // RelicSystem.h (遗物大改)
-namespace merchant_sell {void Watch(std::uint64_t now) noexcept;}   // MerchantSell.h (who closed the sale menu)
-namespace training_ground {void Tick(UP data,UP player,std::uint64_t now) noexcept;}   // TrainingGround.h (训练场)
+namespace merchant_sell {void Watch(std::uint64_t now) noexcept;}
+namespace training_ground {inline bool Inside() noexcept;void Tick(UP data,UP player,std::uint64_t now) noexcept;}   // TrainingGround.h (训练场, )
 namespace recluse_latent {void HubReset() noexcept;void Tick(UP data,UP player,std::uint64_t now) noexcept;}   // RecluseLatent.h
-namespace recluse_tree {void WatchClones(UP player) noexcept;void Tick(UP player,std::uint64_t now) noexcept;}   // RecluseTree.h (隐士 天赋树)
+namespace blind_sword {inline int Bonus(UP,U32,int,std::uint64_t) noexcept;inline void Watch() noexcept;inline void Between(UP) noexcept;inline void Tick(UP,std::uint64_t) noexcept;}
+namespace echo_release {   // EchoRelease.h (残影释放, )
+inline bool Grounded(UP chr) noexcept;
+inline bool IsStrike(UP attacker,UP hit) noexcept;inline bool Own(UP attacker,UP hit) noexcept;inline int StrikeAmount(UP module) noexcept;inline void Record(UP module,UP attacker,UP hit) noexcept;inline bool ShotScale(U32 attack,U32& num,U32& den) noexcept;
+inline void Watcher() noexcept;inline void Frame(UP player) noexcept;inline void Tick(UP player,std::uint64_t now) noexcept;}
+namespace ability_keep {void Tick(UP player,std::uint64_t now) noexcept;}   // AbilityKeep.h
+namespace mirror_return {inline void Tick(UP player,std::uint64_t now) noexcept;}   // MirrorReturn.h (魔女的水镜 弹反后瞬移处决)
+namespace helen_exec {inline void Tick(UP player,std::uint64_t now) noexcept;inline bool Strike(UP attacker,U32 atk) noexcept;inline void Rates(UP frame) noexcept;}   // HelenExecution.h (复仇者 海伦处决／背刺, )
+namespace recluse_tree {void WatchClones(UP player) noexcept;void Tick(UP player,std::uint64_t now) noexcept;}   // RecluseTree.h (隐士 r21 天赋树)
 #include "EffectApplyInterop.h"
 #include "LocalRewardKinds.h"
 #include "ReedsRewardOnce.h"
+#include "TarnishedFate.h"
 constexpr U32 Stone=10102,Forge=8972080,Energy=8976080;
 constexpr U32 PackedStone=0x40002776u;
 HMODULE moduleHandle{};UP imageBase{};
@@ -50,13 +61,20 @@ std::atomic<bool> stoneFaulted{};
 thread_local bool passiveChoiceActive{};
 std::atomic<unsigned> fixtureNotifications{};
 SRWLOCK queueLock=SRWLOCK_INIT;
+// The panels read our state on the render thread. A tick that faulted with the lock in hand must not hang the picture too (TickGuard.h): 2 ms, then "not now".
+inline bool PollShared(SRWLOCK& lock) noexcept {
+ if(TryAcquireSRWLockShared(&lock))return true;
+ LARGE_INTEGER f{},a{},b{};QueryPerformanceFrequency(&f);QueryPerformanceCounter(&a);
+ do{for(int i=0;i<64;++i)YieldProcessor();if(TryAcquireSRWLockShared(&lock))return true;QueryPerformanceCounter(&b);}while((b.QuadPart-a.QuadPart)*500<f.QuadPart);
+ return false;
+}
 struct alignas(16) RecipientScope {volatile LONG thread{};U32 lotAuthorized{};UP player{};U32 lot{};U32 recipient{};U32 clientPermit{},clientEntered{};};
 RecipientScope recipientScope{};
 volatile LONG clientDuplicateRewardSkips{};   // SixPlayerReward.h: kill rewards players 4..6 did not generate
 static_assert(sizeof(RecipientScope)==32 && offsetof(RecipientScope,clientPermit)==24);
 std::atomic<U32> localSlotLimit{3};
 UP sixPlayerNrscBase{};
-struct RewardRequest {UP ownerData{};U32 ability{},recipient{};std::uint64_t sequence{};bool passive{};std::uint64_t chosenAt{};U32 masterStages{};};
+struct RewardRequest {UP ownerData{};U32 ability{},recipient{};std::uint64_t sequence{};bool passive{};std::uint64_t chosenAt{};U32 scarabMissing{};UP scarabPlayer{};};
 std::array<RewardRequest,32> requests{};unsigned queueHead{},queueSize{};std::atomic<std::uint64_t> sequence{};
 thread_local unsigned inventoryDepth{};
 using AddFn=UP(__fastcall*)(void*,void*,int,bool,bool,bool);
@@ -101,33 +119,16 @@ UP __fastcall ChangeHook(void* inventory,int index,int amount,bool a) {
 
 #include "AbilityRootRecovery.h"
 #include "PersonalTierSelection.h"
-namespace quest::master {
- U32 StartStages() noexcept;
- void Pick(UP player,U32 effect) noexcept;
-}
-// A committed master can leave the native list before TickReward creates the private choice.
-bool QuestMasterQueued(UP actor) noexcept {
- if(!actor||actor!=LocalPlayer())return false;
- const UP data=LocalData();const U32 slot=LocalSlot(data);bool queued=false;
- AcquireSRWLockShared(&queueLock);
- for(unsigned i=0;i<queueSize;++i){
-  const auto& r=requests[(queueHead+i)%requests.size()];
-  if(r.ability==quest_master::Card&&r.ownerData==data&&r.recipient==slot){queued=true;break;}
- }
- ReleaseSRWLockShared(&queueLock);return queued;
-}
 void EnqueuePassive(UP player,U32 effect,U32 selectedItem,unsigned quantity) noexcept {
  if(!IsChoiceService(effect)||selectedItem!=(selection_abi::goodsCategoryBits|effect)||quantity==0)return;
  auto data=LocalData();auto slot=LocalSlot(data);
  if(!installed.load()||faulted.load()||!data||player!=LocalPlayer()||!slot){Log("PASSIVE_CHOICE_NOT_READY|effect=%u|raw_slot=%d|supported_slots=%u|no_replay",effect,Read<int>(data+8,-1),localSlotLimit.load());return;}
- const U32 stages=effect==quest_master::Card?quest::master::StartStages():0u;
  // Application may become visible on the next game update. Queue only this real choice; never infer one from a later effect refresh.
  AcquireSRWLockExclusive(&queueLock);
  if(effect==ReedsFate&&reeds_once::Pending(requests,queueHead,queueSize,data,slot)){ReleaseSRWLockExclusive(&queueLock);Log("REEDS_ONCE_PENDING_DUPLICATE|slot=%u|no_second_reward",slot);return;}
  if(queueSize==requests.size()){ReleaseSRWLockExclusive(&queueLock);Log("PASSIVE_CHOICE_QUEUE_FULL|effect=%u",effect);return;}
- auto& request=requests[(queueHead+queueSize)%requests.size()];request={data,effect,slot,++sequence,true,GetTickCount64(),stages};++queueSize;
- if(effect==quest_master::Card)Log("PASSIVE_CHOICE_COMMITTED|tx=%llu|ability=%u|slot=%u|inventory_token_required=0|master_stages=%u",request.sequence,effect,slot,stages);
- else Log("PASSIVE_CHOICE_COMMITTED|tx=%llu|ability=%u|slot=%u|inventory_token_required=0",request.sequence,effect,slot);
+ auto& request=requests[(queueHead+queueSize)%requests.size()];request={data,effect,slot,++sequence,true,GetTickCount64()};++queueSize;
+ Log("PASSIVE_CHOICE_COMMITTED|tx=%llu|ability=%u|slot=%u|inventory_token_required=0",request.sequence,effect,slot);
  ReleaseSRWLockExclusive(&queueLock);
 }
 namespace ironeye_poison {void Acquired(UP player,UP data,U32 effect,U32 item,unsigned quantity,bool nested) noexcept;}
@@ -148,18 +149,39 @@ UP __fastcall PassiveChoiceHook(void* player,int effect,bool option,const void* 
  const bool nested=passiveChoiceActive;
  if(!nested)reward_eligibility::once::Second(reinterpret_cast<UP>(player),U32(effect),item,quantity,reinterpret_cast<UP>(selected));
  // A delayed, already-open choice cannot commit a second copy or a second record.
+ if((U32(effect)-8974001u<12u||(U32(effect)-8974029u<11u)||effect==8974014||effect==8974102||effect==8974130||effect==8974240)&&reinterpret_cast<UP>(player)==LocalPlayer()&&
+    (HasAbility(reinterpret_cast<UP>(player),U32(effect))||ability_roots::Selected(reinterpret_cast<UP>(player),U32(effect))))return 0;
+ if(effect==8975700&&reinterpret_cast<UP>(player)==LocalPlayer()&&
+    (HasAbility(reinterpret_cast<UP>(player),8975700u)||ability_roots::Selected(reinterpret_cast<UP>(player),8975700u)))return 0;
+ if(effect==8974300&&reinterpret_cast<UP>(player)==LocalPlayer()&&
+    (HasAbility(reinterpret_cast<UP>(player),8974300u)||ability_roots::Selected(reinterpret_cast<UP>(player),8974300u)))return 0;
+ if(U32(effect)==tarnished_fate::Card&&reinterpret_cast<UP>(player)==LocalPlayer()&&
+    (HasAbility(reinterpret_cast<UP>(player),tarnished_fate::Card)||ability_roots::Selected(reinterpret_cast<UP>(player),tarnished_fate::Card)))return 0;
+ // 8976020 stacks with itself, so a second copy (an orb rolled before) would double its stats.
+ if(U32(effect)==tarnished_fate::Basics&&reinterpret_cast<UP>(player)==LocalPlayer()&&
+    HasAbility(reinterpret_cast<UP>(player),tarnished_fate::Card)&&HasAbility(reinterpret_cast<UP>(player),tarnished_fate::Basics))return 0;
+ if(effect==8972270&&reinterpret_cast<UP>(player)==LocalPlayer()&&
+    (HasAbility(reinterpret_cast<UP>(player),8972270u)||ability_roots::Selected(reinterpret_cast<UP>(player),8972270u)))return 0;
+ if(effect==8975300&&reinterpret_cast<UP>(player)==LocalPlayer()&&
+    (HasAbility(reinterpret_cast<UP>(player),8975300u)||ability_roots::Selected(reinterpret_cast<UP>(player),8975300u)))return 0;
  if(effect==8972260&&reinterpret_cast<UP>(player)==LocalPlayer()&&
     (HasAbility(reinterpret_cast<UP>(player),8972260u)||ability_roots::Selected(reinterpret_cast<UP>(player),8972260u)))return 0;
- passiveChoiceActive=true;
- const auto result=Fn<UP(__fastcall*)(void*,int,bool)>(selection_abi::effectApplyRva)(player,effect,option);
- passiveChoiceActive=nested;
- if(!nested)relic_sys::OrbPicked();
+ if((effect==8975100||effect==8975102||effect==8975106||effect==8975107)&&reinterpret_cast<UP>(player)==LocalPlayer()&&
+    (HasAbility(reinterpret_cast<UP>(player),U32(effect))||ability_roots::Selected(reinterpret_cast<UP>(player),U32(effect))))return 0;
+ UP result{};
+ {
+  run_record::ChoiceScope record(reinterpret_cast<UP>(player)==LocalPlayer()?reinterpret_cast<UP>(player):0,item,U32(effect),quantity?quantity:1);
+  passiveChoiceActive=true;
+  result=Fn<UP(__fastcall*)(void*,int,bool)>(selection_abi::effectApplyRva)(player,effect,option);
+  passiveChoiceActive=nested;
+ }
+ run_record::PostScope post;
+ if(!nested&&!tarnished_fate::giving)relic_sys::OrbPicked();
  ability_roots::Acquired(reinterpret_cast<UP>(player),static_cast<U32>(effect),item,quantity,nested);
  ironeye_poison::Acquired(reinterpret_cast<UP>(player),poisonAcquisitionData,static_cast<U32>(effect),item,quantity,nested);
- if(!nested&&quantity&&item==(selection_abi::goodsCategoryBits|static_cast<U32>(effect)))
-  quest::master::Pick(reinterpret_cast<UP>(player),static_cast<U32>(effect));
+ if(!nested&&quantity&&(U32(effect)==tarnished_fate::Basics||U32(effect)==tarnished_fate::Wolf)&&item==(selection_abi::goodsCategoryBits|U32(effect))&&
+    reinterpret_cast<UP>(player)==LocalPlayer())tarnished_fate::taken=true;
  if(!nested&&!scarabOwned&&!reedsOwned)EnqueuePassive(reinterpret_cast<UP>(player),static_cast<U32>(effect),item,quantity);
- if(!nested&&reinterpret_cast<UP>(player)==LocalPlayer())run_record::Power(item,quantity?quantity:1);   // 记录
  return result;
 }
 std::atomic<UP> stoneRequestData{},stoneRequestPlayer{};
@@ -185,10 +207,15 @@ StoneTransaction stone{};
 bool NativeMenuOpen(MenuState* m) {return Fn<bool(__fastcall*)(void*,int)>(abi::menuStatusRva)(m,44);}
 bool NativeSuccess(){return Fn<bool(__fastcall*)(int)>(abi::menuSuccessRva)(8);}
 #include "ForgeQuota.h"
+void CloseOwnedStone() noexcept {
+ if(!OwnsStoneMenuToken())return;
+ __try {Fn<void(__fastcall*)(void*)>(abi::menuCloseRva)(&stone.menu);}
+ __except(EXCEPTION_EXECUTE_HANDLER){Log("STONE_CLOSE_EXCEPTION|tx=%llu|success=%d",stone.serial,stone.success?1:0);}
+}
 void EndStone(const char* outcome) {
  // Native menu close is GLOBAL. It is safe only while BOTH native token parts
  // still identify our own view. Never close a replacement NPC/reward menu.
- if(OwnsStoneMenuToken())Fn<void(__fastcall*)(void*)>(abi::menuCloseRva)(&stone.menu);
+ CloseOwnedStone();
  Log("STONE_END|tx=%llu|slot=%u|outcome=%s|success=%d",stone.serial,stone.role,outcome,stone.success?1:0);
  stone={};stoneRequestAt=0;stoneRequestData=0;stoneRequestPlayer=0;stoneRequestRole=0;stoneRequests.store(0,std::memory_order_release);
 }
@@ -246,7 +273,7 @@ void TickStone(UP data,U32 role,std::uint64_t now) {
   if(success&&(stone.completionSeen||stone.sawFalse)&&!stone.success){
    stone.success=true;stone.stage=StoneStage::Closing;
    Log("STONE_UPGRADE_SUCCESS_ACK|tx=%llu|latched=%d",stone.serial,stone.completionSeen?1:0);
-   if(owned)Fn<void(__fastcall*)(void*)>(abi::menuCloseRva)(&stone.menu);
+   if(owned)CloseOwnedStone(); // success was witnessed before the close, submit the debit once
    stone.debitBefore=Count(data,Stone);stone.last=now;stone.stage=StoneStage::DebitPending;
    if(stone.debitBefore<1){stoneFaulted=true;EndStone("DEBIT_INPUT_UNVERIFIED_NO_REPEAT");return;}
    // Submit exactly once. A delayed count update is not a permanent fault and
@@ -284,7 +311,8 @@ void TraceRewardRecords(UP manager,UP previousHead,UP player,U32 role) noexcept 
 }
 void RegisterLocalRewardChain(UP root,U32 count,bool selection=false) noexcept;
 bool MarkLocalRewardVisual();
-bool NativeReward(UP player,U32 lot,U32 role) {
+bool NativeReward(UP player,U32 lot,U32 role,bool* emptyRejection=nullptr) {
+ if(emptyRejection)*emptyRejection=true; // preflight can return before calling the factory
  auto manager=Read<UP>(imageBase+0x3C10B68);if(!manager)return false;
  if(!player||player!=LocalPlayer()||!role||role!=LocalSlot(LocalData())||(!IsLocalRewardLot(lot))){Log("REWARD_PREFLIGHT_REJECT|slot=%u|lot=%u|local_transaction_required",role,lot);return false;}
  privateInsert.created=0;privateInsert.rejected=0;privateGroup={};
@@ -299,6 +327,7 @@ bool NativeReward(UP player,U32 lot,U32 role) {
  Log("REWARD_ROUTE|slot=%u|lot=%u|scoped_client=%u|accepted=%d|nrsc_mapping_preserved=1",role,lot,recipientScope.clientEntered,accepted?1:0);
  if(privateInsert.created)TraceRewardRecords(manager,previousHead,player,role);
  Log("PRIVATE_REWARD_RESULT|slot=%u|lot=%u|factory_return=%d|created=%u|rejected=%u|network_dispatch=0|no_automatic_replay",role,lot,accepted?1:0,privateInsert.created,privateInsert.rejected);
+ if(emptyRejection)*emptyRejection=!accepted&&!privateInsert.created&&!privateGroup.count&&!privateGroup.root;
  const bool complete=privateInsert.created==PrivateRewardCount(lot)&&CompletePrivateRewardGroup(PrivateRewardCount(lot));
  Log("PRIVATE_REWARD_GROUP_RESULT|slot=%u|lot=%u|choices=%u|single_group=%d|group_rejected=%u|screen_and_pickup=GAMEPLAY_PENDING",role,lot,privateGroup.count,complete?1:0,privateGroup.rejected);
  return complete;
@@ -320,7 +349,7 @@ bool NativeChoiceReward(UP player,U32 lot,U32 role,U32& created) {
  const U32 abyssExpected=core_services::ExpectedCount()?core_services::ExpectedCount():abyss_core_policy::ChoiceCount(lot);
  const bool complete=accepted&&created>0&&(!abyssExpected||created==abyssExpected)&&!privateInsert.rejected&&CompletePrivateRewardGroup(abyssExpected?abyssExpected:created);
  if(complete){RegisterLocalRewardChain(privateGroup.root,created,core_services::ForceSelection());
-  if(IsAbyssRewardLot(lot)||lot==ab10_policy::MimicLot||lot==quest_master::Lot||core_services::WantRender()){const bool visual=MarkLocalRewardVisual();
+  if(IsAbyssRewardLot(lot)||lot==ab10_policy::MimicLot||core_services::WantRender()){const bool visual=MarkLocalRewardVisual();
    Log("LOCAL_NATIVE_ORB|lot=%u|choices=%u|visual=%u|native_renderer=1|no_factory_replay",lot,created,unsigned(visual));}}
  Log("LOCAL_NATIVE_CHOICE|slot=%u|lot=%u|packet_lot=%u|accepted=%d|created=%u|insert_rejected=%u|group=%u|group_rejected=%u|complete=%d",
   role,lot,ScopedRewardPacketLot(lot),accepted?1:0,created,privateInsert.rejected,privateGroup.count,privateGroup.rejected,complete?1:0);
@@ -333,8 +362,14 @@ bool NativeChoiceReward(UP player,U32 lot,U32 role,U32& created) {
 #include "AbyssRewardBridge.h"
 // Defined after AbyssFlagBridge.h: Abyss's hub flag 7599, -1 while unreadable.
 int HubFlag() noexcept;
+void StyleTick(std::uint64_t now) noexcept;   // StyleLean.h, included further down
 #include "LotteryTicket.h"
+#include "DrawSword.h"
+#include "FateWeaponPolicy.h"
+namespace fate_weapon {void Tick(UP data, UP player, std::uint64_t now) noexcept;}   // FateWeapon.h
+namespace run_counts {void Poll(std::uint64_t now,bool hub,U32 map) noexcept;}   // RunCounts.h
 #include "QuestSystem.h"
+#include "TarnishedFate.inc"
 void TickReward(UP data,UP player,U32 role) {
  if(stone.stage==StoneStage::Opening||stone.stage==StoneStage::Open||stone.stage==StoneStage::Closing||(stone.stage==StoneStage::Idle&&stoneRequests.load()))return;
  RewardRequest request;if(!TakeRequest(request))return;
@@ -345,18 +380,27 @@ void TickReward(UP data,UP player,U32 role) {
   AcquireSRWLockExclusive(&queueLock);if(queueSize<requests.size()){requests[(queueHead+queueSize)%requests.size()]=request;++queueSize;}ReleaseSRWLockExclusive(&queueLock);return;
  }
  if(request.ability==TalismanScarab||request.ability==TalismanScarabSecond){
-  // Two independent native pickups. A full inventory uses native overflow;
-  // no shared three-choice group can discard the other half of this award.
-  const bool pouch=NativeReward(player,89762200u,role);
-  const bool talisman=NativeReward(player,89762210u,role);
-  Log("TALISMAN_SCARAB_REWARD|tx=%llu|slot=%u|pick=%u|pouch_created=%d|talisman_created=%d|native_table=4000000|no_replay",request.sequence,role,request.ability==TalismanScarabSecond?2u:1u,pouch?1:0,talisman?1:0);return;
+  // FB-eb04fde4. Never replay a created or ambiguous group. If only one lot was
+  // explicitly rejected without a single record, keep just that half for one more tick.
+  constexpr U32 pouchBit=1u,choiceBit=2u;
+  const bool retry=request.scarabMissing!=0;
+  if(retry&&(player!=request.scarabPlayer||GetTickCount64()-request.chosenAt>5000))return;
+  const U32 send=retry?request.scarabMissing:(pouchBit|choiceBit);
+  bool pouchEmpty=false,choiceEmpty=false;
+  const bool pouch=(send&pouchBit)&&NativeReward(player,89762200u,role,&pouchEmpty);
+  const bool talisman=(send&choiceBit)&&NativeReward(player,89762210u,role,&choiceEmpty);
+  const U32 missing=(pouchEmpty?pouchBit:0u)|(choiceEmpty?choiceBit:0u);
+  bool queued=false;
+  if(!retry&&missing&&GetTickCount64()-request.chosenAt<=5000){
+   request.scarabMissing=missing;request.scarabPlayer=player;
+   AcquireSRWLockExclusive(&queueLock);
+   if(queueSize<requests.size()){requests[(queueHead+queueSize)%requests.size()]=request;++queueSize;queued=true;}
+   ReleaseSRWLockExclusive(&queueLock);
+  }
+  Log("TALISMAN_SCARAB_REWARD|tx=%llu|slot=%u|pick=%u|pouch_created=%d|talisman_created=%d|native_table=4000000|attempt_mask=%u|empty_mask=%u|queued=%d|retry=%d",
+      request.sequence,role,request.ability==TalismanScarabSecond?2u:1u,pouch?1:0,talisman?1:0,send,missing,int(queued),int(retry));return;
  }
  if(request.ability==ab10_policy::Mimic){Log("AB10_MIMIC_REWARD|tx=%llu|slot=%u",request.sequence,role);relic_sys::ab10::MimicStart(player,role);return;}   //  质变：仿身: two private choices
- if(request.ability==quest_master::Card){   //  任务大师: one private choice of the quest cards not yet taken (fewer choices when fewer qualify)
-  U32 created=0;const bool ok=NativeChoiceReward(player,quest_master::Lot,role,created);
-  if(ok)quest::master::Open(request,privateGroup.root,created);
-  Log("QUEST_MASTER_REWARD|tx=%llu|slot=%u|lot=%u|choices=%u|complete=%d|no_replay",request.sequence,role,quest_master::Lot,created,ok?1:0);return;
- }
  const U32 lot=ChoiceServiceRewardLot(request.ability);
  const bool accepted=NativeReward(player,lot,role);
  Log("REWARD_NATIVE_RETURN|tx=%llu|slot=%u|lot=%u|accepted=%d|visual_confirmation=GAMEPLAY_PENDING",request.sequence,role,lot,accepted?1:0);
@@ -365,23 +409,36 @@ void TickReward(UP data,UP player,U32 role) {
 #include "ResolveMaleniaRecovery.h"
 #include "ResolveHoarahSkill.h"
 #include "ResolveMohgBloodTrade.h"
+#include "TickGuard.h"
 void TickImpl() {
  if(!installed.load(std::memory_order_acquire)||faulted.load()){return;}
  static UP previousData{},previousPlayer{};static std::uint64_t stableSince{},lastTick{};
- const auto now=GetTickCount64();if(lastTick==now)return;lastTick=now;
+ static tick_guard::Step sceneWatch{"clone_scene"},hubWatch{"quest_hub"};
+ static tick_guard::Step relics{"relics"},blind{"blind_sword"},echo{"echo_release"},recluse{"recluse_tree"},spins{"lottery"},quests{"quest"},latent{"recluse_latent"},roots{"ability_roots"};
+ const auto now=GetTickCount64();
+ if(lastTick==now){
+  if(const UP p=LocalPlayer();p&&p==previousPlayer&&ready.load()&&LocalData()==previousData){TICK_STEP(relics,relic_sys::hawk::Between(p));if(now>=sceneWatch.until){TICK_STEP(blind,blind_sword::Between(p));TICK_STEP(echo,echo_release::Frame(p));}}
+  return;
+ }
+ lastTick=now;
  const UP data=LocalData(),player=LocalPlayer();const auto role=LocalSlot(data);
  {static LONG loggedSkips{};const LONG skips=clientDuplicateRewardSkips;
   if(skips!=loggedSkips){if(loggedSkips<20||skips/50!=loggedSkips/50)Log("CLIENT_KILL_REWARD_SKIP|slot=%u|total=%ld|host_and_players_1_3_generate",role,skips);loggedSkips=skips;}}
  const bool pointers=data&&player&&role&&Read<UP>(imageBase+0x3C10B68)&&Read<UP>(Read<UP>(imageBase+0x3C149D8)+8);
  // Retire actors while WorldChrMan is still available, even on frames that skip gameplay or rebind the player.
  const bool sameOwner=pointers&&data==previousData&&player==previousPlayer;
- recluse_tree::WatchClones(sameOwner&&now-stableSince>=1500?player:0);
- lottery::Hub(now);
- quest::Hub(now);
- ability_roots::Expedition(!quest::atHub.load());
- recluse_latent::HubReset();
- merchant_sell::Watch(now);
- TickTalismanPouch(data,player,pointers&&data==previousData&&player==previousPlayer&&ready.load());
+ TICK_STEP(sceneWatch,recluse_tree::WatchClones(sameOwner&&now-stableSince>=1500?player:0));
+ if(now>=sceneWatch.until){
+  TICK_STEP(blind,blind_sword::Watch());
+  TICK_STEP(echo,echo_release::Watcher());
+ }
+ TICK_STEP(spins,lottery::Hub(now));
+ TICK_STEP(hubWatch,quest::Hub(now));
+ TICK("StyleTick",StyleTick(now));
+ TICK_STEP(roots,ability_roots::Expedition(!quest::atHub.load()));
+ TICK_STEP(latent,recluse_latent::HubReset());
+ TICK("merchant_sell",merchant_sell::Watch(now));
+ TICK("TickTalismanPouch",TickTalismanPouch(data,player,pointers&&data==previousData&&player==previousPlayer&&ready.load()));
  if(!sameOwner) {
   ready=false;readyData=0;readyPlayer=0;previousData=data;previousPlayer=player;stableSince=now;
   // Missing pointers during a transition are not proof that an owned request
@@ -397,29 +454,57 @@ void TickImpl() {
  if(now-stableSince<1500){return;}
  if(!ready.load()){readyData=data;readyPlayer=player;ready.store(true,std::memory_order_release);Log("LOCAL_READY|slot=%u|existing_inventory_not_replayed",role);}
  // Repeat tiers are committed by the existing pickup hook; no update-time snapshot bridge.
- resolve_malenia::Tick(player,now);
- resolve_mohg::Tick(player,now);
- resolve_hoarah::Tick(player,now);
- ability_roots::Tick(player,now);
- TickFateSignals(player);
- ironeye_poison::Tick(player);
- undertaker_blink::Tick(player,now);
- undertaker_ult_iframes::Tick(player);
- private_trance::AwakenTick(player);   // NightCurse 觉醒穿刺
- private_trance::GroundTick(player);   // NightCurse 圣土／血池
- TickRaiderHitRock(player);
- TickStone(data,role,now);
- TickReward(data,player,role);
- TickAbyssRewards(data,player,role);
- lottery::Tick(data,player,role,now);
- recluse_latent::Tick(data,player,now);
- quest::Tick(data,player,role,now);
- relic_sys::Tick(data,player,now);
- recluse_tree::Tick(player,now);
- training_ground::Tick(data,player,now);
+ TICK("resolve_malenia",resolve_malenia::Tick(player,now));
+ TICK("resolve_mohg",resolve_mohg::Tick(player,now));
+ TICK("resolve_hoarah",resolve_hoarah::Tick(player,now));
+ TICK_STEP(roots,ability_roots::Tick(player,now));
+ TICK("TickFateSignals",TickFateSignals(player));
+ TICK("ironeye_poison",ironeye_poison::Tick(player));
+ TICK("undertaker_blink",undertaker_blink::Tick(player,now));
+ TICK("undertaker_ult_iframes",undertaker_ult_iframes::Tick(player));
+ TICK("private_trance",private_trance::AwakenTick(player));   // NightCurse 觉醒穿刺 (v17)
+ TICK("jiahao_spawn",jiahao_spawn::PerfumeTick(player));
+ TICK("private_trance",private_trance::GroundTick(player));   // NightCurse 圣土／血池 (v53)
+ TICK("TickRaiderHitRock",TickRaiderHitRock(player));
+ TICK("TickStone",TickStone(data,role,now));
+ TICK("TickReward",TickReward(data,player,role));
+ TICK("TickAbyssRewards",TickAbyssRewards(data,player,role));
+ TICK_STEP(spins,lottery::Tick(data,player,role,now));
+ TICK_STEP(latent,recluse_latent::Tick(data,player,now));
+ TICK("fate_weapon",fate_weapon::Tick(data,player,now));   // before relic_sys::Tick: it reads the grace flag that one clears
+ if(now>=hubWatch.until){TICK_STEP(quests,quest::Tick(data,player,role,now));}
+ TICK("tarnished_fate",tarnished_fate::Tick(player,now));
+ TICK_STEP(relics,relic_sys::Tick(data,player,now));
+ if(now>=sceneWatch.until){
+  TICK_STEP(recluse,recluse_tree::Tick(player,now));
+   TICK("mirror_return",mirror_return::Tick(player,now));   // after the mirror settled its parry
+  TICK("helen_exec",helen_exec::Tick(player,now));
+  TICK_STEP(blind,blind_sword::Tick(player,now));
+  TICK_STEP(echo,echo_release::Tick(player,now));
+ }
+ TICK("training_ground",training_ground::Tick(data,player,now));
+ TICK("ability_keep",ability_keep::Tick(player,now));
 }
-void TickSafe() noexcept {__try{TickImpl();}__except(EXCEPTION_EXECUTE_HANDLER){faulted=true;ready=false;InterlockedExchange(&recipientScope.thread,0);Log("BRIDGE_EXCEPTION|disabled|no_transaction_retry");}}
-void __fastcall UpdateHook(void* task){originalUpdate(task);static std::atomic<bool> seen{};if(!seen.exchange(true))Log("UPDATE_CALLBACK_ACTIVE|game_update_seen|no_inventory_replay");TickSafe();TickSinnerInvasion();core_services::Dispatch();}
+template<class F> void Guarded(std::uint64_t t,F tick) noexcept {
+ if(tick_guard::check&&!faulted.load()){
+  if(const char* held=tick_guard::Held()){
+   if(!tick_guard::stuckAt||tick_guard::waitingOn!=held){tick_guard::waitingOn=held;tick_guard::stuckAt=t;}
+   else if(t-tick_guard::stuckAt>=3000){faulted=true;ready=false;Log("BRIDGE_EXCEPTION|disabled|lock=%s",held);}
+   return;
+  }
+  tick_guard::check=false;tick_guard::stuckAt=0;tick_guard::waitingOn=nullptr;
+ }
+ if(t<tick_guard::whole.until)return;
+ __try{tick();}
+ __except(tick_guard::Filter(GetExceptionInformation(),recipientScope.thread==static_cast<LONG>(GetCurrentThreadId()))){
+  InterlockedExchange(&recipientScope.thread,0);recipientScope.clientPermit=0;recipientScope.lotAuthorized=0;inventoryDepth=0;
+  if(tick_guard::Faulted(t)){faulted=true;ready=false;Log("BRIDGE_EXCEPTION|disabled|no_transaction_retry");}
+ }
+}
+void TickSafe() noexcept {Guarded(GetTickCount64(),&TickImpl);}
+namespace beast_ride {void Frame() noexcept;bool Together() noexcept;}   // 队友骑大狗: every frame (TickImpl skips some above 64 fps)
+#include "PackRuntime.h"
+void __fastcall UpdateHook(void* task){originalUpdate(task);static std::atomic<bool> seen{};if(!seen.exchange(true))Log("UPDATE_CALLBACK_ACTIVE|game_update_seen|no_inventory_replay");TickSafe();beast_ride::Frame();TickSinnerInvasion();core_services::Dispatch();if(pack_v1::active.load())pack_v1::Tick();}
 // Small exact-byte trampolines. Every stolen instruction here is position independent.
 #include "../common/NativePatch.h"
 Code RecipientGate(UP destination) {
@@ -447,7 +532,7 @@ Code StoneGate(UP consume,UP skip,bool notify) {
 #include "PrivateRewardPatch.h"
 #include "PrivateRewardMenu.h"
 #include "NativeChoiceVisual.h"
-#include "ObjectChoiceSplit.h"   // 4+ players: chest orbs grouped per share
+#include "ObjectChoiceSplit.h"
 // Cooperate with the accepted count-only provider, rather than racing its patch.
 // A bridge guard failure leaves that provider's no-automatic-consumption protection intact.
 bool ExistingStoneProtection(std::array<U8,6>& saved) noexcept {
@@ -467,13 +552,50 @@ bool ExistingStoneProtection(std::array<U8,6>& saved) noexcept {
 #include "FateSignals.h"
 #include "GlintReturnPass.h"
 #include "SkillProcPlayerSource.h"
+#include "SkillProcCooldown.h"   // 技艺辉剑／技艺雷击: 同一敌人 0.3 秒／1 秒一次
 #include "AbyssFlagBridge.h"
 int HubFlag() noexcept {abyss_flag_abi::Snapshot s{};return abyss_core_flags::SnapshotNow(s)?abyss_flag_abi::Bit(s,lottery::kHubFlag):-1;}
 #include "RecluseLatent.h"
-#include "RewardEligibility.h"
-U32 quest::master::StartStages() noexcept {
- return InExpedition()?quest_odds::Current(&reward_eligibility::PhaseFlag).Stages():0u;
+// Id09788f. Affinity replaces the only fixed AttachEffect. Do not make a shared
+// affinity persistent or edit a rolled affix. Native carriers always take priority.
+inline void quest::jiahao::AffinityPassives(UP player) noexcept {
+    if (!player || !recluse_latent::EquipAbiOk()) return;
+    const UP equip=Read<UP>(player+recluse_latent::kEquipOffset);
+    if (!equip) return;
+    constexpr U32 nox=1u,asimi=2u;
+    U32 lost=0,native=0;
+    for (UP i=0;i<6;++i) {
+        const int id=Read<int>(equip+recluse_latent::kEquipIds+4*i,INT_MIN);
+        if (id==INT_MIN) return;
+        if (id<=0) continue;
+        const U32 row=U32(id)&0x0FFFFFFFu;
+        if (row%100u>25u) continue;
+        const U32 aff=row/100u%100u;
+        if (row/10000u==122u) {
+            if (!aff) native|=nox;
+            else if (aff==1 || aff==2 || (aff>=5 && aff<=11) || (aff>=14 && aff<=18) || aff==20) lost|=nox;
+        } else if (row/10000u==325u) {
+            if (aff==1 || aff==2 || (aff>=5 && aff<=8) || aff==13 || aff==16 || aff==18) lost|=asimi;
+            else if (!aff || (aff>=9 && aff<=11) || aff==14 || aff==15 || aff==17) native|=asimi;
+        }
+    }
+    if (!lost && !wstate.supplied) return;
+    const auto restore=[&](U32 family,U32 bit,U32 effect) {
+        if (native&family) return;
+        if (lost&family) {
+            if (!HasAbility(player,effect) && ApplyEffect(player,effect)) wstate.supplied|=bit;
+        } else if (wstate.supplied&bit) {
+            RemoveSignal(player,effect);
+            if (!HasAbility(player,effect)) wstate.supplied&=~bit;
+        }
+    };
+    restore(nox,1,quest_jiahao::NoxPassive);
+    restore(asimi,2,quest_jiahao::AsimiCritPassive);
+    restore(nox,4,97730028u); // Arcane +2 was moved into 97735032 with the parry effect.
 }
+#include "AllKnowingOath.h"
+#include "CatalystCrit.h"   // 法杖、圣印记处决 算魔法 / 祷告
+#include "RewardEligibility.h"
 #include "TalismanPouch.h"
 #include "AbyssSeedScarab.h"
 #include "UndertakerPrivateTrance.h"
@@ -481,22 +603,44 @@ U32 quest::master::StartStages() noexcept {
 #include "ScholarCameraAim.h"
 #include "IroneyePoisonBurst.h"
 #include "UndertakerBlink.h"
-#include "UndertakerQuakeOnThrow.h"   // NightCurse 震地 on the throw
-#include "JiahaoSpawnHook.h"   // 嘉豪之路: 黑月大剑 wave roll + 想象中的敌人 orb tracking for the camera
+#include "UndertakerQuakeOnThrow.h"   // NightCurse v48 震地 on the throw
+inline UP StyleAttackRow(U32 attack) noexcept {return ut_quake::lookup?ut_quake::Row(ut_quake::PcTable,int(attack)):0;}
+void StyleTick(std::uint64_t now) noexcept {style::attackRow=&StyleAttackRow;style::Tick(now);}
+#include "JiahaoSpawnHook.h"   //  嘉豪之路 v3: 黑月大剑 wave roll + 想象中的敌人 orb tracking for the camera
 #include "IroneyeTripleDamage.h"
 namespace relic_sys::items {bool Paused() noexcept;}
 #include "SinnerInvasion.h"
+namespace ironeye_triple::crit_vital {
+inline bool PlayerSinner(UP actor,Victim& v,U32& npc) noexcept {
+ sinner_blight::Look s{};
+ if(!actor||actor==LocalPlayer()||!sinner_blight::See(actor,s)||!s.player||!s.handle||s.handle==~std::uint64_t{})return false;
+ v={};v.actor=actor;v.handle=s.handle;v.hp=s.hp;v.maximum=s.maxHp;npc=s.npc;return true;   // v.enemy stays false
+}
+}
 #include "UndertakerUltIframes.h"   // after the sinner runtime: shares its 绝招 i-frame table
 #include "RelicSystem.h"
-#include "JiahaoHaoyi.h"   // 嘉豪之路 豪意值: teammates in view (needs relic_sys::ab10's roster)
-#include "PlayerClone.h"   // 玩家复制体 (隐士魔女幻步首用)
-#include "RecluseTree.h"   // 隐士 天赋树原生层 (水镜／纯粹元素／契约／留痕／深红烙印／鲜血咏唱／苦修／血棘爆发)
-#include "WeaponSell.h"   //局内卖武器: 地面武器球的「使用」行改「卖出」（任务：流浪商人）
-#include "MerchantSell.h"   //商人处出售: 商人对话「出售」打开的强化菜单改成卖出
-#include "TrainingGround.h"   // 训练场: Abyss 训练场页的武器／护符／潜在能力／敌人
-#include "RunRecord.inc"   // 记录: what the run gave and took, for Abyss
-#include "OrbMarkerVisibility.h"   // 4+ players: no marker for an orb nrsc hides
+#include "JiahaoHaoyi.h"   //  嘉豪之路 豪意值 v5: teammates in view (needs relic_sys::ab10's roster)
+#include "PlayerClone.h"   // 玩家复制体 (r21v6, 隐士魔女幻步首用)
+#include "JumpCardsBurst.h"   // 落叶丹恩的盟誓: the shockwave on the enemy the skill hit
+#include "RecluseTree.h"   // 隐士 r21 天赋树原生层 (水镜／纯粹元素／契约／留痕／深红烙印／鲜血咏唱／苦修／血棘爆发)
+#include "MirrorReturn.h"   // 隐士 魔女的水镜: 弹反后按 R1 瞬移回去处决
+#include "HelenExecution.h"   // 复仇者 召唤海伦处决／背刺
+#include "BlindSword.h"   // 执行者 盲剑节点 (影切／重影斩／斩厄立身)
+#include "EchoRelease.h"   // 潜在能力 残影释放
+#include "AbilityQuietShake.h"   // actors called by a potential ability never shake the camera
+#include "WeaponSell.h"   // 局内卖武器: 地面武器球的「使用」行改「卖出」（任务：流浪商人）
+#include "MerchantSell.h"   // 商人处出售: 商人对话「出售」打开的强化菜单改成卖出
+#include "AbilityReroll.h"
+#include "TrainingGround.h"   // 训练场 : Abyss 训练场页的武器／护符／潜在能力／敌人
+#include "BeastRide.inc"   // 队友骑执行者大狗
+#include "FateWeapon.h"   // 命运武器
+#include "RunRecord.inc"   // 记录 : what the run gave and took, for Abyss
+#include "RunCounts.h"   // what is alive, once a minute
+#include "OrbMarkerVisibility.h"
 #include "AbyssCoreHealth.h"
+#include "KillStackRecovery.h"
+#include "AbilityKeep.h"   // abilities past the 50th save slot across a reconnect
+#include "TickGuardLocks.inc"   // every lock the tick can take
 DWORD WINAPI Install(void*) {
  abyss_core_health::InstallScope abyssInstallHealth;
  imageBase=reinterpret_cast<UP>(GetModuleHandleW(nullptr));const auto dos=reinterpret_cast<IMAGE_DOS_HEADER*>(imageBase);
@@ -550,14 +694,20 @@ DWORD WINAPI Install(void*) {
  (void)AddFateSourcePatch(memory,start,patches);
  (void)AddGlintReturnPassPatch(memory,start,patches);
  (void)skill_proc::Prepare(memory,start,patches);
+ (void)skill_proc_cooldown::Prepare(memory,start,patches);   // optional : a miss leaves every hit striking
+ (void)relic_sys::general_v1::Prepare(patches);
+ (void)relic_sys::jump_cards::Prepare(patches);   // optional: without it the two cards that fly are not offered
  if(!AddRewardEligibilityPatches(memory,start,patches)){Log("INSTALL_REJECT|reward_eligibility_required|no_partial_install");return 0;}
  if(!AddTalismanPouchPatch(memory,start,patches))return 0;
  if(!private_trance::Prepare(memory,start,patches)){Log("INSTALL_REJECT|private_trance_required|no_partial_install");return 0;}
  (void)undertaker_ult_iframes::Prepare(memory,start,patches);   // optional: 血债血偿 绝招 without i-frames
- (void)ut_quake::Prepare(memory,start,patches);   // optional: 震地 fires when the attack is made
- (void)jiahao_spawn::Prepare(memory,start,patches);   // optional: a miss leaves 黑月大剑 waves upright, camera on the fixed hold
+ (void)ability_shake::Prepare(memory,start,patches);
+ (void)ut_quake::Prepare(memory,start,patches);   // optional (v48): 震地 fires when the attack is made
+ (void)helen_exec::Prepare(memory,start,patches);   // optional : a miss leaves the family summons as they are
+ (void)jiahao_spawn::Prepare(memory,start,patches);   // optional : a miss leaves 黑月大剑 waves upright, camera on the fixed hold
  if(!raider_rock::Prepare(memory,start,patches)){Log("INSTALL_REJECT|raider_hit_rock_required");return 0;}
  (void)scholar_camera::Prepare(memory,start,patches);
+ relic_sys::hero_a::Install(memory,start,patches);
  if(!ironeye_poison::Prepare(memory,start,patches)||!ironeye_triple::Prepare(memory,start,patches)){Log("INSTALL_REJECT|ironeye_native_damage_required");return 0;}
  (void)native_choice_visual::Prepare(memory,start,patches);
  (void)object_choice_split::Prepare(memory,start,patches);   // optional: a guard miss keeps native grouping
@@ -568,9 +718,12 @@ DWORD WINAPI Install(void*) {
 #endif
  (void)relic_sys::Prepare(memory,start,patches);   // 遗物大改: optional pieces log what they could guard
  (void)relic_sys::ab10::Prepare(patches);   //  调香师 / 道具恢复: optional, own page (a guard miss leaves items as they are)
- (void)recluse_tree::Prepare(patches);   // 隐士 天赋树: optional, own page
+ (void)relic_sys::skillcharge::b2b::Prepare(patches);   //  回归基本功: optional, own page (a guard miss only stops healing at a full gauge)
+ (void)recluse_tree::Prepare(patches);   // 隐士 r21 天赋树: optional, own page
+ (void)echo_release::tint::Prepare(patches);   // 残影释放: optional, own page, no entry of GameplayFixes (a guard miss leaves its effects as bright as the player's)
  (void)weapon_sell::Prepare(memory,start,patches);   // optional: a guard miss keeps the native prompt
  (void)merchant_sell::Prepare(memory,start,patches);   // optional: a guard miss keeps the reinforce menu as it is
+ if(ability_reroll::Prepare(memory,start,patches))ability_reroll::gear::Install(memory,start,patches);
  (void)orb_marker::Prepare(memory,start,patches);   // optional: a guard miss keeps the native marker list
  U8* clientMemory=nullptr;
  if(nrsc){clientMemory=static_cast<U8*>(NearMemory(nrsc,seamless_compat::ImageSize(nrsc)));if(!clientMemory){Log("INSTALL_REJECT|client_scope_near_memory");return 0;}
@@ -579,8 +732,17 @@ DWORD WINAPI Install(void*) {
   DWORD old;if(!VirtualProtect(clientMemory,0x10000,PAGE_EXECUTE_READ,&old))return 0;FlushInstructionCache(GetCurrentProcess(),clientMemory,gate.b.size());}
  DWORD protection;if(!VirtualProtect(memory,0x10000,PAGE_EXECUTE_READ,&protection)){Log("INSTALL_REJECT|trampoline_protection");return 0;}FlushInstructionCache(GetCurrentProcess(),memory,0x10000);
  const UP teamDtorGuard=team_ai::Prepare(patches);
+ const UP rideCameraGuard=beast_ride::Prepare(patches);   // optional: a guard miss keeps the native camera
+ const bool killStackPrepared=kill_stack::Prepare(patches);
+ // two patches over the same bytes silently drop one feature (技艺雷击 lost its callsite to 毒爆 this way).
+ for(std::size_t i=0;i<patches.size();++i)for(std::size_t j=i+1;j<patches.size();++j)
+  if(patches[i].address<patches[j].address+patches[j].before.size()&&patches[j].address<patches[i].address+patches[i].before.size())
+   Log("INSTALL_PATCH_OVERLAP|first=%zu|second=%zu|rva=%llX|rva2=%llX",i,j,static_cast<unsigned long long>(patches[i].address-imageBase),static_cast<unsigned long long>(patches[j].address-imageBase));
 #include "AbyssCoreInstallLoop.inc"
  team_ai::Report(teamDtorGuard,ok);
+ beast_ride::Report(rideCameraGuard,ok);
+ Log("KILL_STACK_INSTALL|guard=%u|installed=%u",unsigned(killStackPrepared),
+     unsigned(ok&&killStackPrepared&&Read<UP>(imageBase+kill_stack::playerSlot)==reinterpret_cast<UP>(&kill_stack::Hook)));
  sinner_invasion::UltIframesCommit(ok&&sinnerUltIframes);sinner_share::Commit(ok&&sinnerShare);
 #if ELDENNR_COOP_TEST_BUILD
  sinner_share::fault_test::Commit(ok&&sinnerFaultTest);
@@ -588,10 +750,12 @@ DWORD WINAPI Install(void*) {
  Log(ok?"ACTIVE|LocalRewardForge-private-choice-menu-v5|scoped_client_gate|slots_1_to_6_with_verified_nrsc|native_reward_visibility_enabled|passive_choice_ingress|packed_goods_debit|nrsc_detours_preserved|single_local_recipient|native_orb_only|ancient_stone_use_and_volcano_quota_hooks_removed|all_gameplay_pending":"INSTALL_REJECT|prepared_transaction_not_usable|inspect_exact_failure_details|no_unsafe_retry");return 0;
 }
 #include "CoreServices.h"
+#include "PackApi.h"
 #ifndef NATIVE_SELFTEST
 BOOL APIENTRY DllMain(HMODULE module,DWORD reason,LPVOID){if(reason==DLL_PROCESS_ATTACH){moduleHandle=module;DisableThreadLibraryCalls(module);auto thread=CreateThread(nullptr,0,Install,nullptr,0,nullptr);if(thread)CloseHandle(thread);}return TRUE;}
 #else
 #include "PrivateAbilityOriginFixtures.inc"
+#include "RunRecordFixtures.inc"
 #include "NativeTransactionFixtures.inc"
 #include "SeamlessFixtures.inc"
 #include "RewardVisibilityFixtures.inc"
@@ -608,7 +772,22 @@ inline bool AbyssProductionPermissionForFixture(U32 lot) noexcept {return IsLoca
 #include "CoreServicesFixtures.h"
 #include "OptionalInstallFixtures.h"
 #include "SchoolOddsFixtures.inc"
+#include "KillStackRecoveryFixtures.inc"
+#include "AbilityKeepFixtures.inc"
+#include "TickGuardFixtures.inc"
+#include "AllKnowingOathFixtures.inc"
+#include "AscFirstRunesFixtures.inc"
+#include "FateWeaponFixtures.inc"
+#include "RelicShootFixtures.inc"
+#include "RelicPayFixtures.inc"
 int main(){
+ if(!run_counts::Test())return 218;
+ if(relic_shoot_fixtures::Run()!=0)return 216;
+ if(asc_first_test::Check()!=0)return 214;
+ if(relic_pay_test::Check()!=0)return 217;
+ if(run_record::Fixtures()!=0)return 210;
+ if(fate_weapon::Fixtures()!=0)return 211;
+ if(kill_stack_test::Run()!=0)return 198;
  if(school_odds_fixtures::Run()!=0)return 199;
  if(SkillProcPlayerSourceFixtures()!=0)return 197;
  if(lottery::Fixtures()!=0)return 204;
@@ -630,15 +809,53 @@ int main(){
  if(private_trance::Fixtures()!=0)return 101;
  if(undertaker_ult_iframes::Fixtures()!=0)return 102;
  if(ut_quake::Fixtures()!=0)return 103;
+ if(ability_shake::Fixtures()!=0)return 205;
  if(jiahao_spawn::Fixtures()!=0)return 107;
  if(quest::jiahao::ParryFixtures()!=0)return 107;
  if(object_choice_split::Fixtures()!=0)return 105;
  if(orb_marker::Fixtures()!=0)return 106;
  if(recluse_latent::Fixtures()!=0)return 107;
+ if(all_knowing_test::Run()!=0)return 207;
  if(recluse_tree::Fixtures()!=0)return 108;
+ if(const int back=mirror_return::SelfTest()){printf("MIRROR_RETURN_FIXTURE_FAIL|%d\n",back);return 208;}
+ if(const int crit=catalyst_crit::SelfTest()){printf("CATALYST_CRIT_FIXTURE_FAIL|%d\n",crit);return 209;}
+ if(const int wait=skill_proc_cooldown::SelfTest()){printf("SKILL_PROC_COOLDOWN_FAIL|%d\n",wait);return 219;}
+ if(const int helen=helen_exec::SelfTest()){printf("HELEN_EXEC_FIXTURE_FAIL|%d\n",helen);return 210;}
+ if(const int ride=beast_ride::Fixtures()){printf("BEAST_RIDE_FIXTURE_FAIL|%d\n",ride);return 109;}
 #if ELDENNR_COOP_TEST_BUILD
  if(sinner_share::fault_test::Fixtures()!=0)return 104;
 #endif
+ {
+   // a try increments the counter, a deferred request must remain completely untouched.
+   namespace orb = relic_sys::eng;
+   alignas(UP) U8 actor[0x1c0]{},modules[0x70]{},physics[0xa0]{};
+   const UP who=reinterpret_cast<UP>(actor);
+   *reinterpret_cast<UP*>(actor+0x1b8)=reinterpret_cast<UP>(modules);
+   *reinterpret_cast<UP*>(modules+0x68)=reinterpret_cast<UP>(physics);
+   *reinterpret_cast<UP*>(physics+8)=who;
+   const auto oldGround=orb::ground; const auto oldNext=orb::nextOrb;
+   const auto oldHead=orb::queue[0];
+   if(orb::queued || LocalPlayer())return 201;
+   orb::ground.landed=true;
+   bool ok=true;
+   for(char why : {'S','X','B','L'}){
+     orb::queued=0;orb::nextOrb=0;orb::Queue(1,2,1,why);
+     physics[0x92]=physics[0x93]=0;
+     for(U32 step=1;step<=6;++step){
+       if(orb::Landed(who,step*2000u))orb::PayOrb(who,step*2000u);
+       if(why=='L')break;
+     }
+     const auto& head=orb::queue[0];
+     if(why=='L'){ok=ok&&head.tries==1;continue;}
+     ok=ok&&orb::queued==1&&head.why==why&&head.c[0]==1&&head.c[1]==2&&head.c[2]==1&&head.tries==0&&orb::nextOrb==0;
+     physics[why=='B'?0x93:0x92]=1;
+     orb::PayOrb(who,14000);
+     ok=ok&&orb::queued==1&&head.tries==1&&orb::nextOrb==15200;
+   }
+   orb::queued=0;orb::queue[0]=oldHead;orb::nextOrb=oldNext;orb::ground=oldGround;
+   printf("HUNT_ORB_GROUND_%s|S,X,B wait in air, retry on landing; L unchanged\n",ok?"PASS":"FAIL");
+   if(!ok)return 202;
+ }
  {using relic_sys::items::GroupCount;   // 出击道具: a click is one full stack at the grant's cap; partial groups stay
   const bool ok=GroupCount(6,2,4)==12&&GroupCount(2,2,4)==4&&GroupCount(6,2,2)==6&&GroupCount(1,2,4)==1&&GroupCount(3,2,4)==3&&
    GroupCount(6,2,12)==36&&GroupCount(24,8,24)==72&&GroupCount(24,8,40)==99&&GroupCount(0,2,4)==0&&GroupCount(4,0,4)==4&&
@@ -657,6 +874,46 @@ int main(){
   carryPct=0;ok=ok&&GroupCount(2,2,Scale(4))==4;carryPct=saved;
   if(!ok){printf("RELIC_ITEMS_CAP_FIXTURE_FAIL\n");return 121;}
   printf("RELIC_ITEMS_CAP_FIXTURE_PASS reusable=5 scholar=4->10 ordinary=2->5\n");}
+ {
+   namespace fill=relic_sys::hpfill;
+   const auto savedLast=fill::last;const auto savedAt=fill::putAt.load();
+   const auto savedLogs=fill::logs;const auto savedChr=fill::batchChr;const auto savedBatch=fill::batchAt;
+   alignas(UP) U8 actor[0x1c0]{},health[0x180]{};
+   const UP who=reinterpret_cast<UP>(actor);UP module=reinterpret_cast<UP>(health);
+   *reinterpret_cast<UP*>(actor+0x1b8)=reinterpret_cast<UP>(&module);
+   *reinterpret_cast<UP*>(health+8)=who;
+   int& hp=*reinterpret_cast<int*>(health+0x140);
+   int& mx=*reinterpret_cast<int*>(health+0x144);
+   auto check=[&](int oldHp,int curr,int maximum,bool batch,int expected,std::uint64_t age=32){
+     fill::last={who,oldHp,260};
+     fill::batchChr=who;fill::batchAt=batch?9427593:0;
+     hp=curr;mx=maximum;fill::putAt.store(9427593);
+     fill::Frame(who,9427593+age);
+     return hp==expected&&fill::last.hp==expected;
+   };
+   bool ok=check(260,267,1044,true,1044)&&check(260,267,1044,false,267)
+      &&check(250,267,1044,true,267)&&check(260,259,1044,true,259)
+      &&check(260,267,1044,true,267,4001)&&check(260,260,1044,false,1044)
+      &&check(260,260,260,true,260)&&check(260,1044,1044,true,1044)
+      &&check(260,0,1044,true,0);
+   fill::last={who+8,260,260};
+   fill::batchChr=who;fill::batchAt=9427593;
+   hp=267;mx=1044;fill::Frame(who,9427625);
+   ok=ok&&hp==267;
+   fill::last={who,260,260};fill::batchChr=who+8;   // another actor's batch
+   hp=267;mx=1044;fill::Frame(who,9427625);ok=ok&&hp==267;
+   // a whole death as logged (0/1200 -> 840/840, rows on, the max 2.8 s later with a tick), then damage inside the window
+   fill::last={who,0,1272};fill::batchAt=0;fill::putAt.store(9000000);
+   hp=0;mx=1200;fill::Frame(who,9427000);hp=840;mx=840;fill::Frame(who,9427500);ok=ok&&hp==840;
+   fill::batchChr=who;fill::batchAt=9427593;fill::putAt.store(9427593);
+   for(int f=1;f<88;++f){fill::Frame(who,9427593+f*32);ok=ok&&hp==840;}
+   hp=848;mx=1200;fill::Frame(who,9427593+2812);ok=ok&&hp==1200;
+   hp=900;fill::Frame(who,9427593+2844);ok=ok&&hp==900;
+   hp=908;mx=1300;fill::Frame(who,9427593+2876);ok=ok&&hp==908;
+   fill::last=savedLast;fill::putAt.store(savedAt);fill::logs=savedLogs;fill::batchChr=savedChr;fill::batchAt=savedBatch;
+   printf("RELIC_ENTRY_HP_%s|260/260 -> 267/1044; respawn 840/840 -> 848/1200; normal, wounded, damaged, expired, dead and owner changes protected\n",ok?"PASS":"FAIL");
+   if(!ok)return 203;
+ }
  if(raider_rock::Fixtures()!=0)return 120;
  if(raider_rock::RecoveryScheduleFixtures()!=0)return 190;
  if(raider_rock::V10Fixtures()!=0)return 180;
@@ -679,6 +936,156 @@ int main(){
   if(!ok)return 191;
   printf("RUN_ITEM_REJOIN_PASS|partial|idempotent|empty_loadout|legacy_partial\n");
  }
+ {   // every snapshot (5 s keep and the title-trip End both go through Fill) carries savedAt, and Start's rule takes it back
+  using namespace relic_sys;
+  runsave::File f{};runsave::Fill(f,GetTickCount64());
+  const std::int64_t t=runsave::Unix();
+  bool ok=f.savedAt>0&&t>=f.savedAt&&t-f.savedAt<=2&&runsave::Fresh(f);
+  runsave::File g=f;g.savedAt=0;ok=ok&&!runsave::Fresh(g);                       // old files: never taken back
+  g.savedAt=t-runsave::MaxAgeS+60;ok=ok&&runsave::Fresh(g);                       // 3 h window, inside
+  g.savedAt=t-runsave::MaxAgeS-60;ok=ok&&!runsave::Fresh(g);                      // outside
+  g.savedAt=t+600;ok=ok&&!runsave::Fresh(g);                                      // from the future
+  if(!ok){printf("RUN_SAVE_STAMP_FAIL\n");return 210;}
+  printf("RUN_SAVE_STAMP_PASS|fill_stamps|fresh|zero_rejected|stale_rejected|future_rejected\n");
+ }
+ {   //  无赖反馈 百战不殆 byte after the v7 run file (only when non-zero), v7 readers keep the prefix
+  using namespace relic_sys;
+  wchar_t prior[1024]{};wcscpy_s(prior,store.path);
+  wchar_t dir[MAX_PATH]{};GetTempPathW(MAX_PATH,dir);swprintf_s(store.path,L"%sraider-runsave.relics",dir);
+  wchar_t file[1100]{};bool ok=runsave::Path(file);
+  auto bytes=[&]{WIN32_FILE_ATTRIBUTE_DATA a{};return GetFileAttributesExW(file,GetFileExInfoStandard,&a)?a.nFileSizeLow:0u;};
+  const U8 priorRaider=run.raider;
+  runsave::File f{},g{};
+  run.raider=17;runsave::Fill(f,GetTickCount64());
+  ok=ok&&f.size==runsave::RaiderBaseBytes&&f.raider==17&&runsave::Write(f)&&bytes()==runsave::RaiderBaseBytes+1;
+  ok=ok&&runsave::Read(g)&&g.raider==17&&g.size==runsave::RaiderBaseBytes&&g.savedAt==f.savedAt;
+  run.raider=0;runsave::Fill(f,GetTickCount64());
+  ok=ok&&runsave::Write(f)&&bytes()==runsave::RaiderBaseBytes&&runsave::Read(g)&&g.raider==0;
+  f.raider=51;ok=ok&&runsave::Write(f)&&!runsave::Read(g);
+  f.raider=0;f.version=6;f.size=runsave::SizeV6;
+  {HANDLE h=CreateFileW(file,GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);DWORD put=0;
+   ok=ok&&h!=INVALID_HANDLE_VALUE&&WriteFile(h,&f,runsave::SizeV6,&put,nullptr)&&put==runsave::SizeV6;if(h!=INVALID_HANDLE_VALUE)CloseHandle(h);}
+  g.raider=9;ok=ok&&runsave::Read(g)&&g.version==runsave::Version&&g.size==runsave::RaiderBaseBytes&&g.raider==0;
+  DeleteFileW(file);run.raider=priorRaider;wcscpy_s(store.path,prior);
+  if(!ok){printf("RUN_SAVE_RAIDER_FAIL\n");return 213;}
+  printf("RUN_SAVE_RAIDER_PASS|v7=%u|trailer|zero_omitted|over50_rejected|v6_upgrade\n",unsigned(runsave::RaiderBaseBytes));
+ }
+ {   // 定时补给 at the stack size without 携带上限 (items::BaseOf / RegrantCount / the stack notes)
+  using namespace relic_sys::items;
+  bool ok=ScaleBy(2,150)==5&&ScaleBy(3,150)==8&&ScaleBy(8,150)==20&&ScaleBy(2,25)==3&&ScaleBy(4,150)==10&&ScaleBy(2,0)==2;
+  ok=ok&&BaseOf(5,2,4,150)==2&&BaseOf(10,2,4,150)==4&&BaseOf(8,3,6,150)==3&&BaseOf(7,2,4,150)==0&&BaseOf(4,2,4,0)==4;
+  ok=ok&&RegrantCount(15,5,2)==6&&RegrantCount(60,20,8)==24&&RegrantCount(24,8,3)==9&&RegrantCount(9,3,2)==6
+      &&RegrantCount(1,5,2)==1&&RegrantCount(99,20,8)==40&&RegrantCount(6,2,2)==6&&RegrantCount(0,5,2)==0;
+  unsigned cases=0;   // every bag size the 道具 rows have (ordinary 1..12, scholar 2..12), every grade, 1..3 clicks
+  for(int base=1;base<=12&&ok;++base)for(int other=1;other<=12&&ok;++other)for(int p:{25,50,75,100,125,150})for(U32 clicks=1;clicks<=3;++clicks){
+   const int cap=ScaleBy(base,p);const U32 held=clicks*static_cast<U32>(cap);
+   ok=ok&&BaseOf(cap,base,other,p)==base&&BaseOf(cap,other,base,p)==base&&(held>99||RegrantCount(held,cap,base)==clicks*static_cast<U32>(base));++cases;
+  }
+  NoteStacks(true);NoteStack(0x4000012Cu,5,2);int c=0,b=0;ok=ok&&StackOf(0x4000012Cu,c,b)&&c==5&&b==2;
+  NoteStack(0x4000012Cu,10,4);ok=ok&&StackOf(0x4000012Cu,c,b)&&c==10&&b==4;   // the newer grant of the same 道具 wins
+  NoteStack(0x400006A4u,20,20);ok=ok&&!StackOf(0x400006A4u,c,b);               // no raise: not noted
+  NoteStacks(false);NoteStack(0x400006A4u,20,8);ok=ok&&!StackOf(0x400006A4u,c,b); // not the local player's grant
+  ok=ok&&StackOf(0x4000012Cu,c,b);NoteStacks(true);ok=ok&&!StackOf(0x4000012Cu,c,b);NoteStacks(false);
+  if(!ok){printf("REGRANT_BASE_FAIL\n");return 211;}
+  printf("REGRANT_BASE_PASS|cases=%u|scale|base_of|count|notes\n",cases);
+  {   // back in the run without a sortie grant (ResumeCount), and the kept supply once the owner's id comes late (SupplyBack)
+   const Run prior=run;
+   bool good=ResumeCount(9,5,2)==4&&ResumeCount(5,5,2)==2&&ResumeCount(15,5,2)==6&&ResumeCount(3,5,2)==2&&ResumeCount(2,5,2)==2&&ResumeCount(1,5,2)==1&&
+    ResumeCount(4,3,1)==2&&ResumeCount(30,15,6)==12&&ResumeCount(6,2,2)==6&&ResumeCount(0,5,2)==0;
+   for(int base=1;base<=12;++base)for(int p:{25,50,75,100,125,150}){const int cap=ScaleBy(base,p);U32 last=0;
+    for(U32 held=0;held<=99;++held){const U32 g=ResumeCount(held,cap,base);good=good&&g<=held&&g>=last&&(held%static_cast<U32>(cap)||g==held/static_cast<U32>(cap)*static_cast<U32>(base));last=g;}}
+   NoteStacks(true);good=good&&!AnyStack();NoteStack(0x4000012Cu,5,2);good=good&&AnyStack();NoteStacks(true);NoteStacks(false);good=good&&!AnyStack();
+   const U32 id[]={0x40000564u,0x40000DACu},count[]={4,2};
+   run=Run{};run.n=2;run.id[0]=0x40000DACu;run.count[0]=9;run.id[1]=0x40002B05u;run.count[1]=3;run.ms=130000;
+   SupplyBack(id,count,2,1000000,2);   // idle: kept counts, the bag's own 道具 drops out, the missing one waits
+   good=good&&run.n==3&&run.count[0]==2&&run.count[1]==0&&run.id[2]==0x40000564u&&run.count[2]==4&&run.ms==1130000&&run.grants==2&&run.next>=run.n;
+   run=Run{};run.n=2;run.id[0]=0x40000DACu;run.count[0]=9;run.id[1]=0x40000564u;run.count[1]=10;run.next=1;run.grants=1;run.ms=490000;run.pass=Pass{1,8,false};
+   SupplyBack(id,count,2,480000,1);   // in the middle of a pass
+   good=good&&run.n==2&&run.next==1&&run.count[1]==4&&run.pass.left==4&&run.grants==2&&run.ms==970000;
+   SupplyBack(id,count,49,1,1);good=good&&run.grants==2;   // a broken file changes nothing
+   run=prior;
+   if(!good){printf("REGRANT_RESUME_FAIL\n");return 211;}
+   printf("REGRANT_RESUME_PASS|bag|late_owner|mid_pass|bad_count\n");
+  }
+  {   // 定时补给 one slot a call against a bag that takes one slot a call (0x57A0F0), and the wait in the air / cutscene
+   using namespace relic_sys::items;unsigned bags=0,oldFell=0;bool good=true;
+   for(int cap=1;cap<=12;++cap)for(int open=0;open<cap;++open)for(int slots=0;slots<=6;++slots)for(U32 n=1;n<=40;++n){
+    const auto native=[cap](int& part,int& empty,U32 give)->U32{   // the open stack first, else one new stack; -> taken
+     if(part){const U32 in=std::min<U32>(give,static_cast<U32>(cap-part));part=(part+static_cast<int>(in))%cap;return in;}
+     if(!empty)return 0;
+     --empty;const U32 in=std::min<U32>(give,static_cast<U32>(cap));part=static_cast<int>(in)%cap;return in;};
+    int part=open,empty=slots;U32 got=0,calls=0,piles=0;Pass p{0,n,false};
+    for(bool done=false;!done;){
+     const U32 share=SlotShare(p,part?cap-part:0,cap);if(!share||++calls>64){good=false;break;}
+     const U32 in=native(part,empty,share);got+=in;piles+=in<share;done=Took(p,share,in);}
+    const U32 room=static_cast<U32>((open?cap-open:0)+slots*cap);
+    good=good&&got==std::min(n,room)&&piles<=2;++bags;
+    int part1=open,empty1=slots;oldFell+=native(part1,empty1,n)<std::min(n,room);
+   }
+   good=good&&oldFell>0&&SlotShare(Pass{0,6,false},0,2)==2&&SlotShare(Pass{0,6,false},1,2)==1&&SlotShare(Pass{0,1,false},2,5)==1&&
+    SlotShare(Pass{0,4,true},0,2)==4&&SlotShare(Pass{0,4,false},0,0)==4;
+   ULONGLONG since=0;
+   good=good&&!Hold(since,false,1000)&&!since&&Hold(since,true,1000)&&since==1000&&Hold(since,true,1000+kHoldMaxMs-1)&&
+    !Hold(since,true,1000+kHoldMaxMs)&&!Hold(since,true,5000+kHoldMaxMs)&&!Hold(since,false,6000+kHoldMaxMs)&&!since&&Hold(since,true,7000+kHoldMaxMs);
+   if(!good){printf("REGRANT_SLOT_FAIL\n");return 211;}
+   printf("REGRANT_SLOT_PASS|bags=%u|one_record_fell=%u|hold\n",bags,oldFell);
+  }
+ }
+ { // 72-net: a temporarily unreadable relic file must never be treated as a new lane.
+   namespace rs = relic_sys;
+   wchar_t folder[MAX_PATH]{}, file[MAX_PATH]{};
+   const DWORD size=GetTempPathW(MAX_PATH,folder);
+   if(!size || size>=MAX_PATH || !GetTempFileNameW(folder,L"r72",0,file))return 212;
+   HANDLE writer=CreateFileW(file,GENERIC_WRITE,0,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+   if(writer==INVALID_HANDLE_VALUE)return 212;
+   constexpr char sample[]="EldenNR.Relics 3\nm 4 0 88 88 3 1\nv 0 1\ne 0 1 87 0 0 0 0 0 0\ng\n";
+   DWORD n=0;
+   const bool wrote=WriteFile(writer,sample,sizeof(sample)-1,&n,nullptr)&&n==sizeof(sample)-1;
+   auto prev=std::move(rs::store);
+   auto ledger=std::move(rs::seal::ledger);
+   const auto stats=rs::sealStats;
+   const auto version=rs::fileVersion,lost=rs::customLost;
+   const bool due=rs::sealLogDue;
+   auto reset=[&](){rs::store=rs::Store{};wcscpy_s(rs::store.path,file);};
+   reset();
+   rs::Load();
+   const bool premature=rs::store.loaded;
+   CloseHandle(writer);
+   if(premature){rs::Gift();if(rs::store.dirty)rs::Save();}
+   if(!rs::store.loaded)rs::Load();
+   const bool recovered=rs::store.loaded&&rs::store.unlocked==4&&rs::store.active[0]==1&&rs::store.equip[0][1][0]==87;
+   HANDLE reader=CreateFileW(file,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+   char buf[sizeof sample]{};
+   const bool intact=reader!=INVALID_HANDLE_VALUE&&ReadFile(reader,buf,sizeof buf,&n,nullptr)&&n==sizeof(sample)-1&&!memcmp(buf,sample,n);
+   if(reader!=INVALID_HANDLE_VALUE)CloseHandle(reader);
+   reset();
+   HANDLE empty=CreateFileW(file,GENERIC_WRITE,0,nullptr,TRUNCATE_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);
+   if(empty!=INVALID_HANDLE_VALUE)CloseHandle(empty);
+   wchar_t bak[1100]{};swprintf_s(bak,L"%s.bak",file);
+   auto put=[&](const wchar_t* path,const void* data,DWORD size){HANDLE f=CreateFileW(path,GENERIC_WRITE,0,nullptr,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);DWORD k=0;const bool done=f!=INVALID_HANDLE_VALUE&&(!size||(WriteFile(f,data,size,&k,nullptr)&&k==size));if(f!=INVALID_HANDLE_VALUE)CloseHandle(f);return done;};
+   auto has=[&](const wchar_t* path){HANDLE f=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr);char x[4096]{};DWORD k=0;const bool ok=f!=INVALID_HANDLE_VALUE&&ReadFile(f,x,sizeof x-1,&k,nullptr)&&strstr(x,"e 0 1 87 ")!=nullptr;if(f!=INVALID_HANDLE_VALUE)CloseHandle(f);return ok;};
+   DeleteFileW(bak);rs::Load();
+   bool deferEmpty=empty!=INVALID_HANDLE_VALUE&&rs::store.loaded&&rs::store.recastSeen&&!rs::store.fromBak;   // no copy: nothing to wait for
+   constexpr char zero[sizeof sample]{};
+   for(const DWORD blank:{0ul,static_cast<DWORD>(sizeof zero)}){   // cut off, or all zero: the copy takes over and is kept until the file is whole again
+    reset();const bool set=put(file,zero,blank)&&put(bak,sample,sizeof(sample)-1);rs::Load();
+    const bool back=set&&rs::store.loaded&&rs::store.fromBak&&rs::store.dirty&&rs::store.equip[0][1][0]==87;
+    const bool saved=rs::Save()&&has(file)&&has(bak)&&!rs::store.fromBak;
+    deferEmpty=deferEmpty&&back&&saved;
+   }
+   {wchar_t nowhere[1100]{};swprintf_s(nowhere,L"%s.none\\x.txt",file);reset();wcscpy_s(rs::store.path,nowhere);rs::Load();deferEmpty=deferEmpty&&rs::store.loaded;}   // no folder yet: a new lane
+   {wchar_t lp[700]{};if(rs::seal::LedgerPath(lp,file,false))DeleteFileW(lp);}   // the saves above signed into a ledger of their own
+   DeleteFileW(bak);reset();
+   const bool removed=DeleteFileW(file)!=FALSE;
+   rs::Load();
+   const bool fresh=removed&&rs::store.loaded&&rs::store.recastSeen;
+   rs::store=std::move(prev);rs::seal::ledger=std::move(ledger);
+   rs::sealStats=stats;rs::sealLogDue=due;rs::fileVersion=version;rs::customLost=lost;
+   const bool ok=wrote&&!premature&&recovered&&intact&&deferEmpty&&fresh;
+   printf("RELIC_STORE_RETRY_%s|opened_locked=%d|intact=%d|recovered=%d|blank_from_backup=%d|fresh=%d\n",
+          ok?"PASS":"FAIL",premature,intact,recovered,deferEmpty,fresh);
+   if(!ok)return 212;
+ }
  if(repeat_choice::Fixtures()!=0)return 91;
  if(NativeGrantBridgeFixtures()!=0)return 92;
  if(FateNativeRuntimeFixtures()!=0)return 93;
@@ -698,7 +1105,7 @@ int main(){
  for(unsigned flag=0;flag<256;++flag)for(auto id:ids){std::array<U8,0x80> data{};data.fill(0xA5);data[0x48]=static_cast<U8>(flag);auto before=data;const int expected=(flag&0x80)?1:0;auto counter=fixtureNotifications.load();auto seedCounter=fixtureSeedNotifications.load();if(original(data.data(),id,0)!=expected||repaired(data.data(),id,0)!=(id==(0x40000000u|abyss::kGoldenSeedGoods)?0:expected)||data!=before||fixtureNotifications.load()!=counter||fixtureSeedNotifications.load()!=seedCounter+(id==(0x40000000u|abyss::kGoldenSeedGoods)?1:0))return 4;checks+=4;}
  using BoundsFn=void(__fastcall*)(UP,U32,U8,U32*);auto bounds=reinterpret_cast<BoundsFn>(base+0x1000);UP player=0x12345678;const U32 lot=6999580;
  for(unsigned role=0;role<8;++role)for(unsigned mode=0;mode<4;++mode)for(unsigned mismatch=0;mismatch<4;++mismatch){recipientScope.player=player;recipientScope.lot=lot;recipientScope.recipient=role;recipientScope.clientPermit=1;recipientScope.clientEntered=0;recipientScope.thread=GetCurrentThreadId();if(mismatch==1)recipientScope.thread=0;if(mismatch==2)recipientScope.player++;if(mismatch==3)recipientScope.lot++;U32 out[2]{};bounds(player,lot,static_cast<U8>(mode),out);bool match=!mismatch&&role>=1&&role<=6;U32 low=match?role:1,high=match?role:(mode==1?1:3);if(out[0]!=low||out[1]!=high){printf("GATE_FAIL role=%u mode=%u mismatch=%u got=%u,%u\n",role,mode,mismatch,out[0],out[1]);return 5;}checks+=2;}
- InterlockedExchange(&recipientScope.thread,0);VirtualFree(raw,0,MEM_RELEASE);const auto transactionChecks=TransactionFixtures();if(transactionChecks<60)return 6;if(SeamlessFixtures()<100)return 7;
+ InterlockedExchange(&recipientScope.thread,0);VirtualFree(raw,0,MEM_RELEASE);const auto transactionChecks=TransactionFixtures();if(transactionChecks<60)return 6;if(SeamlessFixtures()<100)return 7;if(TickGuardFixtures()<20)return 8;
  printf("STATIC_NATIVE_SELFTEST_PASS|checks=%u|actual_machine_branches|ancient_stone_ordinary_consumption|seed_notification_exact_once|ordinary_consumption_unchanged|single_recipient_and_passthrough\n",checks);return 0;
 }
 #endif

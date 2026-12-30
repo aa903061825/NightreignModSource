@@ -1,0 +1,34 @@
+{
+  "text": [
+    ["msg/araae/item_dlc01.msgbnd.dcx",8974400,0,"ﺟﻣﻳﻊ اﻟﺳﻣﺎت +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/deude/item_dlc01.msgbnd.dcx",8974400,0,"Alle Attribute +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8979030,0,"Hoarah Loux's Blessing",[10,51,411,419]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8974400,0,"All attributes +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/frafr/item_dlc01.msgbnd.dcx",8974400,0,"Tous les attributs +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/itait/item_dlc01.msgbnd.dcx",8974400,0,"Tutti gli attributi +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8979030,0,"ホーラ・ルーの祝福",[10,51,411,419]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8974400,0,"すべての能力値 +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/korkr/item_dlc01.msgbnd.dcx",8974400,0,"모든 능력치 +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/polpl/item_dlc01.msgbnd.dcx",8974400,0,"Wszystkie cechy +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/porbr/item_dlc01.msgbnd.dcx",8974400,0,"Todos os atributos +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/rusru/item_dlc01.msgbnd.dcx",8974400,0,"Все характеристики +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/spaar/item_dlc01.msgbnd.dcx",8974400,0,"Todos los atributos +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/spaes/item_dlc01.msgbnd.dcx",8974400,0,"Todos los atributos +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/thath/item_dlc01.msgbnd.dcx",8974400,0,"ค่าพลังทั้งหมด +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8979030,0,"荷莱·露的赐福",[10,51,411,419]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8974400,0,"所有能力值 +20",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8979030,0,"荷萊‧露的賜福",[10,51,411,419]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8974400,0,"所有能力值 +20",[20,24,50,52,53,410,412,414,420,421]]
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":8974400,"set":{"addLifeForceStatus":20,"addWillpowerStatus":20,"addEndureStatus":20,"addStrengthStatus":20,"addDexterityStatus":20,"addMagicStatus":20,"addFaithStatus":20,"addLuckStatus":20,"iconId":22206}},
+    {"table":"SpEffectParam","id":8979030,"set":{"iconId":22206}},
+    {"table":"EquipParamGoods","id":8974400,"set":{"rarity":3}},
+    {"table":"AttachEffectParam","id":8974400,"set":{"statusIconId":22206}},
+    {"table":"ItemTableParam","id":4200200,"occurrence":73,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200220,"occurrence":60,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200300,"occurrence":72,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200680,"occurrence":85,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":16511001,"occurrence":90,"set":{"chanceWeight":0}}
+  ]
+}

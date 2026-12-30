@@ -31,6 +31,7 @@ struct Draw {U32 site{},pool{}; Batch batch{}; char rejected[800]{};unsigned use
 inline void Flush(Draw& d) noexcept;
 inline thread_local Draw* draw{};
 inline thread_local Batch generated{};
+#include "RerollEquipmentOrigin.h"
 struct DirectGrant {UP record{}; U32 site{},lot{};};
 inline thread_local DirectGrant grant{};
 inline std::atomic<unsigned> blocks{},swaps{},seconds{},misses{};
@@ -40,7 +41,7 @@ inline void Miss(const char* why,U32 lot,U32 item,U32 pool) noexcept {
 }
 // Bind only the node just inserted by this very dispatch. A received packet has
 // no table ID. Never inherit a tag on reuse of a list address.
-struct Tag {UP node{},source{},player{}; U32 handle{},serial{},lot{},item{},pool{},slot{};};
+struct Tag {UP node{},source{},player{}; U32 handle{},serial{},lot{},item{},pool{},slot{},poolMask{};};
 inline SRWLOCK tagsLock=SRWLOCK_INIT;
 inline Tag tags[2048]{};
 inline unsigned cursor{};
@@ -52,19 +53,20 @@ inline Tag Identity(UP n,UP player,U32 slot) noexcept {
 inline void Remember(Tag t) noexcept {
  AcquireSRWLockExclusive(&tagsLock);tags[cursor++%std::size(tags)]=t;ReleaseSRWLockExclusive(&tagsLock);
 }
-inline U32 Known(UP n,UP player,U32 slot) noexcept {
+inline U32 Known(UP n,UP player,U32 slot,U32* mask=nullptr) noexcept {
  const auto key=Identity(n,player,slot);U32 pool=0;
  AcquireSRWLockShared(&tagsLock);
  for(unsigned i=0;i<std::size(tags);++i){
   const auto& t=tags[(cursor-1-i)%std::size(tags)];
   if(t.node==n&&t.source==key.source&&t.player==player&&t.slot==slot&&t.handle==key.handle&&
-     t.serial==key.serial&&t.lot==key.lot&&t.item==key.item){pool=t.pool;break;}
+     t.serial==key.serial&&t.lot==key.lot&&t.item==key.item){pool=t.pool;if(mask)*mask=t.poolMask;break;}
  }
  ReleaseSRWLockShared(&tagsLock);return pool;
 }
 inline void Attach(UP n) noexcept {
  const auto& b=generated;
  if(!b.count||!b.slot||b.player!=LocalPlayer()||b.slot!=LocalSlot(LocalData())||Lot(n)!=b.lot)return;
+ equipment::Bind(n+0x20,n);
  auto tag=Identity(n,b.player,b.slot);
  for(unsigned i=0;i<b.count;++i)if(tag.item==b.picks[i].item){tag.pool=b.picks[i].pool;Remember(tag);return;}
 }
@@ -72,6 +74,7 @@ inline void Bind(UP manager,UP before,UP packet) noexcept {
  const auto& b=generated;
  if(!b.count||!b.slot||b.player!=LocalPlayer()||b.slot!=LocalSlot(LocalData()))return;
  const UP n=Read<UP>(manager+0x58);
+ if(n==before)equipment::Bind(packet,0); // 575A47 sent a request, no local node until the reply
  if(!n||n==before||Read<UP>(n)!=before||Lot(n)!=b.lot||Read<U32>(n+0x7C)!=Read<U32>(packet+0x5C)
     ||Read<UP>(n+0x80)!=Read<UP>(packet+0x60)||Read<U32>(n+0x28)!=Read<U32>(packet+8))return;
  Attach(n);
@@ -131,10 +134,33 @@ inline bool BloodFull(UP actor) noexcept {
  return ValidRecipient(actor)&&(Has(actor,repeat_choice::BloodId(repeat_choice::bloodMax))||
          recluse_latent::BloodLevel(actor)>=repeat_choice::bloodMax);
 }
+inline U32 DeckDirect(quest_odds::Group& rows,U32 cls,U32 index) noexcept;
 using SelectFn=U32(__fastcall*)(quest_odds::Group*,U32,U32,void*);
+// Some imported ItemTable rows (e.g. 8973161) have no inclusion flag. The
+// selector has already excluded its pick. Reuse the same exclusion vector;
+// no shared table writes, and an unchanging native selection fails closed.
+inline bool AllowedItem(UP row) noexcept {
+ if(!row||Read<U32>(row+4)!=1)return true;
+ const auto* p=pack_v1::byItem.Get<&ENR_Affix::item>(Read<U32>(row+8));
+ return !p||PackEligible(*p);
+}
+inline U32 CheckPick(quest_odds::Group* g,U32 cls,U32 discovery,void* taken,U32 index) {
+ const auto pick=Fn<SelectFn>(SelectRva);
+ for(U32 n=0;index<g->count;++n){
+  if(AllowedItem(quest_odds::RowAt(*g,index)))break;
+  if(!taken||n+1>=g->count||n>=31)return ~0u;
+  U32 next=pick(g,cls,discovery,taken);
+  if(next==index)return ~0u;
+  index=next;
+ }
+ return index;
+}
 U32 __fastcall Select(quest_odds::Group* g,U32 cls,U32 discovery,void* taken) {
  auto* d=draw;
- if(!d)return Fn<SelectFn>(SelectRva)(g,cls,discovery,taken);
+ if(!d){
+  const auto index=Fn<SelectFn>(SelectRva)(g,cls,discovery,taken);
+  return pack_v1::Generation()?CheckPick(g,cls,discovery,taken,index):index;
+ }
  const U32 prev=d->pool,pool=U32(g->id);d->pool=pool;
  U32 index{};
  __try {
@@ -155,6 +181,9 @@ U32 __fastcall Select(quest_odds::Group* g,U32 cls,U32 discovery,void* taken) {
         Path(d->site),d->site,generationLot,pool,d->batch.slot,recipient==LocalPlayer()?1:0,index==~0u?0:to);
    }
   }
+  if(pack_v1::Generation())index=CheckPick(g,cls,discovery,taken,index);
+  if(index<g->count&&generationLot>=6999590u&&generationLot<=6999610u)
+   index=DeckDirect(*g,cls,index);
  }
  __finally {Flush(*d);d->pool=prev;}
  auto& b=d->batch;

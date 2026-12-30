@@ -27,7 +27,10 @@ struct Event {
     EventKind kind = EventKind::Unattributed;
     bool kill = false, summon = false, dot = false, direct = false, secondary = false;
     bool broke = false;        // 这一下让敌人进入破韧状态
+    std::uint32_t critShare = 0;      // amount 里致命一击附带的最大生命值伤害，只用于跳字
     std::uint8_t skill = SkillNone;   // 技艺伤害（重演的重放、破标）：跳字单独一条带名字，不算命中次数
+    detail::Source source = detail::Other;      // 普攻、战技、技艺……（只有本机的直接命中，见 DmDetail.h）
+    std::uint32_t attack = 0, weapon = 0;       // AtkParam 编号、这一下算在哪把武器上；读不到 0
 };
 enum class Place : std::uint8_t { Unknown, Roundtable, Field };
 // family = [GameDataMan]+0x164（0x1FE1D0 读的也是它），raw = [base+0x3C123F8]+0x2C（最高字节 = 区域号）。
@@ -45,6 +48,7 @@ struct State {
     int hero = -1;
     int downState = -1;   // 本机 PlayerIns+0x710：0 正常、1 倒地、2 被救起；读不到 -1（0x14066F3B0）
     bool valid = false, boss = false, flagsValid = false, victory = false, defeat = false, shot = false;
+    unsigned ringDay = 0;   // 1 or 2 only during the active play-area clock
     bool nightlordPhase = false; // 7510 入场或 7511 开战，地图暂不可读时认夜王血条
     ui::LockedPoise lockedPoise;
     std::array<ui::LockedPoise,3> bossPoise{};   // 每条 Boss 血条的韧性（韧性条设置为 Boss 常显时）
@@ -53,6 +57,7 @@ struct State {
     std::array<std::uint32_t,3> bossIds{};   // 每条活着的血条的名字 ID（同上，读不到 1）
     bool bossKnown = false;       // 这次读到了 Boss 血条界面（菜单、加载时读不到，不能当“血条没了”）
     std::array<U64,3> bossBodies{};   // 每条活着的 Boss 血条当前取韧性的那个身体（ChrIns），读不到 0
+    std::array<U64,48> bossHandles{}; std::size_t bossHandleCount = 0;   // 活着的 Boss 血条底下所有身体的句柄（同组的部位、分身都算）
     std::uint32_t aggroMs = 0;    // 这次 Poll 记给本机的“被 Boss 当首要目标”毫秒（只在采样那拍非 0，调用方加一次）
     // 游戏左侧的队友面板：7 个数据槽，rank = 在屏幕上排第几（在用的槽按顺序依次排）；HUD 最近 200ms 没更新时 panelsValid=false
     struct TeamPanel { U64 handle = 0; int rank = -1; bool shown = false; };
@@ -193,6 +198,11 @@ struct DotUnowned { std::int32_t effect = 0; U64 caster = 0; U64 ticks = 0; doub
 void TakeDotUnowned(std::vector<DotUnowned>& out) noexcept;
 bool Install(U64 imageBase) noexcept;
 bool ImageAccepted() noexcept;
+// 缩圈速度：游戏版本对得上、能改场地时钟的速度（只核对一次）；这一拍的时钟对象（没开图 = 0）和它的状态（日志用）
+bool ClockReady() noexcept;
+U64 ClockObject() noexcept;
+struct ClockProbe { U64 object = 0; unsigned ms = 0; float rate = 0, base = 0; unsigned stop = 0; std::uint32_t seconds = 0; bool valid = false; };
+ClockProbe ProbeClock() noexcept;
 bool Ready() noexcept;
 void Poll(State& state, int poiseBars) noexcept; // worker only, 20 Hz maximum; poiseBars = Settings::poiseBars
 void TraceFlags(bool reset) noexcept; // worker only, 1 Hz while in a run; read-only flag trace (FLAG_* log lines)

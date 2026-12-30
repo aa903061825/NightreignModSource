@@ -43,6 +43,10 @@ inline int Fixtures() {
  void* mapPage=VirtualAlloc(image+0x1FE000,0x1000,MEM_COMMIT,PAGE_READWRITE);if(!mapPage)return 200;
  const U8 mapCode[]={0xC7,0x01,0x44,0x33,0x22,0x11,0xC3};memcpy(image+0x1FE1D0,mapCode,sizeof(mapCode));
  DWORD old{};if(!VirtualProtect(mapPage,0x1000,PAGE_EXECUTE_READ,&old))return 201;FlushInstructionCache(GetCurrentProcess(),mapPage,0x1000);
+ // HasAbility calls the game's HasSpecialEffect. Without code there the call faults, and at some load addresses CFG ends the process instead (0xC0000409).
+ void* effectPage=VirtualAlloc(image+0x509000,0x1000,MEM_COMMIT,PAGE_READWRITE);if(!effectPage)return 202;
+ const U8 noEffect[]={0x33,0xC0,0xC3};memcpy(image+0x509150,noEffect,sizeof(noEffect));
+ if(!VirtualProtect(effectPage,0x1000,PAGE_EXECUTE_READ,&old))return 203;FlushInstructionCache(GetCurrentProcess(),effectPage,0x1000);
  imageBase=reinterpret_cast<UP>(image);resolve_observer::base=imageBase;
  std::array<U8,0x17500> world{};std::array<U8,0x20> manager{},registry{},victimRegistry{},module{};
  std::array<U8,0x600> owner{},victim{};std::array<U8,0x708> data{};std::array<U8,0x200> health{},victimHealth{};std::array<U8,0x400> packet{};
@@ -200,6 +204,8 @@ inline int Fixtures() {
  nativeChangesUnscaledField=true;resolve_observer::originalOwned=&DamageFixture;put(addr(packet)+0x40,U32{700000130});memcpy(packet.data()+0x280,originalPacket.data(),sizeof(originalPacket));
  resolve_observer::Owned(addr(module),addr(owner),addr(packet));
  check(Read<int>(addr(packet)+0x284)==originalPacket[1]+7&&Read<int>(addr(packet)+0x280)==originalPacket[0],"native_changes_outside_scaled_fields_are_preserved");nativeChangesUnscaledField=false;
+ #include "DrawSwordFixtures.inc"
+ #include "CritVitalFixtures.inc"
  // ABI bytes bind production preparation to this exact image. Tampering must
  // decline preparation before publishing any native patch.
  if(!VirtualAlloc(image+0x430000,0x10000,MEM_COMMIT,PAGE_READWRITE)||!VirtualAlloc(image+0x500000,0x20000,MEM_COMMIT,PAGE_READWRITE)||!VirtualAlloc(image+0x20B000,0x1000,MEM_COMMIT,PAGE_READWRITE)||!VirtualAlloc(image+0x2BE6000,0x1000,MEM_COMMIT,PAGE_READWRITE))return 202;
@@ -210,6 +216,10 @@ inline int Fixtures() {
  std::array<U8,0x10000> relay{};std::vector<Patch> patches;
  check(Prepare(relay.data(),imageBase+0x600000,patches)&&patches.size()==1&&patches[0].after[0]==0xE8,"production_native_burst_callsite_patch");
  check(ironeye_triple::Prepare(relay.data(),imageBase+0x600000,patches)&&patches.size()==2,"production_settlement_instruction_complete_trampoline");
+ check(originalPoint!=&SkillProcPoint,"no_skill_proc_patch_keeps_the_native_function");
+ {std::vector<Patch> both{JumpPatch(imageBase+0x50BCCE,callBytes+3,5,imageBase+0x607B00)};both[0].after[0]=0xE8;const auto first=both[0].after;
+  check(Prepare(relay.data(),imageBase+0x600000,both)&&both.size()==1&&both[0].after!=first&&originalPoint==&SkillProcPoint,"shared_hp_callsite_is_one_patch_and_chains_skill_proc");
+  originalPoint=Fn<PointFn>(0x510130);}
  image[0x50BCCB]^=1;check(!Prepare(relay.data(),imageBase+0x600000,patches)&&patches.size()==2,"tampered_burst_callsite_rejected");
  image[0x43BE60]^=1;check(!ironeye_triple::Prepare(relay.data(),imageBase+0x600000,patches)&&patches.size()==2,"tampered_settlement_entry_rejected");
  image[0x50BCCB]^=1;image[0x2BE6E10]^=1;check(!Prepare(relay.data(),imageBase+0x600000,patches)&&patches.size()==2,"tampered_native_saved_ability_category_rejected");

@@ -26,6 +26,29 @@ template<class Require>void TalismanPouchTransactions(Require& require,UP d,UP p
   ownedTierEffects.push_back(TalismanScarab);TickReward(d,p,slot);require(factoryCalls==2&&orbs[slot]==2&&queueSize==0&&debits==0,"scarab_queue_creates_separate_pouch_and_talisman_group");
   TickReward(d,p,slot);PassiveChoiceHook(player.data(),TalismanScarab,false,selected.data());require(factoryCalls==2&&queueSize==0,"owned_scarab_not_awarded_again");
   reset(slot);ownedTierEffects.push_back(TalismanScarab);TickReward(d,p,slot);require(!factoryCalls,"saved_scarab_ownership_is_not_an_acquisition");
+  // FB-eb04fde4. The pouch and the three options are two independent awards for a single choice.
+  for(const U32 tier:{TalismanScarab,TalismanScarabSecond}){
+   for(const U32 missing:{89762200u,89762210u}){
+    reset(slot);EnqueuePassive(p,tier,0x40000000u|tier,1);ownedTierEffects.push_back(tier);
+    rejectedTrainingLot=missing;TickReward(d,p,slot);
+    require(orbs[slot]==1&&factoryCalls==2,"scarab_first_attempt_one_half");
+    rejectedTrainingLot=0;TickReward(d,p,slot);TickReward(d,p,slot);
+    require(orbs[slot]==2&&factoryCalls==3&&recipientScope.lot==missing&&!queueSize&&!debits,
+            "scarab_recover_only_empty_lot");
+   }
+  }
+  auto rejectBoth=[&](){
+   reset(slot);EnqueuePassive(p,TalismanScarab,0x40000000u|TalismanScarab,1);
+   ownedTierEffects.push_back(TalismanScarab);accepted=false;TickReward(d,p,slot);
+  };
+  rejectBoth();accepted=true;TickReward(d,p,slot);TickReward(d,p,slot);
+  require(orbs[slot]==2&&factoryCalls==4&&!queueSize,"scarab_empty_pair_recovers_once");
+  rejectBoth();TickReward(d,p,slot);TickReward(d,p,slot);
+  require(!orbs[slot]&&factoryCalls==4&&!queueSize,"scarab_persistent_reject_bounded");
+  rejectBoth();accepted=true;TickReward(d,p,slot==6?1u:slot+1);
+  require(factoryCalls==2&&!queueSize,"scarab_no_reassign");
+  rejectBoth();accepted=true;if(queueSize)requests[queueHead].chosenAt=GetTickCount64()-6000;
+  TickReward(d,p,slot);require(factoryCalls==2&&!queueSize,"scarab_no_late_retry");
   for(U32 lot:{89762200u,89762210u}){
    reset(slot);require(NativeReward(p,lot,slot),"scarab_native_reward_acknowledges_declared_records");
    const bool choice=lot==89762210u;const U32 expected=choice?3u:1u;

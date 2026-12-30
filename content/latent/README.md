@@ -26,3 +26,17 @@
 - `hp_skill.json` 按血量上限提高技艺伤害，含四表和八个掉落池的操作。运行 `py -3 hp_skill.py` 核对，实际倍率见 Core 的 HpSkill.inc。
 - `pwsh -File repeat/generate.ps1 -Source <common.emevd.dcx> -WorkRoot <新目录>` 把五类可叠加能力的清理合并到一个事件。需要已含旧逻辑的脚本、InspectParamRows 的 Release 构建和自备的 `tools/deps/oo2core_9_win64.dll`。
 - [塞巴斯蒂安](sebastian/) 使用独立的动作与激光，不改野外敌人的效果。
+
+[effects](effects/) 含盟誓、连发、回响和跳跃能力的参数与文本。[authoring](authoring/) 含动作、行为和特效脚本。卡池抽取见 [AbilityDeck.h](../../native/RoguelikeCore/source/AbilityDeck.h) 与 [DeckDraw.inc](../../native/RoguelikeCore/source/DeckDraw.inc)。
+
+[卡池生成器](deck/) 从本地球池和道具表生成核心与界面共用的可选卡目录。
+
+## 跳跃与卡片
+
+按 [效果顺序](../order.json) 应用跳跃权重、精力图标、卡片图标、黑骑士的盟誓和死骑士的巡游。黑骑士的盟誓涉及同号池行，保留来源选择条件和插入顺序。脚本片段用于 `c0000.hks`。更新后从本地参数[重建卡池](deck/)。
+
+用 PowerShell 7 和自备的 Andre.SoulsFormats 分别读取同版动作包中的 a39 和 a319。生成的 a319 替换成员 5000319。
+
+```powershell
+pwsh -File authoring/deathknight-leap.ps1 -Source a39.tae -Target a319.tae -SoulsFormatsDll Andre.SoulsFormats.dll -OutputFile leap.tae
+```

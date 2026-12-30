@@ -15,11 +15,26 @@
 
 class ParamPatcher {
 public:
-    static constexpr int kCurseSplitSets = 12;   // 深渊 class copies of shared correction rows (five rows each; 9 in use since)
+    static constexpr int kCurseSplitSets = 12;   // 深渊 class copies of shared correction rows (five rows each; 10 in use since )
     // Slow discovery belongs on the locator worker, never on Present.
     bool Locate();
     bool Located() const { return located_.load(); }
-    bool Apply(const abyss::Layers& layers, bool laterDay);
+    // the game's own table pointers (SoloParamRepository). False: not this game build, the tables are looked for in
+    // memory. True: `base` is the table the game reads now, null while the regulation is not loaded.
+    static bool NativeTable(int table, uint8_t*& base);
+    static bool NativeUsable() { uint8_t* base = nullptr; return nativeLookup(abyss::kSpEffect, base); }
+    static bool (*nativeLookup)(int table, uint8_t*& base);   // tests hand in a private repository
+    // The game loads the regulation again on its way into a session, into new tables. Takes the new ones, and what was applied
+    // is applied to them right away: a departure under way, or a world about to be generated, has no poll in between that would
+    // do it. Also when a 深渊 table that was missing has come. waitMs: how long it may wait for the lock. True: tables had moved.
+    bool FollowMoved(unsigned waitMs = 0);
+    // Applied, and with this setting (a rejoiner may still hold the last run's).
+    bool AppliedAs(const abyss::Layers& layers) const { std::lock_guard<std::recursive_mutex> l(mutex_); return applied_ && appliedLayers_ == layers; }
+    // departure: the 准备 it is for (0: none), see ResumePrepared.
+    bool Apply(const abyss::Layers& layers, bool laterDay, uint64_t departure = 0);
+    // The game reloaded the tables one after another while the host waited for the others: what was written is gone, and it is not
+    // written again on its own. Once all are back, the same 准备 (same request, layers, curse) may write it again.
+    bool ResumePrepared(uint64_t departure, const abyss::Layers& layers, const abyss_curse::Spec& curse);
     // The 深渊 curse the next Apply uses (off = a 永夜 run). A different curse needs a new Apply.
     void SetCurse(const abyss_curse::Spec& curse) { std::lock_guard<std::recursive_mutex> l(mutex_); curse_ = curse; }
     abyss_curse::Spec Curse() const { std::lock_guard<std::recursive_mutex> l(mutex_); return curse_; }
@@ -34,7 +49,10 @@ public:
     bool BeforeNativeRoll(const abyss::Layers& layers, bool laterDay);
     // Game-thread entry right before the native world generation reads the encounter tables.
     // Waits at most waitMs for the transaction lock (until the locator held it for a whole scan).
-    enum class NativeApply { Busy, Refused, Applied };
+    enum class NativeApply { Busy, Refused, Applied, Already, Unproven };
+    // One lock budget for relocation, recognizing the actual written settings and applying a proven run.
+    NativeApply PrepareWorld(bool proven, const abyss::Layers&, const abyss_curse::Spec&, bool laterDay,
+                             unsigned waitMs, std::string& detail);
     // curse: the run's 深渊 setting (off = 永夜); a rejoiner's patcher may still hold the last run's.
     NativeApply ApplyForWorldGeneration(const abyss::Layers& layers, const abyss_curse::Spec& curse, bool laterDay, unsigned waitMs);
     // Live depth1..5 quotas of a ChaosMatchingMutationCategoryParam row (diagnostics only).
@@ -96,14 +114,22 @@ private:
     // Locate's on copies without the lock (the VirtualQuery walks the whole heap arena).
     static bool CheckTable(int t, Table& tb);
     bool AdoptTable(int param, uint8_t* base, size_t size);
+    static bool BuildNative(int param, Table& out);   // from the repository; false: not loaded or not a table of ours
+    bool AdoptNative();   // every managed table from the repository, under the lock: no memory scan
     bool RefreshTables(); // one VirtualQuery per table per transaction
     bool Write(int param, uint8_t* at, const void* src, size_t n);
     void RestoreOwned(); // uses the live/writable cache for this transaction
+    abyss::Layers appliedLayers_{};
+    abyss_curse::Spec appliedCurse_{};   // SetCurse updates the request, not the rows already written
+    bool appliedLater_ = false;
+    uint64_t preparedRequest_ = 0, interruptedRequest_ = 0;
+    size_t lastConflicts_ = 0;   // of the skipped rows, those still in a table the game reads (another owner changed them)
+    uint8_t* optionalSeen_[3] = {};   // where a 深渊 table was at the last look for it
     bool CaptureBaseline();
     bool ApplyAdditional(const abyss::Layers& layers, bool murkProbe);
     struct MutationTarget { int rowId; uint16_t cap; };
     bool MutationTargets(std::vector<MutationTarget>& out) const;
-    bool CurseSource(const int (&ids)[5], std::vector<uint8_t>& out) const;
+    bool CurseSource(int group, const int (&ids)[5], std::vector<uint8_t>& out) const;
     bool CurseScale(std::vector<uint8_t>& row, int group, bool laterDay) const;
     bool ApplyCursePlayer();
     bool ApplyCurseShop();
@@ -128,6 +154,14 @@ private:
     int activeTableCount_ = abyss::kManagedParamCount;
     std::atomic<bool> murkRequested_ = false, murkActive_ = false;
     size_t phase2Writes_ = 0;
+    // The repository can rotate A -> B -> A. Never touch A while detached. Keep at most two detached
+    // generations per kind, only changed rows, not the entire PARAM. Slots include the outgoing table.
+    struct Detached { uintptr_t base{}; std::vector<uint8_t> directory; std::vector<Backup> rows; };
+    Detached detached_[abyss::kManagedParamCount + kOptionalTables][2];
+    void Detach(int t);
+    void RecoverOptional();
+    bool Recover(int t, const Table& tb);
+    bool Recover(int t) { return Recover(t, tables_[t]); }
     std::vector<Backup> backups_;
     std::unordered_map<const uint8_t*, size_t> backupIndex_;
     std::atomic<bool> located_ = false, applied_ = false;

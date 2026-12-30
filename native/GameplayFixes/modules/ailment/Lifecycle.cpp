@@ -13,6 +13,7 @@
 #include "WylderEnchantGuard.h"
 #ifndef LIFECYCLE_TESTS
 #include "PhantomWeaponEffects.h"
+#include "../../source/AsyncFiles.h"
 #endif
 
 using ApplyFn=bool(*)(void*,int,void*,void*,void*,bool,bool,bool,bool,bool,int);
@@ -73,6 +74,7 @@ static int EnemyCopy(int id) {
  while(lo<hi){const size_t m=lo+(hi-lo)/2;if(kMappings[m].source<id)lo=m+1;else hi=m;}
  return lo<std::size(kMappings)&&kMappings[lo].source==id?kMappings[lo].enemy:id;
 }
+#ifndef AILMENT_RETAIN_ORIGINAL_GATES
 static int IncomingState(int id) {
  const int first=kMappings[0].enemy;
  if(id<first)return 0;
@@ -89,7 +91,11 @@ static bool HasActivePrivateDot(void* manager,int id) {
  }
  return false;
 }
-static void Trace(const char* msg) {
+#endif
+[[maybe_unused]] static void Trace(const char* msg) {
+#ifndef LIFECYCLE_TESTS
+ if(async_files::Append(async_files::Ailment,msg))return; // settlements run on the game thread
+#endif
  wchar_t path[32768];DWORD n=GetModuleFileNameW(thisModule,path,32768);
  if(!n||n>=32768)return;
  wchar_t* end=wcsrchr(path,L'\\');if(!end)return;
@@ -143,8 +149,14 @@ static bool ReadWylderEnchant(std::uintptr_t at,void* out,std::size_t n) noexcep
  __try {std::memcpy(out,reinterpret_cast<const void*>(at),n);return true;}
  __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
+static size_t CountPresent(void* actor,int id) noexcept;
+// FB-3d153ef0: both shields replace category 159. All relic grades give one
+// charge (89795416). Keep it until hit and let the aromatic's 503501 apply.
+static bool KeepRelicBubble(void* actor,int id) noexcept {
+ return id==503500 && actor && Actor(actor)==ActorKind::Player && CountPresent(actor,89795416)!=0;
+}
 static bool HookApply(void* actor,int id,void* source,void* arg4,void* aux,bool b6,bool b7,bool b8,bool b9,bool b10,int i11) {
- // Only Wylder's own fire enchant and the relic rot yield; all other requests use the original flow.
+ if(KeepRelicBubble(actor,id))return false;
  if(WylderEnchant::Category(id)&&Actor(actor)==ActorKind::Player&&
     WylderEnchant::Inspect(reinterpret_cast<std::uintptr_t>(actor),id,ReadWylderEnchant)!=WylderEnchant::Decision::Allow)
   return false;
@@ -153,7 +165,10 @@ static bool HookApply(void* actor,int id,void* source,void* arg4,void* aux,bool 
  if(context.actor==ActorKind::Enemy)id=EnemyCopy(id);
  size_t repetitions=1,applied=0;bool skip=false;
 #ifdef AILMENT_LAYER_SETTLEMENT
- const int requestedId=id;bool settlement=false;
+ #if defined(AILMENT_LAYER_SETTLEMENT) && !defined(LIFECYCLE_TESTS)
+ const int requestedId=id;
+#endif
+ bool settlement=false;
  if(context.actor==ActorKind::Enemy)for(const auto& rule:kSettlements)if(id==rule.input){
   size_t layers=0;bool pending=false;
   if(SnapshotLayers(actor,rule,layers,pending)){
@@ -181,7 +196,11 @@ static bool HookApply(void* actor,int id,void* source,void* arg4,void* aux,bool 
  // Notify only a successfully applied private DOT; neither a buildup dose nor
  // a failed application can refresh the nearby player's fate benefit.
  if(result&&applied&&notifyEnemyDot){
+  #ifdef LIFECYCLE_TESTS
+  (void)NotifyFateEnemy(actor,id);
+#else
   const unsigned queued=NotifyFateEnemy(actor,id);
+#endif
 #ifndef LIFECYCLE_TESTS
   static std::atomic<unsigned> fateTraceSamples{0};
   if(fateTraceSamples.fetch_add(1)<96){char line[192];sprintf_s(line,"FATE_ENEMY_DOT_ADMITTED actor=2 id=%d admitted=%zu queued=%u\r\n",id,applied,queued);Trace(line);}
@@ -214,6 +233,9 @@ static bool HookConflict(void* existing,uint16_t incomingState) {
  }
  return originalConflict(existing,incomingState);
 }
+static void* SpEffectOwner(void* manager) noexcept;
+#include "BreakWindow.inc"
+#include "BreakWindowHooks.inc"
 static bool HookAux(void* aux,void* paramWrapper,void* args) {
  const int id=Read<int>(paramWrapper,8);
  if(IsPrivateDot(id) && context.incoming==id) {
@@ -222,6 +244,8 @@ static bool HookAux(void* aux,void* paramWrapper,void* args) {
   // Unrecognized actors and players never receive private stacked DOTs.
   return context.actor!=ActorKind::Enemy;
  }
+ if(break_window::enabled.load() && context.actor==ActorKind::Enemy)
+  return break_window::Aux(aux,paramWrapper,args);
  return originalAux(aux,paramWrapper,args);
 }
 
@@ -272,6 +296,7 @@ static std::atomic<unsigned> packetTraceSamples{0};
 // that owns the enemy pays one burst per layer it holds; the same optional
 // Fate notification for a received private DOT, for this machine's player.
 static std::uintptr_t HookPacketAdd(void* actor,int id,unsigned sequence,float rate) {
+ if(KeepRelicBubble(actor,id))return 0;
  const Context previous=context;
  context={Actor(actor),id};
  const int requestedId=id;
@@ -292,10 +317,13 @@ static std::uintptr_t HookPacketAdd(void* actor,int id,unsigned sequence,float r
   (id>=kMappings[0].enemy&&id<=kMappings[std::size(kMappings)-1].enemy));
  const size_t before=privateDot?CountPresent(actor,id):0;
  std::uintptr_t result=0;
+ break_window::Target visualTarget{};
+ const bool visual=break_window::PeerMarker(actor,id,sequence,visualTarget);
  __try {
   if(!skip)for(size_t i=0;i<repetitions;++i)result=originalPacketAdd(actor,id,sequence,rate);
  }
  __finally {context=previous;}
+ if(visual)break_window::Visual(visualTarget,break_window::PeerReceived,break_window::EarlierFor(id),rate>0&&rate<1?rate:1.);
  size_t admitted=0;
  if(privateDot){
   const size_t after=CountPresent(actor,id);admitted=after>before?after-before:0;
@@ -361,8 +389,9 @@ static DWORD WINAPI Install(void*) {
  else Trace("PHANTOM_WEAPON_EFFECTS_READY\r\n");
  if(MH_EnableHook(MH_ALL_HOOKS)!=MH_OK){MH_DisableHook(MH_ALL_HOOKS);MH_Uninitialize();Trace("ENABLE_HOOK_FAILED: all hooks rolled back.\r\n");return 5;}
 #ifdef AILMENT_RETAIN_ORIGINAL_GATES
- Trace("READY: native player and immunity gates retained; expanded enemy routing; per-layer burst settlement; three ABI guards passed.\r\n");
+ Trace("READY: native player and default immunity gates retained; expanded enemy routing; per-layer burst settlement; three ABI guards passed.\r\n");
  {char line[160];sprintf_s(line,"COOP_SYNC_READY route_before_broadcast=%d remote_admission=%d\r\n",coopReady[0]?1:0,coopReady[1]?1:0);Trace(line);}
+ break_window::Install();
 #else
  Trace("READY: native player lifecycle; active-ailment enemy buildup reopened; native-typed DOT stacking; four ABI guards passed.\r\n");
 #endif

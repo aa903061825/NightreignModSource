@@ -84,6 +84,15 @@ inline int Fixtures() {
         check(count==value && part==(value<=0 ? local : 0) && !init[0xcc] &&
             Read<U32>(reinterpret_cast<UP>(init)+0x40)==kNpc,"part_matches_released_creator");
     }
+    {   // Laid out as the creator does it: +0x68 the NpcParam row, +0x70 the character type (always 5), +0x78/+0x7c the EntityId.
+        alignas(16) U8 chr[0x100]{}; const UP who = reinterpret_cast<UP>(chr);
+        const auto put = [&](U32 at, auto v) { memcpy(chr+at,&v,sizeof v); };
+        put(0,UP(imageBase + N::EnemyVtable)); put(0x68,U32(kNpc)); put(0x70,U32(5)); put(0x78,U32(0x7e001234u)); put(0x7c,S::High(6,75));
+        check(His(who,0x7e001234u,6,75),"real_layout_is_ours");
+        check(!His(who,0x7e001235u,6,75) && !His(who,0x7e001234u,6,74),"other_slot_or_alias");
+        put(0x68,U32(600031710u)); check(!His(who,0x7e001234u,6,75),"sinner_in_the_slot");
+        put(0x68,U32(5)); put(0x70,U32(kNpc)); check(!His(who,0x7e001234u,6,75),"row_is_not_at_70");
+    }
     Peer self{}; self.ask.h.seq = 7; self.queued = 1000; Entry late{}; late.request = 7;
     check(OwnEntry(self,late,2000) && !OwnEntry(self,late,3501),"own_request_deadline");
     self.queued = 0;

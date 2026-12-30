@@ -1,5 +1,5 @@
 // Included inside revenantfix::internal::lanparty, after lan_join_dispatch_runtime.inl.
-// Host only, LAN only, in the hall; see lan_hall_watch.hpp. The only action is the emulator's lobby
+// Shared hall readings. Only the host acts here, sending the emulator's lobby
 // invite for my own room, the same call AnswerJoinAsks makes.
 HallGhostWatch hallGhosts{};
 bool hallGhostTrustLogged=false;
@@ -7,20 +7,34 @@ constexpr unsigned kHallActorRows=8;
 // My lobby A's members other than me, with the character name each one claims (length 0 = none).
 // False when the list can't be read.
 bool ReadHallMembers(const SteamFlat& s,std::uint64_t lobby,std::uint64_t self,std::uint64_t* ids,HallName* claims,
-                     unsigned capacity,unsigned* count) noexcept {
+                     unsigned capacity,unsigned* count,GuestRoster* guest=nullptr) noexcept {
     *count=0;
+    if(guest)*guest=GuestRoster::Unreadable;
     if(!s.matchmaking || !s.memberCount || !s.memberAt || !lobby)return false;
     __try {
         void* matchmaking=s.matchmaking();
         if(!matchmaking)return false;
         const int total=s.memberCount(matchmaking,lobby);
+        if(guest && total==0 && s.memberCount(matchmaking,lobby)==0)*guest=GuestRoster::Empty;
         if(total<=0 || total>250)return false;
+        if(guest && static_cast<unsigned>(total)>capacity)return false;
+        bool hasSelf=false;
         for(int i=0;i<total && *count<capacity;++i) {
             const std::uint64_t id=s.memberAt(matchmaking,lobby,i);
+            if(guest) {
+                if(!id || (id==self && hasSelf))return false;
+                if(id==self)hasSelf=true;
+                for(unsigned j=0;j<*count;++j)if(ids[j]==id)return false;
+            }
             if(!id || id==self)continue;
             ids[*count]=id;
             if(!s.memberData || !DecodeHallName(s.memberData(matchmaking,lobby,id,kHallNameKey),claims[*count]))claims[*count]={};
             ++*count;
+        }
+        if(guest) {
+            if(s.memberCount(matchmaking,lobby)!=total)return false;
+            const int limit=s.memberLimit?s.memberLimit(matchmaking,lobby):0;
+            *guest=hasSelf?GuestRoster::Inside:(limit>0 && total>=limit)?GuestRoster::Full:GuestRoster::Outside;
         }
     } __except(EXCEPTION_EXECUTE_HANDLER) {*count=0;return false;}
     return true;
@@ -43,7 +57,8 @@ bool CopyHallName(const std::uint8_t* source,HallName& out) noexcept {
 // player ChrSet, the reading the wardrobe and emote wheel use (ReadPlayerChrSet; the first alone
 // missed two of four teammates in a 6-player hall, ). An unreadable name is kept as length 0, so
 // it makes a missing claim unknown rather than missing.
-unsigned ReadHallActors(HallName* names,unsigned capacity,unsigned* fromSlots,unsigned* fromSet) {
+unsigned ReadHallActors(HallName* names,unsigned capacity,unsigned* fromSlots,unsigned* fromSet,bool* readable=nullptr) {
+    if(readable)*readable=false;
     *fromSlots=*fromSet=0;
     const auto* world=static_cast<const std::uint8_t*>(ReadGameGlobalPtr(kWorldChrManPtrRva));
     const std::uint64_t local=ReadU64(world?world+0x174e8:nullptr,0);
@@ -63,18 +78,47 @@ unsigned ReadHallActors(HallName* names,unsigned capacity,unsigned* fromSlots,un
     if(!world || !g_game_base)return n;
     const HallChrSetLayout layout{g_game_base+kChrSetVtableRva,g_game_base+kOpenFieldChrSetVtableRva,
                                   g_game_base+kPlayerInsVtableRva};
-    const auto read64=[](std::uint64_t address){return ReadU64(reinterpret_cast<const void*>(address),0);};
-    const auto read32=[](std::uint64_t address){return ReadU32(reinterpret_cast<const void*>(address),0);};
+    bool fault=false;
+    const auto read64=[&fault,readable](std::uint64_t address){
+        if(!readable)return ReadU64(reinterpret_cast<const void*>(address),0);
+        std::uint64_t value=0;
+        if(!TryReadU64(reinterpret_cast<const void*>(address),&value)){fault=true;return std::uint64_t{0};}
+        return value;
+    };
+    const auto read32=[readable](std::uint64_t address){return ReadU32(reinterpret_cast<const void*>(address),readable?0xffffffffu:0u);};
     std::uint64_t set[kHallActorRows]{};
     const unsigned found=ReadPlayerChrSet(reinterpret_cast<std::uint64_t>(world)+kWorldPlayerChrSetOffset,layout,local,
-                                          read64,read32,set,kHallActorRows);
+                                          read64,read32,set,kHallActorRows,readable);
     *fromSet=found;
     for(unsigned i=0;i<found;++i) {
         if(!AddHallActor(chrs,n,capacity,set[i]))continue;
         const auto* pgd=reinterpret_cast<const std::uint8_t*>(read64(set[i]+0x5a0));
         if(!pgd || !CopyHallName(pgd+0x9c,names[n-1]))names[n-1]={};
     }
+    if(readable && (fault || !local))*readable=false;
     return n;
+}
+// Guest only. A claimed name must belong to this A's owner. Being listed
+// without a visible host is a wait for the existing host-side ghost watch,
+// never a reason for the guest to send another invitation.
+GuestHall ReadGuestHall(const Status& state,const GuestEnter& enter) noexcept {
+    __try {
+        GuestRoster roster{};
+        std::uint64_t ids[kHallGhostRows]{};
+        HallName claims[kHallGhostRows]{},names[kHallActorRows]{};
+        unsigned count=0,slots=0,set=0;
+        ReadHallMembers(BindSteamFlat(),state.master,state.self,ids,claims,kHallGhostRows,&count,&roster);
+        if(roster==GuestRoster::Unreadable)return GuestHall::Unknown;
+        unsigned owner=0;
+        while(owner<count && ids[owner]!=state.owner)++owner;
+        if(owner==count && roster!=GuestRoster::Empty)return GuestHall::Unknown;
+        bool readable=false;
+        const auto actors=ReadHallActors(names,kHallActorRows,&slots,&set,&readable);
+        if(!readable)return GuestHall::Unknown;
+        const auto host=owner<count?SightByName(claims,count,owner,names,actors):HallSight::Unknown;
+        if(roster==GuestRoster::Inside && host==HallSight::Unknown)return GuestHall::Unknown;
+        return GuestEvidence(roster,enter,state,host==HallSight::Present,actors!=0);
+    } __except(EXCEPTION_EXECUTE_HANDLER) {return GuestHall::Unknown;}
 }
 void HallNameUtf8(const HallName& name,char* out,int size) noexcept {
     wchar_t text[17]{};

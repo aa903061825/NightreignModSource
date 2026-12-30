@@ -100,14 +100,34 @@ inline void LoadoutJson(std::string& out, const Loadout& l) {
     }
     out += "]}";
 }
-inline void RowJson(std::string& out, const Row& r, bool full) {
+inline void RowJson(std::string& out, const Row& r, bool full, const detail::Fight* split = nullptr) {
     out += "{\"id\":\"" + std::to_string(r.id) + "\",\"name\":"; Escape(out, r.name);
     out += ",\"hero\":" + std::to_string(r.hero) + ",\"local\":" + (r.local ? "true" : "false") + ",\"inParty\":" + (r.inParty ? "true" : "false") + ",\"synced\":" + (r.synced ? "true" : "false") + ',';
     if (full) Counters(out, r.delta);
     else out += "\"damage\":" + std::to_string(r.delta[Damage]) + ",\"taken\":" + std::to_string(r.delta[Taken]) + ",\"kills\":" + std::to_string(r.delta[Kills]);
     // 团队数据：只写有的人（旧版队友没有这几项，启动器显示“—”）
     if (r.team) out += ",\"poise\":" + std::to_string(r.delta[TeamPoise]) + ",\"breaks\":" + std::to_string(r.delta[TeamBreaks]) + ",\"aggroMs\":" + std::to_string(r.delta[AggroMs]);
+    // 本机的明细，只有 Boss 场写：来源、其中打在 Boss 本体上的
+    if (full && r.local && split) {
+        detail::SourcesJson(out, split->all);
+        if (split->bossKnown) { out += ",\"onBoss\":"; detail::PartJson(out, split->boss); }
+    }
     out += '}';
+}
+// 全局那一行的明细：各场相加。covered = 有明细的那些场的伤害；重开游戏接上的局，之前的场没有明细，这时比总伤害小
+inline void RunSplitJson(std::string& out, const RunRecord& run) {
+    detail::Detail all; const FightRecord* top = nullptr;
+    for (const auto& f : run.fights) if (f.split) {
+        if (f.split->all.best.amount > all.best.amount) top = &f;
+        all.Merge(f.split->all);
+    }
+    if (all.Empty()) return;
+    detail::SourcesJson(out, all); out += ",\"covered\":" + std::to_string(all.Damage());
+    detail::AttacksJson(out, all, 16);
+    if (all.best.amount) {
+        detail::BestJson(out, all.best);
+        out += ",\"boss\":"; Escape(out, top && top->boss ? top->bossName : ""); out += '}';
+    }
 }
 // 一局的完整战绩。players = 全局（各场相加），fights = 每场（startMs 是离出发多少毫秒）
 inline std::string Json(const RunRecord& run) {
@@ -145,7 +165,9 @@ inline std::string Json(const RunRecord& run) {
     for (std::size_t i = 0; i < all.rows.size(); ++i) {
         if (i) out += ',';
         RowJson(out, all.rows[i], true);
+        if (all.rows[i].local) { out.pop_back(); RunSplitJson(out, run); out += '}'; }
         if (const auto* l = run.LoadoutOf(all.rows[i].id)) { out.pop_back(); LoadoutJson(out, *l); out += '}'; }
+        if (run.mvp) { out.pop_back(); out += ",\"mvp\":"; out += *run.mvp && *run.mvp == all.rows[i].id ? "true}" : "false}"; }
     }
     out += "],\"kudos\":[";
     for (std::size_t i = 0; i < run.kudos.size(); ++i) {
@@ -164,7 +186,7 @@ inline std::string Json(const RunRecord& run) {
         Number(out, "bossMaxHp", f.bossMaxHp);
         Number(out, "unattributed", f.unattributed);
         out += "\"rows\":[";
-        for (std::size_t k = 0; k < f.rows.size(); ++k) { if (k) out += ','; RowJson(out, f.rows[k], f.boss); }
+        for (std::size_t k = 0; k < f.rows.size(); ++k) { if (k) out += ','; RowJson(out, f.rows[k], f.boss, f.split.get()); }
         out += "]}";
     }
     // 本机读到的结算地图信息：地图号与换算参数、阶段（a/b 两个字节，含义未全证）、事件（logId = UserDispLogParam）

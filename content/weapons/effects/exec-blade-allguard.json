@@ -1,0 +1,9 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"EldenNRVariantUpdate/exec-allguard","lines":4,"match":"3949b1d6cda89059bf15b5fb9af30e2f2cd98a92dc874aeeaa6b4f48c9b99862","edits":[[3,0,["","    -- 707060 also covers the sheath's deflect window, where EldenNRNativeCursedSwordActive() is already off.","    if technical and alive and not blocked and env(GetSpEffectID, 1264174) == TRUE and EldenNRIsNativeExecutorVariant() == TRUE","      and (env(GetSpEffectID, 707060) == TRUE or EldenNRNativeCursedSwordActive() == TRUE) then","        local wait = (type(EXEC_ALLGUARD_WAIT) == \"number\" and EXEC_ALLGUARD_WAIT or 0) - GetDeltaTime()","        if wait <= 0 then","            act(AddSpEffect, 1264175)","            wait = 0.34","        end","        EXEC_ALLGUARD_WAIT = wait","    elseif type(EXEC_ALLGUARD_WAIT) == \"number\" then","        act(ClearSpEffect, 1264175)","        EXEC_ALLGUARD_WAIT = false","    end"]]]}
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":1264174,"copy":1262598,"sourceMatch":{"isDisableNetSync":1,"effectEndurance":-1},"afterGroup":true,"set":{},"name":"夜咒 执行者树 八方无隙"},
+    {"table":"SpEffectParam","id":1264175,"copy":1262599,"sourceMatch":{"targetPriority":3000,"spCategory":20,"changeGuardAngle":-1,"isDisableNetSync":0},"afterGroup":true,"set":{"targetPriority":0,"changeGuardAngle":180},"name":"夜咒 执行者树 八方无隙 拔出妖刀期间格挡角度 180"}
+  ]
+}

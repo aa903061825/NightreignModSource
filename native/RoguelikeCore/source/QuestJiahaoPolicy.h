@@ -8,7 +8,7 @@ namespace quest_jiahao {
 // inclusion flag 19530083, answered like the other quest cards (RewardEligibility.h): not offered to a recipient holding it,
 // nor after day 2's first shrink.
 inline constexpr std::uint32_t Card = 8972453u, CardFlag = 19530083u;
-// (→「黄色特色」): the card left the purple pools
+//  the card left the purple pools
 // (weight 0) and the quest is the yellow relic line 任务：嘉豪之路 (relic generator); while equipped, the relic system keeps this
 // marker on (a copy of 锻造之路's 8972433: no effect, never synced). The card still runs it (F6, old saves).
 inline constexpr std::uint32_t RelicMarker = 89798478u;
@@ -123,36 +123,28 @@ static_assert(IsBlackMoonWeapon(4130000) && IsBlackMoonWeapon(4131800) && !IsBla
 static_assert(IsBlackMoonNativeR2(99645737) && IsBlackMoonNativeR2(400315) && !IsBlackMoonNativeR2(99645734) && !IsBlackMoonNativeR2(400130));
 static_assert(CooldownReady(1000, 0, 15000) && !CooldownReady(15999, 1000, 15000) && CooldownReady(16000, 1000, 15000));
 }
-//  任务大师: the purple card 8972454 (goods id = card SpEffect id) is a choice service
-// (LocalRewardKinds.h): each pick opens one private choice, ItemLotParam_enemy 6999670..672 -> ItemTable 4200670 = 射手大师 /
-// 升级！大饼超进化！ / 多重咏唱 with their own inclusion flags 19530078..80 (held or in an unopened reward: not offered; two left = two
-// choices). It took the 射手大师 row of the purple pools, with the virtual inclusion flag Flag (RewardEligibility.h); the other
-// quest rows are weight 0. Each weighted card gets one day weight (QuestCardOdds.h). 调香师之路 stays a card of its own.
+// is the first of a personal family of four (PersonalTierSelection.h): each pick is one more copy of every arrow, skill and spell shot, at
+// once; GF MultiShot reads the highest of Tiers on the player. It comes up until +4, and Again times as often once it is held.
+// Lines: the old cards. No orb offers them any more (lot 6999670 and ItemTable 4200670 are unused); a 自制 relic line may still carry one:
+// +1 for its own kind, on top of the card, +4 at most (GF).
 namespace quest_master {
-inline constexpr std::uint32_t Card = 8972454u, Flag = 19530085u, Lot = 6999670u;
-inline constexpr std::array<std::uint32_t, 3> Quests = {8972447u, 8972448u, 8972449u};
-// taken: bit k = Quests[k] held or waiting in an unopened reward. Only one unresolved master or private choice at a time.
-constexpr std::uint32_t Free(std::uint32_t taken) noexcept {std::uint32_t n = 0; for (std::uint32_t k = 0; k < Quests.size(); ++k) if (!(taken >> k & 1u)) ++n; return n;}
-constexpr bool Offered(std::uint32_t taken, bool waiting) noexcept {return !waiting && Free(taken) != 0u;}
-static_assert(Offered(0u, false) && Offered(3u, false) && !Offered(7u, false) && !Offered(0u, true) && !Offered(1u, true) && !Offered(3u, true) && Free(5u) == 1u);
+inline constexpr std::uint32_t Card = 8972454u, Flag = 19530085u;
+inline constexpr std::array<std::uint32_t, 4> Tiers = {Card, 9402631u, 9402632u, 9402633u};
+inline constexpr std::array<std::uint32_t, 3> Lines = {8972447u, 8972448u, 8972449u};
+inline constexpr std::uint32_t Again = 2u;
+// 1..4 = the +N of a card, 0 = not one of them
+constexpr std::uint32_t Rank(std::uint32_t id) noexcept {for (std::uint32_t n = 0; n < Tiers.size(); ++n) if (Tiers[n] == id) return n + 1u; return 0u;}
+static_assert(Rank(Card) == 1u && Rank(9402633u) == 4u && !Rank(9402634u) && !Rank(8972447u) && !Rank(0u));
 }
 namespace quest_boost {
-// 射手大师 / 升级！大饼超进化！ / 多重咏唱 (policy quests 1 / 3 / 4): at most RateHits hits count in any RateMs (sliding window);
-// a cast that hits thirty times at once counts five, the rest are dropped (not banked).
-inline constexpr std::uint32_t RateHits = 5u;
-inline constexpr std::uint64_t RateMs = 1000;
-// Stages 1 / 3 / 5 add a copy (tier markers 1 / 2 / 3, QuestPolicy BoostTier); stages 2 and 4 raise the copies' damage by
-// DamageStep points of their source's.: every family's copies deal Target % of their
-// source, so 25 -> 37 -> 49 %. The copy rows themselves deal `row` % (arrows 25, skills / spells 30), so Core scales the settled
-// hit of a copy row by Percent(steps) / row (IroneyeTripleDamage.h ScaleCopy), the 30 % rows from stage 1 on.
-inline constexpr std::uint32_t Target = 25u, DamageStep = 12u;
+// the quests: 4 copies at 49 % would be 2.96 times a shot). The copy rows themselves deal `row` % (arrows 25, skills / spells 30), so
+// Core scales the settled hit of a copy row by Share / row (IroneyeTripleDamage.h ScaleCopy).
+// the source one copy deals, by step: 1 x 25 %, 2 x 25, 2 x 37.5, 2 x 50 (GF MultiShot kFanPlan). A family's own old card counts one step, 4 at most.
+inline constexpr std::array<std::uint32_t, 4> Share = {250u, 250u, 375u, 500u};
+constexpr std::uint32_t Permille(std::uint32_t step) noexcept {return Share[step > 4u ? 3u : step ? step - 1u : 0u];}
 // AtkParam_Pc rows of the copies (GF MultiShot pellet rows and their children; made by
 // make_prepare.py: arrows ATK0 209769000, skills SK_ATK0 209786000, spells SP_ATK0 209808000). 209796000-001 are 伟哉菈妮's own
 // waves, not copies, and stay outside.
-struct CopyRange {std::uint32_t quest, first, last, row;};
-inline constexpr std::array<CopyRange, 3> Copies = {{{1u, 209769000u, 209769999u, 25u}, {3u, 209786000u, 209787999u, 30u}, {4u, 209808000u, 209809999u, 30u}}};
-constexpr std::uint32_t DamageSteps(std::uint32_t done) noexcept {return (done >= 2u ? 1u : 0u) + (done >= 4u ? 1u : 0u);}
-constexpr std::uint32_t Percent(std::uint32_t steps) noexcept {return Target + DamageStep * steps;}
-static_assert(Percent(0u) == 25u && Percent(1u) == 37u && Percent(2u) == 49u);
-static_assert(DamageSteps(1u) == 0u && DamageSteps(2u) == 1u && DamageSteps(3u) == 1u && DamageSteps(4u) == 2u && DamageSteps(5u) == 2u);
+struct CopyRange {std::uint32_t first, last, row, line;};   // line: the old card of the family
+inline constexpr std::array<CopyRange, 3> Copies = {{{209769000u, 209769999u, 25u, quest_master::Lines[0]}, {209786000u, 209787999u, 30u, quest_master::Lines[1]}, {209808000u, 209809999u, 30u, quest_master::Lines[2]}}};
 }

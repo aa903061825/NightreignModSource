@@ -1,4 +1,5 @@
 #include "core.hpp"
+#include "menu_equipment_rows.hpp"
 
 namespace revenantfix::internal {
 
@@ -112,30 +113,99 @@ void __fastcall HookMenuManUpdate(void* menu_man, void* frame) {
   g_menu_man_update(menu_man, frame);
 }
 
-bool InstallMenuStatusCalcCall(size_t slot, uintptr_t call, uintptr_t callee, void* detour) {
+
+// A9782D embeds MultiPlayerEquipViewParts at +18C0. Read the same first
+// visible item as the native list renderer (A9648E/A9649A), this time from
+// the scrolling hero list. No retained dialog pointer or player-number math.
+equip_rows::Window EquipmentWindow(uint8_t* view, int partyCount) {
+  if (!view || partyCount <= 3 || partyCount > kMaxPartyPlayers) return {};
+  __try {
+    auto* heroes = view - 0x18c0 + 0xde8;
+    const int count = *reinterpret_cast<int*>(heroes + 0xd0);
+    const int selected = *reinterpret_cast<int*>(heroes + 0xd4);
+    const int cells = *reinterpret_cast<int*>(view + 0x1478);
+    if (*reinterpret_cast<uintptr_t*>(view) != g_game_base + 0x2c6a858 ||
+        *reinterpret_cast<int*>(view + 0x10) != partyCount ||
+        count != partyCount || cells != 30 || selected < 0 || selected >= count) return {};
+    int xy[2]{};
+    using Coord = int*(__fastcall*)(void*, int*, int);
+    using Index = int(__fastcall*)(void*, const int*);
+    const auto pos = reinterpret_cast<Coord>(g_game_base + 0x781b00)(heroes, xy, 0);
+    const int top = reinterpret_cast<Index>(g_game_base + 0x781b60)(heroes, pos);
+    return equip_rows::Resolve(partyCount, count, cells, selected, top);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+    return {};
+  }
+}
+
+bool __fastcall SetEquipmentCursor(uint8_t* list, int cell, bool notify) {
+  // A9A28C: absolute member index * 10, even though the list ends at 29.
+  auto* view = list - 0x20;
+  const auto window = EquipmentWindow(view, *reinterpret_cast<int*>(view + 0x10));
+  using Set = bool(__fastcall*)(void*, int, bool);
+  return reinterpret_cast<Set>(g_game_base + 0x77fa80)(list, window.ToCell(cell), notify);
+}
+
+void* __fastcall EquipmentMember(uint8_t* party, void* result, int row, uint8_t* view) {
+  // Only the A944D1 call. Both the cell and its tooltip must use the same
+  // party handle, including mouse selection of a different visible row.
+  const auto window = EquipmentWindow(view, *reinterpret_cast<int*>(party + 0x14));
+  using Get = void*(__fastcall*)(void*, void*, int);
+  return reinterpret_cast<Get>(g_game_base + 0xaed2a0)(party, result, window.ToMember(row));
+}
+
+bool EquipmentAbi() {
+  // R10 holds 'this' throughout the divide and the leaf accessor 6AF500.
+  // Reject a changed accessor (or other mod's detour) instead of trusting R10.
+  auto match = [](uintptr_t rva, const uint8_t* bytes, size_t n) {
+    uint8_t data[32]{};
+    return n <= sizeof(data) && ReadCodeBytes(reinterpret_cast<void*>(g_game_base + rva), data, n) &&
+        std::memcmp(bytes, data, n) == 0;
+  };
+  constexpr uint8_t view[] = {0x4c,0x8b,0xd1,0x44,0x8b,0x81,0x78,0x14,0,0};
+  constexpr uint8_t lookup[] = {0xe8,0x3a,0xb0,0xc1,0xff,0x44,0x8b,0xc3,0x48,0x8d,0x54,0x24,0x30,0x48,0x8b,0xc8};
+  constexpr uint8_t party[] = {0x48,0x8b,0x05,0x51,0x3d,0x56,0x03,0x48,0x8b,0x80,0xc8,0x0d,0,0,0xc3};
+  constexpr uint8_t origin[] = {0x48,0x8d,0x8e,0xc0,0x18,0,0,0x4c,0x8b,0xc3,0x48,0x8b,0xd0,0xe8,0x01,0xc5,0xff,0xff};
+  constexpr uint8_t rows[] = {0x83,0xf8,0x03};
+  constexpr uint8_t cursor[] = {0x8d,0x14,0x80,0x03,0xd2};
+  constexpr uint8_t coord[] = {0x83,0xb9,0xdc,0,0,0,1,0x4c,0x8b,0xca,0x75,0x0e};
+  constexpr uint8_t index[] = {0x4c,0x8b,0xc9,0x4c,0x8b,0xd2,0x48,0x81,0xc1,0xd8,0,0,0,0xba};
+  return match(0xa9445a,view,sizeof view) && match(0xa944c1,lookup,sizeof lookup) &&
+      match(0x6af500,party,sizeof party) && match(0xa9782d,origin,sizeof origin) &&
+      match(0xa9636c,rows,sizeof rows) && match(0xa9a28c,cursor,sizeof cursor) &&
+      match(0x781b00,coord,sizeof coord) && match(0x781b60,index,sizeof index);
+}
+
+}  // namespace
+
+bool InstallCallSiteRelay(size_t slot, uintptr_t call, uintptr_t callee, void* detour,
+    const char* tag, bool passView) {
   auto& hook = g_hooks[slot];
   uint8_t expected[5]{};
   uint8_t actual[5]{};
   uint8_t replacement[5]{};
-  if (hook.target != nullptr || hook.trampoline != nullptr || hook.patch_size != 0 ||
+  if (slot >= _countof(g_hooks) || hook.target != nullptr || hook.trampoline != nullptr || hook.patch_size != 0 ||
       !BuildRelativeCall(g_game_base + call, g_game_base + callee, expected) ||
       !ReadCodeBytes(reinterpret_cast<void*>(g_game_base + call), actual, sizeof(actual)) ||
       std::memcmp(expected, actual, sizeof(actual)) != 0) {
-    LogWarn("MENU_STATUS_CALC call_preflight_failed slot=%llu callRva=%llx calleeRva=%llx",
+    LogWarn("%s call_preflight_failed slot=%llu callRva=%llx calleeRva=%llx", tag,
         static_cast<unsigned long long>(slot), static_cast<unsigned long long>(call),
         static_cast<unsigned long long>(callee));
     return false;
   }
-  auto* relay = static_cast<uint8_t*>(AllocateRelayNear(g_game_base + call, 14));
+  const size_t relayBytes = passView ? 17 : 14;
+  auto* relay = static_cast<uint8_t*>(AllocateRelayNear(g_game_base + call, relayBytes));
   if (relay == nullptr) return false;
-  WriteAbsoluteJump(relay, detour);
+  // Only A944D1: pass MultiPlayerEquipViewParts in the fourth argument.
+  if (passView) { relay[0] = 0x4d; relay[1] = 0x8b; relay[2] = 0xca; } // mov r9,r10
+  WriteAbsoluteJump(relay + (passView ? 3 : 0), detour);
   DWORD old = 0;
   CodePatch patch{};
-  if (!VirtualProtect(relay, 14, PAGE_EXECUTE_READ, &old) ||
-      !FlushInstructionCache(GetCurrentProcess(), relay, 14) ||
+  if (!VirtualProtect(relay, relayBytes, PAGE_EXECUTE_READ, &old) ||
+      !FlushInstructionCache(GetCurrentProcess(), relay, relayBytes) ||
       !BuildRelativeCall(g_game_base + call, reinterpret_cast<uintptr_t>(relay), replacement) ||
       !InstallCodePatch(patch, call, expected, replacement, sizeof(expected),
-          "MENU_STATUS_CALC per-player calculator call")) {
+          tag)) {
     VirtualFree(relay, 0, MEM_RELEASE);
     return false;
   }
@@ -147,8 +217,6 @@ bool InstallMenuStatusCalcCall(size_t slot, uintptr_t call, uintptr_t callee, vo
   std::memcpy(hook.original, patch.original, sizeof(expected));
   return true;
 }
-
-}  // namespace
 
 void* MenuStatusCalcForExtendedPlayer(void* menu_man, int32_t player_no) {
   if (menu_man == nullptr || player_no < 1 || player_no > kMaxPartyPlayers) return nullptr;
@@ -225,14 +293,27 @@ bool InstallMenuStatusCalcHooks() {
   };
   int installed = 0;
   for (size_t i = 0; i < _countof(sites); ++i) {
-    if (InstallMenuStatusCalcCall(kFirstCallHookSlot + i, sites[i].call, sites[i].callee,
-            sites[i].detour)) {
+    if (InstallCallSiteRelay(kFirstCallHookSlot + i, sites[i].call, sites[i].callee,
+            sites[i].detour, "MENU_STATUS_CALC")) {
       ++installed;
     }
   }
   Log("MENU_STATUS_CALC install outcome=%s calls=%d/%llu update=1",
       installed == static_cast<int>(_countof(sites)) ? "ready" : "partial", installed,
       static_cast<unsigned long long>(_countof(sites)));
+  // Keep the two coordinate conversions paired. Both call sites are
+  // restored by the existing reverse-order g_hooks teardown.
+  if (installed == static_cast<int>(_countof(sites)) && EquipmentAbi() &&
+      InstallCallSiteRelay(191, 0xa944d1, 0xaed2a0, reinterpret_cast<void*>(EquipmentMember), "MENU_EQUIP_ROWS", true)) {
+    if (InstallCallSiteRelay(192, 0xa9a291, 0x77fa80, reinterpret_cast<void*>(SetEquipmentCursor), "MENU_EQUIP_ROWS")) {
+      Log("MENU_EQUIP_ROWS install outcome=ready");
+    } else {
+      RemoveInlineHook(g_hooks[191]);
+      LogWarn("MENU_EQUIP_ROWS install outcome=unavailable reason=cursor");
+    }
+  } else {
+    LogWarn("MENU_EQUIP_ROWS install outcome=unavailable reason=preflight_or_lookup");
+  }
   return installed > 0;
 }
 

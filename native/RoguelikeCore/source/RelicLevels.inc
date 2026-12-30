@@ -12,6 +12,7 @@
 //             back); past 15 the 执行者 HKS level marker 235 stays on (its pack is frozen at Lv15: 221..235 only).
 namespace levels {
 inline constexpr int kCap = 255;
+static_assert(kCap == all_knowing::Cap);
 inline constexpr UP ClampRva = 0x20DB31, ClampBack = 0x20DC52, TmplRva = 0x501CE0, SetRva = 0x209E34, LoadRva = 0x20C5DD,
                     EvalRva = 0x6D2670, GraphRva = 0xE87B10, HeroTmplRva = 0x6C8A60;
 inline constexpr size_t kClampCopy = 13, kTmplCopy = 8, kEvalCopy = 9;
@@ -104,12 +105,15 @@ inline void Prepare(U8* memory, UP start, std::vector<Patch>& patches) noexcept 
             s.bytes({0x7E, 0x05, 0xB8}); s.u32(kCap);                                                // > cap -> cap
             s.bytes({0x41, 0x89, 0x45, d});                                                           // mov [r13+d],eax
         }
+        // Before reloading the registers compared at ClampBack. 32 bytes of loads + 14 for the jump.
+        auto p = JumpPatch(imageBase + ClampRva, ClampBytes, kClampCopy, start + StatStub);
+        if (p.address && s.b.size() + 46 <= TmplRelay - StatStub)
+            all_knowing::Prepare(memory, start, patches, s, TmplRelay - StatStub - s.b.size() - 46);
         s.bytes({0x41, 0x8B, 0x7D, 0x00, 0x41, 0x8B, 0x5D, 0x04, 0x45, 0x8B, 0x5D, 0x08, 0x45, 0x8B, 0x55, 0x0C,
                  0x45, 0x8B, 0x4D, 0x10, 0x45, 0x8B, 0x45, 0x14, 0x41, 0x8B, 0x55, 0x18, 0x41, 0x8B, 0x4D, 0x1C});
         s.absolute(imageBase + ClampBack);
         if (s.b.size() <= TmplRelay - StatStub) {
             memcpy(memory + StatStub, s.b.data(), s.b.size());
-            auto p = JumpPatch(imageBase + ClampRva, ClampBytes, kClampCopy, start + StatStub);
             if (p.address) { patches.push_back(p); clampOn = true; }
         }
     }

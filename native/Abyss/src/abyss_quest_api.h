@@ -9,13 +9,17 @@
 // 13 调香师的赐福 (潜在能力 任务：调香师的赐福, Core AbilityBatch10.inc): count = consumables used this run,
 //             stages 10 / 25 / 50 = the chance a used consumable is kept 35 / 50 / 65 % (20 % before the first).
 // 14 嘉豪之路 (潜在能力 任务：嘉豪之路, Core QuestSystem.h jiahao): count = parries, stages 12 / 24 / 36 / 48 = a
-//             weapon each. 射手大师 / 升级！大饼超进化！ / 多重咏唱 have five stages.
+//             weapon each.
+// v11 : 16 命运武器 (潜在能力, Core FateWeapon.h): count / goals = seconds fought with the forged weapon, a stage each three
+//             minutes raises its quality; fails = the weapon, lost = what the clock waits for (Fate*), paid = its quality (4 = red).
 namespace abyss_quest_abi {
 inline constexpr const char* PollName = "EldenNR_QuestPollV1";
-// 0 锻造之路 · 1 射手大师 · 2 大器晚成 · 3 升级！大饼超进化！ · 4 多重咏唱 ·
+// 0 锻造之路 · 1, 3, 4 retired (射手大师 / 升级！大饼超进化！ / 多重咏唱 are one plain card, 弹幕大师) · 2 大器晚成 ·
 // 5 据点讨伐 · 6 教堂与锻造村 · 7 营地与沼泽 · 8 要塞与遗迹 · 9 塔与寺院 · 10 定时补给 (count / goals = seconds of the run) ·
-// 11 如履薄冰 (v6) · 12 流浪商人 (v7) · 13 调香师的赐福 (v8) · 14 嘉豪之路 (v9) · 15 魔女之路 (v10)
-inline constexpr std::uint32_t QuestCount = 16, MaxTiers = 29, RelicFirst = 5, Thin = 11, Merchant = 12, Perfumer = 13, Jiahao = 14, Witch = 15;
+// 11 如履薄冰 (v6) · 12 流浪商人 (v7) · 13 调香师的赐福 (v8) · 14 嘉豪之路 (v9) · 15 魔女之路 (v10) · 16 命运武器 (v11)
+inline constexpr std::uint32_t QuestCount = 17, MaxTiers = 29, RelicFirst = 5, Thin = 11, Merchant = 12, Perfumer = 13, Jiahao = 14, Witch = 15, Fate = 16;
+inline constexpr std::uint32_t Retired = 1u << 1 | 1u << 3 | 1u << 4;
+inline constexpr std::uint32_t FateFighting = 0, FateUnforged = 1, FateAway = 2, FateLost = 3, FateResting = 4;
 // Layout shared with Core QuestSystem.h quest::View (v9: 2176 bytes, fifteen quests; v8: 2032 bytes, fourteen quests; v7: 1888 bytes, thirteen quests, 29 stages (升级补给: every level to 30),
 // `dropped` per quest, fails / lost / paid / risk; Core checks `size`, so an older Core or Abyss shows no quests rather than garbage).
 struct View {
@@ -32,6 +36,6 @@ struct View {
     std::uint32_t paid[QuestCount]{};          // v6: what the last stage gave (orbs)
     std::uint32_t risk[QuestCount]{};          // what a failure would take now (如履薄冰: orbs, was the %)
 };
-static_assert(sizeof(View) == 2320);
+static_assert(sizeof(View) == 2464);
 using Poll = std::uint32_t(__cdecl*)(View* out);   // returns 1 when filled
 } // namespace abyss_quest_abi

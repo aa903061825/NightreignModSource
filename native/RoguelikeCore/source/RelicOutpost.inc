@@ -126,6 +126,9 @@ inline void Start() noexcept {
         kN, kUnitsSig, on, run.nat, kG, eng::kGroupBossSig, gOn);
 }
 inline void Add(int which, int k, const char* why, int flag, int inst) noexcept {
+    // Use A's deduplicated local / owner increments, before the relic's own 30-layer cap.
+    if (which == 0 && k > 0 && eng::run.live && eng::run.e == eng::Young && Day() == 1)
+        eng::run.youngOutpost += static_cast<U32>(k);
     const int before = run.n[which]; run.n[which] = std::min(kMax[which], run.n[which] + k);
     if (run.n[which] != before) Log("RELIC_OUTPOST|line=%c|%d->%d|why=%s|flag=%d|instance=%d", "ABDE"[which], before, run.n[which], why, flag, inst);
 }

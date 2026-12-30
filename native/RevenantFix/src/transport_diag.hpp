@@ -20,6 +20,8 @@ struct Hex {
 };
 
 void Install();
+// -1 = unreadable or ambiguous, 0 = absent, 1 = exactly one connection in state 6.
+int Link(const BhrcNativeExpeditionAuthorityState& a, uint64_t peer, int& sequence);
 uint64_t RemovalSteamId(uintptr_t caller, const void* return_slot);
 struct AdmissionFields { char text[288]{}; };
 AdmissionFields Admission(const BhrcNativeExpeditionAuthorityState& authority, uint64_t steam_id);

@@ -1,4 +1,4 @@
-// 任务: a few relic lines hand the player a quest (锻造之路, 射手大师, 大器晚成 …). Core counts kills,
+// 任务: a few relic lines hand the player a quest (锻造之路, 大器晚成 …). Core counts kills,
 // bow hits or the level and pays each stage out; this file only shows what it is given, and keeps quiet:
 // · at rest, one small dim row per unfinished quest on the right (name and count).
 
@@ -150,9 +150,10 @@ float QuestPanelHeight(const QuestView* qs, int n) {
     return h;
 }
 const char* QuestChip(const QuestTierView& t) { return t.brief && *t.brief ? t.brief : t.reward; }
-void QuestCountText(const QuestView& q, int shown, char (&num)[32]) {
+void QuestCountText(const QuestView& q, int shown, char (&num)[48], bool line) {   // line: the tracker, else the list
     if (q.tiers <= 0 || q.done >= q.tiers) { num[0] = 0; return; }
-    if (q.bank) sprintf_s(num, "积攒 %d", shown);
+    if (q.state && *q.state) sprintf_s(num, "%s", line && q.hint && *q.hint ? q.hint : q.state);
+    else if (q.bank) sprintf_s(num, "积攒 %d", shown);
     else if (q.clock) sprintf_s(num, "%d:%02d / %d:%02d", shown / 60, shown % 60, q.tier[q.done].goal / 60, q.tier[q.done].goal % 60);
     else if (q.level) sprintf_s(num, "Lv %d / %d", shown, q.tier[q.done].goal);
     else sprintf_s(num, "%d / %d", shown, q.tier[q.done].goal);
@@ -167,7 +168,7 @@ int QuestRuns(const QuestView& q, QuestRun (&out)[kQuestMaxTiers]) {
     const int n = std::clamp(q.tiers, 0, kQuestMaxTiers);
     int k = 0, first = 0;
     for (int s = 0; s < n; ++s)
-        if (n <= 4 || q.everyStage || s == n - 1 || q.tier[s].look != q.tier[0].look) { out[k++] = QuestRun{first, s, q.tier[s].look}; first = s + 1; }
+        if (n <= 4 || s == n - 1 || q.tier[s].look != q.tier[0].look) { out[k++] = QuestRun{first, s, q.tier[s].look}; first = s + 1; }
     return k;
 }
 // A part's milestone goal: "50", "Lv 12".
@@ -189,11 +190,11 @@ void AbyssUI::QuestToastPush(const QuestView& q, int tier, bool failed) {
     QuestToast& t = questToast_[questToastN_++];
     t = QuestToast{};
     t.id = q.id; t.tier = tier; t.tiers = q.tiers; t.last = tier + 1 >= q.tiers; t.dropped = q.tier[tier].dropped;
-    t.name = q.name; t.reward = q.tier[tier].reward; t.look = q.tier[tier].look;
+    strncpy_s(t.name, q.name, _TRUNCATE); strncpy_s(t.reward, q.tier[tier].reward, _TRUNCATE); t.look = q.tier[tier].look;
     for (int s = 0; s < std::clamp(q.tiers, 0, 4); ++s) t.looks[s] = q.tier[s].look;
-    t.goal = q.tier[tier].goal; t.level = q.level; t.clock = q.clock;
+    t.goal = q.tier[tier].goal; t.level = q.level; t.clock = q.clock && !q.staged; t.plain = q.tier[tier].plain;
     if (failed) {   // 任务失败, what it took; the stages paid stay filled
-        t.failed = true; t.last = false; t.dropped = false; t.tier = q.done - 1; t.reward = "";
+        t.failed = true; t.last = false; t.dropped = false; t.tier = q.done - 1; t.reward[0] = 0;
         if (q.lost > 0) sprintf_s(t.text, "潜在能力或装备 -%d", q.lost);   //  night: each banked one pays either
     } else if (q.bank) sprintf_s(t.text, "潜在能力或装备 ×%d", q.paid);
     if (questToastN_ == 1) questToastT_ = -1;   // starts (with its sound) on the next frame that runs
@@ -201,7 +202,7 @@ void AbyssUI::QuestToastPush(const QuestView& q, int tier, bool failed) {
 
 bool AbyssUI::FrameQuests(const QuestBoard& board, const UiInput& in, float dt, ImDrawList* dl, ImVec2 screen) {
     dt = std::min(dt, .1f);
-    const int count = board.quests ? std::clamp(board.count, 0, int(questFx_.size())) : 0;
+    const int count = board.quests ? std::clamp(board.count, 0, board.extended?int(questFx_.size()):12) : 0;
     if (!count) {   // nothing held (the Roundtable Hold, a new expedition): forget everything, so nothing waits
         for (auto& f : questFx_) f = QuestFx{};
         questToastN_ = 0; questToastT_ = 0;
@@ -218,7 +219,7 @@ bool AbyssUI::FrameQuests(const QuestBoard& board, const UiInput& in, float dt, 
     const float tick = hold ? 0.f : dt;   // timers wait while another overlay's panel is up
 
     // ---- follow the board: an id not seen before was just taken; a higher stage count paid out
-    bool seen[12] = {};   // questFx_ has 12 slots
+    bool seen[32] = {};
     static_assert(sizeof(seen) / sizeof(seen[0]) == sizeof(questFx_) / sizeof(questFx_[0]), "one flag per slot");
     bool shown = false;
     for (int i = 0; i < count; ++i) {
@@ -307,7 +308,7 @@ bool AbyssUI::FrameQuests(const QuestBoard& board, const UiInput& in, float dt, 
 }
 
 void AbyssUI::DrawQuestLines(const QuestBoard& board, float a) {
-    const int count = std::clamp(board.count, 0, int(questFx_.size()));
+    const int count = std::clamp(board.count, 0, board.extended?int(questFx_.size()):12);
     const QuestSpan& at = questAt_;
     const float R = at.r, L = R - kQuestLineW;
     auto fxOf = [&](const QuestView& q) -> const QuestFx* {
@@ -333,8 +334,8 @@ void AbyssUI::DrawQuestLines(const QuestBoard& board, float a) {
         if (f->mini > 0 && f->vis < 1) {
             // resting: name and count, small and dim, right-aligned at the bottom of its room
             const float ma = a * Smooth(f->mini) * (1 - Smooth(f->vis)), cy = y + rowH - kQuestMiniPitch / 2;
-            char num[32];
-            QuestCountText(q, int(std::lround(f->shown)), num);
+            char num[48];
+            QuestCountText(q, int(std::lround(f->shown)), num, true);
             const float cw = TextW(bold_, 15, num), nw = TextW(body_, 16, q.name), w = cw + 10 + nw + 18;
             SoftBand(R - w / 2, cy, w / 2 + 4, 36, 6, 8, 6, 7, 12, .4f * ma);
             TextMid(bold_, 15, R, cy, Alpha(C_TEXT, .72f * ma), num, 1);
@@ -356,8 +357,8 @@ void AbyssUI::DrawQuestLines(const QuestBoard& board, float a) {
             KeyCap(board.key, x1 - lw - 8 - kw, cy, .75f * la);
             TextMid(body_, 18, x1, cy, Alpha(C_DIM, la), "查看", 1);
         } else if (q.tiers > 0) {
-            char num[32];
-            QuestCountText(q, int(std::lround(f->shown)), num);
+            char num[48];
+            QuestCountText(q, int(std::lround(f->shown)), num, true);
             TextMid(bold_, 19, x1, cy, Alpha(C_TEXT, la), num, 1);
         }
         // a hairline cut per stage (per run of one reward look when there are more than four stages, as wide as
@@ -366,7 +367,7 @@ void AbyssUI::DrawQuestLines(const QuestBoard& board, float a) {
         // 定时补给 (no last grant): one part, the time from the last grant to the next
         QuestRun runs[kQuestMaxTiers];
         int n = QuestRuns(q, runs), total = std::max(1, std::clamp(q.tiers, 0, kQuestMaxTiers)), base = 0;
-        if (q.clock && q.done < q.tiers) { runs[0] = QuestRun{q.done, q.done, q.tier[q.done].look}; n = 1; total = 1; base = q.done; }
+        if (q.clock && !q.staged && q.done < q.tiers) { runs[0] = QuestRun{q.done, q.done, q.tier[q.done].look}; n = 1; total = 1; base = q.done; }
         const float span = (x1 - 4) - x0;
         for (int r = 0; r < n; ++r) {
             const QuestRun& run = runs[r];
@@ -433,7 +434,7 @@ void AbyssUI::DrawQuestToast(float a) {
     // the reward: its glyph and name in its rarity colour, a soft light behind on arrival
     const char* reward = t.text[0] ? t.text : t.reward;
     const float rq = Clamp01((T - .35f) / .4f), ra = rq * k;
-    const float rw = TextW(bold_, 21, reward), glyph = t.look == QuestLook::Boost || !*reward ? 0.f : 28.f;
+    const float rw = TextW(bold_, 21, reward), glyph = t.look == QuestLook::Boost || t.plain || !*reward ? 0.f : 28.f;
     const float rx = cx - (rw + glyph) / 2 + glyph, ry = cy + 32;
     if (rq > 0 && !t.failed) SoftDot(cx, ry, 220, QuestCol(t.look, .22f * (1 - Smooth((T - .35f) / 1.4f)) * k));
     if (glyph > 0) QuestGlyph(t.look, rx - 16, ry - 1, 21, t.failed ? .6f * ra : ra);
@@ -442,7 +443,7 @@ void AbyssUI::DrawQuestToast(float a) {
 }
 
 void AbyssUI::DrawQuestPanel(const QuestBoard& board, float a) {
-    const int count = std::clamp(board.count, 0, int(questFx_.size()));
+    const int count = std::clamp(board.count, 0, board.extended?int(questFx_.size()):12);
     const QuestSpan& at = questPanelAt_;
     const bool edge = at.r >= kQuestR - 1;
     const float slide = edge ? (1 - Ease(questPanelT_)) * 40 : 0.f;
@@ -466,12 +467,12 @@ void AbyssUI::DrawQuestPanel(const QuestBoard& board, float a) {
         TextMid(bold_, 22, L, y + 14, Alpha(C_GOLD, a), q.name);
         if (q.tiers > 0 && q.done >= q.tiers) TextMid(body_, 20, R, y + 14, Alpha(C_GOLD, a), "已完成", 1);
         else if (q.tiers > 0) {
-            char num[32];
+            char num[48];
             if (q.bank) sprintf_s(num, "%d", q.count);
-            else if (q.clock) QuestCountText(q, q.count, num); else sprintf_s(num, "%d / %d", q.count, q.tier[q.done].goal);
+            else if (q.clock) QuestCountText(q, q.count, num, false); else sprintf_s(num, "%d / %d", q.count, q.tier[q.done].goal);
             const float nw = TextW(bold_, 20, num);
             TextMid(bold_, 20, R, y + 14, Alpha(C_TEXT, a), num, 1);
-            TextMid(body_, 18, R - nw - 10, y + 14, Alpha(C_DIM, a), q.measure, 1);
+            if (!q.state || !*q.state) TextMid(body_, 18, R - nw - 10, y + 14, Alpha(C_DIM, a), q.measure, 1);
         }
         TextMid(body_, 18, L, y + 42, Alpha(C_DIM, a), q.rule);
         if (q.tag && *q.tag) TextMid(body_, 18, R, y + 42, Alpha(q.tagCost ? C_COST : C_BOOST, .95f * a), q.tag, 1);
@@ -493,7 +494,7 @@ void AbyssUI::DrawQuestPanel(const QuestBoard& board, float a) {
                 const QuestTierView& tv = q.tier[runs[r].last];
                 char goal[24];
                 QuestRunGoal(q, runs[r], goal);
-                w += 14 + TextW(bold_, 19, goal) + 8 + (tv.look != QuestLook::Boost ? 25 : 0) + TextW(body_, 19, QuestChip(tv));
+                w += 14 + TextW(bold_, 19, goal) + 8 + (tv.look != QuestLook::Boost && !tv.plain ? 25 : 0) + TextW(body_, 19, QuestChip(tv));
             }
             const float room = R - (L + 6);
             if (nr > 1 && w + gap * float(nr - 1) > room) gap = std::max(10.f, (room - w) / float(nr - 1));
@@ -509,7 +510,7 @@ void AbyssUI::DrawQuestPanel(const QuestBoard& board, float a) {
             QuestRunGoal(q, runs[r], goal);
             TextMid(bold_, 19, x, cy, Alpha(got || cur ? C_TEXT : C_DIM, a), goal);
             x += TextW(bold_, 19, goal) + 8;
-            if (tv.look != QuestLook::Boost) { QuestGlyph(tv.look, x + 10, cy - 1, 19, fa); x += 25; }
+            if (tv.look != QuestLook::Boost && !tv.plain) { QuestGlyph(tv.look, x + 10, cy - 1, 19, fa); x += 25; }
             const char* chip = QuestChip(tv);
             TextMid(body_, 19, x, cy, QuestCol(tv.look, fa), chip);
             x += TextW(body_, 19, chip) + gap;

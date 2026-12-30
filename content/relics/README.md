@@ -16,3 +16,5 @@
 `first_light.json` 对应轻攻击第一击的六档倍率，依次提高 8%、11%、14%、17%、20%、23%。行名与字段一起更新，见[单项改动](../README.md)。
 
 用 `py -3 gen/make_compat.py <附加效果表池.json> <附加效果表.json> <RelicShopWeapons.generated.h> <输出.h>` 读取 InspectParamRows 导出的 AttachEffectTableParam 和 AttachEffectParam，生成 Core 商店用的 RelicShopAeCompat.generated.h，避免同时抽中兼容编号相同的词条。
+
+强化射击与调律数据在 `design/r21_data.py`。`gen/emit_cpp.py` 用 `design/card_edits.json` 同步卡片文案。强化射击的距离递减只按最高品阶计算。

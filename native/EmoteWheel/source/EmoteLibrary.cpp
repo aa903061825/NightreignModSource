@@ -365,9 +365,11 @@ bool Lookup(const Hash& hash, Info& out) {
     auto e = entries.find(hash); if (e == entries.end()) return false;
     out = e->second.info; return true;
 }
-bool Has(const Hash& hash) {
+bool Has(const Hash& hash, bool* builtin) {
     std::lock_guard<std::mutex> guard(lock);
-    auto e = entries.find(hash); return e != entries.end() && e->second.info.state != State::Failed;
+    auto e = entries.find(hash);
+    if (builtin) *builtin = e != entries.end() && e->second.info.origin == Origin::Builtin;
+    return e != entries.end() && e->second.info.state != State::Failed;
 }
 void Request(const Hash& hash) {
     std::lock_guard<std::mutex> guard(lock);

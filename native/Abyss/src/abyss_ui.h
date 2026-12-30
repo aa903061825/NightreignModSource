@@ -13,6 +13,7 @@
 #include "abyss_curse.h"
 #include "abyss_input.h"
 #include "abyss_party.h"
+#include "coop_guard_abi.h"
 #include "abyss_lan.h"
 class SpriteBank;
 // Local semantic cues. The host maps these to verified native game sounds and
@@ -35,6 +36,7 @@ enum class QuestLook : uint8_t { Item, Blue, Purple, Gold, Boost };
 constexpr int kQuestMaxTiers = 32;   // 大器晚成 pays every level (14 stages); 升级补给 every level to 30 (29)
 struct QuestTierView { int goal=0; const char* reward=""; QuestLook look=QuestLook::Item;
     const char* brief="";     // short form for the list's stage row ("" = reward)
+    bool plain=false;         // no reward glyph: the words in the look's colour (命运武器: a quality, not an orb)
     bool dropped=false;       // paid to the ground instead of the inventory (item bar full)
 };
 struct QuestView {
@@ -47,21 +49,34 @@ struct QuestView {
     bool tagCost=false;       // the tag is a cost rather than a gain
     bool level=false;         // goals are levels: "Lv 3", count shown as the level
     bool clock=false;         // goals are seconds of the run (定时补给): "6:00", count shown as m:ss
+    bool staged=false;        // a clock quest with a last stage (命运武器, v11): all its stages show, like a counted one
+    const char* state="";     // in place of the count while it does not run yet (未锻造), "" none
+    const char* hint="";      // the tracker's words for that state (未锻造，前往赐福锻造), "" = state itself
     bool compact=false;       // the list shows no stage row (a relic line's layers / levels: the count says it all)
-    bool bank=false;          // count = orbs banked, no goal; stages = nights (如履薄冰)
-    bool everyStage=false;    // every stage its own part past four too (射手大师 / 大饼 / 多重咏唱: five short stages)
-    int fails=0, lost=0, paid=0;   // times failed (it goes on); what the last failure took; what the last stage gave
+    bool bank=false;          // count = orbs banked, no goal; stages = nights (如履薄冰, v6)
+    int fails=0, lost=0, paid=0;   // v6: times failed (it goes on); what the last failure took; what the last stage gave
     int count=0;              // kills / hits / level now
     int done=0;               // stages paid out
     int tiers=0;
     QuestTierView tier[kQuestMaxTiers]{};
 };
+// 命运武器 (quest 16): its words, shared by the DLL and the preview. The goals are set already.
+inline void FillFateQuest(QuestView& x, bool unforged, bool away, bool gone) {
+    static const char* const r[3]={"品质提升至蓝色","品质提升至紫色","品质提升至金色"};
+    static const char* const b[3]={"蓝色","紫色","金色"};
+    static const QuestLook look[3]={QuestLook::Blue,QuestLook::Purple,QuestLook::Gold};
+    x.name="命运武器"; x.measure="战斗时间"; x.clock=x.staged=true; x.fails=x.lost=x.paid=0;
+    x.rule=unforged?"前往赐福锻造":"使用锻造的武器战斗，每3分钟提升一档品质";
+    x.state=unforged?"未锻造":""; x.hint=unforged?"未锻造，前往赐福锻造":""; x.tag=away?"未装备":gone?"未持有":"";
+    x.compact=unforged;
+    for(int t=0;t<x.tiers&&t<3;++t){const int k=3-x.tiers+t; if(k<0)break; x.tier[t].reward=r[k]; x.tier[t].brief=b[k]; x.tier[t].look=look[k]; x.tier[t].plain=true;}   // the last stage is gold
+}
 // avoid: a box another overlay keeps, in the 1920×1080 canvas (right <= left = none). Meant for the damage
 // meter's live panel at its size for the whole party, so the tracker doesn't move when a fight starts.
 // hold: another overlay's full panel is up (damage meter results): the lines and list step aside and wait.
 // always: keep every quest's line on screen (ini); default = a line shows only for a while after it moves.
 struct QuestBoard { const QuestView* quests=nullptr; int count=0; bool pad=false; const char* key="J";
-    float avoidL=0, avoidT=0, avoidR=0, avoidB=0; bool hold=false; bool always=false; };
+    float avoidL=0, avoidT=0, avoidR=0, avoidB=0; bool hold=false; bool always=false; bool extended=false; };
 struct QuestSpan { float r=0, top=0, bottom=0; };   // a column on screen: right edge, highest top, bottom it hangs from
 // 记录: what this expedition gave and took (abyss_record_ui.inc). Rows oldest first, as they happened.
 enum class RecordKind : uint8_t { Power, Gear, Item };   // 潜在能力 / 装备 / 道具
@@ -74,6 +89,7 @@ struct RecordRow {
     int count=1;           // ×N (the same thing several times at once)
     int sec=0;             // s into the expedition
     uint32_t item=0;       // Core's packed id (category << 28 | id); 0 = unknown (the preview's rows)
+    uint8_t from=0;        //  潜在能力 only, what gave it: 1 自己拿的 2 别的潜在能力 3 天赋 4 遗物 5 其他, 0 = an older Core
 };
 // serial: changes with each expedition (the list goes back to its top)
 struct RecordBoard { const RecordRow* rows=nullptr; int count=0; const char* key="L"; uint32_t serial=0; };
@@ -149,7 +165,8 @@ struct RunCurseView {
 };
 // 修改器投票 abyss_cheat_vote.inc): a teammate's game found a modifier; the others vote 请离.
 struct CheatVote {
-    int stage=0;           // 0 none, 1 voting, 2 请离 passed, 3 closed without enough votes, 4 notice (self: found outside co-op)
+    std::uint32_t reasons=0;     // coop_guard_abi::Reason bits of this card
+    int stage=0;           // 0 none, 1 voting, 2 请离 passed, 3 closed without enough votes, 4 notice (self: found outside co-op), 5 a teammate not running the check (host)
     bool self=false;       // this machine is the one found: it sees the count, never votes
     const abyss_party::Member* target=nullptr;   // who was found (self: this player)
     int votes=0,need=1;    // 请离 votes so far / needed (half the others, rounded down, at least 1)
@@ -239,6 +256,12 @@ public:
     int InviteStage()const{return inviteVis_<=0?0:inviteCard_?1:2;} // 0 none, 1 card, 2 corner badge
     bool TakeInviteOpen(){const bool r=inviteOpen_;inviteOpen_=false;return r;}
     // 修改器投票: the card takes F9 / L3+R3 / a click before the invitation (cleared from `in` when used).
+    // Keep the reason through the same fade as voteTarget_ (FrameVote may get an empty card).
+    void PresentVote(const CheatVote& v,UiInput& in,float dt,ImDrawList* dl,ImVec2 screen){
+        if(v.stage)voteReasons_=v.reasons;
+        FrameVote(v,in,dt,dl,screen);
+        if(!VoteActive())voteReasons_=0;
+    }
     void FrameVote(const CheatVote&,UiInput& in,float,ImDrawList*,ImVec2);
     bool VoteActive()const{return voteVis_>0;}
     bool TakeVoteCast(){const bool r=voteCast_;voteCast_=false;return r;}
@@ -390,6 +413,7 @@ private:
     uint64_t inviteCardAt_=0;            // GetTickCount64 of the last card (wall clock: nothing is drawn in between)
     bool inviteHostWas_=false,inviteCard_=false,inviteOpen_=false;
     void DrawVote(float a);
+    std::uint32_t voteReasons_=0;
     abyss_party::Member voteTarget_{};
     float voteVis_=0,voteAge_=99,voteResultT_=99,voteClock_=0,voteFlash_=0,voteLeft_=0,voteTotal_=60,voteY_=80;
     int voteStage_=0,voteShownStage_=0,voteVotes_=0,voteNeed_=1;
@@ -480,13 +504,13 @@ private:
         bool finished=false, live=false;      // finished: every stage paid; never shown again (the list keeps it)
         int fails=0;                          // failures seen: a new one gets its notice
     };
-    std::array<QuestFx,12> questFx_{};
+    std::array<QuestFx,32> questFx_{};
     // A stage paid: a short notice at the top centre, one after another.
     struct QuestToast { uint32_t id=0; int tier=0, tiers=0; bool last=false, dropped=false, failed=false;
-        const char* name=""; const char* reward=""; QuestLook look=QuestLook::Item;   // static strings from the board
+        char name[160]{}, reward[192]{}; QuestLook look=QuestLook::Item;
         char text[32]{};             // the reward line made here (潜在能力 ×5 / 潜在能力 -3), over `reward`
         QuestLook looks[4]{};        // the stage marks (up to four stages)
-        int goal=0; bool level=false, clock=false; };   // more than four stages: "Lv n" (or n / m) instead of marks; clock: "10:00" 
+        int goal=0; bool level=false, clock=false, plain=false; };   // more than four stages: "Lv n" (or n / m) instead of marks; clock: "10:00"
     std::array<QuestToast,6> questToast_{};
     int questToastN_=0; float questToastT_=0;   // queued; s into the front one
     void QuestToastPush(const QuestView&,int tier,bool failed=false);

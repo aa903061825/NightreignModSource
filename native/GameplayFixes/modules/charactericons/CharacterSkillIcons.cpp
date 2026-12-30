@@ -69,7 +69,7 @@ static Snapshot ReadSnapshot() noexcept {
         result.maleniaUltimate |= id == MaleniaUltimateEffect;
         result.crimsonForm |= id == CrimsonFormEffect;
         result.glassForm |= id == GlassFormEffect;
-        result.recluseReady |= id == RecluseReadyEffect;
+        result.skillReady |= id == RecluseReadyEffect || id == WylderWolfReadyEffect;
         node = next;
     }
     if (node) return Snapshot{};
@@ -78,16 +78,6 @@ static Snapshot ReadSnapshot() noexcept {
 }
 using SnapshotFn = Snapshot(*)() noexcept;
 static SnapshotFn snapshotProvider = ReadSnapshot;
-struct LastChoice {
-    uintptr_t player = 0;
-    int input = -1;
-    int output = -1;
-    int mode = -2;
-    uint8_t category = 255;
-    bool beast = false;
-    bool valid = false;
-};
-static LastChoice lastChoices[2];
 static void Update(Slot slot, void* gauge, float seconds, const GaugeState* input) noexcept {
     GaugeState temporary{};
     if (!input || !CopyRead(&temporary, input, sizeof(temporary))) {
@@ -97,28 +87,10 @@ static void Update(Slot slot, void* gauge, float seconds, const GaugeState* inpu
     const Snapshot snapshot = snapshotProvider();
     AcquireSRWLockExclusive(&policyLock);
     const Selection selected = policy.Select(slot, temporary, snapshot);
-    const size_t index = slot == Slot::Skill ? 0 : 1;
-    LastChoice& last = lastChoices[index];
-    const bool changed = last.player != snapshot.player || last.input != temporary.iconId ||
-        last.output != selected.iconId || last.category != selected.category ||
-        last.mode != selected.mode || last.beast != snapshot.beast || last.valid != snapshot.valid;
-    const int inputId = temporary.iconId;
-    const unsigned inputCategory = temporary.category;
-    last = {snapshot.player, temporary.iconId, selected.iconId, selected.mode,
-            selected.category, snapshot.beast, snapshot.valid};
     ReleaseSRWLockExclusive(&policyLock);
     temporary.category = selected.category;
     temporary.iconId = selected.iconId;
     if (selected.enhanced) temporary.preserved[EnhancedFlag] = 1;
-    if (changed) {
-        char message[256]{};
-        sprintf_s(message, "slot=%s valid=%d player=%llx input=%u:%d output=%u:%d mode=%d beast=%d enhanced=%d",
-            slot == Slot::Skill ? "skill" : "ultimate", snapshot.valid ? 1 : 0,
-            static_cast<unsigned long long>(snapshot.player), inputCategory, inputId,
-            static_cast<unsigned>(selected.category), selected.iconId, selected.mode, snapshot.beast ? 1 : 0,
-            selected.enhanced ? 1 : 0);
-        Log(message);
-    }
     // The game updates its existing icon cache, cooldown, stock and visibility.
     // Input state belongs to the caller and is never edited.
     originalGauge(gauge, seconds, &temporary);
@@ -346,7 +318,7 @@ static bool VerifyExeHash() noexcept {
 #ifndef NATIVE_SELFTEST
 static DWORD WINAPI Initialize(void*) noexcept {
     OpenLog();
-    Log("START CharacterSkillIcons Malenia images 47916/47917, Executor ultimate 41207, NightCurse Undertaker forms 41160/41161; ready = ultimate image + Enhanced; Recluse phantom ready 1263690 = Enhanced; guarded installation");
+    Log("START CharacterSkillIcons Malenia images 47916/47917, Executor ultimate 41207, NightCurse Undertaker forms 41160/41161; ready = ultimate image + Enhanced; Recluse phantom ready 1263690, Wylder wolf ready 1267002 = Enhanced; guarded installation");
     if (!VerifyExeHash()) { Log("DISABLED: game SHA256 differs from the supported executable"); return 0; }
     HMODULE pinned = nullptr;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,

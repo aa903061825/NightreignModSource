@@ -12,6 +12,7 @@
 // turning on) and the run's tier (Abyss reports 深渊 / 深夜 at departure). Logs RELIC_*.
 #include "relic_api.h"
 #include "RelicCatalog.generated.h"
+#include "tune_rank.h"
 #include "RelicCustom.generated.h"   // 自制 lines (gen/build_custom.py)
 #include "TreeSavedFx.generated.h"   // 天赋树 SpEffects the save keeps (scripts/tree/core_treefx.py)
 #include "CopyRowWatch.generated.h"  //  c0000.hks rows a teammate's copy keeps
@@ -139,14 +140,20 @@ namespace hpfill {
 inline std::atomic<std::uint64_t> putAt{};   // GetTickCount64 of Core's last Apply / Remove
 struct Seen { UP chr{}; int hp{-1}, mx{-1}; };
 inline Seen last{};
+// the last batch of missing wanted rows Core put on this actor (sortie, respawn, a new day, the roundtable); game thread only.
+inline UP batchChr{}; inline std::uint64_t batchAt{};
 inline unsigned logs = 0;
 inline constexpr std::uint64_t kWindowMs = 4000;
 inline void Note() noexcept { putAt.store(GetTickCount64(), std::memory_order_relaxed); }
-constexpr bool Want(int wasHp, int wasMax, int hp, int mx, std::uint64_t now, std::uint64_t at) noexcept {
-    return hp > 0 && wasMax > 0 && mx > wasMax && hp == wasHp && wasHp == wasMax && at && now >= at && now - at <= kWindowMs;
+inline void Batch(UP chr) noexcept { batchChr = chr; batchAt = GetTickCount64(); }
+constexpr bool Want(int wasHp, int wasMax, int hp, int mx, std::uint64_t now, std::uint64_t at, bool batch = false) noexcept {
+    // after a respawn too, and the max can follow the batch by up to 3 s there (848/1200 at 2812 ms), so it holds for the window.
+    const bool sameOrTick = hp == wasHp || (batch && hp > wasHp && hp < mx);
+    return hp > 0 && wasMax > 0 && mx > wasMax && sameOrTick && wasHp == wasMax && at && now >= at && now - at <= kWindowMs;
 }
 static_assert(Want(500, 500, 500, 600, 2000, 1000) && !Want(499, 500, 499, 600, 2000, 1000) && !Want(500, 500, 450, 600, 2000, 1000) &&
-              !Want(500, 500, 500, 500, 2000, 1000) && !Want(500, 500, 500, 600, 6000, 1000) && !Want(500, 500, 500, 600, 2000, 0), "hp fill rule");
+              !Want(500, 500, 500, 500, 2000, 1000) && !Want(500, 500, 500, 600, 6000, 1000) && !Want(500, 500, 500, 600, 2000, 0) &&
+              Want(840, 840, 848, 1200, 3812, 1000, true) && !Want(840, 840, 848, 1200, 3812, 1000) && !Want(800, 840, 848, 1200, 3812, 1000, true), "hp fill rule");
 inline void Frame(UP chr, std::uint64_t now) noexcept {
     UP h = 0; int hp = -1, mx = -1;
     __try { h = chr ? Read<UP>(Read<UP>(chr + 0x1B8)) : 0; if (h && Read<UP>(h + 8) == chr) { hp = Read<int>(h + 0x140, -1); mx = Read<int>(h + 0x144, -1); } }
@@ -162,7 +169,8 @@ inline void Frame(UP chr, std::uint64_t now) noexcept {
             unsigned(was.chr != chr), was.hp, was.mx, hp, mx, Read<int>(h + 0x178, -1), at && now >= at ? now - at : ~0ull);
     }
     if (was.chr != chr) return;
-    if (!Want(was.hp, was.mx, hp, mx, now, at)) return;
+    const bool batch = batchChr == chr && batchAt && now >= batchAt && now - batchAt <= kWindowMs;
+    if (!Want(was.hp, was.mx, hp, mx, now, at, batch)) return;
     bool ok = false;
     __try { *reinterpret_cast<int*>(h + 0x140) = mx; ok = *reinterpret_cast<int*>(h + 0x140) == mx; } __except (EXCEPTION_EXECUTE_HANDLER) { ok = false; }
     if (ok) last.hp = mx;
@@ -225,12 +233,18 @@ inline constexpr U32 TableFlags[10] = {9090, 9091, 9092, 9093, 9094, 9095, 9096,
 inline U32 TableMask() noexcept;
 inline UP PlayerData() noexcept { const UP g = Read<UP>(imageBase + GdmRva); return g ? Read<UP>(g + 8) : 0; }
 inline int Murk() noexcept { const UP pg = PlayerData(); return pg ? Read<int>(pg + 0xD0, -1) : -1; }
-inline bool Spend(int amount) noexcept {
+inline bool Spend(int amount, UP pg = PlayerData(), int* debit = nullptr) noexcept {
     if (amount <= 0) return true;
     if (!creditOk.load()) return false;
-    const UP pg = PlayerData(); if (!pg) return false;
+    if (!pg) return false;
     const int have = Read<int>(pg + 0xD0, -1); if (have < amount) return false;
-    __try { Fn<int(__fastcall*)(UP, int)>(CreditRva)(pg, -amount); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    int delta = 0;
+    __try { delta = Fn<int(__fastcall*)(UP, int)>(CreditRva)(pg, -amount); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    // 0x209788 returns the signed change from this call, even when clamped.
+    if (debit) {
+        *debit = delta < 0 && delta >= -amount ? -delta : 0;
+        return *debit == amount;
+    }
     return Read<int>(pg + 0xD0, -1) == have - amount;
 }
 // 为王之证: PlayerGameData +0x5C, changed by the game's own 0x140209970 (the shop's costType 5 path, 0x1407EDC30)
@@ -245,11 +259,13 @@ inline bool SpendSigils(int n) noexcept {
     __try { Fn<int(__fastcall*)(UP, int)>(SigilRva)(pg, -n); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return Read<int>(pg + 0x5C, -1) == have - n;
 }
-inline bool Gain(int amount) noexcept {
+inline bool Gain(int amount, UP pg = PlayerData(), bool exact = false) noexcept {
     if (amount <= 0 || !creditOk.load()) return amount == 0;
-    const UP pg = PlayerData(); if (!pg) return false;
-    __try { Fn<int(__fastcall*)(UP, int)>(CreditRva)(pg, amount); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-    return true;
+    if (!pg) return false;
+    __try {
+        const int delta = Fn<int(__fastcall*)(UP, int)>(CreditRva)(pg, amount);
+        return !exact || delta == amount;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 // native hero byte is 1-based (heroType: 1 追踪者 .. 4 女爵, 5 无赖 (RaiderHitRock) .. 10 送葬者); ours 0..9 in that order
 inline int Hero() noexcept { const UP pg = PlayerData(); const int h = pg ? Read<U8>(pg + 0xC7, 0) : 0; return h >= 1 && h <= kHeroes ? h - 1 : -1; }
@@ -273,7 +289,7 @@ using relic_api::Rec;
 enum MadeWhy : std::uint8_t { MadeSig = 1, MadeOldCore = 2, MadeMemory = 3, MadeMaker = 4 };
 struct MadeNote { std::uint8_t why; std::int64_t at; };
 struct Store {
-    bool loaded{}, dirty{};
+    bool loaded{}, dirty{}, fromBak{};
     wchar_t path[1024]{};
     std::vector<Rec> relics;
     U32 nextUid{1}, nextGot{1}, seq{1};
@@ -335,7 +351,7 @@ inline U8 WhyNot(const Rec& r) noexcept {
             if (r.tune[i] < 0 || r.tune[i] >= static_cast<int>(kTunes)) return WhyTune;
             if (kTune[r.tune[i]].engine != r.engine || (seen >> r.tune[i] & 1)) return WhyTune;
             seen |= std::uint64_t{1} << r.tune[i];
-            if (r.step[i] < 0 || r.step[i] > kTune[r.tune[i]].steps) return WhyTune;
+            if (!tune_rank::Legal(r.tune[i], r.step[i], kTune[r.tune[i]].steps)) return WhyTune;
         }
         return WhyOk;
     }
@@ -564,7 +580,7 @@ inline int DrawGrade() noexcept {
     store.misses = top ? 0 : static_cast<U8>(store.misses + 1);
     return top ? g : g - 1;
 }
-// (「遗物上限增加」): kMaxRelics only stops 抽取 and the maker's inbox; settlement and gifts always go in (force),
+//  kMaxRelics only stops 抽取 and the maker's inbox; settlement and gifts always go in (force),
 // they used to vanish without a word once the store was full.
 inline bool StoreFull(size_t more = 1) noexcept { return store.relics.size() + more > kMaxRelics; }
 inline U32 Add(Rec r, bool fresh, bool force = false) noexcept {
@@ -584,7 +600,7 @@ inline bool RollCore(Rec& r, int count, int engine = -1) noexcept {
     for (U32 i = 0; i < kTunes; ++i) if (kTune[i].engine == r.engine) pool[n++] = static_cast<int>(i);
     for (int i = 0; i < count && n; ++i) {
         const int k = rng(n); r.tune[i] = static_cast<int16_t>(pool[k]); pool[k] = pool[--n];
-        r.step[i] = static_cast<int16_t>(rng(kTune[r.tune[i]].steps + 1));
+        r.step[i] = static_cast<int16_t>(tune_rank::Store(r.tune[i], rng(kTune[r.tune[i]].steps + 1)));
     }
     return Legal(r);
 }
@@ -686,7 +702,10 @@ inline std::uint64_t RecLine(char* b, size_t cap, const Rec& r, std::uint64_t sa
     if (n > 0) sprintf_s(b + n, cap - static_cast<size_t>(n), "\n");
     return sig;
 }
-inline bool Save() noexcept {
+// Draws alone couple an external wallet to this file. Stage the complete write
+// before charging, and keep the balance change adjacent to the atomic replace.
+struct DrawPayment { UP pg; int cost; int charged{}; };
+inline bool Save(DrawPayment* payment = nullptr) noexcept {
     Audit("save");
     if (!store.salt) store.salt = seal::Random();
     std::string t; t.reserve(96 + store.relics.size() * 80);
@@ -719,9 +738,12 @@ inline bool Save() noexcept {
     if (h == INVALID_HANDLE_VALUE) { Log("RELIC_SAVE_FAILED|open|err=%lu", GetLastError()); return false; }
     DWORD n = 0; const bool ok = WriteFile(h, t.data(), static_cast<DWORD>(t.size()), &n, nullptr) && n == t.size() && FlushFileBuffers(h); CloseHandle(h);
     if (!ok) { Log("RELIC_SAVE_FAILED|write"); return false; }
-    if (GetFileAttributesW(store.path) != INVALID_FILE_ATTRIBUTES) CopyFileW(store.path, bak, FALSE);
+    if (!store.fromBak && GetFileAttributesW(store.path) != INVALID_FILE_ATTRIBUTES) CopyFileW(store.path, bak, FALSE);   // never a blank file over the good copy
+    if (payment) {
+        if (!quest::atHub.load() || PlayerData() != payment->pg || !Spend(payment->cost, payment->pg, &payment->charged)) return false;
+    }
     if (!MoveFileExW(tmp, store.path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { Log("RELIC_SAVE_FAILED|replace|err=%lu", GetLastError()); return false; }
-    store.dirty = false;
+    store.dirty = store.fromBak = false;
     seal::LedgerAdd(store.path, store.salt, sigs);
     return true;
 }
@@ -761,15 +783,40 @@ inline bool ParseRec(char k, const char* s, Rec& r, std::uint64_t salt = 0, bool
     for (int i = 0; i < 3; ++i) { int x = -1, y = 0; if (sscanf_s(ts[i], "%d:%d", &x, &y) == 2) { r.tune[i] = static_cast<int16_t>(x); r.step[i] = static_cast<int16_t>(y); } }
     return true;
 }
+//  FB-cf9d62fa: only a file that is not there is a new lane. Anything else that cannot be read waits (1 s retry): the
+// starter gift was saved over the player's own relics. An empty or zeroed file is a write the power cut: its .bak takes over.
+enum class FileRead : U8 {Ok, None, Blank, Busy};
+inline FileRead ReadStoreFile(const wchar_t* path, std::string& t, DWORD& error) noexcept {
+    error = ERROR_SUCCESS; t.clear();
+    HANDLE h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) { error = GetLastError(); return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? FileRead::None : FileRead::Busy; }
+    LARGE_INTEGER sz{}; DWORD n = 0; FileRead got = FileRead::Busy;
+    if (!GetFileSizeEx(h, &sz)) error = GetLastError();
+    else if (sz.QuadPart >= (64ll << 20)) error = ERROR_FILE_TOO_LARGE;
+    else if (sz.QuadPart <= 0) got = FileRead::Blank;
+    else {
+        t.resize(static_cast<size_t>(sz.QuadPart));
+        if (!ReadFile(h, t.data(), static_cast<DWORD>(t.size()), &n, nullptr)) error = GetLastError();
+        else if (n != t.size()) error = ERROR_HANDLE_EOF;
+        else got = t[0] ? FileRead::Ok : FileRead::Blank;
+    }
+    CloseHandle(h); return got;
+}
 inline void Load() noexcept {
+    static bool warned = false;
+    std::string t; DWORD error = 0; FileRead got = ReadStoreFile(store.path, t, error); bool backup = false;
+    if (got == FileRead::Blank) {
+        wchar_t bak[1100]{}; swprintf_s(bak, L"%s.bak", store.path);
+        const FileRead was = ReadStoreFile(bak, t, error);
+        backup = was == FileRead::Ok; got = backup ? FileRead::Ok : was == FileRead::Busy ? FileRead::Busy : FileRead::None;
+        if (got != FileRead::Busy) Log("RELIC_STORE|blank_file|from_backup=%u", unsigned(backup));
+    }
+    if (got == FileRead::Busy) { if (!warned) Log("RELIC_STORE|read_failed|err=%lu|retry=1", error); warned = true; return; }
+    warned = false;
     store.relics.clear(); store.hist.clear(); store.worn.clear(); store.settleN = 0; store.loaded = true; customLost = 0; fileVersion = 2;   // no header: not a file Core wrote (every one has it), so nothing in it has the mark
     store.seal.clear(); store.madeWhy.clear(); store.recast.clear(); store.recastSeen = false; seal::LedgerRead(store.path); store.salt = seal::ledger.salt ? seal::ledger.salt : seal::Random();
-    HANDLE h = CreateFileW(store.path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) { store.recastSeen = true; Log("RELIC_STORE|new|path=%ls", store.path); return; }   // nothing from before
-    LARGE_INTEGER sz{}; GetFileSizeEx(h, &sz);
-    std::string t(static_cast<size_t>(sz.QuadPart), '\0'); DWORD n = 0;
-    const bool ok = sz.QuadPart < (64ll << 20) && ReadFile(h, t.data(), static_cast<DWORD>(t.size()), &n, nullptr) && n == t.size(); CloseHandle(h);
-    if (!ok) { Log("RELIC_STORE|read_failed"); return; }
+    store.fromBak = backup; store.dirty = store.dirty || backup;
+    if (got == FileRead::None) { store.recastSeen = true; Log("RELIC_STORE|new|path=%ls", store.path); return; }
     U32 bad = 0, lines = 0, sealOk = 0, sealBroken = 0, sealTrusted = 0, sealLedger = 0;
     std::uint64_t fileSalt = 0;
     for (size_t p = 0; p < t.size();) {
@@ -944,13 +991,37 @@ inline void Gift() noexcept {
 // switches per player (bit 0 非常规, bit 1 自制; Abyss keeps them in its ini and sends them). A relic without the mark
 // (自制) stops while the room's 自制 bit is on, one failing Legal() (非常规, 自制 or not) while its 非常规 bit is; otherwise it
 // works as long as its indices are in range.
-// (「只跟随房主生效」, 「局内锁定」): the room's = the owner's (房主) switches, no longer everyone's OR'd;
+//  the room's = the owner's (房主) switches, no longer everyone's OR'd;
 // this player's own when alone, when it is the owner, or while the owner's Core is silent (RelicPeers.inc). legalFollow:
 // the room's are the owner's (Abyss: the switches can't be moved here). legalHold: fixed for the run, taken at 出击 and
 // let go at the hub (Tick), so neither a switch moved in a run nor an owner who leaves changes what is on.
 inline std::atomic<U8> legalLocal{}, legalRoom{};
 inline std::atomic<bool> legalFollow{}, legalHold{};
 inline bool legalHubSeen{};   // game thread (Tick): a hub was seen since Core started
+// 防误卖 shares the legal switches' hub / departure boundaries, but an old owner can send legal without guard.
+// Only the game thread resolves the room. The local preference may change at any time, including during a run.
+inline std::atomic<U8> guardLocal{relic_api::kGuardDefault}, guardRoom{relic_api::kGuardDefault};
+inline std::atomic<bool> guardFollow{};
+inline bool ValidGuard(int g) noexcept { return g == 0 || (g >= 0x80 && g <= 0xBF && relic_api::GuardSeconds(U8(g)) != 0); }
+//  (a ): a member whose owner's Core is silent (old version, not heard yet) took
+// its own byte, so a seller who set 关 for itself sold everything. A member now takes the default instead; only the owner or a
+// lone player uses its own. A run held before the owner was heard still takes the owner's once (follow off -> on), as legal
+inline void ResolveGuard(bool follow, U8 owner = 0, bool member = false) noexcept {
+    const bool late = legalHold.load() && follow && !guardFollow.load();
+    if (legalHold.load() && !late) return;   // fixed for the run once the owner's is in
+    const U8 mine = guardLocal.load(), room = follow ? owner : member ? relic_api::kGuardDefault : mine;
+    if (late) Log("RELIC_GUARD_HOLD_LATE_OWNER|room=%u|was=%u", unsigned(room), unsigned(guardRoom.load()));
+    const bool changed = guardFollow.exchange(follow) != follow;
+    if (guardRoom.exchange(room) != room || changed)
+        Log("RELIC_GUARD_ROOM|room=%u|mine=%u|follow=%u|member=%u", unsigned(room), unsigned(mine), unsigned(follow), unsigned(member));
+}
+inline void HoldRoomRules(bool departing) noexcept {
+    if (!departing) legalHubSeen = true;
+    const bool hold = departing && legalHubSeen;
+    if (legalHold.exchange(hold) == hold) return;
+    if (!hold) Log("RELIC_LEGAL_HOLD|on=0|room=%u", unsigned(legalRoom.load()));
+    Log("RELIC_GUARD_HOLD|on=%u|room=%u|follow=%u", unsigned(hold), unsigned(guardRoom.load()), unsigned(guardFollow.load()));
+}
 inline bool Safe(const Rec& r) noexcept {
     if (r.core) { if (r.engine >= kCoreEngines || r.grade > 3) return false; for (int i = 0; i < 3; ++i) if (r.tune[i] >= static_cast<int>(kTunes)) return false; return true; }
     if (r.grade < 1 || r.grade > 6) return false;
@@ -985,6 +1056,7 @@ struct Want {
     U8 curse{};                                       // 自身异常诅咒 equipped (RelicCurse.inc: curse::RotKin... curse::Mad)
     U32 schoolMask{};                                 //  魔法学派／祷告信仰 bitmask (bits 0..13 -> 1263200..1263213)
     U8 stamCopies[8]{};                               // 提升〈武器大类〉的攻击力: copies per class (精力消耗 while one is in hand, RelicClassStamina.inc)
+    U32 treeN{}, treeOnceN{};   //  记录: ids[0..treeN) and once[0..treeOnceN) are the 天赋树's, the rest the relics' (WantFrom)
     U32 once[64]{}; U32 onceN{};   // 自制 game lines' SpEffects that don't stay on: put on once (as the native relic controller)
     void add(U32 id) noexcept { for (U32 i = 0; i < n; ++i) if (ids[i] == id) return; if (n < 192) ids[n++] = id; }
     void addOnce(U32 id) noexcept { for (U32 i = 0; i < onceN; ++i) if (once[i] == id) return; if (onceN < 64) once[onceN++] = id; }
@@ -1024,6 +1096,7 @@ inline void Compute(int hero, Want& w) noexcept {
         }
         const int k = CustomIndex(tree.ae[i]); if (k >= 0) gameLine(static_cast<unsigned>(k));
     }
+    w.treeN = w.n; w.treeOnceN = w.onceN;
     struct Feat { int li; U8 var, grade; }; Feat feat[18]{}; U32 featN = 0;   // 特色 don't stack - the best copy of each counts
     auto featAt = [&](int li, U8 var) -> Feat* { for (U32 x = 0; x < featN; ++x) if (feat[x].li == li && feat[x].var == var) return &feat[x]; return nullptr; };
     for (int s = 0; s < 6; ++s) {
@@ -1037,8 +1110,9 @@ inline void Compute(int hero, Want& w) noexcept {
     }
     // 血量偏低时，提升减伤率… (a 特色) - its 减伤 is one row per copy and the copies multiply, as the game's
     // 7012300 does; every copy counts (the regen part is still the best copy, kNat)
-    static const int classAtk = LineIndex("NF-7330000");   // its copies per class also lower stamina use (RelicClassStamina.inc)
-    static const int lowHp = LineIndex("NF-7012200"), lowHp2 = LineIndex("NF-7012300"); U32 lowHpN = 0;   // 血量偏低时，提升减伤率 (NF-7012300) counts too
+    static const int classAtk = LineIndex("NF-7330000");   // v67: its copies per class also lower stamina use (RelicClassStamina.inc)
+    static const int shoot = LineIndex("NF-8340000"); U8 shootGrade = 0;
+    static const int lowHp = LineIndex("NF-7012200"), lowHp2 = LineIndex("NF-7012300"); U32 lowHpN = 0;   // v65: 血量偏低时，提升减伤率 (NF-7012300) counts too
     for (int s = 0; s < 6; ++s) {
         const Rec* r = Find(e[s]); if (!r || r->core || !Works(*r)) continue;
         for (int i = 0; i < 3; ++i) {
@@ -1047,6 +1121,7 @@ inline void Compute(int hero, Want& w) noexcept {
             if (li < 0) continue;
             const Line& L = kLine[li]; if (!L.impl) continue;
             if ((li == lowHp || li == lowHp2) && lowHpN < kLowHpDrN) ++lowHpN;
+            if (li == shoot && r->grade > shootGrade) shootGrade = r->grade;
             if (li == classAtk && r->var[i] < kClassStamVars && w.stamCopies[r->var[i]] < 6) ++w.stamCopies[r->var[i]];
             if (L.slot == 0) { Feat* f = featAt(li, r->var[i]); if (!f || f->grade != r->grade) continue; f->grade = 0; }   // a later copy: skipped
             const int v2 = kVal2[li * 6 + r->grade - 1];
@@ -1071,6 +1146,7 @@ inline void Compute(int hero, Want& w) noexcept {
         }
     }
     for (U32 k = 0; k < lowHpN; ++k) w.add(kLowHpDrRow + k);   // rows 1..n for n copies
+    if (shootGrade) w.add(kShootDistRow + (shootGrade - 1u) / 2u);   // v74: I-II 30 %, III-IV 40 %, V-VI 50 %
     { static const int carry = LineIndex("NF-7050100"); if (carry >= 0) w.carryGrade = static_cast<U8>(natGrade[carry]); }
     { static const int aid = LineIndex("NF-item-support"); if (aid >= 0) w.aid = natGrade[aid] != 0; }
     { static const int cl[5] = {LineIndex("NF-curse-rot-kin"), LineIndex("NF-curse-blood"), LineIndex("NF-curse-frost"),   // bit k = curse k
@@ -1117,6 +1193,15 @@ inline void Compute(int hero, Want& w) noexcept {
     }
 }
 
+//  记录: what puts this SpEffect on: 1 the 天赋树, 2 a relic, 0 neither. An effect both hang is the tree's.
+inline int WantFrom(const Want& w, U32 id) noexcept {
+    for (U32 i = 0; i < w.n; ++i) if (w.ids[i] == id) return i < w.treeN ? 1 : 2;
+    for (U32 i = 0; i < w.onceN; ++i) if (w.once[i] == id) return i < w.treeOnceN ? 1 : 2;
+    for (U32 i = 0; i < w.sortieN; ++i) if (w.sortie[i] == id) return 2;
+    for (U32 i = 0; i < w.trigN; ++i) if (w.trig[i].trigger == id) return 2;
+    return 0;
+}
+
 // ---------------------------------------------------------------- native relics off (M0, kept as it was)
 #include "RelicNativeOff.inc"
 #include "RelicOldSale.inc"
@@ -1130,10 +1215,17 @@ inline void Compute(int hero, Want& w) noexcept {
 #include "RelicLevels.inc"
 #include "RelicSkillCharge.inc"   // 大量消耗绝招量表时技艺恢复 1 次，按量表降幅判定
 #include "HpSkill.inc"
+namespace runsave { inline U32 PublishedRun() noexcept; }
 #include "RelicPeers.inc"
+#include "Stormhawk.inc"
+#include "Morgott.inc"
+#include "HeroA.inc"
+#include "PlayerHero.inc"
 #include "RelicWeaponLevel.inc"   // weapons above the own level cap (苦行 金色)
-#include "BlaiddSummon.inc"   //  月之公主的命运：灵体布莱泽
-#include "AbilityBatch10.inc"   //  潜在能力十张
+#include "BlaiddSummon.inc"
+#include "JumpCards.inc"
+#include "GeneralAbilities.inc"
+#include "AbilityBatch10.inc"
 // flags outside the snapshot, through the game's own reader (RelicOutpost.inc guards it); ~0u: unreadable
 inline U32 FlagMask(const U32* f, int n) noexcept {
     if (!outpost::abi.load()) return ~0u;
@@ -1160,7 +1252,9 @@ inline bool StartAdd(void* actor, U32 id) noexcept {
     __except (EXCEPTION_EXECUTE_HANDLER) { Log("RELIC_SORTIE_EXCEPTION|id=%u|native_carry_still_called", id); return false; }
 }
 inline void __fastcall StartHook(void* actor) noexcept {
-    const UP chr = reinterpret_cast<UP>(actor); if (!chr || chr != LocalPlayer()) return;
+    const UP chr = reinterpret_cast<UP>(actor);
+    items::NoteStacks(chr && chr == LocalPlayer());   // the stacks this 0x673AF0 lays down, for 定时补给
+    if (!chr || chr != LocalPlayer()) return;
     Want w; { Shared l; if (!store.loaded) return; const int hero = Hero(); if (hero < 0) return; Compute(hero, w); }
     // 0x673AF0 sizes and grants the stacks now. The first live Tick only runs after the resupply snapshot.
     items::PublishCarry(w.carryGrade, "grant");
@@ -1250,11 +1344,53 @@ inline bool RollNightlord(Rec& r, int nl, int grade) noexcept {
     return false;
 }
 struct Run {
+    U8 raider{}; bool raiderPulse{}, raiderDirty{}; UP raiderChr{}; ULONGLONG raiderCheck{};
     bool on{}, live{}; int maxDay{}; U32 nlStart{~0u}, nlNow{}; int mode{}, level{}; std::uint64_t liveAt{};
     bool armed{}, settled{}; U8 end{};   // armed: 7595 / 7596 seen off this run; end 1 won 2 lost
     std::uint64_t endAt{}; U32 tableStart{~0u};
 };
 inline Run run{};
+
+// 百战不殆: the expedition owns the count. A character's row is only its current projection.
+// The short, owner-only pulse is emitted once per enhanced Retaliate by c0000.hks.
+constexpr U8 RaiderNext(U8 level, bool hit, bool prev) noexcept {
+    return U8(level + ((hit && !prev && level < 50) ? 1 : 0));
+}
+static_assert(RaiderNext(0,true,false)==1 && RaiderNext(1,true,true)==1 &&
+              RaiderNext(49,true,false)==50 && RaiderNext(50,true,false)==50 && RaiderNext(23,false,false)==23);
+inline void RaiderFrame(UP chr, ULONGLONG now, bool hub) noexcept {
+    if (!chr || chr != LocalPlayer() || !Live(chr)) return;
+    if (hub && !run.raider && !run.raiderDirty) return;
+    if (!hub && !run.live) return;
+    if (now < run.raiderCheck && chr == run.raiderChr) return;
+    run.raiderCheck = now + 100;
+    const bool changed = chr != run.raiderChr;
+    run.raiderChr = chr;
+    constexpr U32 raiderGate[]{1264002,1264015};
+    U8 on[2]{};
+    if (!Present(chr,raiderGate,2,on,nullptr)) return;
+    const bool hit = on[1]!=0;
+    const U8 old = run.raider;
+    if (hub) run.raider=0;
+    else if (on[0] && !run.settled) run.raider=RaiderNext(old,hit,run.raiderPulse);
+    run.raiderPulse=hit;
+    if (old!=run.raider) Log("RAIDER_ENDURANCE|from=%u|to=%u|hub=%d",unsigned(old),unsigned(run.raider),int(hub));
+    if (!changed && !old && !run.raider && !run.raiderDirty) return;
+    const U32 target = !hub && on[0] && run.raider ? 1264015u + run.raider : 0;
+    if (!changed && !run.raiderDirty && old==run.raider && target && Has(chr,target)) return;
+    U32 ids[50]{}; U8 seen[50]{};
+    for(U32 j=0;j<50;++j) ids[j]=1264016u+j;
+    run.raiderDirty=true;
+    if (!Present(chr,ids,50,seen,nullptr)) return;
+    bool have=false;
+    for(U32 j=0;j<50;++j) if(seen[j]){
+        if(ids[j]==target) have=true;
+        else { Remove(chr,ids[j],"raider-retire",true); if(Has(chr,ids[j])) return; }
+    }
+    if(target && !have) Apply(chr,target,"raider-endurance");
+    run.raiderDirty=false;
+}
+
 // once per run: when it ends (won / lost, Tick), else at the hub
 inline void Settlement(const char* why) noexcept {
     if (run.settled) return;
@@ -1339,6 +1475,9 @@ inline void TakeOffAll(UP chr, const char* why) noexcept {
     if (Has(chr, ReviveReady)) Remove(chr, ReviveReady, why);
     st.appliedN = 0; if (n) Log("RELIC_TAKE_OFF|why=%s|removed=%u", why, n);
 }
+inline constexpr U32 ReviveGoods = 700;
+constexpr bool SpentReady(bool charge, bool dying, int goods) noexcept { return !charge && !dying && goods == 0; }
+static_assert(SpentReady(false, false, 0) && !SpentReady(false, false, 1) && !SpentReady(false, false, -1) && !SpentReady(true, false, 0) && !SpentReady(false, true, 0));
 inline void NearDeath(UP chr, std::uint64_t now) noexcept {
     bool dyingNow = false; U8 o = 0; const U32 id = ReviveReady; if (!Present(chr, &id, 1, &o, &dyingNow)) return;
     if (dyingNow && !st.dying) { st.dying = true; st.nearAt = now; st.revives = 0; Log("RELIC_NEAR_DEATH|charge=%u|day=%d|hp=%d", unsigned(st.charge), st.day, Hp(chr)); if (st.charge) { st.charge = false; st.fired = true; } }
@@ -1403,7 +1542,7 @@ inline void Hub(UP chr, std::uint64_t now) noexcept {
     }
     if (changed) { WornAdd(w); rowsync::TouchAll(chr, w.ids, w.n); }
     U8 have[192]{}; if (!Present(chr, w.ids, w.n, have, nullptr)) return;
-    for (U32 i = 0; i < w.n; ++i) if (!have[i]) Apply(chr, w.ids[i], "hub");
+    for (U32 i = 0; i < w.n; ++i) if (!have[i]) { hpfill::Batch(chr); Apply(chr, w.ids[i], "hub"); }
     TrigSync(chr, w); TrigPoll(chr, now);
 }
 inline void HubRefresh(UP chr) noexcept {   // OpStart, on the game thread
@@ -1415,7 +1554,7 @@ inline void HubRefresh(UP chr) noexcept {   // OpStart, on the game thread
 //  test diagnostic: the tree's markers next to what c0000.hks turns on from them; one line whenever the set changes.
 inline constexpr U32 kTreeFxWatch[] = {
     1262500, 1262501, 1262502, 1262503, 1262504, 1262505, 1262506, 1262507, 1262508, 1262509, 1262510, 1262511, 1262512,
-    1262513, 1262514, 1262515, 1262516, 1262517,
+    1262513, 1262514, 1262515, 1262516, 1262517, 1267000, 1267001, 1267020, 1268000,
     7034400, 7034500, 7011700, 7500700, 7501100, 7501200, 9702804, 9702805, 9702806, 9791602, 9791603, 9791605,
     331800, 707072, 707073, 3198, 3318, 3148, 3158, 3183, 7172120, 707095};
 inline void TreeFxWatch(UP chr, std::uint64_t now) noexcept {
@@ -1434,24 +1573,34 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
     // Before the hub return, store loading and run warmup. Nothing to clear
     // when the card leaves: the multiplier belongs to that exact node.
     if (chr && chr == LocalPlayer()) hp_skill::Frame(chr);
+    morgott::Frame(chr && chr == LocalPlayer() ? chr : 0, now);
+    hawk::Frame(chr && chr == LocalPlayer() ? chr : 0, now);
+    general_v1::Frame(chr,now);
+    jump_cards::Frame(chr && chr == LocalPlayer() ? chr : 0, now);
+    hero_a::Frame(chr && chr == LocalPlayer() ? chr : 0, now);
     if (Live(chr)) TreeFxWatch(chr, now);
     if (!store.loaded) {
         if (now - st.loadTry < 1000) return; st.loadTry = now;
         Exclusive l;
         if (!LanePath(store.path)) { if (!st.loadWaitLogged) { st.loadWaitLogged = true; Log("RELIC_STORE|wait_steam"); } return; }
         AdoptOtherAccount(store.path);   // the save came from another account's folder, its relics did not
-        Load(); TakeInbox(); Gift(); if (store.dirty) Save();
+        Load();
+        if (!store.loaded) return;   // retry via st.loadTry before any grants or writes
+        TakeInbox(); Gift(); if (store.dirty) Save();
     }
     if (now - st.auditAt >= 1000) { st.auditAt = now; Exclusive l; Audit("tick", 512); }   // 签名: a record changed behind Core's back -> 自制
     if (sealLogDue) { Exclusive l; SealLog(); }   // why the 自制 ones are 自制 (each start, and when one turns)
     if (chr != st.player) { st.player = chr; buffs::Reset(); stam::Reset(); curse::Reset(); skillcharge::was = false; ab10::Reset(); hubSwept = false; st.wornSwept = false; st.appliedN = 0; st.trigN = 0; st.dying = st.fired = false; st.nextApply = 0; st.failStreak = 0; st.seenSeq = 0; st.hero = -2; st.onceN = 0; st.onceDay = -2; }
     TearTick(chr, now);   // 回忆任务：持有银色泪滴 = 标记 9760
     peers::s.info = run.on ? peers::PackRun(run.mode, run.level) : 0;
-    peers::Tick(now);     //局内「查看」：广播自己的、收队友的
+    const bool hubNow = quest::atHub.load();
+    if (hubNow) HoldRoomRules(false);
+    peers::Tick(now, hubNow != st.hub);   // refresh the owner on both transitions, even within the 100 ms tick
     wlv::Refresh(chr, !quest::atHub.load() && run.on, now);   // 武器使用等级：等级上限低于它时按上限算
-    if (quest::atHub.load()) {
+    if (hubNow) {
         if (!st.hub) {
-            runsave::End();   // before the modules forget the run
+            runsave::End();
+            run.raiderCheck=0; RaiderFrame(chr,now,true);   // before the modules forget the run
             run_record::Hub();   // 记录: the list stays for the roundtable
             eng::Off(chr, "hub"); outpost::Off(chr); items::Off(); levels::Off(chr); shop::Off(); buffs::Off(chr); stam::Off(chr, "hub"); curse::Off(); ab10::Off(chr);
             TakeOffAll(chr, "hub");
@@ -1459,12 +1608,11 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
         }
         if (!st.hub || now - st.lastHubCheck >= 10000) { st.lastHubCheck = now; NativeRelicsOff("hub"); }
         if (!st.hub) st.hubAt = now;
-        if (legalHold.exchange(false)) Log("RELIC_LEGAL_HOLD|on=0|room=%u", unsigned(legalRoom.load()));   // the switches move again
-        legalHubSeen = true;
         if (now - st.hubAt >= 8000) OldSale(now);   // 旧遗物 -> 暗痕, once per save lane
         st.hub = true; st.day = -1; st.charge = false; st.sortieChecked = false;
         if (now - st.inboxAt >= 1000) { st.inboxAt = now; Exclusive l; TakeInbox(); }   // 自制 (EldenNR-RelicMaker.exe)
         if (now - st.lastSave >= 2000) { Exclusive l; if (store.dirty) { st.lastSave = now; Save(); } }
+        buffs::SpendGrace();   // the training ground: 命运武器 runs there too
         if (Live(chr)) { Hub(chr, now); curse::Frame(chr, hubWant.curse, now); ab10::Frame(data, chr, now, true); if (hubHero >= 0) stam::Poll(chr, hubWant, now); }   // the cost rows are on here too, so the payoffs are
         //  the roundtable / sparring ground swaps 能力倾向 too; the game re-sums only when their COUNT changes
         { static std::uint64_t classAt = 0; if (now - classAt >= 250) { classAt = now; levels::Class(chr, data); } }
@@ -1479,7 +1627,7 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
         { Shared l; run.mode = store.runMode; run.level = store.runLevel; }
         // the room's switches stay as they were at 出击 until the hub (peers::Tick took them this frame). Not before a
         // hub was seen: a Core that starts outside one has no switches from Abyss yet, so they keep following.
-        if (legalHubSeen) legalHold = true;
+        HoldRoomRules(true);
         Log("RELIC_EXPEDITION|mode=%d|level=%d|hero=%d|legal_room=%u|hold=%u", run.mode, run.level, Hero(), unsigned(legalRoom.load()), unsigned(legalHold.load()));
     }
     {   // a member settles by the owner's mode / depth (peers::OwnerRunInfo)
@@ -1488,6 +1636,7 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
             Log("RELIC_RUN_FROM_OWNER|mode=%d|level=%d|was=%d/%d", m, l, run.mode, run.level); run.mode = m; run.level = l;
         }
     }
+    RaiderFrame(chr,now,false);
     if (run.live && now - run.liveAt >= 3000) { TrigFrame(chr, now); buffs::Frame(chr); skillcharge::Frame(chr); curse::Frame(chr, st.want.curse, now); ab10::Frame(data, chr, now, false); }   // every frame: a multi-hit attack must not fire twice; a slow drink (0.1 s row)
     if (now - st.lastPoll < 250) return; st.lastPoll = now;
     const int dayNow = Day();
@@ -1497,7 +1646,12 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
         Log("RELIC_LIVE|day=%d|hp=%d|after_ms=%llu|nightlord_flags=%x|table_flags=%x", dayNow, Hp(chr), now - st.sortieAt, run.nlStart, run.tableStart);
     }
     if (now - run.liveAt < 3000) return;
-    if (!st.sortieChecked) { st.sortieChecked = true; NativeRelicsOff("sortie"); eng::Start(data, Hero()); outpost::Start(); items::Start(data); levels::Start(); shop::Start(now); runsave::Start(now); }
+    if (!st.sortieChecked) { st.sortieChecked = true; NativeRelicsOff("sortie");
+        {   // a client that comes back into a run has no st.want yet, and items::Start needs the 携带上限 grade
+            Want w; bool known = false; { Shared l; const int hero = Hero(); if (store.loaded && hero >= 0) { Compute(hero, w); known = true; } }
+            if (known) items::PublishCarry(w.carryGrade, "start");
+        }
+        eng::Start(data, Hero()); outpost::Start(); items::Start(data); levels::Start(); shop::Start(now); runsave::Start(now); ::style::TakeRelics(); }
     runsave::Tick(now);   // run id, comes-back restore, the 5 s keep
     if (dayNow > run.maxDay) run.maxDay = dayNow;
     { const U32 m = NightlordMask(); if (m != ~0u) { if (m != run.nlNow) Log("RELIC_NIGHTLORD_FLAGS|%x->%x|day=%d", run.nlNow, m, dayNow); run.nlNow = m; } }
@@ -1553,6 +1707,7 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
     st.wantNew = false;
     TrigSync(chr, w); TrigPoll(chr, now);
     outpost::Tick(chr, w.outpost, now);
+    runsave::KeepTuning(now);
     shop::Tick(chr, data, w.shopMoreGrade, w.shopFreeGrade, w.schoolMask, dayNow, now);   // 真随机货物／多出售／刷新商品／轮盘券／学派权重
     buffs::Tick(chr, data, w.bubbleGrade, w.flaskGrade, w.allyGrade, w.aid, now);  // 泡泡盾／自身辅助／圣杯瓶随机增益与援护／我方濒死
     buffs::LevelDown(chr, data, Has(chr, buffs::kLevelDownCard));                   //  潜在能力 等级降低时，提升攻击力
@@ -1598,6 +1753,7 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
         bool rejected = false;
         for (U32 i = 0; i < w.n; ++i) {
             if (have[i]) continue;
+            hpfill::Batch(chr);
             Apply(chr, w.ids[i], st.appliedN ? "missing" : "sortie");
             if (!Has(chr, w.ids[i])) rejected = true;
             bool known = false; for (U32 k = 0; k < st.appliedN; ++k) known |= st.applied[k] == w.ids[i];
@@ -1611,7 +1767,7 @@ void Tick(UP data, UP chr, std::uint64_t now) noexcept {
         if (dayNow > 0 && dayNow != st.day) { st.day = dayNow; st.charge = true; st.readyTries = 0; st.readyRejected = false; Log("RELIC_REVIVE_DAY|day=%d", dayNow); }
         NearDeath(chr, now);
         if (st.charge && !st.readyRejected && !Has(chr, ReviveReady)) { Apply(chr, ReviveReady, "revive_ready"); if (!Has(chr, ReviveReady) && ++st.readyTries >= 3) { st.readyRejected = true; Log("RELIC_REVIVE_READY_REJECTED|trigger_still_armed"); } }
-        else if (!st.charge && !st.dying && Has(chr, ReviveReady)) Remove(chr, ReviveReady, "revive_spent");
+        else if (!st.charge && !st.dying && Has(chr, ReviveReady) && SpentReady(st.charge, st.dying, Count(LocalData(), ReviveGoods))) Remove(chr, ReviveReady, "revive_spent");
     }
     if (now - st.lastBeat >= 30000) { st.lastBeat = now; U32 on = 0; for (U32 i = 0; i < w.n; ++i) on += have[i]; Log("RELIC_HAVE|want=%u|have=%u|day=%d|hero=%d", w.n, on, dayNow, Hero()); }
 }
@@ -1631,6 +1787,8 @@ inline U32 PollImpl(void* out, U32 cap) noexcept {
     h->oldMurk = store.oldMurk; h->oldSold = store.oldSold; h->oldNotice = store.oldNotice;
     h->sigils = Sigils();
     h->legal = static_cast<U8>((legalLocal.load() & 3) | (legalRoom.load() & 3) << 2 | (legalFollow.load() ? relic_api::LegalFollow : 0) | (legalHold.load() ? relic_api::LegalHold : 0));
+    h->guard = guardLocal.load(); h->guardRoom = guardRoom.load();
+    h->guardFlags = U8((guardFollow.load() ? relic_api::LegalFollow : 0) | (legalHold.load() ? relic_api::LegalHold : 0));
     h->shopOn = shop::on.load(); h->shopFree = shop::freeLeft.load(); h->shopPaid = shop::paidLeft.load(); h->shopSeq = shop::seq.load();
     if (cap >= need) {
         h->count = static_cast<U32>(store.relics.size()); h->histN = static_cast<U32>(store.hist.size());
@@ -1646,6 +1804,13 @@ inline U32 PollImpl(void* out, U32 cap) noexcept {
 inline int32_t RequestImpl(const relic_api::Req* q) noexcept {
     using namespace relic_api;
     if (!q || q->size != sizeof(Req) || q->n > 100) return Bad;
+    if (q->op == OpDeck) return ::ability_deck::Set(*q);
+    if (q->op == OpGuard) {   // the startup preference is independent of loading a relic save
+        if (!ValidGuard(q->a)) return Bad;
+        const U8 g = U8(q->a);
+        if (guardLocal.exchange(g) != g) Log("RELIC_GUARD_SWITCH|mine=%u|rarity=%d|seconds=%d", unsigned(g), GuardRarity(g), GuardSeconds(g));
+        return Ok;
+    }
     Exclusive l;
     if (!store.loaded) return NotLoaded;
     Audit("request");   // nothing (强化 above all) goes ahead on a record changed behind Core's back
@@ -1707,12 +1872,46 @@ inline int32_t RequestImpl(const relic_api::Req* q) noexcept {
         const int n = q->a == 10 ? 10 : 1; const int colour = q->b >= 0 && q->b < 4 ? q->b : -1, dir = -1;   // pools by colour only
         Ban ban; if (!ReadBan(q, ban)) { Log("RELIC_DRAW_BAN_REFUSED|n=%u", q->n); return Bad; }   //  排除
         if (StoreFull(static_cast<size_t>(n))) return Full;
-        if (!Spend((DrawPrice(kPrice, colour >= 0, dir >= 0) + relic_api::kBanMurk * BanPaid(ban, colour)) * n)) return NoMurk;
+        DrawPayment pay{PlayerData(), (DrawPrice(kPrice, colour >= 0, dir >= 0) + kBanMurk * BanPaid(ban, colour)) * n};
+        if (!pay.pg || !creditOk.load() || Read<int>(pay.pg + 0xD0, -1) < pay.cost) return NoMurk;
+        // Exclusive is held. Only the appended records, their seals and this small
+        // amount of draw state can change. Keep existing unsaved edits intact.
+        const auto size = store.relics.size();
+        const auto uidBefore = store.nextUid, gotBefore = store.nextGot, seqBefore = store.seq;
+        const auto misses = store.misses;
+        const bool dirty = store.dirty;
+        const auto previousN = store.drawN;
+        U32 previous[10]; memcpy(previous, store.draw, sizeof previous);
+        auto history = store.hist;
+        const auto randomBefore = rng;
         store.drawN = 0;
         for (int i = 0; i < n; ++i) { Rec r{}; const int g = DrawGrade(); for (int t = 0; t < 30; ++t) if (Roll(r, g, colour, dir, ban.n ? &ban : nullptr)) { const U32 u = Add(r, true); if (u) store.draw[store.drawN++] = u; break; } }
         for (U32 i = 0; i < store.drawN; ++i) if (const Rec* r = Find(store.draw[i])) { Rec c = *r; c.flags &= static_cast<U8>(~(relic_api::FlagNew | relic_api::FlagFav)); store.hist.insert(store.hist.begin(), c); }
         if (store.hist.size() > kHistMax) store.hist.resize(kHistMax);
-        ++store.drawSeq; Log("RELIC_DRAW|n=%d|colour=%d|dir=%d|ban=%d|paid=%d|got=%u|misses=%u|murk=%d", n, colour, dir, ban.n, BanPaid(ban, colour), store.drawN, store.misses, Murk()); break;
+        if (store.drawN != static_cast<U32>(n) || !Save(&pay)) {
+            bool rollback = !pay.charged;
+            if (pay.charged && PlayerData() == pay.pg) {
+                rollback = Read<int>(pay.pg + 0xD0, -1) >= 0 && Gain(pay.charged, pay.pg, true);
+            }
+            Log("RELIC_DRAW_FAILED|n=%d|got=%u|charged=%d|rollback=%d", n, store.drawN, pay.charged != 0, rollback);
+            if (rollback) {
+                while (store.relics.size() > size) {
+                    store.seal.erase(store.relics.back().uid);
+                    store.relics.pop_back();
+                }
+                store.nextUid = uidBefore; store.nextGot = gotBefore; store.seq = seqBefore;
+                store.misses = misses; store.dirty = dirty; store.hist.swap(history);
+                store.drawN = previousN; memcpy(store.draw, previous, sizeof previous);
+                rng = randomBefore;
+            } else {
+                // A refund could not be confirmed. Never throw away paid records or
+                // credit a replacement profile. The regular dirty-save path retries.
+                store.dirty = true;
+            }
+            return Bad;
+        }
+        ++store.seq;
+        ++store.drawSeq; Log("RELIC_DRAW|n=%d|colour=%d|dir=%d|ban=%d|paid=%d|got=%u|misses=%u|murk=%d", n, colour, dir, ban.n, BanPaid(ban, colour), store.drawN, store.misses, Murk()); return Ok;
     }
     case OpRunInfo: store.runMode = static_cast<U8>(q->a < 0 || q->a > 2 ? 0 : q->a); store.runLevel = static_cast<U8>(q->b < 0 ? 0 : q->b > 99 ? 99 : q->b);
         Log("RELIC_RUN_INFO|mode=%u|level=%u", store.runMode, store.runLevel); return Ok;
@@ -1750,7 +1949,16 @@ inline int32_t RequestImpl(const relic_api::Req* q) noexcept {
     }
     case OpTree: {
         Tree t{}; t.hero = q->a >= 0 && q->a < kHeroes ? q->a : -1; U32 unknown = 0;
-        for (U32 i = 0; i < q->n; ++i) { const U32 u = q->uid[i]; if (u >> 31 ? !(u & 0x7fffffffu) : CustomIndex(u) < 0) { ++unknown; continue; } if (t.n < 64) t.ae[t.n++] = u; }
+        bool chew = false;
+        for (U32 i = 0; i < q->n; ++i) {
+            const U32 u = q->uid[i];
+            if (u == ::style::ChewNode && t.hero == 7) { chew = true; continue; }
+            if (u >> 31 ? (!(u & 0x7fffffffu) || (u & 0x7fffffffu) - 1263240u < 8u) : CustomIndex(u) < 0) { ++unknown; continue; }
+            if (t.n < 64) t.ae[t.n++] = u;
+        }
+        // The switch has no SpEffect row. A switch-only update has the same list of real effects.
+        if (::style::chewWanted.exchange(chew, std::memory_order_relaxed) != chew)
+            Log("STYLE_CHEW|hero=%d|on=%d", t.hero, int(chew));
         if (t.hero == tree.hero && t.n == tree.n && !memcmp(t.ae, tree.ae, t.n * sizeof(U32))) return Ok;
         tree = t; ++treeSeq;
         { bool poison = false; for (U32 i = 0; i < t.n; ++i) poison |= t.ae[i] == (0x80000000u | ironeye_poison::InnateEffect); ironeye_poison::innateWanted.store(poison); }
@@ -1766,7 +1974,7 @@ inline int32_t RequestImpl(const relic_api::Req* q) noexcept {
     }
     store.dirty = true; ++store.seq;
     // murk / unlocks at once (the game keeps its own murk); the rest with the hub tick
-    if (hub && (q->op == OpSell || q->op == OpUpgrade || q->op == OpRecast || q->op == OpDraw || q->op == OpCleared)) Save();
+    if (hub && (q->op == OpSell || q->op == OpUpgrade || q->op == OpRecast || q->op == OpCleared)) Save();
     return res;
 }
 } // namespace relic_sys

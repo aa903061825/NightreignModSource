@@ -40,6 +40,9 @@ static_assert(sizeof(Status)==264);
 inline bool ValidRequest(const Request& r) noexcept {
     if(r.magic!=Magic || r.version!=Version || r.bytes!=sizeof(Request) || r.reserved!=0) return false;
     if(r.operation==1) return r.requestId==0 && r.master==0 && r.owner==0 && r.expedition==0 && r.expectedSelf==0 && r.backend==0;
+    // The launcher can set this before Steam/ESL has a local identity or a room.
+    // 6 / 7: my Steam room takes people who are not Steam friends, or no longer (steam_lan_route.hpp).
+    if(r.operation>=4 && r.operation<=7) return r.requestId!=0 && !r.master && !r.owner && !r.expedition && !r.expectedSelf && !r.backend;
     // 3 = open my own room, as the round table's Multiplayer -> Invite button does; it names no room.
     if(r.operation==3) return r.requestId!=0 && r.master==0 && r.owner==0 && r.expedition==0 && r.expectedSelf!=0 && (r.backend==Esl || r.backend==Steam);
     return r.operation==2 && r.requestId!=0 && r.master!=0 && r.owner!=0 && r.expectedSelf!=0 && (r.backend==Esl || r.backend==Steam);
@@ -83,6 +86,17 @@ inline Request InGameRequest(const Status& s,std::uint64_t master,std::uint64_t 
     Request r{};r.operation=2;r.master=master;r.owner=owner;r.expedition=0;r.expectedSelf=s.self;r.backend=s.backend;
     r.requestId=ticks>s.requestId?ticks:s.requestId+1;
     return r;
+}
+// The player accepts an invitation while a request is still open. The launcher asks by itself and each ask stays open
+// for up to a minute, so refusing here turned away every accept . Same room: a fresh ask, or one that
+// already has the host connected, is this join (Adopt). An older one, or the launcher's for another room, gives way.
+enum class Accept { Admit, Adopt, Replace };
+inline Accept AcceptOver(const Status& s,bool fromLauncher,std::uint64_t master,std::uint64_t owner,std::uint64_t ticks) noexcept {
+    if(!Pending(s.joinState)) return Accept::Admit;
+    const bool same=s.targetMaster==master && s.targetOwner==owner;
+    const bool fresh=ticks<s.requestId || ticks-s.requestId<10ull*10000000;   // 10 s in 100 ns ticks
+    if(same && (s.joinState!=Requested || fresh)) return Accept::Adopt;
+    return same || fromLauncher ? Accept::Replace : Accept::Admit;            // Admit: Admission says Busy
 }
 inline bool Confirmed(const Status& s,bool nativePeerActive,bool liveDescriptor) noexcept {
     return s.targetMaster && s.master==s.targetMaster && s.owner==s.targetOwner && nativePeerActive &&

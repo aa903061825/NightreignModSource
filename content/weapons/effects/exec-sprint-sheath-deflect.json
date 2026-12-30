@@ -1,0 +1,9 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"ExecSprintStart/exec-sheath-deflect","lines":5,"match":"3923cbe8593f516012da6e283f9fc1ad47ba773bd7d54a7f16d3bc6f6d82a6db","edits":[[3,1,["        return TRUE, UPPER"]],[0,1,["if EldenNRIsNativeExecutorVariant() == TRUE","      and EldenNRVariantNodeIsActive(\"DemonSwordStanceEnd_CMSG00\") == TRUE then","","        -- AddDemonSwordModeBlend is already 0 here; let the sheath callback start the sprint at EzState 0.","        ISENABLE_DEMONSWORDSTANCE_TO_SPRINTSTART = TRUE","        return FALSE","    end","    if EldenNRNativeCursedSwordActive() == TRUE then","        -- Draw intent alone: the blade (707060) shows up a frame later, sheathe then.","        if env(GetSpEffectID, 707060) ~= TRUE then return FALSE end"]]]},
+    {"kind":"hunk","name":"SpeedUpdate/exec-sheath-deflect","lines":1,"match":"744db8266a284c1481a06f8d591e69fecc4b37eedb583e0f08ced01eb3e19a3d","edits":[[0,1,["local _, sprint_layer","    local stick_level = GetVariable(\"MoveSpeedLevel\")"]]]},
+    {"kind":"hunk","name":"SpeedUpdate/exec-sheath-deflect1","lines":1,"match":"d8cb71bd89ea7bfc5a071cf90f585870e88a0a0349e8c94f35a027633f9d54ae","edits":[[0,1,["_, sprint_layer = ExecSprintStart()"]]]},
+    {"kind":"hunk","name":"SpeedUpdate/exec-sheath-deflect2","lines":3,"match":"ef9f47e99f1d95641b1b049d4871b1ae42a1e6dfb3f28656647cf5303d7017ae","edits":[[3,0,["    return sprint_layer"]]]},
+    {"kind":"hunk","name":"MoveStart/exec-sheath-deflect","lines":2,"match":"a2830520ac273d8ed7bd938cd5dd4f402c6961fd52691c8f8d3c8b1f60deee45","edits":[[1,1,["        if SpeedUpdate() == UPPER and blend_type == ALLBODY then","            blend_type = LOWER","        end"]]]}
+  ]
+}

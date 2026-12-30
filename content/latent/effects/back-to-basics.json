@@ -1,0 +1,12 @@
+{
+  "text": [
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8976020,0,"无法发动绝招，提高血量上限、攻击力与技艺威力\n缩短技艺冷却；积累绝招量表时，恢复血量、专注值与精力",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8976020,0,"Disables Ultimate Art, increases maximum HP, attack power, and Character Skill power, and reduces skill cooldown\nRestores HP, FP, and Stamina as the Ultimate Art gauge builds",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8976020,0,"無法發動絕活，提高ＨＰ上限、攻擊力與技藝威力\n縮短技藝冷卻；積累絕活量表時，恢復ＨＰ、ＦＰ與精力",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8976020,0,"アーツを発動できなくなるが、最大HP・攻撃力・スキルの威力を高める\nスキルのクールタイムを短縮し、アーツゲージが蓄積する時、HP・FP・スタミナを回復する",[20,24,50,52,53,410,412,414,420,421]]
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":8976020,"set":{"physicsAttackRate":1.2,"magicAttackRate":1.2,"fireAttackRate":1.2,"thunderAttackRate":1.2,"darkAttackRate":1.2,"magicSubCategoryChange1":0,"shamanParamChange":1,"motionInterval":1,"cycleOccurrenceSpEffectId":8976031}},
+    {"table":"SpEffectParam","id":8976031,"copy":8976020,"set":{"physicsAttackRate":1.0833333,"magicAttackRate":1.0833333,"fireAttackRate":1.0833333,"thunderAttackRate":1.0833333,"darkAttackRate":1.0833333,"effectEndurance":2,"spCategory":20,"isDisableNetSync":1,"maxHpRate":1,"characterSkillCooldownReduction":1,"saveCategory":-1,"spEffectTextId_1":-1,"iconId":-1},"name":"Back to Basics - character skill part (x1.3 in total with 8976020)"}
+  ]
+}

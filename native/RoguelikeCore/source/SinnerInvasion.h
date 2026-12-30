@@ -35,7 +35,7 @@
 //   while it is still in use at +0x3e167a, both locally and on teammates’ machines.
 //   One that cannot be detached is deleted at once. A corpse is natively deleted 6 s after death. (An older implementation instead
 //   remade a live sinner when a guessed spawn tile fell 2 tiles behind; the guess read the wrong field and missed.)
-// - In a team the leash counts every player: the room owner reads its teammates' characters in its own world (SinnerCoop.h).
+
 // - Positions are this game's own numbers: its origin follows its player (x/z re-centre ~30 m out), so spots kept across
 //   frames (the stele hop) move along with a detected re-centre (SINNER_FRAME_SHIFT).
 namespace sinner_invasion {
@@ -310,12 +310,12 @@ inline UP Spawn(UP world,U32 map,U32 pick,const Position& at,float yaw,U32 numbe
  if(pick>=PickCount())return 0;
  const Who e=Lookup(pick);
  alignas(16) U8 init[N::InitBytes];N::Fill(init,e.npc,e.think+ChaseThinkOffset,e.profile,MakeMap(map,state.fieldTile),at,yaw);
- const UP chr=coopSpawn?coop::HostCreate(world,init,number,sharedSlot):sinner_share::SoloCreate(world,init,number);
+ const UP chr=coopSpawn?coop::HostCreate(world,init,number,sharedSlot):sinner_share::SoloCreate(world,init,number,true);
  UP held{};
  const bool shape=chr&&chr!=LocalPlayer()&&Read<UP>(chr)==imageBase+N::PlayerVtable&&Read<UP>(chr+0x5a0)&&Read<UP>(chr+0x5a0)!=LocalData();
  const bool detached=shape&&N::Detach(chr,held);
  if(!detached){
-  Log("SINNER_INVASION_SPAWN_REJECT|pick=%u|npc=%u|profile=%u|chr=%p|shared_slot=%u|why=%s",pick,e.npc,e.profile,reinterpret_cast<void*>(chr),sharedSlot,shape?"detach":"shape");
+  Log("SINNER_INVASION_SPAWN_REJECT|pick=%u|npc=%u|profile=%u|chr=%p|shared_slot=%u|why=%s",pick,e.npc,e.profile,reinterpret_cast<void*>(chr),sharedSlot,shape?"detach":chr?"shape":"not_made");
   if(chr&&chr!=LocalPlayer())(void)N::Delete(world,chr,Read<std::uint64_t>(chr+8));   // never leave a stray on the stage
   sharedSlot=sinner_share::NoSlot;return 0;
  }
@@ -419,7 +419,11 @@ inline bool Respawn(Invader& v,UP world,U32 map,const N::Reading& r,const Positi
 }
 // One invader per call while some are still to place: on the trail, a different sinner from the others of this invasion.
 inline void Place(UP world,UP player,U32 map,const Position& here,ULONGLONG now) noexcept {
- auto& s=state;if(!s.pending||now<s.retryAt)return;
+ auto& s=state;if(!s.pending)return;
+ // A lost spawn can be queued again by Tend, or the second invader can still be waiting.
+ // RollWindow only gates new rolls. Do not bring a daytime retry into the night fight.
+ if(nightNoFollow){s.pending=0;s.retryAt=0;return;}
+ if(now<s.retryAt)return;
  Invader* slot=nullptr;for(auto& v:s.slots)if(!v.actor){slot=&v;break;}
  if(!slot){Log("SINNER_INVASION_CAP|dropped=%u",s.pending);s.pending=0;return;}
  Position at{};float yaw{};
@@ -510,6 +514,18 @@ inline int AnimNewest(UP actor,U32* write=nullptr) noexcept {
  const UP ta=actor?TimeAct(actor):0;if(!ta)return -1;
  const U32 w=Read<U32>(ta+0xe8,99);if(w>=10)return -1;if(write)*write=w;
  return Read<std::int32_t>(ta+0x20+((w+9)%10)*0x14,-1);
+}
+// 0x417850 queues every playing layer again each frame, so the newest entry may be a stance or upper-body layer.
+// Finds the newest entry whose id (mod 1e6) lies in [lo,hi); *at = its play time in clip seconds. An ended clip
+// lingers for up to ten pushes: compare *at between ticks when that matters.
+inline bool AnimQueued(UP actor,int lo,int hi,float* at=nullptr) noexcept {
+ const UP ta=actor?TimeAct(actor):0;if(!ta)return false;
+ const U32 w=Read<U32>(ta+0xe8,99);if(w>=10)return false;
+ for(U32 back=1;back<=10;++back){
+  const UP e=ta+0x20+((w+10-back)%10)*0x14;const int id=Read<std::int32_t>(e,-1);
+  if(id>=0&&id%1000000>=lo&&id%1000000<hi){if(at)*at=Read<float>(e+8);return true;}
+ }
+ return false;
 }
 inline bool IsParried(int anim) noexcept {const int a=anim%1000000;return anim>=0&&(a==5800||a==5810);}   // DamageParryRight/Left (a000_0058x0)
 inline const char* JhName(int a) noexcept {
@@ -643,7 +659,7 @@ inline void Tend(Invader& v,UP world,UP player,U32 map,const Position& here,ULON
   if(r.aiKnown&&!r.aiEnabled){const bool on=N::Ai(r.identity,true);Log("SINNER_INVASION_AI_ON|n=%u|ok=%u",v.number,unsigned(on));}
  }
  float dist{},dy{};const bool known=Apart(r.point,here,dist,dy);   // from this player (the room owner in a team)
- // the nearest player: the room owner or a living teammate's character in this world (SinnerCoop.h roster)
+
  float closest=dist,closestDy=dy,mate{},mateDy{};bool closestKnown=known;
  const bool mateKnown=v.slot!=sinner_share::NoSlot&&coop::NearestMate(r.point,now,mate,mateDy);
  if(mateKnown&&(!closestKnown||mate<closest)){closest=mate;closestDy=mateDy;closestKnown=true;}
@@ -995,9 +1011,22 @@ inline int Fixtures() noexcept {
   require(ok,"curse_short_zero_held");}
  {const auto saved=state;state={};state.seed=12345u;std::array<U32,PickCount()> seen{};
   for(U32 i=0;i<PickCount();++i)++seen[Deal()];bool once=true;for(const U32 n:seen)once&=n==1;require(once&&state.deckLeft==0,"deck_deals_each_once");state=saved;}
+ // FB-bc4f4a60: a daytime placement can still be waiting for its 30 s retry when the ring closes.
+ {const auto saved=state;const bool savedNight=nightNoFollow;
+  for(const U32 mode:{0x101u,0x102u,0x201u,0x202u})for(const bool night:{false,true})for(const U32 count:{1u,2u}){
+   state={};state.pending=count;state.retryAt=1000+RetryMs;state.next=1000+CooldownMs;
+   state.slots[0].actor=1;state.popupAt=6000;
+   nightNoFollow=night&&Feud(mode,true)<FeudAllDay;
+   // One tick before the retry. Even the old code must not touch native position or creation functions here.
+   Place(0,0,0x3c2c2800u,o,1000+RetryMs-1);
+   const bool cancel=night&&(mode&3u)==1u;
+   require(state.pending==(cancel?0u:count)&&state.next==1000+CooldownMs&&state.slots[0].actor==1&&state.popupAt==6000,
+           "day_only_pending_does_not_enter_night");
+  }
+  nightNoFollow=savedNight;state=saved;}
  require(DayCap==3&&FirstRollMs==120000&&CooldownMs==180000,"day_cap_cooldown_11_27");
  require(ThrownAnim(70630)&&ThrownAnim(70010)&&ThrownAnim(71090)&&ThrownAnim(1070630)&&!ThrownAnim(72000)&&!ThrownAnim(69999)&&!ThrownAnim(18000)
-  &&!ThrownAnim(400000)&&!ThrownAnim(-1)&&ZeroConfirmMs<BannerDelayMs+CorpseMs&&ThrownHoldMaxMs>CorpseMs,"thrown_corpse_kept_bug435");
+  &&!ThrownAnim(400000)&&!ThrownAnim(-1)&&ZeroConfirmMs<BannerDelayMs+CorpseMs&&ThrownHoldMaxMs>CorpseMs,"thrown_corpse_kept");
  // 轻 by day in the field only; 重 also in the night-boss fight and the nightlords' arenas (not m12 on the way)
  require(LordArea(0x13000000u)&&LordArea(0x10000000u)&&LordArea(0x120a0000u)&&!LordArea(0x0c000000u)&&!LordArea(0x0a000000u)&&!LordArea(0xffffffffu)&&
   !FieldArea(0x13000000u)&&StageArea(0x13000000u)&&StageArea(0x3c2c2800u)&&!StageArea(0x0c000000u),"lord_area");
@@ -1032,6 +1061,17 @@ inline int Fixtures() noexcept {
   v.freeLow&=~(1ull<<3);ok&=sinner_share::OldestFree(v,last)==0;
   v.freeLow=0;v.freeHigh=0;ok&=sinner_share::OldestFree(v,last)==sinner_share::NoSlot;
   require(ok,"solo_slot_never_used_then_oldest");}
+ // this PC's own characters stay in the low slots, spend no sinner slot, and don't count as sinners of the group.
+ {using namespace sinner_share;const Runtime saved=rt;rt={};View v{};v.valid=true;v.freeLow=~0ull;v.freeHigh=(1ull<<(Slots-64))-1;
+  bool ok=true;for(U32 i=0;i<200;++i){const U32 s=OldestFree(v,rt.lastUse,LocalSlots);ok&=s<LocalSlots&&(i||s==LocalSlots-1);sinner_share::Touch(s);ok&=!Used(s);}
+  require(ok&&!rt.usedLow&&!rt.usedHigh,"local_slots_low_and_unspent");
+  require(OldestFree(v,rt.lastUse)==Slots-1,"sinner_slot_high");sinner_share::Mark(75);require(Used(75)&&!Used(74),"sinner_slot_spent");rt=saved;
+  static U8 chars[3][0x80]{};static UP table[Slots*2]{};const U32 own=0xffffffffu,ours=0x7e000001u;
+  auto put=[&](U32 slot,U32 n,U32 low){memcpy(chars[n]+0x78,&low,sizeof low);table[slot*2]=reinterpret_cast<UP>(chars[n]);};
+  put(0,0,own);put(1,1,own);View g{};g.valid=true;g.table=reinterpret_cast<UP>(table);
+  require(Shared(g)==0,"own_characters_are_no_sinners");put(75,2,ours);require(Shared(g)==1,"shared_sinner_counted");
+  require(BindChange(ours,true,ours,false,0)==Bind::Rebind,"new_owner_takes_over_beside_own_characters");
+  printf("SINNER_LOCAL_SLOTS_PASS|local=%u|shared=%u\n",LocalSlots,Slots-LocalSlots);}
  {sinner_share::View v{};v.valid=true;v.table=0x1000;v.group=7;v.freeLow=1ull<<40;
   sinner_share::Construction c{};c.table=0x1000;c.group=7;c.slot=40;c.solo=true;
   bool ok=sinner_share::Answer(c,v)==41;c.slot=41;ok&=sinner_share::Answer(c,v)==0;

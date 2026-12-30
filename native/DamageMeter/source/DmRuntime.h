@@ -29,6 +29,7 @@ struct View {
     std::vector<ui::NetTag> netTags;   // 联机延迟：游戏左侧在显示、认得出是谁的队友面板
     ui::HudState::Pause pause;         // 全队暂停：F7「对局」页和暂停横幅
     ui::HudState::Pause shrink;        // 暂停缩圈：F7「对局」页第二行和缩圈横幅
+    ui::HudState::Speed speed;         // 缩圈速度：F7「对局」页第三行和上方的小提示
 };
 extern wchar_t gDir[MAX_PATH]; // own DLL directory, never the process working directory
 extern bool gSelfTest;
@@ -40,7 +41,9 @@ void DiscardFight() noexcept;
 void PauseRequested() noexcept;
 // F7「对局」页按了暂停缩圈／继续：工作线程下一拍切换并告诉队友；房主那台替无缝联机按 F4
 void ShrinkPauseRequested() noexcept;
-// 别的 DLL（深渊「本局诅咒」）要全队暂停（DmPause.h ExternalToggle）：工作线程下一拍处理。返回 0 收下，-1 这里停不了
+// F7「对局」页调了缩圈速度（DmShrinkSpeed.h 的档位）：工作线程下一拍改并告诉队友
+void ShrinkSpeedRequested(int value) noexcept;
+// 别的 DLL 要全队暂停（DmPause.h ExternalToggle）：工作线程下一拍处理。返回 0 收下，-1 这里停不了
 int TeamPauseRequest(int want, int quiet) noexcept;
 // 全队暂停现在的样子（DmPause.h PublicState），工作线程每拍更新
 int TeamPauseState() noexcept;
@@ -50,11 +53,13 @@ bool SettleKudos(settle_abi::KudosV1* out) noexcept;
 bool ReceiveKudos(U64 sender, U64 peerNonce, const kudos::Message& msg) noexcept;
 bool SettleRun(settle_abi::RunV1* out) noexcept;
 bool SettleLineup(settle_abi::LineupV1* out) noexcept;
+// 结算页亮出的 MVP（settle_abi.h ShownFn）：工作线程下一拍写进这局战绩
+bool SettleShown(std::uint32_t seq, U64 mvp) noexcept;
 std::uint32_t SettleTest() noexcept;
 bool ReceiveLineup(const lineup::Message& msg, const lineup::Room& room, U64 now) noexcept;
 int SettleTable(int op) noexcept;
 void SettleOwner(int on) noexcept;
-// 别的 DLL 的局内面板开着（永夜遗物「查看」、本局诅咒，都在屏幕右边）：统计面板先让开，跳字照常
+// 别的 DLL 的局内面板开着 统计面板先让开，跳字照常
 void YieldPanel(int on) noexcept;
 bool PanelYielded() noexcept;
 // 一局结束、战绩写盘以后（给玩家自制的结算动画用，导出 DamageMeterSettledRunV1）：

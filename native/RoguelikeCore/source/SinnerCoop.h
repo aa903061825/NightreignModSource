@@ -227,6 +227,11 @@ inline bool OffRemake(U32 number) noexcept {
 }
 inline Roster roster{};
 inline bool Resolves(UP world,UP actor,std::uint64_t handle) noexcept {__try{return N::Resolve(world,handle)==actor;}__except(EXCEPTION_EXECUTE_HANDLER){return false;}}
+inline bool MatePoint(UP world,UP actor,std::uint64_t handle,Position& point) noexcept {
+ if(!actor||!Resolves(world,actor,handle)||Read<std::uint64_t>(actor+8,~handle)!=handle)return false;
+ __try {point=N::CurrentPoint(actor);return N::Finite(point);}
+ __except(EXCEPTION_EXECUTE_HANDLER){return false;}
+}
 inline void Refresh(UP world,ULONGLONG now) noexcept {
  auto& o=roster;
  if(!o.abiChecked){o.abiChecked=true;o.abi=N::RosterAbi();Log("SINNER_COOP_ROSTER_ABI|ok=%u",unsigned(o.abi));}
@@ -253,8 +258,8 @@ inline void Refresh(UP world,ULONGLONG now) noexcept {
   o.readAt=now;
   for(U32 i=0;i<o.count;++i){
    auto& s=o.mates[i];if(!s.actor)continue;
-   if(!Resolves(world,s.actor,s.handle)){s={};continue;}
-   s.at=N::CurrentPoint(s.actor);s.hp=Hp(s.actor);
+   if(!MatePoint(world,s.actor,s.handle,s.at)){s={};continue;}
+   s.hp=Hp(s.actor);
   }
  }
 }
@@ -376,9 +381,12 @@ inline void OwnerFrame(UP world,ULONGLONG now) noexcept {
   for(U32 i=0;i<roster.count;++i)if(roster.mates[i].actor&&roster.mates[i].steam==party.owner){o.actor=roster.mates[i].actor;o.handle=roster.mates[i].handle;break;}
   // two in the room and one other character: that is the owner, whatever its session record says
   if(!o.actor&&party.count==2&&roster.count==1&&roster.mates[0].actor){o.actor=roster.mates[0].actor;o.handle=roster.mates[0].handle;FrameNote("owner_by_elimination",now);}
+  if(o.actor&&!Resolves(world,o.actor,o.handle)){o.actor=0;o.findAt=now+RosterReadMs;}
   if(!o.actor){++o.missing;FrameNote(roster.abi?"owner_character_not_found":"roster_natives_differ",now);}
  }
  if(!o.actor||m.seq==o.seq)return;
+ Position seen{};
+ if(!MatePoint(world,o.actor,o.handle,seen)){o.actor=0;o.findAt=now+RosterReadMs;return;}
  o.seq=m.seq;
  const Position report{m.ox,m.oy,m.oz,1.0F};if(!N::Finite(report))return;
  if(o.reportAt&&now>o.reportAt){
@@ -386,7 +394,6 @@ inline void OwnerFrame(UP world,ULONGLONG now) noexcept {
   if(t>0.02F&&t<1.0F)o.speed=std::sqrt(dx*dx+dy*dy+dz*dz)/t;
  }
  o.report=report;o.reportAt=now;
- const Position seen=N::CurrentPoint(o.actor);if(!N::Finite(seen))return;
  const bool moved=Measure(o.f,seen.x-report.x,seen.y-report.y,seen.z-report.z,o.speed);o.sampleAt=now;
  if(moved&&(o.f.resets<=40||o.f.resets%20==0)){o.logged=nullptr;FrameNote(o.f.resets?"re_centred":"first",now);}
 }
@@ -502,7 +509,8 @@ inline void TendProxy(Proxy& p,const Entry& e,UP world,const Position& here,ULON
   p.gapCount=0;p.gapSum=0.0F;p.gapMax=0.0F;p.unframed=0;
  }
 }
-// Once a second: a character in a used shared slot that neither the stage (owner) nor a copy (teammate) tracks is deleted.
+// Once a second: a sinner (shared alias) in a used shared slot that neither the stage (owner) nor a copy (teammate) tracks is
+// deleted. This PC's own characters are never touched (it deleted the clone of an 隐士 from a slot a 风暴鹰 had used).
 inline void Sweep(UP world,ULONGLONG now) noexcept {
  if(!S::rt.attached||S::rt.world!=world||now-net.sweepAt<SweepEveryMs)return;
  net.sweepAt=now;
@@ -510,7 +518,7 @@ inline void Sweep(UP world,ULONGLONG now) noexcept {
  const bool host=Host();
  for(U32 i=0;i<S::Slots;++i){
   if(!S::Used(i))continue;
-  const UP chr=Read<UP>(v.table+i*16);if(!chr||(Read<U8>(chr+0x1f3)&0x20))continue;
+  const UP chr=Read<UP>(v.table+i*16);if(!chr||(Read<U8>(chr+0x1f3)&0x20)||!S::AliasShape(Read<U32>(chr+0x78)))continue;
   bool tracked=false;
   if(host){for(const auto& q:state.slots)if(q.actor==chr)tracked=true;}
   else for(const auto& q:net.proxies)if(q.actor==chr)tracked=true;

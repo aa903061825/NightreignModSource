@@ -29,50 +29,39 @@
 // The sale price is one fifth of the shop price. For +N items, take the midpoint between their base
 // rarity's price and the price at the upgraded rarity (白+1 1400, 白+2 4600, 白+3 10200, 蓝+1 5200, 蓝+2 10800,
 // 紫+1 14000); the quest has five stages (RelicItems.inc).
-// Only gold items require a second press. Use their own rarity,
-// not the +N price. Other items sell on the first press.
-
-// - A ground sale waits after an orb is made: 10 s, 5 s for a teammate's drop, none for your own. Every orb record is stamped where it
-//   is made: the insert call 0x14057D186 in the record maker 0x14057D0A0, which local drops and orbs from the network both pass.
-//   Own / teammate's drop = an id of type 1 (low nibble: made at a player's feet by 0x140574B50; inventory drop 0x1407E91A0, overflow,
-//   pick leftover); record +0xD0 = the local id of the machine that dropped it (0x140AFE130([0x144217248]), the native compares the
-//   same pair for its own-drops list at 0x140580AB3; the orb packet carries it, 0x140574320 / 0x140571580).
-//- 锁定: a player without the quest, in a room where a teammate carries it, sees 「锁定」 on a weapon orb's use line; the use key locks it
-//  for everyone (RelicPeers type 13: the sender's list, every 2 s and at once on change). A locked orb reads 「已锁定」 for everyone and
-//   cannot be sold on the ground; so does an orb inside its wait. Machines match an orb by its net id (record +0x7C, desc +0x5C,
-//   serialized) and id type; records without a net id (offline) by the id.
-// alone (room of one and no teammate's Core heard) a ground sale never waits.
-//your own lock reads 「解锁」 and the use key
-// takes it off. A locked weapon orb wears an extra light (MarkTick).
-// only a teammate's drop waits, and only
-// 紫 or better (the rarity its +N reaches, as the price), 3 s; enemy / chest drops, your own drops and 白／蓝 sell at once. 锁定 stays.
-//锁定 the same way: only a weapon a player dropped (type 1, anyone's) of 紫
-// or better offers 锁定 (others keep the native prompt); a lock lasts until 解锁. Locks on other orbs (an older Core's) count for nothing.
+//  only 金 asks for the second press again (by its own rarity,
+// not the +N price), as before v6; the others sell on the first press.
+//  (;
+// survey merchant-split-2612, 8153 answers: 50.6 % for the even split). With teammates and the room's 防误卖 on, 卖出 on a weapon of its
+// rarity or above only starts the sale: the weapon stays on the ground, marked by an effect, for the room's seconds, and then sells (SaleTick).
+// Anybody picking it up calls the sale off, and so does a teammate's pin; a teammate's 放行 sells it at once. This holds for the seller's
+// own drops too, so picking up a weapon and dropping it again gains nothing; the  /  lock (no sale and no pickup in the first
+// seconds after a drop) is gone. Alone, with 防误卖 off, or below its rarity: sold on the press, as before.
+// The runes of every sale on the ground are split evenly between the players of the room (GrantHook, message 26); the quest counts the
+// whole sale.
+// players everybody has an even share and each 流浪商人 kCarrierPct more of that share, made on top (Split). A sale at a merchant
+// (MerchantSell.h) is split the same way, by anyone, once somebody in the room carries the line; if nobody does the seller has it all.
+//  the quest's progress is the room's, so a teammate without the line sells at a
+// merchant for the carrier's price. Every sale made with teammates goes out in message 26, with a share of 0 when it is not split (older
+// Cores skip those); each machine counts it once. The message also carries the sender's progress in thousands (every goal is a
+// whole number of them), for whoever came back late or missed a sale: taken only when still ahead of ours after kAheadMs.
+// Insert 0x14057D186 stamps local and received orbs. Pins use the player number and the full orb id (+78), not the pending request id
+namespace beast_ride { bool PromptLine(int id) noexcept; const wchar_t* PromptText(int id) noexcept; }   // BeastRide.inc: the prompt 坐到背上
 namespace weapon_sell {
-inline constexpr U32 kSellText = 120120, kConfirmText = 98988601;   // CL_KeyGuide 卖出 (native) / CL_MenuText_dlc01 确认卖出
-inline constexpr U32 kLockText = 98988610, kHeldText = 98988611;    // CL_MenuText_dlc01 锁定 / 已锁定
-inline constexpr U32 kUnlockText = 98988612;                        // CL_MenuText_dlc01 解锁
-inline constexpr ULONGLONG kMateMs = 3000;                          // the wait after a teammate's drop (5 s, and 10 s after any orb is made)
-inline constexpr int kMateRarity = 2;                               // 紫 and up wait
-
-// FXR 98988610 uses the gold shield bubble 4850 at twice the height, muted (sfxbnd_commoneffects members 95288 / 495288).
-inline constexpr U32 kMarkFx[] = {98988610};
-// the locked mark. 0x14057B540 makes an orb's light: handle node+0xE8 = 0x140EDCE20([0x143C2A098], &handle, &sfx,
-// [0x1439B5E90]+0x30) (sfx = 0x14057C6C0: goods 0x20C, protectors 0x1F5, 0x20E, weapons by type 0x227..0x247), hooked to the orb's
-// transform object node+0xF0 by 0x140ED6000, colour byte by 0x140ED6880 (0..15, the orb FXRs read it); 0x140580B20 takes it down with 0x140ED6760.
-// MarkTick (every 100 ms) gives each locked weapon orb a second effect the same way (the goods light 0x20C; kMarkFx, the
-// sfx id is the FXR id) on the same object, holding a reference to the object (+8, the native count) while it is on; unlocked, gone
-// or remade -> 0x140ED6760 + release. The handle is a counted object, state +0x10 == 3 = played out (0x140ED6740 -> 0x140ED6CF0):
-// a one-shot effect is made again the next tick.
-// Orb lists: [0x143C10B68] (the manager the HUD and the frame walk 0x140578B80 use) +0x38/+0x58/+0x68/+0x78 = types 1/2/4/6
-// (Find 0x140582680), next = node+0.
-inline std::atomic<int> markPick{0};   // index into kMarkFx; -1 = no mark
-inline constexpr UP OrbsSlotRva = 0x3C10B68, SfxMgrSlotRva = 0x3C2A098, SfxCtxSlotRva = 0x39B5E90;
-inline constexpr UP SfxMakeRva = 0xEDCE20, SfxHookRva = 0xED6000, SfxLiveRva = 0xED6740, SfxEndRva = 0xED6760;
-inline constexpr U32 kPeerType = 13, kMaxLocks = 32;
+inline constexpr U32 kSellText = 120120, kConfirmText = 98988601;
+inline constexpr U32 kHeldText = 98988611, kAllowText = 98988613, kSellingText = 98988614;   // CL_MenuText_dlc01 已锁定 / 放行 / 即将卖出
+inline constexpr U32 kSaleFx = 98988620;                              // FXR on a waiting weapon: a gold light pillar (vanilla 803190, recoloured and denser; fx/pillar.mjs)
+inline constexpr U8 kSaleType = 26, kSaleFormat = 0xB1;
+inline constexpr int kMaxTotal = 200000;                              // a teammate's sale above this is no sale (金 at +275 % = 73500)
+inline constexpr U8 kPeerType = 13, kGuardFormat = 0xA1;
 inline constexpr ULONGLONG kPeerEveryMs = 2000, kPeerStaleMs = 10000;
-inline constexpr UP InsertRva = 0x5803C0, LocalIdRva = 0xAFE130, LocalIdSlotRva = 0x4217248;
+inline constexpr ULONGLONG kAheadMs = kPeerStaleMs + 2000;            // no payment of a sale is repeated that long
+inline constexpr int kCarrierPct = 20;                                // a carrier's extra, of an even share
+inline constexpr UP InsertRva = 0x5803C0;
+inline constexpr UP PinManRva = 0x3C17BE0, PlayerNoRva = 0xB83220;
 inline constexpr UP InsRelay = 0xFDA0, InsEnd = 0xFDB0;              // near page after merchant-sell (..0xFDA0), checked zero
+inline constexpr UP LineRelay = 0xFDB0, LineEnd = 0xFDC0;            // near page after InsRelay (..0xFDB0), checked zero
+inline constexpr UP OrbManRva = 0x3C10B68;
 inline constexpr int kPrice[4] = {800, 2000, 8400, 19600};         // 白 蓝 紫 金 = shop 4000 / 10000 / 42000 / 98000 / 5 (/ 4 before)
 inline constexpr int kGold = 3, kSellMode = 0x5E110001;             // pick mode no native caller uses (native: -1, 0x31, slots)
 inline constexpr std::uint64_t kArmMs = 3000;
@@ -105,32 +94,22 @@ inline constexpr Guard kGuards[] = {
     {0x5CDAF9, {0x48, 0x8B, 0x0D, 0x48, 0x97, 0x64, 0x03}, 7},   // rune recovery: mov rcx,[RuneHudRva]
     {0x5CDB39, {0x48, 0x8B, 0x49, 0x10, 0x45, 0x8D, 0x41, 0x01, 0xE8, 0x6A, 0xFC, 0x55, 0x00}, 13},   // +0x10, type 1, call RuneNotify
 };
-// optional (a miss leaves the wait and the owner test out; 锁定 still works): the record insert, the local id and its use
+// Record insert and the native pin list. Never call the new ABI on a guard miss.
 inline constexpr Site kInsert{0x57D186, {0xE8, 0x35, 0x32, 0x00, 0x00}};
 inline constexpr Guard kOwnGuards[] = {
     {InsertRva, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x20, 0x56, 0x57, 0x41, 0x56, 0x48, 0x83}, 16},
-    {LocalIdRva, {0x48, 0x8B, 0x09, 0x48, 0x85, 0xC9, 0x74, 0x07, 0x48, 0x8B, 0x01, 0x48, 0xFF, 0x60, 0x50, 0x33}, 16},
-    {0x580A74, {0x48, 0x8B, 0x0D, 0xCD, 0x67, 0x69, 0x03}, 7},                                        // mov rcx,[LocalIdSlotRva]
-    {0x580AAE, {0xE8, 0x7D, 0xD6, 0x57, 0x00, 0x41, 0x3B, 0x86, 0xD0, 0x00, 0x00, 0x00}, 12},         // call LocalId; cmp eax,[node+0xD0]
     {0x5826E0, {0x48, 0x8D, 0x4F, 0x78, 0x48, 0x8D, 0x55, 0x30}, 8},                                  // Find: the id at node+0x78
-    {0x5743E1, {0x41, 0x8B, 0x46, 0x5C}, 4},                                                          // serializer: the net id (desc+0x5C)
+    {0x7C7521, {0x48, 0x8B, 0x0D, 0xB8, 0x06, 0x45, 0x03}, 7},   // HUD: mov rcx,[CSPinMan]
+    {PlayerNoRva, {0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x05, 0x7D, 0xBE, 0x08, 0x03}, 11},
+    {0xB9FE25, {0x48, 0x8B, 0x43, 0x10, 0x44, 0x38, 0x38, 0x75, 0x33, 0x8B, 0x40, 0x1C}, 12},   // record, type, orb id
+    {0xB9FC40, {0x4C, 0x8B, 0x73, 0x10, 0xE8, 0xD7, 0x35, 0xFE, 0xFF, 0x66, 0x41, 0x3B, 0x46, 0x02}, 14},   // local vs pin+2
 };
-// optional (a miss leaves the mark out): the light calls, their two slots at the orb maker, the manager slot, the list walk
-inline constexpr Guard kGlowGuards[] = {
-    {0xED6CF0, {0x33, 0xC0, 0x83, 0x79, 0x10, 0x03, 0x0F, 0x95, 0xC0, 0xC3}, 10},                     // live: state +0x10 != 3
-    {SfxMakeRva, {0x48, 0x89, 0x54, 0x24, 0x10, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x49, 0x8B, 0xC0, 0x48, 0x8B, 0xDA}, 16},
-    {SfxHookRva, {0x48, 0x8B, 0x09, 0x48, 0x85, 0xC9, 0x74, 0x0A, 0x48, 0x8B, 0x01, 0x48, 0xFF, 0xA0, 0x98, 0x00}, 16},
-    {SfxLiveRva, {0x48, 0x8B, 0x09, 0x48, 0x85, 0xC9, 0x0F, 0x85}, 8},
-    {SfxEndRva, {0x40, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xF9, 0x48, 0x8B, 0x09, 0x48, 0x85, 0xC9, 0x74}, 16},
-    {0x57B60F, {0x48, 0x8B, 0x0D, 0x82, 0xEA, 0x6A, 0x03}, 7},                                        // orb maker: mov rcx,[SfxMgrSlotRva]
-    {0x57B649, {0x4C, 0x8B, 0x0D, 0x40, 0xA8, 0x43, 0x03, 0x49, 0x83, 0xC1, 0x30}, 11},               // mov r9,[SfxCtxSlotRva]; add r9,0x30
-    {0x57B86D, {0x48, 0x8D, 0x4F, 0x08, 0xE8}, 5},                                                    // the object's count at +8
-    {0x57B87D, {0x49, 0x8B, 0xD6, 0x48, 0x8B, 0xCE, 0xE8}, 7},                                        // hook(handle, object node+0xF0)
-    {0x7C76FE, {0x48, 0x8B, 0x0D, 0x63, 0x94, 0x44, 0x03}, 7},                                        // HUD: mov rcx,[OrbsSlotRva]
-    {0xC36594, {0x48, 0x8B, 0x0D, 0xCD, 0xA5, 0xFD, 0x02}, 7},                                        // frame walk: mov rcx,[OrbsSlotRva]
-    {0x5826D4, {0x48, 0x8B, 0x7E, 0x38}, 4},                                                          // Find: first type-1 node
-    {0x5826F1, {0x48, 0x8B, 0x3F}, 3},                                                                // Find: next = [node]
-};
+
+// The prompt's first line (队友骑大狗), and the orb manager the waiting sales use.
+inline constexpr Site kHudMain{0x7C6AF5, {0xE8, 0x86, 0x37, 0xFE, 0xFF}};
+inline constexpr Guard kLineGuard{0x7C6AED, {0x41, 0x8B, 0xD7, 0x48, 0x8D, 0x4C, 0x24, 0x40}, 8};   // edx = text, rcx = out
+inline constexpr Guard kOrbManGuard{0x5CA0EA, {0x48, 0x8B, 0x0D, 0x77, 0x6A, 0x64, 0x03}, 7};      // the orb trigger: mov rcx,[OrbManRva]
+static_assert(OrbManRva == 0x5CA0EA + 7 + 0x03646A77);
 
 //a sale pays through the game's own rune credit, as kill runes do.
 // 0x1402098C0(PlayerGameData, delta) clamps and writes +0x6C; a gain also goes to +0x70 / +0x110 and, while +0x710 is set, to
@@ -143,7 +122,7 @@ inline constexpr Guard kCreditGuards[] = {
     {0x209931, {0x80, 0xBB, 0x10, 0x07, 0x00, 0x00, 0x00}, 7},                                                        // cmp byte [rbx+0x710],0
     {0x209940, {0x48, 0x8B, 0x05, 0x89, 0xDF, 0x9F, 0x03, 0x48, 0x8B, 0x48, 0x40}, 11},                                // [GameDataMan]+0x40
 };
-std::atomic<bool> on{}, creditOn{};
+std::atomic<bool> on{}, creditOn{}, saleOn{}, lineOn{};   // saleOn: the wait; lineOn: HudMainHook is in (BeastRide.inc asks)
 std::atomic<U32> lines{}, seen{}, sold{};
 std::atomic<U32> armedId{0xFFFFFFFFu};
 std::atomic<std::uint64_t> armedAt{};
@@ -207,13 +186,13 @@ inline bool Ground() noexcept {
 }
 
 // a plain weapon orb: one entry, weapon category, no choice bits (the HUD skips its 图钉／使用 lines for those)
-// net = the net id (+0x7C), owner = the dropper's local id (+0xD0, type-1 ids only)
+// net = the request id (+0x7C, diagnostics only), owner = the dropper's local id (+0xD0, type 1; diagnostics only)
 struct Orb { bool ok = false; U32 item = 0; int rarity = -1; std::uint16_t flags = 0; U32 net = 0, owner = 0; };
 inline Orb Look(UP orbs, U32 id) noexcept {
     Orb o;
     __try {
         const UP rec = Fn<UP(__fastcall*)(UP, U32)>(FindRva)(orbs, id);
-        if (!rec || Read<U8>(rec + 0x20) != 1) return o;
+        if (!rec || !id || Read<U32>(rec + 0x78) != id || Read<U8>(rec + 0x20) != 1) return o;
         o.item = Read<U32>(rec + 0x28); o.flags = Read<std::uint16_t>(rec + 0xCA);
         o.net = Read<U32>(rec + 0x7C); o.owner = Read<U32>(rec + 0xD0);
         if ((o.item >> 28) != 0 || (o.flags & 0x180)) return o;
@@ -226,149 +205,117 @@ inline bool Armed(U32 id) noexcept {
     return armedId.load(std::memory_order_relaxed) == id && GetTickCount64() - armedAt.load(std::memory_order_relaxed) <= kArmMs;
 }
 
-// ---- when each orb was made (the insert hook), this machine's local id, the locks (ours + the teammates')
-inline std::atomic<bool> stampOn{};   // the insert hook and the local id are in (kOwnGuards)
-struct Made { U32 id = 0, net = 0; ULONGLONG at = 0; };
-inline SRWLOCK madeLock = SRWLOCK_INIT;
-inline std::array<Made, 256> made{};
-inline U32 madeNext = 0;
+// An allowance belongs to one insertion: reusing an id always stamps a new generation. Only shared, numbered orbs travel.
+struct Key { U32 id, item; };
+inline bool SharedOrb(U32 id) noexcept { return (id & 0x10) && (id >> 5); }
+struct Made { Key key{}; ULONGLONG at{}, allowedAt{}; bool allowed{}, ours{}; };
+inline SRWLOCK madeLock = SRWLOCK_INIT;   // made, sales, sellers
+inline std::array<Made, 1024> made{};
+inline U32 madeNext{};
+inline bool dirty{};
 inline std::atomic<U32> madeN{};
-inline void Stamp(U32 id, U32 net) noexcept {
+inline std::atomic<bool> stampOn{};
+inline Made* FindMade(U32 id) noexcept {   // caller holds madeLock
+    for (auto& m : made) if (m.key.id == id) return &m;
+    return nullptr;
+}
+// The sales this machine has pressed and that still wait. picked = the native pick is under way (a client waits for the host).
+struct Sale { Key key{}; ULONGLONG at{}, due{}, picked{}; };
+inline constexpr U32 kMaxSales = 32;
+inline std::array<Sale, kMaxSales> sales{};
+inline U32 saleN{};
+inline bool saleDirty{};
+inline void Stamp(U32 id, U32 item) noexcept {
+    if (!id) return;
     const ULONGLONG now = GetTickCount64();
     AcquireSRWLockExclusive(&madeLock);
-    made[madeNext] = Made{id, net, now}; madeNext = (madeNext + 1) % static_cast<U32>(made.size());
+    if (Made* old = FindMade(id)) *old = {};
+    for (U32 i = 0; i < saleN;) if (sales[i].key.id == id) { sales[i] = sales[--saleN]; saleDirty = true; } else ++i;   // another weapon under that id
+    if (armedId.load() == id) armedId = 0xFFFFFFFFu;
+    made[madeNext] = Made{{id, item}, now};
+    madeNext = (madeNext + 1) % U32(made.size());
     ReleaseSRWLockExclusive(&madeLock);
-    if (madeN.fetch_add(1, std::memory_order_relaxed) < 30) Log("WEAPON_SELL_MADE|id=%08x|net=%08x", id, net);
+    if (madeN.fetch_add(1, std::memory_order_relaxed) < 30) Log("WEAPON_SELL_MADE|id=%08x|item=%08x", id, item);
 }
-inline ULONGLONG MadeAt(U32 id) noexcept {   // 0 = not seen being made (older than the ring, or before the hook)
-    ULONGLONG at = 0;
-    AcquireSRWLockShared(&madeLock);
-    for (const Made& m : made) if (m.at && m.id == id && m.at > at) at = m.at;
-    ReleaseSRWLockShared(&madeLock);
-    return at;
+inline bool Allow(Key k, bool local, ULONGLONG now) noexcept {
+    bool changed = false;
+    AcquireSRWLockExclusive(&madeLock);
+    Made* m = FindMade(k.id);
+    if (m && m->key.item == k.item && !m->allowed) {
+        m->allowed = true; m->ours = local; m->allowedAt = now; changed = true;
+        if (local) dirty = true;
+    }
+    ReleaseSRWLockExclusive(&madeLock);
+    return changed;
 }
-inline bool LocalId(U32& out) noexcept {
-    if (!stampOn.load(std::memory_order_relaxed)) return false;
+
+// Read the live list on every decision, including the second gold press. Remote pins remain until
+// the native delete, even at time zero. A reply, a map pin or a matching self pin never hides a second owner.
+enum class Pin : U8 { Clear, Other, Unknown };
+inline Pin PinOf(U32 id) noexcept {
+    if (!stampOn.load(std::memory_order_relaxed)) return Pin::Unknown;
     __try {
-        const UP slot = Read<UP>(imageBase + LocalIdSlotRva);
-        if (!slot || !Read<UP>(slot)) return false;
-        out = Fn<U32(__fastcall*)(UP)>(LocalIdRva)(slot);
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-}
-enum class Drop : U8 { Other, Own, Mate };
-inline Drop DropOf(U32 id, const Orb& o, U32* local = nullptr) noexcept {
-    if ((id & 0xF) != 1) return Drop::Other;
-    U32 me = 0;
-    if (!LocalId(me)) return Drop::Own;   // No owner test is available.
-    if (local) *local = me;
-    return o.owner == me ? Drop::Own : Drop::Mate;
-}
-inline ULONGLONG WaitLeft(U32 id, const Orb& o) noexcept {   // ms the ground sale still waits (a teammate's 紫+ drop only)
-    if (DropOf(id, o) != Drop::Mate || Reached(o.rarity, Level(o.item)) < kMateRarity) return 0;
-    const ULONGLONG at = MadeAt(id), now = GetTickCount64();
-    return at && now - at < kMateMs ? kMateMs - (now - at) : 0;
-}
-
-#pragma pack(push, 1)
-struct Key { U32 net, id; };   // id: the sender's record id (its low nibble = the type)
-struct LockMsg { relic_sys::peers::Head h; U8 merchant, n, pad[2]; Key k[kMaxLocks]; };   // sent as 32 + 8 n
-#pragma pack(pop)
-static_assert(sizeof(Key) == 8 && sizeof(LockMsg) == 32 + 8 * kMaxLocks);
-inline constexpr U32 kLockHead = U32(sizeof(LockMsg) - sizeof(Key) * kMaxLocks);
-struct Mate { std::uint64_t steam = 0; ULONGLONG at = 0; bool merchant = false; U8 n = 0; Key k[kMaxLocks]{}; };
-inline SRWLOCK lockLock = SRWLOCK_INIT;
-inline Key ownLocks[kMaxLocks]{}; inline U32 ownN = 0, ownNext = 0;   // our locks, the oldest goes first
-inline Mate mates[6]{};
-inline bool ownDirty = false;
-inline U32 lockSeq = 0; inline ULONGLONG lockSentAt = 0; inline bool merchantSent = false;
-inline std::atomic<U32> peerLines{};
-inline bool Same(const Key& k, U32 net, U32 id) noexcept {
-    if (k.net && net) return k.net == net && (k.id & 0xF) == (id & 0xF);
-    return k.id == id;
-}
-inline U8 LockOf(U32 net, U32 id) noexcept {   // 0 none, 1 ours, 2 a teammate's
-    const ULONGLONG now = GetTickCount64();
-    U8 hit = 0;
-    AcquireSRWLockShared(&lockLock);
-    for (U32 i = 0; i < ownN && !hit; ++i) if (Same(ownLocks[i], net, id)) hit = 1;
-    for (const Mate& m : mates) {
-        if (hit || !m.steam || now - m.at > kPeerStaleMs) continue;
-        for (U32 i = 0; i < m.n && !hit; ++i) if (Same(m.k[i], net, id)) hit = 2;
-    }
-    ReleaseSRWLockShared(&lockLock);
-    return hit;
-}
-inline bool Locked(U32 net, U32 id) noexcept { return LockOf(net, id) != 0; }
-// what 锁定 may hold: a player's drop (type 1, whoever dropped it) of 紫 or better
-inline bool Lockable(U32 id, int rarity, U32 item) noexcept { return (id & 0xF) == 1 && Reached(rarity, Level(item)) >= kMateRarity; }
-inline bool LockableItem(U32 id, U32 item) noexcept {
-    if ((id & 0xF) != 1) return false;
-    __try { return Lockable(id, Rarity(item), item); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
-}
-inline bool AnyLock() noexcept {
-    const ULONGLONG now = GetTickCount64();
-    AcquireSRWLockShared(&lockLock);
-    bool any = ownN != 0;
-    for (const Mate& m : mates) any |= m.steam && m.n && now - m.at <= kPeerStaleMs;
-    ReleaseSRWLockShared(&lockLock);
-    return any;
-}
-inline bool MateMerchant() noexcept {   // a teammate on this Core carries 任务：流浪商人
-    const ULONGLONG now = GetTickCount64();
-    bool any = false;
-    AcquireSRWLockShared(&lockLock);
-    for (const Mate& m : mates) any |= m.steam && m.merchant && now - m.at <= kPeerStaleMs;
-    ReleaseSRWLockShared(&lockLock);
-    return any;
-}
-// alone, a ground sale never waits. Teammates = the room the other Core parts use
-// (RelicEngine's 12 s rule) or a teammate's Core heard on type 13.
-inline bool Together() noexcept {
-    if (sinner_invasion::coop::party.count > 1) return true;
-    const ULONGLONG now = GetTickCount64();
-    bool any = false;
-    AcquireSRWLockShared(&lockLock);
-    for (const Mate& m : mates) any |= m.steam && now - m.at <= kPeerStaleMs;
-    ReleaseSRWLockShared(&lockLock);
-    return any;
-}
-inline void AddLock(U32 net, U32 id) noexcept {
-    AcquireSRWLockExclusive(&lockLock);
-    bool have = false;
-    for (U32 i = 0; i < ownN && !have; ++i) have = Same(ownLocks[i], net, id);
-    if (!have) {
-        ownLocks[ownNext] = Key{net, id}; ownNext = (ownNext + 1) % kMaxLocks; if (ownN < kMaxLocks) ++ownN;
-        ownDirty = true;
-    }
-    ReleaseSRWLockExclusive(&lockLock);
-}
-inline void RemoveLock(U32 net, U32 id) noexcept {   // 解锁: ours only; the order (oldest first) stays
-    AcquireSRWLockExclusive(&lockLock);
-    Key keep[kMaxLocks]{}; U32 m = 0;
-    const U32 first = ownN < kMaxLocks ? 0 : ownNext;
-    for (U32 i = 0; i < ownN; ++i) { const Key& k = ownLocks[(first + i) % kMaxLocks]; if (!Same(k, net, id)) keep[m++] = k; }
-    if (m != ownN) {
-        for (U32 i = 0; i < kMaxLocks; ++i) ownLocks[i] = i < m ? keep[i] : Key{};
-        ownN = m; ownNext = m % kMaxLocks; ownDirty = true;
-    }
-    ReleaseSRWLockExclusive(&lockLock);
+        const UP mgr = Read<UP>(imageBase + PinManRva);
+        if (!mgr) return Pin::Unknown;
+        const UP head = Read<UP>(mgr + 0x10);
+        const auto count = Read<std::uint64_t>(mgr + 0x18, ~0ull);
+        if (!head || count > 1024) return Pin::Unknown;
+        UP node = Read<UP>(head);
+        int me = 0;
+        for (std::uint64_t i = 0; i < count; ++i) {
+            if (!node || node == head) return Pin::Unknown;
+            const UP pin = Read<UP>(node + 0x10);
+            if (!pin) return Pin::Unknown;
+            const U32 key = *reinterpret_cast<const volatile U32*>(pin);
+            if (U8(key) == 1 && *reinterpret_cast<const volatile U32*>(pin + 0x1C) == id) {
+                if (!me) me = Fn<std::int16_t(__fastcall*)()>(PlayerNoRva)();
+                if (me <= 0) return Pin::Unknown;
+                if (std::int16_t(key >> 16) != me) return Pin::Other;
+            }
+            node = Read<UP>(node);
+        }
+        return node == head ? Pin::Clear : Pin::Unknown;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return Pin::Unknown; }
 }
 
-// what the use line offers on this orb
-enum class Act : U8 { None, Sell, Held, Lock, Unlock };   // Held = 已锁定
-struct View { Act act = Act::None; Orb o; };
+// Published by the game thread for the HUD and candidate hooks. Keep v8's fallback on a brief party read gap.
+inline std::atomic<bool> partyActive{};
+inline std::atomic<ULONGLONG> heardAt{};
+inline bool Recent(ULONGLONG at, ULONGLONG now) noexcept { return at && now <= at + kPeerStaleMs; }
+inline bool Together(ULONGLONG now) noexcept { return partyActive.load() || Recent(heardAt.load(), now); }
+inline bool Protect(ULONGLONG now) noexcept { return (relic_sys::guardRoom.load() & relic_api::kGuardOn) && Together(now); }
+// The teammates' waiting sales (message 26). Hearing one also means that Core takes its share of a sale.
+struct Seller { std::uint64_t steam{}; ULONGLONG at{}; U32 seq{}; U32 n{}; Key keys[kMaxSales]{}; U32 runes{}; };   // runes: its progress
+inline Seller sellers[6]{};
+inline std::array<std::uint64_t, 6> carriers{};   // the teammates with the line (message 13), under madeLock
+inline std::atomic<U32> mateSales{};   // their total: nothing to look up while it is 0
+
+// None; Sell; Held = 已锁定, a teammate's pin; Selling = our own sale waits; Allow = 放行, a teammate's sale waits.
+enum class Act : U8 { None, Sell, Held, Selling, Allow };
+struct View { Act act = Act::None; Orb o; Pin pin = Pin::Clear; bool wait{}; };   // wait: a sale pressed now waits the room's time
 inline View Decide(UP orbs, U32 id) noexcept {
     View v;
     if (!on.load(std::memory_order_relaxed)) return v;
     const bool seller = relic_sys::items::merchantQuest.load(std::memory_order_relaxed);
-    if (!seller && !MateMerchant()) return v;   // the native prompt
+    const ULONGLONG now = GetTickCount64();
+    const bool protect = Protect(now), mates = protect && mateSales.load(std::memory_order_relaxed);
+    if (!seller && !mates) return v;
     v.o = Look(orbs, id);
     if (!v.o.ok) return v;
-    const bool can = Lockable(id, v.o.rarity, v.o.item);
-    const U8 lock = can ? LockOf(v.o.net, id) : 0;
-    if (seller) v.act = lock || (Together() && WaitLeft(id, v.o)) ? Act::Held : Act::Sell;
-    else if (can) v.act = lock == 1 ? Act::Unlock : lock ? Act::Held : Act::Lock;
+    bool mine = false, theirs = false, allowed = false;
+    AcquireSRWLockShared(&madeLock);
+    for (U32 i = 0; i < saleN; ++i) mine |= sales[i].key.id == id && sales[i].key.item == v.o.item;
+    if (mates && SharedOrb(id)) for (const Seller& s : sellers) if (Recent(s.at, now)) for (U32 i = 0; i < s.n; ++i) theirs |= s.keys[i].id == id && s.keys[i].item == v.o.item;
+    if (const Made* m = FindMade(id)) allowed = m->allowed && m->key.item == v.o.item;
+    ReleaseSRWLockShared(&madeLock);
+    if (seller && mine) { v.act = Act::Selling; return v; }
+    if (theirs) { v.act = allowed ? Act::None : Act::Allow; return v; }
+    if (!seller) return v;
+    if (protect) {
+        v.pin = PinOf(id);
+        v.wait = !allowed && Reached(v.o.rarity, Level(v.o.item)) >= relic_api::GuardRarity(relic_sys::guardRoom.load());
+    }
+    v.act = v.pin != Pin::Clear ? Act::Held : Act::Sell;
     return v;
 }
 
@@ -378,14 +325,16 @@ bool __fastcall HudUseHook(UP orbs, U32 id) {
     hudAct = Act::None; hudSell = false;
     if (Fn<UsableFn>(UsableRva)(orbs, id)) return true;
     const View v = Decide(orbs, id);
+    static Pin lastPin = Pin::Clear;
+    static Act lastAct = Act::None;
+    if (v.act == Act::Held && (id != seenId || v.pin != lastPin || v.act != lastAct)) Log("WEAPON_SELL_LOCK|id=%08x|pin=%u", id, unsigned(v.pin));
+    lastPin = v.pin; lastAct = v.act;
     if (id != seenId && v.o.item) {
         seenId = id;
-        if (seen.fetch_add(1, std::memory_order_relaxed) < 60) {
-            U32 local = 0; const Drop d = DropOf(id, v.o, &local);
-            Log("WEAPON_SELL_SEEN|id=%08x|ok=%u|item=%08x|rarity=%d|flags=%04x|net=%08x|owner=%08x|local=%08x|drop=%u|wait=%llu|mates=%u|act=%u",
-                id, unsigned(v.o.ok), v.o.item, v.o.rarity, unsigned(v.o.flags), v.o.net, v.o.owner, local, unsigned(d),
-                static_cast<unsigned long long>(WaitLeft(id, v.o)), unsigned(Together()), unsigned(v.act));
-        }
+        if (seen.fetch_add(1, std::memory_order_relaxed) < 60)
+            Log("WEAPON_SELL_SEEN|id=%08x|ok=%u|item=%08x|rarity=%d|flags=%04x|net=%08x|owner=%08x|room=%u|mates=%u|act=%u|wait=%u",
+                id, unsigned(v.o.ok), v.o.item, v.o.rarity, unsigned(v.o.flags), v.o.net, v.o.owner, unsigned(relic_sys::guardRoom.load()),
+                unsigned(Together(GetTickCount64())), unsigned(v.act), unsigned(v.wait));
     }
     if (v.act == Act::None) return false;
     hudAct = v.act; hudSell = v.act == Act::Sell;
@@ -395,37 +344,47 @@ bool __fastcall HudUseHook(UP orbs, U32 id) {
 void* __fastcall HudTextHook(void* out, int id) {
     switch (hudAct) {
     case Act::Sell: return hudArmed ? Fn<TextFn>(MenuTextRva)(out, static_cast<int>(kConfirmText)) : Fn<TextFn>(KgTextRva)(out, static_cast<int>(kSellText));
-    case Act::Lock: return Fn<TextFn>(MenuTextRva)(out, static_cast<int>(kLockText));
+    case Act::Allow: return Fn<TextFn>(MenuTextRva)(out, static_cast<int>(kAllowText));
+    case Act::Selling: return Fn<TextFn>(MenuTextRva)(out, static_cast<int>(kSellingText));
     case Act::Held: return Fn<TextFn>(MenuTextRva)(out, static_cast<int>(kHeldText));
-    case Act::Unlock: return Fn<TextFn>(MenuTextRva)(out, static_cast<int>(kUnlockText));
     default: return Fn<TextFn>(AbTextRva)(out, id);
     }
 }
-// ---- the candidate list: lets the use key act on a weapon orb (卖出 / 锁定; on 已锁定 it does nothing, rather than fall through
-// to the quick item the same key uses)
+// ---- the prompt's first line: only 队友骑大狗 changes it (a weapon on the ground can always be picked up)
+void* __fastcall HudMainHook(void* out, int id) {
+    if (!::beast_ride::PromptLine(id)) return Fn<TextFn>(AbTextRva)(out, id);
+    void* text = Fn<TextFn>(MenuTextRva)(out, id); const wchar_t*& line = *static_cast<const wchar_t**>(out);   // CL_MenuText_dlc01 坐到背上; a game language without the row gets the English one
+    if (!line || !*line) line = ::beast_ride::PromptText(id);
+    return text;
+}
+// ---- the candidate list: lets the use key act on a weapon orb (卖出 / 放行; on 已锁定 and 即将卖出 it does nothing, rather than
+// fall through to the quick item the same key uses)
 bool __fastcall CandUseHook(UP orbs, U32 id) {
     if (Fn<UsableFn>(UsableRva)(orbs, id)) return true;
     return Decide(orbs, id).act != Act::None;
 }
-// ---- the use key on an orb: 锁定, or pick it with kSellMode (gold: the first press arms)
+// ---- the use key on an orb: 放行, or 卖出 (gold: the first press arms): start the wait, or pick it with kSellMode at once
+inline bool BeginSale(U32 id, U32 item, ULONGLONG now) noexcept {
+    const ULONGLONG ms = 1000ull * relic_api::GuardSeconds(relic_sys::guardRoom.load());
+    AcquireSRWLockExclusive(&madeLock);
+    const bool ok = saleN < kMaxSales;
+    if (ok) { sales[saleN++] = Sale{{id, item}, now, now + ms}; saleDirty = true; }
+    ReleaseSRWLockExclusive(&madeLock);
+    if (lines.fetch_add(1, std::memory_order_relaxed) < 400) Log("WEAPON_SELL_WAIT|id=%08x|item=%08x|ms=%llu|ok=%u", id, item, ms, unsigned(ok));
+    return ok;
+}
 void __fastcall UsePickHook(UP orbs, U32 id, int mode) {
     if (!on.load(std::memory_order_relaxed) || Fn<UsableFn>(UsableRva)(orbs, id)) { Fn<PickFn>(PickRva)(orbs, id, mode); return; }
     const View v = Decide(orbs, id);
     const Orb& o = v.o;
-    if (v.act == Act::None) { Fn<PickFn>(PickRva)(orbs, id, mode); return; }
-    if (v.act == Act::Held) {
-        if (lines.fetch_add(1, std::memory_order_relaxed) < 400) Log("WEAPON_SELL_HELD|id=%08x|net=%08x|item=%08x", id, o.net, o.item);
+    switch (v.act) {
+    case Act::None:   // a teammate's sale may have ended between candidate and use. Do not turn 放行 into a pickup.
+        if (!o.ok && !Look(orbs, id).ok) Fn<PickFn>(PickRva)(orbs, id, mode);
         return;
-    }
-    if (v.act == Act::Unlock) {
-        RemoveLock(o.net, id);
-        if (lines.fetch_add(1, std::memory_order_relaxed) < 400) Log("WEAPON_SELL_UNLOCK|id=%08x|net=%08x|item=%08x", id, o.net, o.item);
-        return;
-    }
-    if (v.act == Act::Lock) {
-        AddLock(o.net, id);
-        if (lines.fetch_add(1, std::memory_order_relaxed) < 400) Log("WEAPON_SELL_LOCK|id=%08x|net=%08x|item=%08x", id, o.net, o.item);
-        return;
+    case Act::Held: Log("WEAPON_SELL_PIN_BLOCK|id=%08x|item=%08x|unknown=%u", id, o.item, unsigned(v.pin == Pin::Unknown)); return;
+    case Act::Selling: return;
+    case Act::Allow: if (Allow({id, o.item}, true, GetTickCount64())) Log("WEAPON_SELL_ALLOW|id=%08x|item=%08x", id, o.item); return;
+    case Act::Sell: break;
     }
     if (o.rarity >= kGold && !Armed(id)) {
         armedId.store(id, std::memory_order_relaxed); armedAt.store(GetTickCount64(), std::memory_order_relaxed);
@@ -433,8 +392,68 @@ void __fastcall UsePickHook(UP orbs, U32 id, int mode) {
         return;
     }
     armedId.store(0xFFFFFFFFu, std::memory_order_relaxed);
+    if (v.wait && saleOn.load(std::memory_order_relaxed)) { (void)BeginSale(id, o.item, GetTickCount64()); return; }
     if (lines.fetch_add(1, std::memory_order_relaxed) < 400) Log("WEAPON_SELL_PICK|id=%08x|item=%08x|rarity=%d", id, o.item, o.rarity);
     Fn<PickFn>(PickRva)(orbs, id, kSellMode);
+}
+
+// ---- 均分: a sale is split evenly between the players in the room whose Core can take a share (message 26); a carrier's share is
+// kCarrierPct larger. The rest of the division stays with the seller. A share is a rune gain like any other: the game's credit, then
+// the HUD counter. Carriers and the others are two payments, each with its own serial: a Core of  takes either.
+struct Paid { U32 serial, item; int total, share; std::uint64_t to[5]; };
+inline constexpr U32 kMaxPaid = 16;                 // in one message
+struct PaidOut { Paid p{}; ULONGLONG at{}; U32 sent{}; };
+inline std::array<PaidOut, 4 * kMaxPaid> paid{};   // ours, repeated for kPeerStaleMs: a late or lost packet still pays, once (paidSeen). Two each for a full list of sales
+inline U32 paidNext{}, paidSerial{};
+struct PaidKey { std::uint64_t from{}; U32 serial{}; };
+inline std::array<PaidKey, 256> paidSeen{};        // never cleared: a repeat must not pay twice
+inline U32 paidSeenNext{};
+struct Owed { int share{}, total{}; };
+inline std::array<Owed, 32> owed{};                // shares that arrived while the player data was away (loading)
+inline U32 owedN{};
+inline bool Pay(int share, int total) noexcept {   // false: no player data now
+    const UP data = LocalData();
+    if (!data) return false;
+    int before = 0, after = 0;
+    Credit(data, share, before, after);
+    const bool hud = RuneHud(after - before);
+    Log("WEAPON_SELL_SHARE|total=%d|share=%d|runes=%d->%d|hud=%u|merchant_runes=%u", total, share, before, after, unsigned(hud), relic_sys::items::merchantRunes.load());
+    return true;
+}
+inline void PayOwed() noexcept {
+    while (owedN && Pay(owed[owedN - 1].share, owed[owedN - 1].total)) --owedN;
+}
+struct Cut { int mine{}, share{}, extra{}; U32 n[2]{}; std::uint64_t to[2][5]{}; };   // [0] the teammates without the line, [1] with it
+inline Cut CutOf(int price) noexcept {   // how a sale would be split now
+    Cut c; c.mine = price;
+    const ULONGLONG now = GetTickCount64();
+    if (!Together(now)) return c;
+    AcquireSRWLockShared(&madeLock);
+    for (const Seller& s : sellers) if (s.steam && c.n[0] + c.n[1] < 5 && Recent(s.at, now) && sinner_invasion::coop::Member(s.steam)) {
+        const U32 k = std::find(carriers.begin(), carriers.end(), s.steam) != carriers.end();
+        c.to[k][c.n[k]++] = s.steam;
+    }
+    ReleaseSRWLockShared(&madeLock);
+    const int mates = int(c.n[0] + c.n[1]);
+    const bool self = relic_sys::items::merchantQuest.load(std::memory_order_relaxed);
+    if (!mates || (!self && !c.n[1]) || price <= mates) return c;   // alone, or nobody has the line
+    c.share = price / (mates + 1); c.extra = c.share * kCarrierPct / 100;
+    c.mine = price - c.share * mates + (self ? c.extra : 0);
+    return c;
+}
+inline Cut Split(U32 item, int price) noexcept {   // a sale just made here: queues the teammates' shares; the caller credits mine
+    const Cut c = CutOf(price);
+    if (!(c.n[0] + c.n[1])) return c;
+    if (!paidSerial) paidSerial = U32(GetTickCount64()) | 1u;   // a restarted game does not repeat its last serials
+    AcquireSRWLockExclusive(&madeLock);
+    for (U32 k = 0; k < 2; ++k) if (c.n[k]) {
+        Paid p{paidSerial++, item, price, c.share + (k ? c.extra : 0), {}};   // share 0: only counted
+        std::copy(std::begin(c.to[k]), std::end(c.to[k]), p.to);
+        paid[paidNext] = {p, GetTickCount64()}; paidNext = (paidNext + 1) % U32(paid.size());
+    }
+    saleDirty = true;
+    ReleaseSRWLockExclusive(&madeLock);
+    return c;
 }
 // ---- the grant (host / offline at once, client on the host's reply): runes instead of the weapon
 bool __fastcall GrantHook(UP orbs, UP entry, int mode, U8 flag, U8* out31, int* taken) {
@@ -448,146 +467,374 @@ bool __fastcall GrantHook(UP orbs, UP entry, int mode, U8 flag, U8* out31, int* 
         return Fn<GrantAddFn>(GrantAddRva)(orbs, entry, flag, out31, taken, &unused);
     }
     const int level = Level(item), price = Price(rarity, level);
+    const Cut cut = Split(item, price);
     int before = 0, after = 0;
     const UP data = LocalData();
-    Credit(data, price, before, after);
+    Credit(data, cut.mine, before, after);
     if (taken) *taken = count;   // all of it: nothing goes back on the ground
     if (out31) *out31 = 0;
     const bool hud = RuneHud(after - before), fx = SellEffect();
-    SellSound(); sold.fetch_add(1, std::memory_order_relaxed); relic_sys::items::MerchantEarned(after - before);
+    SellSound(); sold.fetch_add(1, std::memory_order_relaxed); if (data) relic_sys::items::MerchantEarned(price);
     if (lines.fetch_add(1, std::memory_order_relaxed) < 400)
-        Log("WEAPON_SELL|sold|item=%08x|rarity=%d|level=%d|price=%d|runes=%d->%d|data=%u|hud=%u|fx=%u|merchant_runes=%u", item, rarity, level, price, before, after,
-            unsigned(data != 0), unsigned(hud), unsigned(fx), relic_sys::items::merchantRunes.load());
-    return false;   //no 「获得」 popup
+        Log("WEAPON_SELL|sold|item=%08x|rarity=%d|level=%d|price=%d|mates=%u+%u|mine=%d|share=%d|extra=%d|runes=%d->%d|data=%u|hud=%u|fx=%u|merchant_runes=%u", item, rarity, level, price,
+            cut.n[0], cut.n[1], cut.mine, cut.share, cut.extra, before, after, unsigned(data != 0), unsigned(hud), unsigned(fx), relic_sys::items::merchantRunes.load());
+    return false;   // no 「获得」 popup
 }
 // ---- the record insert in the record maker (every orb made here or arriving from the network): stamp it
 UP __fastcall InsertHook(UP orbs, UP desc) {
     const UP node = Fn<UP(__fastcall*)(UP, UP)>(InsertRva)(orbs, desc);
     if (node) {
-        U32 id = 0, net = 0; bool ok = false;
-        __try { id = Read<U32>(node + 0x78); net = Read<U32>(node + 0x7C); ok = true; } __except (EXCEPTION_EXECUTE_HANDLER) {}
-        if (ok) Stamp(id, net);
+        U32 id = 0, item = 0;
+        __try { id = Read<U32>(node + 0x78); item = Read<U32>(node + 0x28); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        Stamp(id, item);
     }
     return node;
 }
 
-// ---- the locked mark (game thread: RelicPeers Tick, every 100 ms)
-inline std::atomic<bool> glowOn{};   // kGlowGuards passed
-struct Mark { UP node = 0; U32 id = 0; UP obj = 0; UP light = 0; int pick = -1; bool seen = false; };
-inline Mark marks[64]{}; inline U32 markN = 0;
-inline std::atomic<U32> glowLines{};
-inline void MarkEnd(Mark& m) noexcept {   // the light off, then our reference to the object
+// ---- the waiting sales (game thread, RelicPeers Tick, every 100 ms): the weapon gone = somebody picked it up, a teammate's pin = keep it;
+// at the time, or on 放行, the native pick with kSellMode. It has no distance check, so the seller may walk away.
+inline constexpr ULONGLONG kPickMs = 5000;   // a client's pick the host never answers
+inline constexpr U32 kPicksPerTick = 4;      // the shares of a tick fit in one message
+inline void SaleTick(ULONGLONG now) noexcept {
+    std::array<Sale, kMaxSales> list; U32 n = 0;
+    AcquireSRWLockShared(&madeLock);
+    n = saleN; list = sales;
+    ReleaseSRWLockShared(&madeLock);
+    if (!n) return;
+    const UP orbs = Read<UP>(imageBase + OrbManRva);
+    if (!orbs) return;
+    const bool protect = Protect(now), seller = Ground(), ingame = LocalPlayer() && LocalData();
+    U32 picks = 0;
+    for (U32 i = 0; i < n; ++i) {
+        const Sale& s = list[i];
+        const Orb o = Look(orbs, s.key.id);
+        const char* end = nullptr;
+        bool pick = false;
+        if (!o.ok || o.item != s.key.item) end = s.picked ? "sold" : "taken";
+        else if (s.picked) end = now - s.picked >= kPickMs ? "refused" : nullptr;
+        else if (!seller) end = "quest";
+        else {
+            const Pin pin = protect ? PinOf(s.key.id) : Pin::Clear;
+            bool allowed = false;
+            AcquireSRWLockShared(&madeLock);
+            if (const Made* m = FindMade(s.key.id)) allowed = m->allowed && m->key.item == s.key.item;
+            ReleaseSRWLockShared(&madeLock);
+            if (pin == Pin::Other) end = "pin";
+            else pick = pin == Pin::Clear && ingame && picks < kPicksPerTick && (now >= s.due || allowed || !protect);
+        }
+        if (!end && !pick) continue;
+        AcquireSRWLockExclusive(&madeLock);
+        for (U32 k = 0; k < saleN; ++k) if (sales[k].key.id == s.key.id) {
+            if (pick) sales[k].picked = now; else { sales[k] = sales[--saleN]; saleDirty = true; }
+            break;
+        }
+        ReleaseSRWLockExclusive(&madeLock);
+        Log("WEAPON_SELL_%s|id=%08x|item=%08x|waited=%llu|why=%s", pick ? "DUE" : "END", s.key.id, s.key.item, now - s.at, pick ? (now >= s.due ? "time" : "allowed") : end);
+        if (pick) { ++picks; Fn<PickFn>(PickRva)(orbs, s.key.id, kSellMode); }
+    }
+}
+
+// ---- a waiting weapon carries a second effect on every machine, kSaleFx, hooked to the orb's transform object node+0xF0 the way the
+// light maker 0x14057B540 hooks the native light; the native light stays as it is ( after two see-through versions: 「特效看不太清，
+// 感觉和原本的没什么区别，要不直接单纯的叠加一个明显的特效吧」). The handle and one reference to the object (+8) are ours until GlowEnd.
+inline constexpr UP SfxMgrSlotRva = 0x3C2A098, SfxCtxSlotRva = 0x39B5E90;
+inline constexpr UP SfxMakeRva = 0xEDCE20, SfxHookRva = 0xED6000, SfxLiveRva = 0xED6740, SfxEndRva = 0xED6760;
+inline constexpr Guard kGlowGuards[] = {
+    {0xED6CF0, {0x33, 0xC0, 0x83, 0x79, 0x10, 0x03, 0x0F, 0x95, 0xC0, 0xC3}, 10},                     // live: state +0x10 != 3
+    {SfxMakeRva, {0x48, 0x89, 0x54, 0x24, 0x10, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x49, 0x8B, 0xC0, 0x48, 0x8B, 0xDA}, 16},
+    {SfxHookRva, {0x48, 0x8B, 0x09, 0x48, 0x85, 0xC9, 0x74, 0x0A, 0x48, 0x8B, 0x01, 0x48, 0xFF, 0xA0, 0x98, 0x00}, 16},
+    {SfxLiveRva, {0x48, 0x8B, 0x09, 0x48, 0x85, 0xC9, 0x0F, 0x85}, 8},
+    {SfxEndRva, {0x40, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xF9, 0x48, 0x8B, 0x09, 0x48, 0x85, 0xC9, 0x74}, 16},
+    {0x57B60F, {0x48, 0x8B, 0x0D, 0x82, 0xEA, 0x6A, 0x03}, 7},                                        // light maker: mov rcx,[SfxMgrSlotRva]
+    {0x57B649, {0x4C, 0x8B, 0x0D, 0x40, 0xA8, 0x43, 0x03, 0x49, 0x83, 0xC1, 0x30}, 11},               // mov r9,[SfxCtxSlotRva]; add r9,0x30
+    {0x57B876, {0x4C, 0x8B, 0xB3, 0xF0, 0x00, 0x00, 0x00}, 7},                                        // the object node+0xF0
+};
+inline std::atomic<bool> glowOn{};
+struct Glow { U32 id{}, fx{}; UP node{}, obj{}, light{}; };
+inline std::array<Glow, 64> glows{};   // game thread
+inline U32 glowN{}, glowLines{};
+inline U32 SaleFx() noexcept { return kSaleFx; }
+inline UP NodeOf(UP orbs, U32 id) noexcept {
+    __try { const UP n = Fn<UP(__fastcall*)(UP, U32)>(FindRva)(orbs, id); return n && Read<U32>(n + 0x78) == id ? n : 0; } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+// 0x140EDCE20 hands out a handle for any number, and one whose FXR is not in the loaded banks also reads as live: it draws nothing
+// ( v1: FXRs outside the bank's member band 0..99999, which the game skips). So look in the list of loaded FXRs itself: [CSSfx+0x60]+0x28 +0x60 +0x20 = its head; next +0, id +0x10, [+0x18] -> the 'FXR' data, id +0xC.
+inline bool FxLoaded(UP mgr, U32 fx) noexcept {
     __try {
-        if (m.light) Fn<void(__fastcall*)(UP*)>(SfxEndRva)(&m.light);
-        if (m.obj && _InterlockedExchangeAdd(reinterpret_cast<volatile long*>(m.obj + 8), -1) == 1)
-            reinterpret_cast<void(__fastcall*)(UP)>(Read<UP>(Read<UP>(m.obj)))(m.obj);   // the last one: vtable[0], as 0x140580B20
+        const UP scene = Read<UP>(mgr + 0x60), graphics = scene ? Read<UP>(scene + 0x28) : 0, box = graphics ? Read<UP>(graphics + 0x60) : 0;
+        const UP head = box ? Read<UP>(box + 0x20) : 0;
+        if (!head) return false;
+        UP node = Read<UP>(head);
+        for (U32 i = 0; i < 40000 && node && node != head; ++i, node = Read<UP>(node)) {
+            if (Read<U32>(node + 0x10) != fx) continue;
+            const UP wrap = Read<UP>(node + 0x18), data = wrap ? Read<UP>(wrap) : 0;
+            return data && Read<U32>(data) == 0x00525846u && Read<U32>(data + 0xC) == fx;
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
-    m.light = 0; m.obj = 0;
+    return false;
 }
-inline bool MarkLive(Mark& m) noexcept {
-    __try { return m.light && Fn<U8(__fastcall*)(UP*)>(SfxLiveRva)(&m.light) != 0; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+inline ULONGLONG glowMissAt{};   // the effect was not loaded: look again after kGlowMissMs
+inline constexpr ULONGLONG kGlowMissMs = 2000;
+inline void GlowEnd(Glow& g) noexcept {   // the effect off, then our reference to the object
+    __try {
+        if (g.light) Fn<void(__fastcall*)(UP*)>(SfxEndRva)(&g.light);
+        if (g.obj && _InterlockedExchangeAdd(reinterpret_cast<volatile long*>(g.obj + 8), -1) == 1)
+            reinterpret_cast<void(__fastcall*)(UP)>(Read<UP>(Read<UP>(g.obj)))(g.obj);   // the last one: vtable[0], as 0x140580B20
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    g.light = 0; g.obj = 0;
 }
-inline bool MarkMake(Mark& m, UP obj, int pick) noexcept {
+inline bool GlowLive(Glow& g) noexcept {
+    __try { return g.light && Fn<U8(__fastcall*)(UP*)>(SfxLiveRva)(&g.light) != 0; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+inline UP GlowObj(UP node) noexcept { __try { return Read<UP>(node + 0xF0); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; } }
+inline bool GlowMake(Glow& g, ULONGLONG now) noexcept {   // id, node and obj are set
+    if (glowMissAt && now - glowMissAt < kGlowMissMs) return false;
     __try {
         const UP mgr = Read<UP>(imageBase + SfxMgrSlotRva), ctx = Read<UP>(imageBase + SfxCtxSlotRva);
         if (!mgr || !ctx) return false;
-        U32 sfx = kMarkFx[pick]; UP light = 0;
-        Fn<UP*(__fastcall*)(UP, UP*, U32*, UP)>(SfxMakeRva)(mgr, &light, &sfx, ctx + 0x30);
+        U32 fx = SaleFx(); UP light = 0;
+        if (!FxLoaded(mgr, fx)) {
+            if (!glowMissAt) Log("WEAPON_SELL_GLOW_MISSING|fx=%u", fx);
+            glowMissAt = now; return false;
+        }
+        glowMissAt = 0; g.fx = fx;
+        Fn<UP*(__fastcall*)(UP, UP*, U32*, UP)>(SfxMakeRva)(mgr, &light, &fx, ctx + 0x30);
         if (!light) return false;
         if (!Fn<U8(__fastcall*)(UP*)>(SfxLiveRva)(&light)) { Fn<void(__fastcall*)(UP*)>(SfxEndRva)(&light); return false; }
-        _InterlockedExchangeAdd(reinterpret_cast<volatile long*>(obj + 8), 1);
-        m.obj = obj; m.light = light; m.pick = pick;
-        Fn<void(__fastcall*)(UP*, UP)>(SfxHookRva)(&m.light, obj);
+        _InterlockedExchangeAdd(reinterpret_cast<volatile long*>(g.obj + 8), 1);
+        g.light = light;
+        Fn<void(__fastcall*)(UP*, UP)>(SfxHookRva)(&g.light, g.obj);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
-inline void MarkWalk(int g) noexcept {   // g = markPick
-    UP mgr = 0;
-    __try { mgr = Read<UP>(imageBase + OrbsSlotRva); } __except (EXCEPTION_EXECUTE_HANDLER) { mgr = 0; }
-    if (!mgr) return;
-    constexpr U32 kLists[4] = {0x38, 0x58, 0x68, 0x78};
-    U32 walked = 0;
-    for (const U32 off : kLists) {
-        UP n = 0;
-        __try { n = Read<UP>(mgr + off); } __except (EXCEPTION_EXECUTE_HANDLER) { n = 0; }
-        while (n && walked++ < 2048) {
-            U32 id = 0, net = 0, item = 0; UP obj = 0, next = 0; bool weapon = false;
-            __try {
-                next = Read<UP>(n); item = Read<U32>(n + 0x28);
-                weapon = Read<U8>(n + 0x20) == 1 && (item >> 28) == 0 && !(Read<std::uint16_t>(n + 0xCA) & 0x180);
-                id = Read<U32>(n + 0x78); net = Read<U32>(n + 0x7C); obj = Read<UP>(n + 0xF0);
-            } __except (EXCEPTION_EXECUTE_HANDLER) { break; }
-            if (weapon) {
-                Mark* e = nullptr;
-                for (U32 i = 0; i < markN; ++i) if (marks[i].node == n && marks[i].id == id) { e = &marks[i]; break; }
-                const bool want = g >= 0 && obj && Locked(net, id) && LockableItem(id, item), fresh = !e || e->pick != g;
-                if (e && e->light && (!want || e->obj != obj || e->pick != g || !MarkLive(*e))) MarkEnd(*e);   // unlocked / remade / switched / played out
-                if (want) {
-                    if (!e && markN < std::size(marks)) { e = &marks[markN++]; *e = Mark{n, id}; }
-                    if (e) {
-                        e->seen = true;
-                        if (!e->light && MarkMake(*e, obj, g) && fresh && glowLines.fetch_add(1, std::memory_order_relaxed) < 60)
-                            Log("WEAPON_SELL_MARK|id=%08x|net=%08x|fx=%u", id, net, kMarkFx[g]);
-                    }
-                }
-            }
-            n = next;
-        }
-    }
-}
-inline void MarkTick() noexcept {
+inline void GlowTick(ULONGLONG now) noexcept {
     if (!glowOn.load(std::memory_order_relaxed)) return;
-    const int g = markPick.load(std::memory_order_relaxed);
-    if (!markN && (g < 0 || !AnyLock())) return;
-    for (U32 i = 0; i < markN; ++i) marks[i].seen = false;
-    MarkWalk(g);
-    U32 k = 0;
-    for (U32 i = 0; i < markN; ++i) {
-        if (marks[i].seen && marks[i].light) marks[k++] = marks[i];
-        else MarkEnd(marks[i]);   // picked up, gone, unlocked, or the light did not come up
+    std::array<Key, 64> want; U32 n = 0;
+    auto add = [&](Key k) { for (U32 i = 0; i < n; ++i) if (want[i].id == k.id) return; if (n < want.size()) want[n++] = k; };
+    AcquireSRWLockShared(&madeLock);
+    for (U32 i = 0; i < saleN; ++i) add(sales[i].key);
+    if (mateSales.load(std::memory_order_relaxed)) for (const Seller& s : sellers) if (Recent(s.at, now)) for (U32 i = 0; i < s.n; ++i) if (SharedOrb(s.keys[i].id)) add(s.keys[i]);
+    ReleaseSRWLockShared(&madeLock);
+    if (!n && !glowN) return;
+    const UP orbs = Read<UP>(imageBase + OrbManRva);
+    const U32 fx = SaleFx();
+    auto say = [](U32 id, U32 sfx, int lit) { if (glowLines < 200) { ++glowLines; Log("WEAPON_SELL_GLOW|id=%08x|fx=%u|on=%d", id, sfx, lit); } };
+    U32 kept = 0;
+    for (U32 i = 0; i < glowN; ++i) {   // sold, picked up, called off, made anew, played out: ours goes
+        Glow g = glows[i];
+        bool wanted = false;
+        const Orb o = orbs ? Look(orbs, g.id) : Orb{};
+        if (o.ok && NodeOf(orbs, g.id) == g.node && GlowObj(g.node) == g.obj && g.fx == fx && GlowLive(g)) for (U32 k = 0; k < n; ++k) wanted |= want[k].id == g.id && want[k].item == o.item;
+        if (wanted) { glows[kept++] = g; continue; }
+        GlowEnd(g); say(g.id, g.fx, 0);
     }
-    markN = k;
+    glowN = kept;
+    for (U32 k = 0; orbs && k < n && glowN < glows.size(); ++k) {
+        bool has = false; for (U32 i = 0; i < glowN; ++i) has |= glows[i].id == want[k].id;
+        if (has) continue;
+        const Orb o = Look(orbs, want[k].id);
+        Glow g{want[k].id};
+        g.node = o.ok && o.item == want[k].item ? NodeOf(orbs, g.id) : 0;
+        g.obj = g.node ? GlowObj(g.node) : 0;
+        if (!g.obj || !GlowMake(g, now)) continue;
+        glows[glowN++] = g; say(g.id, g.fx, 1);
+    }
 }
 
-void Tick(ULONGLONG now) noexcept {   // RelicPeers.inc: every 100 ms on the game thread, alone too
-    (void)now;
-    MarkTick();
+// RelicPeers 13: the quest line, the owner's guard setting and 放行. Keep the old 32 + 8*n framing; old pad[0..1] was zero, so even
+// "off" is an explicit answer from a new owner. Reliable send on change + short repeats cover a release arriving before the native
+// orb. Only the game thread accesses mates and sender state.
+inline constexpr U32 kBatch = 32;
+#pragma pack(push, 1)
+struct GuardMsg { relic_sys::peers::Head h; U8 merchant, n, format, guard; Key keys[kBatch]; };
+// 26 : the sender's waiting sales (every machine shows them see-through and offers 放行) and its last paid shares. Everyone sends
+// it, with or without the quest line: hearing it is how a seller knows whom to split with. Older Cores drop it and get no share.
+// progress : the sender's quest runes / 1000, 0 outside a run and from the Cores before it (a pad they neither set nor read). what is left over
+// (0..999) in h.pad, 0 from older Cores: without it somebody who came back was up to 999 short and sold the next weapon a step lower than the others.
+struct SaleMsg { relic_sys::peers::Head h; U8 format, n, paidN, progress; Key keys[kMaxSales]; Paid paid[kMaxPaid]; };   // sent as 32 + 8 n + 56 paidN
+#pragma pack(pop)
+inline constexpr U32 kHeader = offsetof(GuardMsg, keys), kSaleHeader = offsetof(SaleMsg, keys);
+static_assert(sizeof(Key) == 8 && kHeader == 32 && sizeof(GuardMsg) == 32 + 8 * kBatch);
+constexpr void PackProgress(SaleMsg& m, U32 runes) noexcept {
+    if (runes > 255999u) runes = 255999u;
+    m.progress = U8(runes / 1000u); m.h.pad[0] = U8(runes % 1000u); m.h.pad[1] = U8(runes % 1000u >> 8);
 }
-
-// ---- RelicPeers type 13 (declared in RelicPeers.inc): our locks and the merchant bit, every 2 s and at once on change
-void PeerTick(const sinner_invasion::coop::PartyV1& p, ULONGLONG now) noexcept {
-    const bool merchant = on.load(std::memory_order_relaxed) && relic_sys::items::merchantQuest.load(std::memory_order_relaxed);
-    LockMsg m{};
-    AcquireSRWLockExclusive(&lockLock);
-    const bool due = ownDirty || merchant != merchantSent || now - lockSentAt >= kPeerEveryMs;
+constexpr U32 Progress(const SaleMsg& m) noexcept { const U32 rest = U32(m.h.pad[0]) | U32(m.h.pad[1]) << 8; return m.progress * 1000u + (rest < 1000u ? rest : 0u); }
+constexpr bool ProgressKept(U32 runes) noexcept { SaleMsg m{}; PackProgress(m, runes); return Progress(m) == runes; }
+static_assert(ProgressKept(0) && ProgressKept(999) && ProgressKept(1000) && ProgressKept(39200) && ProgressKept(219999) && ProgressKept(255999) && !ProgressKept(256000));
+static_assert(sizeof(Paid) == 56 && kSaleHeader == 32 && sizeof(SaleMsg) == 32 + 8 * kMaxSales + 56 * kMaxPaid);
+using Party = sinner_invasion::coop::PartyV1;
+struct Mate { std::uint64_t steam{}; ULONGLONG at{}; U32 seq{}; bool merchant{}, answers{}; U8 guard{}; };
+inline Mate mates[6]{};
+inline std::uint64_t lobby{};
+inline ULONGLONG sentAt{}, saleSentAt{};
+inline U32 sendSeq{}, saleSeq{};
+inline U8 guardSent{};
+inline bool merchantSent{}, wasHub{};
+// The room's progress. A sale reaches everybody by its payment; a teammate's number can hold one whose payment is still on its way here,
+// and taking it at once would count that sale twice. After kAheadMs none is still coming.
+struct Ahead { U32 runes{}; ULONGLONG at{}; };
+inline Ahead ahead{};   // game thread
+inline bool Running() noexcept { return relic_sys::items::run.live && !quest::atHub.load(); }
+inline void Follow(U32 best, ULONGLONG now) noexcept {   // best: the furthest teammate
+    const U32 own = relic_sys::items::merchantRunes.load();
+    if (!Running() || best < ahead.runes || own >= ahead.runes) ahead = {};
+    if (!Running() || best <= own) return;
+    if (!ahead.runes) ahead = {best, now};
+    else if (now - ahead.at >= kAheadMs) { relic_sys::items::MerchantRaise(ahead.runes); ahead = {}; }
+}
+inline void PeerRoom(const Party& p) noexcept {
+    const ULONGLONG now = GetTickCount64();
+    const bool hub = quest::atHub.load();
+    const bool change = p.lobby && lobby != p.lobby;
+    const bool solo = p.count == 1;
+    if (change || solo) {
+        for (auto& m : mates) m = {};
+        heardAt = 0; sentAt = saleSentAt = 0;
+        AcquireSRWLockExclusive(&madeLock);
+        for (auto& s : sellers) s = {};
+        mateSales = 0; paid.fill({}); carriers.fill(0);
+        ReleaseSRWLockExclusive(&madeLock);
+        ahead = {};
+    }
+    if ((change && lobby) || (hub && !wasHub)) {
+        AcquireSRWLockExclusive(&madeLock);
+        made.fill({}); madeNext = 0; dirty = false;
+        saleN = 0; paid.fill({}); saleDirty = false;
+        for (auto& s : sellers) s.runes = 0;   // the last run's
+        ReleaseSRWLockExclusive(&madeLock);
+        owedN = 0;
+        armedId = 0xFFFFFFFFu;
+        sentAt = saleSentAt = 0;
+    }
+    if (p.lobby) lobby = p.lobby;
+    wasHub = hub;
+    partyActive = p.count > 1;
+    if (!Recent(heardAt.load(), now)) relic_sys::items::merchantMate = false;
+    PayOwed(); SaleTick(now); GlowTick(now);
+}
+inline void SaleSend(const Party& p, ULONGLONG now) noexcept {
+    SaleMsg m{};
+    AcquireSRWLockExclusive(&madeLock);
+    const bool due = saleDirty || !saleSentAt || now - saleSentAt >= kPeerEveryMs;
     if (due) {
-        m.n = static_cast<U8>(ownN);
-        for (U32 i = 0; i < ownN; ++i) m.k[i] = ownLocks[i];
-        ownDirty = false; merchantSent = merchant; lockSentAt = now;
+        for (U32 i = 0; i < saleN; ++i) if (SharedOrb(sales[i].key.id)) m.keys[m.n++] = sales[i].key;
+        std::array<U32, paid.size()> order{}; U32 live = 0;   // more than one message holds: the least sent first, the rest on the next tick
+        for (U32 i = 0; i < paid.size(); ++i) if (paid[i].at && now - paid[i].at < kPeerStaleMs) order[live++] = i;
+        std::sort(order.begin(), order.begin() + live, [](U32 a, U32 b) { return paid[a].sent != paid[b].sent ? paid[a].sent < paid[b].sent : a < b; });
+        for (U32 i = 0; i < live && i < kMaxPaid; ++i) { m.paid[m.paidN++] = paid[order[i]].p; ++paid[order[i]].sent; }
+        saleDirty = live > kMaxPaid && !paid[order[kMaxPaid]].sent;
     }
-    ReleaseSRWLockExclusive(&lockLock);
+    ReleaseSRWLockExclusive(&madeLock);
     if (!due) return;
-    m.h = relic_sys::peers::Make(static_cast<relic_sys::peers::Type>(kPeerType), p, ++lockSeq);
-    m.merchant = merchant ? 1 : 0;
-    relic_sys::peers::SendAll(p, &m, kLockHead + U32(m.n) * U32(sizeof(Key)));
+    saleSentAt = now;
+    m.h = relic_sys::peers::Make(static_cast<relic_sys::peers::Type>(kSaleType), p, ++saleSeq);
+    m.format = kSaleFormat;
+    PackProgress(m, Running() ? relic_sys::items::merchantRunes.load() : 0u);
+    U8 wire[sizeof m];
+    memcpy(wire, &m, kSaleHeader + m.n * sizeof(Key));
+    memcpy(wire + kSaleHeader + m.n * sizeof(Key), m.paid, m.paidN * sizeof(Paid));
+    relic_sys::peers::SendAll(p, wire, kSaleHeader + U32(m.n * sizeof(Key)) + U32(m.paidN * sizeof(Paid)));
+}
+void PeerTick(const Party& p, ULONGLONG now) noexcept {
+    bool follow = false; U8 owner = 0;
+    ULONGLONG heard = 0;
+    std::array<std::uint64_t, 6> with{}; U32 withN = 0;
+    for (auto& m : mates) {
+        if (!m.steam) continue;
+        if (!sinner_invasion::coop::Member(m.steam) || !Recent(m.at, now)) { m = {}; continue; }
+        heard = std::max(heard, m.at);
+        if (m.merchant) with[withN++] = m.steam;
+        if (p.owner != p.self && m.steam == p.owner && m.answers) { follow = true; owner = m.guard; }
+    }
+    heardAt = heard;
+    U32 waiting = 0, best = 0; bool mate = false;
+    AcquireSRWLockExclusive(&madeLock);
+    for (auto& s : sellers) {
+        if (s.steam && (!sinner_invasion::coop::Member(s.steam) || !Recent(s.at, now))) s = {};
+        waiting += s.n; best = std::max(best, s.runes);
+        mate |= s.steam && std::find(with.begin(), with.end(), s.steam) != with.end();   // one we also split with
+    }
+    mateSales = waiting; carriers = with;
+    ReleaseSRWLockExclusive(&madeLock);
+    relic_sys::items::merchantMate = mate; Follow(best, now);
+    relic_sys::ResolveGuard(follow, owner, p.owner != p.self);
+    SaleSend(p, now);
+    const bool merchant = Ground();
+    // A new host in a held run advertises the original room setting, never its new preference.
+    const U8 guard = relic_sys::legalHold.load() ? relic_sys::guardRoom.load() : relic_sys::guardLocal.load();
+    GuardMsg m{};
+    AcquireSRWLockExclusive(&madeLock);
+    const bool due = dirty || !sentAt || merchant != merchantSent || guard != guardSent || now - sentAt >= kPeerEveryMs;
+    if (due) {
+        for (const Made& a : made) if (m.n < kBatch && a.ours && a.allowed && SharedOrb(a.key.id) && now - a.allowedAt < 15000) m.keys[m.n++] = a.key;
+        dirty = false;
+    }
+    ReleaseSRWLockExclusive(&madeLock);
+    if (!due) return;
+    merchantSent = merchant; guardSent = guard; sentAt = now;
+    m.h = relic_sys::peers::Make(static_cast<relic_sys::peers::Type>(kPeerType), p, ++sendSeq);
+    m.merchant = merchant ? 1 : 0; m.format = kGuardFormat; m.guard = guard;
+    relic_sys::peers::SendAll(p, &m, kHeader + U32(m.n) * U32(sizeof(Key)));
+}
+template <class T, std::size_t N> inline T* PeerSlot(T (&list)[N], std::uint64_t from) noexcept {   // the sender's, else the oldest
+    T* slot = &list[0];
+    for (auto& x : list) { if (x.steam == from) return &x; if (x.at < slot->at) slot = &x; }
+    return slot;
+}
+inline bool SaleTake(std::uint64_t from, const U8* buf, int n) noexcept {
+    if (n < int(kSaleHeader) || n > int(sizeof(SaleMsg))) return false;
+    SaleMsg m{}; memcpy(&m, buf, kSaleHeader);
+    if (m.format != kSaleFormat || m.n > kMaxSales || m.paidN > kMaxPaid || n != int(kSaleHeader + m.n * sizeof(Key) + m.paidN * sizeof(Paid))) return false;
+    memcpy(m.keys, buf + kSaleHeader, m.n * sizeof(Key));
+    memcpy(m.paid, buf + kSaleHeader + m.n * sizeof(Key), m.paidN * sizeof(Paid));
+    const ULONGLONG now = GetTickCount64();
+    bool fresh = false, changed = false;
+    AcquireSRWLockExclusive(&madeLock);
+    Seller* s = PeerSlot(sellers, from);
+    fresh = s->steam != from || !Recent(s->at, now) || std::int32_t(m.h.seq - s->seq) > 0;
+    if (fresh) {
+        changed = s->steam != from || s->n != m.n;
+        *s = Seller{from, now, m.h.seq, m.n}; memcpy(s->keys, m.keys, sizeof s->keys); s->runes = Progress(m);
+        U32 waiting = 0; for (const auto& x : sellers) waiting += x.n;
+        mateSales = waiting;
+    }
+    ReleaseSRWLockExclusive(&madeLock);
+    if (changed) Log("WEAPON_SELL_PEER_SALES|from=%llx|n=%u", from, unsigned(m.n));
+    const std::uint64_t me = sinner_invasion::coop::party.self;
+    for (U32 i = 0; i < m.paidN; ++i) {   // both Steam APIs carry each message and it repeats: one payment per serial
+        const Paid& x = m.paid[i];
+        bool ours = false; for (const auto to : x.to) ours |= to && to == me;
+        if (!ours || !x.serial || x.share < 0 || x.total <= 0 || x.share > x.total || x.total > kMaxTotal) continue;
+        bool done = false; for (const auto& k : paidSeen) done |= k.from == from && k.serial == x.serial;
+        if (done) continue;
+        paidSeen[paidSeenNext] = {from, x.serial}; paidSeenNext = (paidSeenNext + 1) % U32(paidSeen.size());
+        if (Running()) relic_sys::items::MerchantEarned(x.total);   // the whole sale, whoever has the line
+        if (!x.share) Log("WEAPON_SELL_COUNT|from=%llx|total=%d|merchant_runes=%u", from, x.total, relic_sys::items::merchantRunes.load());
+        else if (owedN < owed.size()) owed[owedN++] = {x.share, x.total};
+    }
+    PayOwed();
+    return true;
 }
 bool PeerTake(std::uint64_t from, const U8* buf, int n) noexcept {
-    if (n < int(kLockHead) || n > int(sizeof(LockMsg))) return false;
-    LockMsg m{}; memcpy(&m, buf, std::size_t(n));
-    if (m.h.type != kPeerType || m.n > kMaxLocks || n != int(kLockHead + U32(m.n) * U32(sizeof(Key)))) return false;
+    if (!buf || !from || n < int(kHeader)) return false;
+    relic_sys::peers::Head h{}; memcpy(&h, buf, sizeof h);
+    if (h.type == kSaleType) return SaleTake(from, buf, n);
+    if (h.type != kPeerType || n > int(sizeof(GuardMsg))) return false;
+    GuardMsg m{}; memcpy(&m, buf, std::size_t(n));
+    if (m.merchant > 1 || m.n > kBatch || n != int(kHeader + m.n * sizeof(Key))) return false;
+    const bool answers = m.format == kGuardFormat;
+    if (answers && !relic_sys::ValidGuard(m.guard)) return false;
     const ULONGLONG now = GetTickCount64();
-    bool changed = false;
-    AcquireSRWLockExclusive(&lockLock);
-    Mate* slot = nullptr; Mate* oldest = &mates[0];
-    for (Mate& x : mates) { if (x.steam == from) { slot = &x; break; } if (x.at < oldest->at) oldest = &x; }
-    if (!slot) slot = oldest;
-    changed = slot->steam != from || slot->merchant != (m.merchant != 0) || slot->n != m.n || memcmp(slot->k, m.k, sizeof(Key) * m.n) != 0;
-    slot->steam = from; slot->at = now; slot->merchant = m.merchant != 0; slot->n = m.n;
-    memcpy(slot->k, m.k, sizeof(Key) * m.n);
-    ReleaseSRWLockExclusive(&lockLock);
-    if (changed && peerLines.fetch_add(1, std::memory_order_relaxed) < 120)
-        Log("WEAPON_SELL_PEER|from=%llx|merchant=%u|locks=%u|last=%08x/%08x", static_cast<unsigned long long>(from), unsigned(m.merchant),
-            unsigned(m.n), m.n ? m.k[m.n - 1].net : 0u, m.n ? m.k[m.n - 1].id : 0u);
+    Mate* slot = PeerSlot(mates, from);
+    if (slot->steam == from && Recent(slot->at, now) && std::int32_t(m.h.seq - slot->seq) <= 0) return true;
+    const bool changed = slot->steam != from || slot->merchant != bool(m.merchant) || slot->answers != answers || slot->guard != m.guard;
+    *slot = Mate{from, now, m.h.seq, bool(m.merchant), answers, m.guard};
+    if (changed) Log("WEAPON_SELL_PEER|from=%llx|merchant=%u|answers=%u|guard=%u", from, unsigned(m.merchant), unsigned(answers), unsigned(m.guard));
+    if (answers) for (U32 i = 0; i < m.n; ++i) {
+        const Key k = m.keys[i];
+        if (SharedOrb(k.id) && Allow(k, false, now)) Log("WEAPON_SELL_ALLOW_PEER|from=%llx|id=%08x|item=%08x", from, k.id, k.item);
+    }
     return true;
 }
 
@@ -608,26 +855,36 @@ bool Prepare(U8* memory, UP start, std::vector<Patch>& patches) {
         auto patch = JumpPatch(imageBase + sites[i]->rva, sites[i]->b, 5, start + at); if (!patch.address) return false;
         patch.after[0] = 0xE8; mine.push_back(patch);
     }
-    // optional: the record insert (the wait) and the local id (own / teammate's drop)
+    // If the layout is unknown there are no pins and no 放行 to read; a sale still waits.
     bool own = true; for (UP i = InsRelay; i < InsEnd; ++i) own &= memory[i] == 0;
-    if (!own) Log("WEAPON_SELL_WAIT_DISABLED|near_page_taken");
-    if (own && !ExactGuard(kInsert.rva, kInsert.b, sizeof kInsert.b)) { own = false; Log("WEAPON_SELL_WAIT_DISABLED|site=%llx", static_cast<unsigned long long>(kInsert.rva)); }
-    for (const Guard& g : kOwnGuards) if (own && !ExactGuard(g.rva, g.b, g.n)) { own = false; Log("WEAPON_SELL_WAIT_DISABLED|guard=%llx", static_cast<unsigned long long>(g.rva)); }
+    if (!own) Log("WEAPON_SELL_GUARD_UNAVAILABLE|near_page_taken");
+    if (own && !ExactGuard(kInsert.rva, kInsert.b, sizeof kInsert.b)) { own = false; Log("WEAPON_SELL_GUARD_UNAVAILABLE|site=%llx", static_cast<unsigned long long>(kInsert.rva)); }
+    for (const Guard& g : kOwnGuards) if (own && !ExactGuard(g.rva, g.b, g.n)) { own = false; Log("WEAPON_SELL_GUARD_UNAVAILABLE|guard=%llx", static_cast<unsigned long long>(g.rva)); }
     if (own) {
         Code relay; relay.absolute(reinterpret_cast<UP>(&InsertHook));
         auto patch = relay.b.size() <= InsEnd - InsRelay ? JumpPatch(imageBase + kInsert.rva, kInsert.b, 5, start + InsRelay) : Patch{};
         if (patch.address) { memcpy(memory + InsRelay, relay.b.data(), relay.b.size()); patch.after[0] = 0xE8; mine.push_back(patch); }
-        else { own = false; Log("WEAPON_SELL_WAIT_DISABLED|patch"); }
+        else { own = false; Log("WEAPON_SELL_GUARD_UNAVAILABLE|patch"); }
     }
-    bool lit = true;
-    for (const Guard& g : kGlowGuards) if (lit && !ExactGuard(g.rva, g.b, g.n)) { lit = false; Log("WEAPON_SELL_MARK_DISABLED|guard=%llx", static_cast<unsigned long long>(g.rva)); }
-    bool paid = true;
-    for (const Guard& g : kCreditGuards) if (paid && !ExactGuard(g.rva, g.b, g.n)) { paid = false; Log("WEAPON_SELL_CREDIT_BARE|guard=%llx", static_cast<unsigned long long>(g.rva)); }
+    bool line = ExactGuard(kHudMain.rva, kHudMain.b, sizeof kHudMain.b) && ExactGuard(kLineGuard.rva, kLineGuard.b, kLineGuard.n);
+    for (UP i = LineRelay; i < LineEnd; ++i) line &= memory[i] == 0;
+    if (line) {
+        Code relay; relay.absolute(reinterpret_cast<UP>(&HudMainHook));
+        auto patch = relay.b.size() <= LineEnd - LineRelay ? JumpPatch(imageBase + kHudMain.rva, kHudMain.b, 5, start + LineRelay) : Patch{};
+        line = patch.address != 0;
+        if (line) { memcpy(memory + LineRelay, relay.b.data(), relay.b.size()); patch.after[0] = 0xE8; mine.push_back(patch); }
+    }
+    if (!line) Log("WEAPON_SELL_LINE_UNAVAILABLE");
+    const bool sale = ExactGuard(kOrbManGuard.rva, kOrbManGuard.b, kOrbManGuard.n);
+    bool glow = sale;
+    for (const Guard& g : kGlowGuards) if (glow && !ExactGuard(g.rva, g.b, g.n)) { glow = false; Log("WEAPON_SELL_GLOW_UNAVAILABLE|guard=%llx", static_cast<unsigned long long>(g.rva)); }
+    bool paidOk = true;
+    for (const Guard& g : kCreditGuards) if (paidOk && !ExactGuard(g.rva, g.b, g.n)) { paidOk = false; Log("WEAPON_SELL_CREDIT_BARE|guard=%llx", static_cast<unsigned long long>(g.rva)); }
     patches.insert(patches.end(), mine.begin(), mine.end());
-    on = true; stampOn = own; glowOn = lit; creditOn = paid;
-    Log("WEAPON_SELL_PREPARED|ground_with_quest|mode=%x|text=%u,%u|price=%d,%d,%d,%d|level=half|ask=gold|feedback=hud%d,slot%d,fx%u|wait=%u,mate%llu,rarity%d|lock=%u,%u,%u,player_drop_rarity%d|mark=%u,%u|credit=%s",
+    on = true; stampOn = own; creditOn = paidOk; lineOn = line; saleOn = sale; glowOn = glow;
+    Log("WEAPON_SELL_PREPARED|ground_with_quest|mode=%x|text=%u,%u|price=%d,%d,%d,%d|level=half|ask=gold|feedback=hud%d,slot%d,fx%u|guard_abi=%u|line=%u|sale=%u|glow=%u,%u|held=%u|selling=%u|allow=%u|credit=%s",
         kSellMode, kSellText, kConfirmText, kPrice[0], kPrice[1], kPrice[2], kPrice[3], kRuneGainType, kSoundSlot, kSellEffect,
-        unsigned(own), static_cast<unsigned long long>(kMateMs), kMateRarity, kLockText, kHeldText, kUnlockText, kMateRarity, unsigned(lit), kMarkFx[0], paid ? "native" : "bare");
+        unsigned(own), unsigned(line), unsigned(sale), unsigned(glow), kSaleFx, kHeldText, kSellingText, kAllowText, paidOk ? "native" : "bare");
     return true;
 }
 }   // namespace weapon_sell

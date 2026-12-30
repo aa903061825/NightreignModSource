@@ -32,6 +32,8 @@ inline constexpr GroupBoss kGroupBoss[] = {
     {46625850, 10, 0},   // m46_62 group 46625850 x2 log 11290: Haligtree Knight (Spear) (Field Boss) (T / Haligtree Knight (Sword) (Field Boss) (T
     {46625860, 10, 0},   // m46_62 group 46625860 x2 log 11290: Depraved Perfumer (Field Boss) (Tier 1) / Page (Field Boss) (Tier 1)
     {46625870, 10, 0},   // m46_62 group 46625870 x4 log 11290: Large Bloodbane Albinauric (Field Boss)  / Sanguine Noble (Field Boss) (Tier 1)
+    // m46_80 event 0:47 -> 90045002[9], specific to variation 2. The common 46800800 also covers two single bosses.
+    {46800820, 10, 0},
     {49710800, 10, 1},   // m49_71 group 49715210 x2 log 110320: Black Knight Edredd (NB1) / Black Knight Garrew (NB1)
     {49720800, 10, 1},   // m49_72 group 49725210 x3 log 110320: Fire Knight Captain - Greatsword (NB1) / Fire Knight Elder - Dagger (NB1) / Fire Knight Sage - Twindaggers (NB1)
     {49730800, 10, 1},   // m49_73 group 49735210 x3 log 110320: Crucible Knight Devonia (NB2) / Crucible Knight Ordovis (NB2) / Crucible Knight Siluria (NB2)
@@ -47,12 +49,14 @@ inline constexpr GroupBoss kGroupBoss[] = {
     {50110830, 10, 0},   // m50_11 group 50115830 x4 log 11200: Blackflame Monk - Mace (Blacksmith Group / Blackflame Monk - Sword (Blacksmith Grou
     {50110840, 10, 0},   // m50_11 group 50115840 x3 log 11200: Omenkiller (Blacksmith Group Boss)
     {50110860, 10, 0},   // m50_11 group 50115860 x6 log 11200: Ancestral Follower - Archer (Blacksmith  / Ancestral Follower - Axe (Blacksmith Gro / Ancestral Follower - Greataxe (Blacksmit / Ancestral Follower - Hammer (Blacksmith  / Ancestral Follower Shaman (Blacksmith Gr
+    // m52_03 event 0:36 -> 90065202[20], consumed by 90065900. m52_13 has a native night lot.
+    {52030800, 10, 1},
     {52450810, 10, 0},   // m52_45 group 52455810 x3 log 11200: Giant Sleep Crab (Great Church Group Bos
     {52460810, 10, 0},   // m52_46 group 52465810 x2 log 11200: Troll - Mimic Tear (Great Church Group B
     {52500800, 10, 0},   // m52_50 group 52505800 x2 log 11200: Bloodbane Giant Crow (Ruins Group Boss)
     {52520810, 10, 0},   // m52_52 group 52525810 x3 log 11200: Large Spider Scorpion (Ruins Group Boss)
     {52570810, 10, 0},   // m52_57 group 52575810 x2 log 11200: Crucible Knight - Spear (Ruins Group Bos / Crucible Knight - Sword (Ruins Group Bos
-    {53510800, 10, 0},   // m53_51 group 53515800 x2 log 11200: Godskin Apostle (Western Underground For / Godskin Noble (Western Underground Fort 
+    {53510800, 10, 0},   // m53_51 group 53515800 x2 log 11200: Godskin Apostle (Western Underground For / Godskin Noble (Western Underground Fort
     {53670810, 10, 0},   // m53_67 group 53675810 x2 log 11200: Cleanrot Knight (GH Castle Group Boss)
     {1026400800, 1, 0},   // m60_42 group 1026405800 x3 log 11290: -
     {1028100820, 1, 0},   // m60_42 group 1028105820 x4 log 11200: Albinauric Archer (Mountaintop Ruins Bos / Albinauric Archer's Wolf (Mountaintop Ru
@@ -64,11 +68,11 @@ inline constexpr GroupBoss kGroupBoss[] = {
 inline constexpr int kGroupBossNpc[] = {   // sorted
     21400040, 21401040, 22740030, 25000070, 25000110, 25001040, 25001090, 31700020, 31700040, 31800020,
     31800030, 32010010, 33500020, 33600010, 33600510, 33601010, 33602010, 33700010, 34000110, 34001110,
-    34715310, 35500040, 35600050, 35700050, 36200010, 37020080, 37031080, 37040020, 38000110, 38001110,
+    34715310, 35500040, 35600050, 35600110, 35700050, 35700110, 36200010, 37020080, 37031080, 37040020, 38000110, 38001110,
     38100020, 38102020, 39000030, 39001030, 39010020, 39011020, 39100130, 39701120, 40500030, 41200060,
     42600610, 42601610, 43520020, 43521020, 43530030, 43531030, 43532030, 43541010, 43542010, 44600010,
     44800110, 45601020, 45610010, 46000040, 46020030, 47700040, 47701060, 48200010, 51600140, 51601130,
-    51602130, 51920010, 51920020, 51920021, 58000020, 58400620, 58400710, 71000110, 600030120, 600030320, 600030420,
+    51602130, 51920010, 51920020, 51920021, 58000020, 58400620, 58400710, 71000110, 79300010, 79300110, 600030120, 600030320, 600030420,
     600030520, 600030720, 600030820, 600030920,
 };
-inline constexpr U32 kGroupBossSig = 0x62d15c33u;
+inline constexpr U32 kGroupBossSig = 0x49665c2au;

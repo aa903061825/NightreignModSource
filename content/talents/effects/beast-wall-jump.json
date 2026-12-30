@@ -1,0 +1,6 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"WallJumpStart_TDB_onActivate/beast-wall-jump-chain","lines":4,"match":"8c73c2520bc3e1a1c6bd55c827ccafcc385ec3614100b8e180fb8bdbd7291bc1","edits":[[0,1,["TDB_WALLJUMP_READY = TRUE    -- EldenNR 踢墙跳跃: every push-off allows the next one, no limit per jump","    act(9101)"]]]},
+    {"kind":"hunk","name":"ExecWallJump_TDB/beast-wall-jump-always","lines":2,"match":"685555348e652f236f962a99a64c321837b596434adc485fcfa95a2b41d9c0cf","edits":[[0,2,["-- EldenNR 踢墙跳跃: every beast can; the states and animations are vanilla, vanilla never fires them","    if TDB_WALLJUMP_READY ~= TRUE or env(1106,"]]]}
+  ]
+}

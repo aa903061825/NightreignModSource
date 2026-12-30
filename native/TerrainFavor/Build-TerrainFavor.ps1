@@ -20,7 +20,7 @@ foreach($mode in @('selftest','runtime')){
  $flags=@('/nologo','/MACHINE:X64','/DYNAMICBASE','/HIGHENTROPYVA','/NXCOMPAT','/GUARD:CF','/INCREMENTAL:NO','/OPT:REF','/OPT:ICF','/DEBUG:FULL',"/MAP:$out\terrain-$mode.map")
  if($mode-eq'runtime'){$flags+=@('/DLL',"/OUT:$out\NightreignTerrainFavor.dll","/PDB:$out\NightreignTerrainFavor.pdb")}else{$flags+=@('/SUBSYSTEM:CONSOLE',"/OUT:$out\TerrainFavor-SelfTest.exe")}
  & $link @flags $obj kernel32.lib bcrypt.lib;if($LASTEXITCODE){throw "Link $mode failed"}
- if($mode-eq'selftest'){$log=& "$out\TerrainFavor-SelfTest.exe";if($LASTEXITCODE -or ($log-join"`n")-notmatch 'TERRAIN_SELFTEST_PASS' -or ($log-join"`n")-notmatch 'TERRAIN_REFORGE_REGRESSION_PASS'){throw "Selftest failed: $log"};$log}
+ if($mode-eq'selftest'){$log=& "$out\TerrainFavor-SelfTest.exe";if($LASTEXITCODE -or ($log-join"`n")-notmatch 'TERRAIN_SELFTEST_PASS' -or ($log-join"`n")-notmatch 'TERRAIN_REFORGE_REGRESSION_PASS' -or ($log-join"`n")-notmatch 'TERRAIN_FATE_PASS'){throw "Selftest failed: $log"};$log}
 }
 $sources=@{};Get-ChildItem $src -File|ForEach-Object {$sources[$_.Name]=(Get-FileHash $_.FullName).Hash.ToLowerInvariant()}
 $report=[ordered]@{status='COMPILED_AND_SELFTEST_PASS';dll='NightreignTerrainFavor.dll';sha256=(Get-FileHash "$out\NightreignTerrainFavor.dll").Hash.ToLowerInvariant();sourceSha256=$sources;selftest=$log-join"`n";gameplay='PENDING';multiplayer='PENDING';corePanelChanged=$false;gameExeChanged=$false;sourceGate='t701006000 group2147483643 state1 annotated command1:170';nativeCallRvas=@('0xFE34C9','0x806F53','0x1F6A6C','0x9820CC','0x801A40','0x804CCB','0x805C09','0x981C15','0x981D2B','0x981FE9','0x9821AB','0x806F47','0x9821C3')}

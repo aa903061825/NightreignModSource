@@ -19,6 +19,8 @@ inline constexpr char DepthKey[]="eldennr.deepnight.depth.v1";
 inline constexpr char DeepRowKey[]="eldennr.deepnight.row.v1";
 // The expedition's nightlord as the owner's game holds it, "N1:<token>:<lord>:<everdark>" (abyss_native_lord.h).
 inline constexpr char LordKey[]="eldennr.abyss.lord.v1";
+// Member data: the nightlord this member's own arena holds, "A1:<token>:<lord>:<everdark>:<standing>" (abyss_lord_guard.h).
+inline constexpr char ArenaKey[]="eldennr.abyss.arena.v1";
 #ifdef ABYSS_BUILD_INPUT_SHA256
 inline constexpr char LocalBuildId[]=ABYSS_BUILD_INPUT_SHA256;
 #else
@@ -149,6 +151,26 @@ inline bool DecodeLord(std::string_view text,Lord& out){
  if(n!=3||!v[0]||v[0]>0xffffffffull||v[1]>9||v[2]>1)return false;
  out.token=std::uint32_t(v[0]);out.lord=std::uint8_t(v[1]);out.everdark=std::uint8_t(v[2]);return true;
 }
+struct Arena {Lord lord{};bool standing=false;};
+inline std::string EncodeArena(const Arena& a){
+ const auto lord=EncodeLord(a.lord);return lord.empty()?std::string{}:"A"+lord.substr(1)+(a.standing?":1":":0");
+}
+inline bool DecodeArena(std::string_view text,Arena& out){
+ out={};if(text.size()<10||text[0]!='A'||text[text.size()-2]!=':'||(text.back()!='0'&&text.back()!='1'))return false;
+ std::string lord(text.substr(0,text.size()-2));lord[0]='N';
+ if(!DecodeLord(lord,out.lord))return false;out.standing=text.back()=='1';return true;
+}
+inline bool SameLord(const Lord& a,const Lord& b){return a.lord==b.lord&&a.everdark==b.everdark;}
+// This member's arena holds another nightlord than the room's (true), judged against the others who can still
+// fight: somebody must be in the right arena, and no fewer than in this one (a room value that is itself wrong
+// must not stop the majority). `right` and `same` are the counts, `same` with this member.
+inline bool WrongArena(const Lord& room,const Arena& mine,const Arena* others,int count,unsigned& right,unsigned& same){
+ right=same=0;if(!room.Valid()||!mine.lord.Valid()||mine.lord.token!=room.token||SameLord(mine.lord,room))return false;
+ same=mine.standing?1u:0u;
+ for(int i=0;i<count;++i){const Arena& o=others[i];if(!o.standing||!o.lord.Valid()||o.lord.token!=room.token)continue;
+  if(SameLord(o.lord,room))++right;else if(SameLord(o.lord,mine.lord))++same;}
+ return right&&right>=same;
+}
 // Only metadata returned for the CURRENT lobby owner can reach this receiver.
 // A frozen/saved token cannot authorize: require an advancing heartbeat first.
 class Receiver {
@@ -193,5 +215,9 @@ inline constexpr std::uint64_t UnknownGraceMs=15000;
 struct State {Party party{};Packet packet{};bool fresh{},allAck{},apiReady{},retained{},nativeLive{},resumed{},successor{},uncertain{},suspended{},terminal{},buildMismatch{},followed{};std::string peerBuild{};int acked{},rosterMissing{};std::uint64_t capturedAt{},bridgeRoom{};std::uint32_t rejoinSerial{};
  // Local settlement evidence only. Neither flag grants play, ACK or world proof.
  bool rejoinGap{},rejoinRetry{};
+ // Local only. The last good Playing observation expired in Read().
+ bool agedNativeRun{};
+ // Read-only observation: the last good native B poll aged out while loading.
+ bool delayedNativeRejoin{};
 };
 }

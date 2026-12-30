@@ -13,10 +13,27 @@ namespace root_pool_fixture {
   if(!context||mode!=3||!allow||option||index!=7)std::abort();
   ++calls;seen=reward_eligibility::recipient;return RewardEligibilityFlagHook(nullptr,flag);
  }
- U32 Flag(U32 item){for(unsigned n=0;n<reward_eligibility::rules.size();++n)if(reward_eligibility::rules[n].item==item)return reward_eligibility::firstFlag+n;std::abort();}
+ U32 Flag(U32 item){if(item==echo_release::Card)return echo_release::Flag;if(item==quest_master::Card)return quest_master::Flag;for(unsigned n=0;n<reward_eligibility::rules.size();++n)if(reward_eligibility::rules[n].item==item)return reward_eligibility::firstFlag+n;std::abort();}
 }
 #include "QuestMasterFixtures.inc"
 template<class Require>void RootPoolGenerationFixtures(Require& require,UP d,UP p){
+    {
+        namespace group=relic_sys::eng;
+        const int empty[]={-1,-1,-1}, gaol[]={-1,6430000,6430010}, prince[]={-1,6210000,-1};
+        for (int npc : {35600110,35700110,79300010,79300110})
+            require(group::StrongKindForNpc(npc,empty)==3,"hunt_duo_group_runes");
+        require(group::StrongKindForNpc(49801030,gaol)==1 && group::StrongKindForNpc(45102010,gaol)==1 &&
+                group::StrongKindForNpc(79301010,prince)==2 && group::StrongKindForNpc(79301110,prince)==2 &&
+                group::StrongKindForNpc(35600172,empty)==0,"hunt_duo_no_family_match");
+        const auto rows=[](int flag, int night){
+            int n=0;for(const auto& g:relic_sys::eng::kGroupBoss)
+                if(g.flag==flag && (night<0 || g.night==night)) ++n;
+            return n;
+        };
+        require(rows(46800820,0)==1 && rows(52030800,1)==1,"hunt_duo_two_clears");
+        require(!rows(46800800,-1) && !rows(52130800,-1),"hunt_duo_no_double_reward");
+        printf("HUNT_DUO_PASS|4 group members|2 unique clear flags|native gaol and prince unchanged\n");
+    }
  using namespace fixture;using namespace root_pool_fixture;
  local=p;root_pool_fixture::remote=reinterpret_cast<UP>(fixture::remote.data());
  const UP peer=root_pool_fixture::remote;const auto back=Read<UP>(p+0x10);
@@ -86,24 +103,19 @@ template<class Require>void RootPoolGenerationFixtures(Require& require,UP d,UP 
  require(RewardEligibilityFlagHook(nullptr,quest_jiahao::CardFlag)==0u,"jiahao_held_not_offered");
  reset(1);reward_eligibility::recipient=p;hostReads=0;
  require(RewardEligibilityFlagHook(nullptr,quest_jiahao::CardFlag)==1u&&hostReads==0,"jiahao_offered_no_cutoff_read");
- {   //  任务大师: one unresolved master at most, irrespective of free cards
+ {   // 弹幕大师: offered until +4, with any number waiting unopened
   auto& pend=reward_eligibility::pending_rewards::state;const auto saved=pend;auto hook=[](){return RewardEligibilityFlagHook(nullptr,quest_master::Flag);};
+  const auto& T=quest_master::Tiers;
   reset(1);reward_eligibility::recipient=p;hostReads=0;pend=reward_eligibility::pending_rewards::State{};
-  require(hook()==1u&&hostReads==0,"quest_master_fresh_offered");
+  require(hook()==1u&&hostReads==0&&!reward_eligibility::QuestMasterAgain(p),"quest_master_fresh_offered");
   pend.active=true;pend.goods[0]=quest_master::Card;pend.count=1;
-  require(hook()==0u,"quest_master_waiting_three_free_not_offered");
-  ownedTierEffects.push_back(quest_master::Quests[0]);
-  require(hook()==0u,"quest_master_waiting_two_free_not_offered");
-  pend.count=0;
-  require(hook()==1u,"quest_master_resolved_two_free_offered");
-  ownedTierEffects.push_back(quest_master::Quests[1]);
-  require(hook()==1u&&reward_eligibility::QuestMasterTaken(p,true)==3u,"quest_master_one_free_offered");
-  pend.active=true;pend.goods[0]=quest_master::Card;pend.count=1;
-  require(hook()==0u,"quest_master_waiting_one_free_not_offered");
-  pend.goods[0]=quest_master::Quests[2];
-  require(hook()==0u&&reward_eligibility::QuestMasterTaken(p,true)==7u,"quest_master_last_pending_not_offered");
-  pend=reward_eligibility::pending_rewards::State{};ownedTierEffects.push_back(quest_master::Quests[2]);
-  require(hook()==0u,"quest_master_all_held_not_offered");
+  require(hook()==1u,"quest_master_waiting_still_offered");
+  for(const U32 id:quest_master::Lines)ownedTierEffects.push_back(id);
+  require(hook()==1u&&!reward_eligibility::QuestMasterAgain(p),"quest_master_old_lines_do_not_count");
+  for(U32 n=0;n<3;++n){ownedTierEffects.push_back(T[n]);require(hook()==1u&&reward_eligibility::QuestMasterAgain(p),"quest_master_below_plus_four_offered");}
+  ownedTierEffects.push_back(T[3]);
+  require(hook()==0u,"quest_master_full_not_offered");
+  pend=reward_eligibility::pending_rewards::State{};require(hook()==0u,"quest_master_full_not_offered_again");
   reward_eligibility::recipient=0;require(hook()==1u&&hostReads==0,"quest_master_unknown_recipient_offered");
   pend=saved;reset(1);reward_eligibility::recipient=p;
  }

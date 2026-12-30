@@ -28,11 +28,13 @@ U32 __cdecl BeginNativeAppliedEffect(void* receiver,U32 effect,U8 option) {
     &&(effect!=TalismanScarab||!HasAbility(player,TalismanScarab));
  }
  // the old 执行者 variant statue requests (9778502/9778503 -> token bit 4) are gone with the statue menu.
- return capture?3u:2u;
+ return (capture?3u:2u) | (pack_v1::active.load()?pack_v1::BeginEffect(grant_bridge::depth,player,effect,option):0u);
 }
 void __cdecl EndNativeAppliedEffect(void* receiver,U32 effect,U8 option,U32 token,U8 completed) {
  (void)option;
+ if(token>>8)pack_v1::EndEffect(token,reinterpret_cast<UP>(receiver),effect,option,completed);
  if((token&2u)&&grant_bridge::depth)--grant_bridge::depth;
+ if(completed)run_record::Applied(reinterpret_cast<UP>(receiver),effect);
  if(completed&&(token&1u)&&HasAbility(reinterpret_cast<UP>(receiver),effect))
   EnqueueAppliedService(reinterpret_cast<UP>(receiver),effect);
 }
@@ -99,9 +101,8 @@ int NativeGrantBridgeFixtures(){
    ||!IsLocalRewardLot(ab10_policy::MimicLot)||CaptureTransmutedService(ab10_policy::Mimic,true,false,true,true)
    ||IsChoiceService(ab10_policy::Moon)||IsLocalRewardLot(ab10_policy::MimicLot+3u))return 5;   //  质变：仿身
  ++checks;
- if(!IsChoiceService(quest_master::Card)||ChoiceServiceRewardLot(quest_master::Card)!=quest_master::Lot||!IsLocalRewardLot(quest_master::Lot)
-   ||CaptureTransmutedService(quest_master::Card,true,false,true,true)||IsChoiceService(quest_master::Quests[0])
-   ||IsLocalRewardLot(quest_master::Lot+3u)||ChoiceServiceRewardLot(ab10_policy::Mimic)!=ab10_policy::MimicLot)return 7;   //  任务大师
+ if(IsChoiceService(quest_master::Card)||IsLocalRewardLot(6999670u)||CaptureTransmutedService(quest_master::Card,true,false,true,true)
+   ||ChoiceServiceRewardLot(ab10_policy::Mimic)!=ab10_policy::MimicLot)return 7;   // 弹幕大师 is a plain card
  ++checks;
  for(const U32 lot:quest_jiahao::Lots)if(!IsAbyssRewardLot(lot)||IsLocalRewardLot(lot)||!IsScopedRewardLot(lot))return 6;   //  嘉豪之路
  if(!IsAbyssRewardLot(quest_jiahao::StarterBucklerLot)||IsLocalRewardLot(quest_jiahao::StarterBucklerLot)||!IsScopedRewardLot(quest_jiahao::StarterBucklerLot)||IsAbyssRewardLot(quest_jiahao::StarterBucklerLot+1u))return 6;

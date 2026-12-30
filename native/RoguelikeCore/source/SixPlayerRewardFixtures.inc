@@ -55,14 +55,14 @@ unsigned SixPlayerRewardFixtures() {
  {auto& every=*reinterpret_cast<U8*>(raw+0x6000);auto& sessionSlot=*reinterpret_cast<UP*>(raw+0x6010);auto& state=*reinterpret_cast<int*>(raw+0x6040+0xC);
   auto& gdmSlot=*reinterpret_cast<UP*>(raw+0x6080);auto& pgdSlot=*reinterpret_cast<UP*>(raw+0x60C0+8);auto& id=*reinterpret_cast<int*>(raw+0x6100+8);
   unsigned skipped=0;
-  for(U32 flags:{0x00u,0x01u,0x04u,0x05u,0x21u,0x25u,0x29u,0x61u})for(U8 e:{U8(0),U8(1)})for(int s:{-1,3,5,6})for(int g:{0,1,2})for(int who=-1;who<=8;++who)
+  for(U32 flags:{0x00u,0x01u,0x04u,0x05u,0x21u,0x25u,0x29u,0x41u,0x61u})for(U8 e:{U8(0),U8(1)})for(int s:{-1,0,3,5,6})for(int g:{0,1,2})for(int who=-1;who<=8;++who)
   for(bool ownRequest:{false,true})for(U32 l:{6999580u,6210000u,12345u,0xFFFFFFFFu}){
    every=e;sessionSlot=s<0?0:base+0x6040;state=s<0?0:s;gdmSlot=g==0?0:base+0x60C0;pgdSlot=g==2?base+0x6100:0;id=who;
    recipientScope.thread=ownRequest?static_cast<LONG>(GetCurrentThreadId()):0;recipientScope.player=player;recipientScope.lot=l;recipientScope.recipient=4;
    recipientScope.clientPermit=0;recipientScope.clientEntered=0;recipientScope.lotAuthorized=0;
    const LONG before=clientDuplicateRewardSkips;UP baselineRegs[2]{},afterRegs[2]{};(void)native(flags,l,player,baselineRegs);
-   const bool online=(flags&1)!=0,session=(flags&0x24)!=0;const bool normal=l!=0xFFFFFFFFu&&(!online||session);
-   const bool skip=normal&&online&&!ownRequest&&e&&s>=0&&s!=3&&g==2&&who>=4&&who<=6;
+   const bool online=(flags&1)!=0,session=(flags&0x24)!=0;const bool alone=s==0;const bool normal=l!=0xFFFFFFFFu&&(!online||session||alone);   // FB-66202247: 0x41 with an idle session is a solo run
+   const bool skip=normal&&online&&!ownRequest&&e&&s>0&&s!=3&&g==2&&who>=4&&who<=6;
    const bool got=repaired(flags,l,player,afterRegs)!=0;
    require(got==(normal&&!skip),"clients_4_to_6_skip_kill_rewards_only");
    require(clientDuplicateRewardSkips-before==(skip?1:0),"skip_counted_once");

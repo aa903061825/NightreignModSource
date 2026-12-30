@@ -46,7 +46,17 @@
 //   turns the sinners to a point sent him exactly the other way (3 s probe 7 m off, opposite side) -> B7 turns him by atan2 + pi,
 //   descriptor and warp alike, and logs his yaw before / after (AB10_BLAIDD_FACE / ENTRANCE).
 //   AI off until he lands, then on. Gone after kLifeMs (native delete 0x51b2b0, as F6 SharedSpawn Release), kDeadHoldMs after a
-//   death, at kFarM from the player, or when the run / roundtable visit ends. kCooldownMs from one summon to the next.
+//   death, or when the run / roundtable visit ends. kCooldownMs from one summon to the next.
+//   Follow his AI home was the spot he was made at, so past 20 m he ran back
+//   there, and past kFarM he was deleted. Now, once his AI is on, Follow (below) keeps the home on the ground the summoner
+//   stood on lately and warps him there (the sinners' warp) when he is left behind. Only one who cannot be brought back for
+//   kLostMs past kFarM is dropped (why=far), or at once when the summoner went between the field and an arena.
+// Switched off the game switches a character off (no AI object, warps and actions
+//   refused) once chr+0x424 = distance to this PC's player x 1.8 / NpcParam updateActivatePriolity (getter 0x3d1c30, 0x3dc9e4) passes a
+//   limit: ~21 m in the nightlords' arenas at his old 1.8 (43 samples, 29 on up to 20.2 m, 14 off from 22.5 m). His row has the
+//   nightlords' 10 now. Made while off, he lost the entrance and the only try at AI on, and stood there for good. Drive now starts his
+//   clock on the first frame he is on (Unit::awake) and tries AI on until it takes; BlaiddCoop.inc: a room owner too far off to run
+//   him gives the cast back.
 // Logs: AB10_BLAIDD_*.
 namespace ab10 { bool HoldsMoon(UP actor, std::uint64_t steam) noexcept; }
 namespace blaidd {
@@ -63,15 +73,22 @@ inline constexpr float kSpotNear = 3.5F, kSpotFar = 9.0F, kSpotRise = 2.5F, kTra
 inline constexpr std::uint64_t kTrailMs = 250, kTrailAgeMs = 30000;
 inline constexpr U32 kTrailN = 64;
 inline constexpr std::uint16_t kFrostState = 260;
+// Follow (header). kHomeM stays under his think row's fight leash (backhomeBattleDist 20): the home moves while he is this
+// close, or idle, so a fight away from an archer is not broken off by it. kWarpM is past kTargetM: he may be summoned there.
+inline constexpr float kHomeM = 16.0F, kHomeStep = 2.0F, kWarpM = 30.0F, kStuckM = 12.0F, kStuckRise = 5.0F, kStillM = 1.0F, kBeside = 3.0F, kBesideFar = 9.0F, kLevel = 0.1F;
+inline constexpr std::uint64_t kFollowMs = 250, kWarpHoldMs = 800, kIdleMs = 1500, kStuckMs = 4000, kWarpAgainMs = 1500, kLostMs = 10000, kFollowLogMs = 3000;
 
 struct Unit {
     UP world{}, actor{}, target{}; std::uint64_t handle{}, targetHandle{}, born{}, died{}; N::Position asked{}, goal{};
-    bool acted{}, faced{}, aiOff{}, aiOn{}, buffed{}, healed{}, dead{}, placed{}; U32 number{}, map{}, probes{}, turns{};
+    bool acted{}, faced{}, aiOff{}, aiOn{}, buffed{}, healed{}, dead{}, placed{}; U32 number{}, map{}, probes{}, turns{}, aiTries{};
+    std::uint64_t awake{};   // the first frame the game had him switched on (header: Switched off)
     std::uint64_t vanishAt{}; const char* why{}; float want{};
+    N::Position still{}; std::uint64_t followAt{}, stillAt{}, farSince{}, lostSince{}, apartSince{}, warpAt{}, followLog{}; U32 homes{}, warps{}, refused{};
 };
 inline Unit solo{};
 inline std::uint64_t lastAt{};
 inline int abi = -1;              // -1 unknown, 0 guards differ or kNpc not in this regulation (never summon), 1 ok
+inline bool homeAbi{};            // the AI home fields are where we write them; else he only warps
 inline U32 summons{}, skips{};
 
 // Some packages omit the row or chr/c2010. Summon only when the
@@ -91,8 +108,8 @@ inline bool Ready() noexcept {
     const UP bad = N::Abi();
     bool lookup = false; __try { lookup = N::Same(NpcLookupRva, NpcLookupBytes, sizeof NpcLookupBytes) && N::Same(NpcLookupTableRva, NpcLookupTable, sizeof NpcLookupTable); } __except (EXCEPTION_EXECUTE_HANDLER) { lookup = false; }
     const UP donor = lookup ? NpcRow(static_cast<int>(kDonor)) : 0, own = lookup ? NpcRow(static_cast<int>(kNpc)) : 0;
-    abi = !bad && lookup && donor && own ? 1 : 0;
-    Log("AB10_BLAIDD_READY|ok=%d|abi_rva=%llx|lookup=%u|donor_row=%u|own_row=%u", abi, static_cast<unsigned long long>(bad), unsigned(lookup), unsigned(donor != 0), unsigned(own != 0));
+    abi = !bad && lookup && donor && own ? 1 : 0; homeAbi = abi == 1 && N::HomeAbi();
+    Log("AB10_BLAIDD_READY|ok=%d|abi_rva=%llx|lookup=%u|donor_row=%u|own_row=%u|home=%u", abi, static_cast<unsigned long long>(bad), unsigned(lookup), unsigned(donor != 0), unsigned(own != 0), unsigned(homeAbi));
     return abi == 1;
 }
 
@@ -101,22 +118,23 @@ inline bool Near(const N::Position& a, float x, float y, float z, float m) noexc
 }
 inline float Flat(const N::Position& a, const N::Position& b) noexcept { const float dx = a.x - b.x, dz = a.z - b.z; return std::sqrt(dx * dx + dz * dz); }
 
-// Ground the local player stood on lately (game thread, Frame): a sample every kTrailMs; the previous one is kept when the
+// Ground a player stood on lately (game thread; the local one in Frame, a teammate with a summon in BlaiddCoop OwnerActor):
+// a sample every kTrailMs; the previous one is kept when the
 // player was level there (the samples before and after within kSteady m of its height) and kTrailStep m from the last kept.
 // A kTrailJump step (warp, respawn) or a moved placement point (NR floating origin re-centre) starts it over.
 struct Spot { N::Position p{}; std::uint64_t at{}; };
 struct Trail { Spot s[kTrailN]{}; U32 head{}, count{}, recent{}; N::Position a{}, b{}, home{}; std::uint64_t last{}; };
-inline Trail trail{};
-inline const Spot& Back(U32 back) noexcept { return trail.s[(trail.head + kTrailN - back) % kTrailN]; }   // back 1 = newest
-inline void Remember(UP player, std::uint64_t now) noexcept {
-    auto& r = trail; if (now - r.last < kTrailMs) return;
+inline Trail trail{};   // the local player's
+inline const Spot& Back(const Trail& t, U32 back) noexcept { return t.s[(t.head + kTrailN - back) % kTrailN]; }   // back 1 = newest
+inline void Remember(Trail& r, UP player, std::uint64_t now) noexcept {
+    if (now - r.last < kTrailMs) return;
     r.last = now;
     const N::Position p = N::CurrentPoint(player); if (!N::Finite(p)) return;
     const N::Position home = N::Placement(player);
     if (r.recent && (Flat(p, r.b) > kTrailJump || (N::Finite(home) && N::Finite(r.home) && Flat(home, r.home) > 1.0F))) { r = Trail{}; r.last = now; }
     r.home = home;
     const bool level = r.recent >= 2 && std::fabs(r.a.y - r.b.y) < kSteady && std::fabs(p.y - r.b.y) < kSteady;
-    if (level && (!r.count || Flat(r.b, Back(1).p) >= kTrailStep)) { r.s[r.head] = Spot{r.b, now}; r.head = (r.head + 1) % kTrailN; if (r.count < kTrailN) ++r.count; }
+    if (level && (!r.count || Flat(r.b, Back(r, 1).p) >= kTrailStep)) { r.s[r.head] = Spot{r.b, now}; r.head = (r.head + 1) % kTrailN; if (r.count < kTrailN) ++r.count; }
     r.a = r.b; r.b = p; if (r.recent < 2) ++r.recent;
 }
 // Where he appears for an enemy at e: the kept spot nearest kLeap from it (kSpotNear..kSpotFar, within kSpotRise of its height;
@@ -124,7 +142,7 @@ inline void Remember(UP player, std::uint64_t now) noexcept {
 inline const char* FromTrail(const N::Position& e, std::uint64_t now, N::Position& out) noexcept {
     float best = 1e9F, farD = -1.0F; N::Position farP{};
     for (U32 back = 1; back <= trail.count; ++back) {
-        const Spot& s = Back(back); if (now < s.at || now - s.at > kTrailAgeMs) break;   // newest first
+        const Spot& s = Back(trail, back); if (now < s.at || now - s.at > kTrailAgeMs) break;   // newest first
         const float d = Flat(s.p, e); if (d > kSpotFar || std::fabs(s.p.y - e.y) > kSpotRise) continue;
         if (d >= kSpotNear && std::fabs(d - kLeap) < best - 0.25F) { best = std::fabs(d - kLeap); out = s.p; }
         if (d > farD) { farD = d; farP = s.p; }
@@ -132,6 +150,21 @@ inline const char* FromTrail(const N::Position& e, std::uint64_t now, N::Positio
     if (best < 1e9F) return "trail";
     if (farD >= 0.0F) { out = farP; return "far"; }
     return nullptr;
+}
+
+// Ground beside the summoner at p: the kept spot nearest kBeside from it within kBesideFar and kSpotRise of its height (newest
+// on a tie), else where it stands still now (off a lift: the trail keeps nothing within kTrailStep of its last spot). None while
+// it is in the air, on a steep slope or just warped: he waits.
+inline bool Beside(const Trail& t, const N::Position& p, std::uint64_t now, N::Position& out) noexcept {
+    float best = 1e9F;
+    for (U32 back = 1; back <= t.count; ++back) {
+        const Spot& s = Back(t, back); if (now < s.at || now - s.at > kTrailAgeMs) break;
+        const float d = Flat(s.p, p); if (d > kBesideFar || std::fabs(s.p.y - p.y) > kSpotRise) continue;
+        if (std::fabs(d - kBeside) < best - 0.25F) { best = std::fabs(d - kBeside); out = s.p; }
+    }
+    if (best < 1e9F) return true;
+    if (t.recent < 2 || std::fabs(t.a.y - t.b.y) > kLevel || std::fabs(p.y - t.b.y) > kLevel || Flat(t.b, p) > kBesideFar) return false;
+    out = t.b; return true;
 }
 
 // An active SpEffect node whose row has stateInfo 260 (the frost rows; RelicCurse.inc States() walk: +0x190 module, list +8,
@@ -292,10 +325,60 @@ inline void Vanish(const N::Reading& r, const char* why, std::uint64_t now) noex
 }
 
 inline void Drive(Unit& unit, UP world, const N::Reading& r, std::uint64_t now, int summonerLevel) noexcept;
+// Keep him with his summoner once he has landed (header: Follow). Game thread, on the machine that runs his AI.
+//   home: onto the ground beside the summoner while he is within kHomeM of it, or idle (kIdleMs on one spot, no attack) anywhere.
+//   warp: past kWarpM for kWarpHoldMs, or kStuckM / kStuckRise away and idle for kStuckMs (no way back to the home).
+// A warp the game takes but does not carry out leaves him far, so it is made again. Warped = this call moved him.
+enum class Went : U8 { Stay, Warped, Lost };
+inline Went Follow(Unit& unit, const Trail& t, UP summoner, const N::Reading& r, std::uint64_t now) noexcept {
+    if (!unit.aiOn || now - unit.followAt < kFollowMs) return Went::Stay;
+    unit.followAt = now;
+    const N::Position me = N::CurrentPoint(summoner);
+    if (!N::Finite(me) || !N::Finite(r.point)) return Went::Stay;
+    const bool attack = r.currentAction >= 3000u && r.currentAction < 4000u;
+    if (!unit.stillAt || attack || !Near(r.point, unit.still.x, unit.still.y, unit.still.z, kStillM)) { unit.still = r.point; unit.stillAt = now; }
+    const std::uint64_t idle = now - unit.stillAt;
+    const float flat = Flat(me, r.point), rise = me.y - r.point.y, dist = std::sqrt(flat * flat + rise * rise);
+    if (dist <= kWarpM) unit.farSince = 0; else if (!unit.farSince) unit.farSince = now;
+    if (dist <= kFarM) unit.lostSince = 0; else if (!unit.lostSince) unit.lostSince = now;
+    if (flat <= kStuckM && std::fabs(rise) <= kStuckRise) unit.apartSince = 0; else if (!unit.apartSince) unit.apartSince = now;
+    // field <-> arena: his ground is not loaded there
+    const bool stage = ::sinner_invasion::FieldArea(N::Map()) == ::sinner_invasion::FieldArea(unit.map);
+    if (unit.lostSince && (!stage || now - unit.lostSince >= kLostMs)) {
+        Log("AB10_BLAIDD_FOLLOW_LOST|n=%u|dist=%.1f|stage=%u|warps=%u|refused=%u|ai=%u", unit.number, static_cast<double>(dist), unsigned(stage), unit.warps, unit.refused, unsigned(r.aiKnown));
+        return Went::Lost;
+    }
+    N::Position spot{}; const bool ground = stage && Beside(t, me, now, spot);
+    const N::Position home = N::Home(unit.actor);
+    if (now - unit.followLog >= kFollowLogMs) {
+        unit.followLog = now;
+        Log("AB10_BLAIDD_FOLLOW|n=%u|dist=%.1f|dy=%.1f|home_dist=%.1f|ground=%u|kept=%u|homes=%u|warps=%u|refused=%u|idle_ms=%llu|hp=%u|ai=%u/%u|action=%u", unit.number, static_cast<double>(dist), static_cast<double>(rise),
+            static_cast<double>(Flat(home, r.point)), unsigned(ground), t.count, unit.homes, unit.warps, unit.refused, idle, r.hp, unsigned(r.aiKnown), unsigned(r.aiEnabled), r.currentAction);
+    }
+    if (!ground) return Went::Stay;
+    const bool left = unit.farSince && now - unit.farSince >= kWarpHoldMs, stuck = unit.apartSince && now - unit.apartSince >= kStuckMs && idle >= kStuckMs;
+    if ((left || stuck) && r.aiKnown && now - unit.warpAt >= kWarpAgainMs) {
+        const N::Position at{spot.x, spot.y + kLift, spot.z, 1.0F};
+        const float yaw = std::atan2(at.x - me.x, at.z - me.z);   // to the summoner (atan2 + pi, header: Entrance)
+        unit.warpAt = now;
+        const bool ok = N::WarpTo(r.identity, at, N::Position{0.0F, yaw, 0.0F, 0.0F});
+        if (ok) {
+            ++unit.warps; unit.farSince = unit.apartSince = 0; unit.still = at; unit.stillAt = now;
+            if (homeAbi && N::MoveHome(unit.actor, spot, yaw)) ++unit.homes;
+            N::ApplyHere(unit.actor, kFxIn);
+        } else ++unit.refused;
+        Log("AB10_BLAIDD_WARP|n=%u|ok=%u|why=%s|dist=%.1f|dy=%.1f|beside=%.1f|warps=%u|refused=%u|after_ms=%llu|to=%.1f,%.1f,%.1f", unit.number, unsigned(ok), left ? "far" : "stuck", static_cast<double>(dist), static_cast<double>(rise),
+            static_cast<double>(Flat(at, me)), unit.warps, unit.refused, now - unit.born, static_cast<double>(at.x), static_cast<double>(at.y), static_cast<double>(at.z));
+        return ok ? Went::Warped : Went::Stay;
+    }
+    if (homeAbi && (dist <= kHomeM || idle >= kIdleMs) && !Near(home, spot.x, spot.y, spot.z, kHomeStep) &&
+        N::MoveHome(unit.actor, spot, std::atan2(spot.x - me.x, spot.z - me.z))) ++unit.homes;
+    return Went::Stay;
+}
 void Frame(UP player, std::uint64_t now) noexcept {
     sync::Step(player, now);
     auto& unit = solo;
-    if (player == LocalPlayer()) Remember(player, now);
+    if (player == LocalPlayer()) Remember(trail, player, now);
     if (!unit.actor) return;
     const UP world = N::World();
     if (!world || world != unit.world || N::Resolve(world, unit.handle) != unit.actor) { Log("AB10_BLAIDD_LOST|n=%u|after_ms=%llu", unit.number, now - unit.born); unit = Unit{}; return; }
@@ -308,7 +391,7 @@ void Frame(UP player, std::uint64_t now) noexcept {
     }
     if (unit.vanishAt || now - unit.born >= kLifeMs) { Vanish(r, "time", now); return; }
     const N::Position me = N::CurrentPoint(player);
-    if (N::Finite(me) && !Near(me, r.point.x, r.point.y, r.point.z, kFarM)) { Drop("far", now); return; }
+    if (Follow(unit, trail, player, r, now) == Went::Lost) { Drop("far", now); return; }
     // a creator character is in no block's set: the block it holds may unload under it once the player has moved on
     if (unit.placed && N::Map() != unit.map) { UP was{}; unit.placed = false; const bool ok = N::Detach(unit.actor, was); Log("AB10_BLAIDD_UNBLOCK|n=%u|ok=%u|after_ms=%llu", unit.number, unsigned(ok), now - unit.born); }
     // draw evidence at 1 s and 3 s: where he stands, his block, the character's flag bytes
@@ -325,6 +408,12 @@ void Frame(UP player, std::uint64_t now) noexcept {
 }
 // Same effects / heal / face / Wolf's Assault / AI sequence. Only the owner drives a shared actor.
 inline void Drive(Unit& unit, UP world, const N::Reading& r, std::uint64_t now, int summonerLevel) noexcept {
+    if (!unit.awake) {   // nothing below works on one who is switched off
+        if (!r.aiKnown) return;
+        unit.awake = now;
+        if (now != unit.born) Log("AB10_BLAIDD_AWAKE|n=%u|after_ms=%llu", unit.number, now - unit.born);
+    }
+    const std::uint64_t up = now - unit.awake;
     if (!unit.buffed) {
         unit.buffed = true;
         const bool look = N::HasEffect(unit.actor, kSpiritLook) || (N::ApplyHere(unit.actor, kSpiritLook), N::HasEffect(unit.actor, kSpiritLook));
@@ -337,14 +426,14 @@ inline void Drive(Unit& unit, UP world, const N::Reading& r, std::uint64_t now, 
         Log("AB10_BLAIDD_BUFF|n=%u|look=%u|level=%d|doping=%u|on=%u|summon=%u|fx_in=%u|hp=%u|max_hp=%u", unit.number, unsigned(look), lv, doping, unsigned(c), unsigned(s), unsigned(fx), r.hp, r.maximumHp);
     }
     // the doping's maxHpRate raises the maximum on a later update; refill once it shows (as the sinners)
-    if (!unit.healed && now - unit.born >= kHealAfterMs && (r.hp < r.maximumHp || now - unit.born >= kHealGiveUpMs)) {
+    if (!unit.healed && up >= kHealAfterMs && (r.hp < r.maximumHp || up >= kHealGiveUpMs)) {
         unit.healed = true; const bool ok = r.hp != r.maximumHp && N::Hp(r.identity, r.maximumHp);
         Log("AB10_BLAIDD_HEAL|n=%u|hp=%u|max_hp=%u|set=%u", unit.number, r.hp, r.maximumHp, unsigned(ok));
     }
     if (!unit.aiOff && r.aiKnown) { unit.aiOff = true; if (r.aiEnabled) (void)N::Ai(r.identity, false); }
     // Give replicas a short head start before the owner launches 3017. No local action on replicas.
-    if (summonerLevel && now - unit.born < 200) return;
-    if (!unit.acted && now - unit.born < kActWindowMs) {
+    if (summonerLevel && up < 200) return;
+    if (!unit.acted && up < kActWindowMs) {
         // turn to the enemy first (the native warp, as the sinners' Face); Wolf's Assault goes the frame after
         if (!unit.faced) {
             N::Position goal = unit.goal;
@@ -352,7 +441,7 @@ inline void Drive(Unit& unit, UP world, const N::Reading& r, std::uint64_t now, 
             unit.goal = goal; ++unit.turns;
             const float was = YawOf(unit.actor); unit.want = std::atan2(r.point.x - goal.x, r.point.z - goal.z);   // atan2 + pi (header)
             const bool ok = N::Finite(r.point) && N::WarpTo(r.identity, r.point, N::Position{0.0F, unit.want, 0.0F, 0.0F});
-            if (ok || now - unit.born + 300 >= kActWindowMs) {
+            if (ok || up + 300 >= kActWindowMs) {
                 unit.faced = true;
                 Log("AB10_BLAIDD_FACE|n=%u|ok=%u|tries=%u|after_ms=%llu|enemy_dist=%.2f|yaw_was=%.2f|want=%.2f", unit.number, unsigned(ok), unit.turns, now - unit.born,
                     static_cast<double>(Flat(r.point, goal)), static_cast<double>(was), static_cast<double>(unit.want));
@@ -361,12 +450,13 @@ inline void Drive(Unit& unit, UP world, const N::Reading& r, std::uint64_t now, 
             unit.acted = true;
             Log("AB10_BLAIDD_ENTRANCE|n=%u|action=%u|after_ms=%llu|yaw=%.2f|want=%.2f", unit.number, kEntrance, now - unit.born, static_cast<double>(YawOf(unit.actor)), static_cast<double>(unit.want));
         }
-        else if (now - unit.born + 20 >= kActWindowMs) Log("AB10_BLAIDD_ENTRANCE_MISSED|n=%u|action=%u", unit.number, kEntrance);
+        else if (up + 20 >= kActWindowMs) Log("AB10_BLAIDD_ENTRANCE_MISSED|n=%u|action=%u", unit.number, kEntrance);
     }
-    if (!unit.aiOn && now - unit.born >= (unit.acted ? kAiAfterMs : kActWindowMs)) {
-        unit.aiOn = true; bool on = false; bool enabled = false;
+    if (!unit.aiOn && up >= (unit.acted ? kAiAfterMs : kActWindowMs)) {   // every frame until it takes: he may be switched off just now
+        bool on = false; bool enabled = false;
         if (r.aiKnown) { on = N::Ai(r.identity, true); enabled = on; } else { N::Identity t = r.identity; on = N::ReadAi(t, enabled) && (enabled || N::Ai(t, true)); }
-        Log("AB10_BLAIDD_AI_ON|n=%u|ok=%u|after_ms=%llu", unit.number, unsigned(on), now - unit.born);
+        unit.aiOn = on;
+        if (on || !unit.aiTries++) Log("AB10_BLAIDD_AI_ON|n=%u|ok=%u|after_ms=%llu", unit.number, unsigned(on), now - unit.born);
     }
 }
 #include "BlaiddCoop.inc"

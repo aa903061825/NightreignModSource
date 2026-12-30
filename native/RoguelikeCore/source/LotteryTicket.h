@@ -14,7 +14,7 @@
 //was one flat 33,333 for every spin; the same day,
 // after the estimate for a 2,000,000-rune run, the 66,666 cap is gone.
 //it also sets `direct`, and the prize
-// comes as one thing instead of the three-choice orb (RelicEngine.inc WheelPrize).
+// comes as one thing instead of the three-choice orb (RelicEngine.inc WheelPrize). gear and items only, a 潜在能力 is the orb.
 #include <bcrypt.h>
 #include "LotteryPolicy.generated.h"
 namespace lottery {
@@ -45,7 +45,7 @@ inline std::atomic<U32> request{0}, revealed{0}, coupons{0};
 inline std::atomic<int> gamble{-1};    // 一掷千金: the shop 调律's percent off its own price (-1: not worn, the native rise)
 inline std::atomic<int> day{-1};       // 一掷千金's free spin: the day now (-1: none)
 inline std::atomic<U32> runSpins{0};   // State::runSpins for relic_sys (update thread writes, game thread reads)
-// 一掷千金: give the prize itself (slot, prize) -> 1 given, 0 not now (retried like the orb), -1 no route (the orb)
+// 一掷千金 : give the prize itself (player, slot, prize) -> 1 given, 0 not now (retried like the orb), -1 the orb (潜在能力, no route)
 using DirectFn = int (*)(UP, U32, U32) noexcept;
 inline std::atomic<DirectFn> direct{nullptr};
 // RelicShop.inc: a 轮盘券 was used (game thread); Tick opens the panel once no spin is under way
@@ -200,16 +200,16 @@ inline void Tick(UP data, UP player, U32 role, std::uint64_t now) noexcept {
 
 // Abyss polls every frame: a new `open` opens the panel, a new `spin` starts the wheel.
 extern "C" __declspec(dllexport) U32 __cdecl EldenNR_LotteryPollV2(lottery::View* out) noexcept {
-    if (!out || out->size != sizeof(lottery::View)) return 0;
-    AcquireSRWLockShared(&lottery::lock); const lottery::State s = lottery::state; ReleaseSRWLockShared(&lottery::lock);
+    if (!out || out->size != sizeof(lottery::View) || !PollShared(lottery::lock)) return 0;
+    const lottery::State s = lottery::state; ReleaseSRWLockShared(&lottery::lock);
     *out = {sizeof(lottery::View), s.open, s.spin, s.prize, s.seed, s.paid, lottery::PriceNow(s),
             s.runes < 0 ? 0u : static_cast<U32>(s.runes), s.spins, s.answered, s.status};
     return 2;
 }
 // V3: V2 plus the coupon's free spin.
 extern "C" __declspec(dllexport) U32 __cdecl EldenNR_LotteryPollV3(lottery::ViewV3* out) noexcept {
-    if (!out || out->size != sizeof(lottery::ViewV3)) return 0;
-    AcquireSRWLockShared(&lottery::lock); const lottery::State s = lottery::state; ReleaseSRWLockShared(&lottery::lock);
+    if (!out || out->size != sizeof(lottery::ViewV3) || !PollShared(lottery::lock)) return 0;
+    const lottery::State s = lottery::state; ReleaseSRWLockShared(&lottery::lock);
     *out = {sizeof(lottery::ViewV3), s.open, s.spin, s.prize, s.seed, s.paid, lottery::PriceNow(s),
             s.runes < 0 ? 0u : static_cast<U32>(s.runes), s.spins, s.answered, s.status, s.free || (lottery::DailyFree(s) && !s.coupon) ? 1u : 0u, s.coupon};
     return 3;
@@ -218,7 +218,7 @@ extern "C" __declspec(dllexport) U32 __cdecl EldenNR_LotteryPollV3(lottery::View
 extern "C" __declspec(dllexport) void __cdecl EldenNR_LotteryRequestV2(U32 id) noexcept {if (id) lottery::request.store(id);}
 // The wheel showed spin `spin`'s prize: hand the orb out now.
 extern "C" __declspec(dllexport) void __cdecl EldenNR_LotteryRevealV2(U32 spin) noexcept {lottery::revealed.store(spin);}
-// 一掷千金 is worn: the prize comes without the orb (Abyss's panel says so instead of 三选一).
+// 一掷千金 is worn: gear and items come without the orb, a 潜在能力 with it (Abyss's panel words each prize).
 extern "C" __declspec(dllexport) U32 __cdecl EldenNR_LotteryDirectV1() noexcept {return lottery::direct.load(std::memory_order_acquire) ? 1u : 0u;}
 
 #ifdef NATIVE_SELFTEST

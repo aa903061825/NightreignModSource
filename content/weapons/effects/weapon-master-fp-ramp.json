@@ -1,0 +1,18 @@
+{
+  "hks": [
+    {"kind":"global","name":"NRWeaponMasterChain","value":0},
+    {"kind":"global","name":"NRWeaponMasterIdle","value":0},
+    {"kind":"insert","name":"NRWeaponMasterChainTick","anchor":"","source":"function NRWeaponMasterChainTick()\n    -- Local player only (NRRecluseLatentUpdate). 4 s without a trigger and the next one costs 10 again.\n    if NRWeaponMasterChain <= 0 then return end\n    local dt = GetDeltaTime()\n    if dt > 0 and dt <= 1 then NRWeaponMasterIdle = NRWeaponMasterIdle + dt end\n    if NRWeaponMasterIdle >= 4 or env(GetHP) <= 0 then\n        NRWeaponMasterChain = 0\n        NRWeaponMasterIdle = 0\n    end\nend"},
+    {"kind":"insert","name":"NRWeaponMasterPay","anchor":"","source":"function NRWeaponMasterPay()\n    local cost = NRWeaponMasterCost()\n    NRWeaponMasterChain = NRWeaponMasterChain + 1\n    NRWeaponMasterIdle = 0\n    return cost\nend"},
+    {"kind":"insert","name":"NRWeaponMasterCost","anchor":"","source":"function NRWeaponMasterCost()\n\n    return 10 + 5 * math.min(NRWeaponMasterChain, 3)\nend"},
+    {"kind":"hunk","name":"NRWeaponMasterLinkTick/chain","lines":2,"match":"76428c51beb84e78c17f98cc8554cda1fdb8f6fe9a05704eb254dd7522519310","edits":[[0,1,["NRWeaponMasterChainTick()","    if NRWeaponMasterArmed == TRUE then"]]]},
+    {"kind":"hunk","name":"NRWeaponMasterFire/pay","lines":1,"match":"617314e2353316ddbd3be147e6b16f144a4453db8b80d4138c81854a09216c32","edits":[[0,1,["act(AddSpEffect, 9160000 + NRWeaponMasterPay())"]]]},
+    {"kind":"hunk","name":"NRWeaponMasterArm/cost","lines":1,"match":"f572952f716e0ac8b26f1977f7021fcdf6299dece64f7758e96233d7c6768d64","edits":[[0,1,["if env(GetFP) < NRWeaponMasterCost() then env(9965) return end"]]]}
+  ],
+  "text": [
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8972160,0,"右手切换至近战武器时，立即发动特殊攻击\n形态随攻击类型变化，继承属性、状态异常与附魔\n每次发动消耗专注值，越是连续发动，消耗越多",[52]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8972160,0,"Switching to a right-hand melee weapon triggers an instant special attack.\nIts form varies by attack type; inherits affinities, status ailments, and weapon buffs.\nConsumes FP per activation; successive activations cost more.",[52]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8972160,0,"右手切換至近戰武器時，立即發動特殊攻擊\n形態隨攻擊類型變化，繼承屬性、狀態異常與附魔\n每次發動消耗ＦＰ，越是連續發動，消耗越多",[52]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8972160,0,"右手を近接武器に切り替えた時、即座に特殊攻撃を繰り出す\n形態は攻撃種別によって変化し、属性・状態異常・付加効果を引き継ぐ\n発動するたびにＦＰを消費し、連続で発動するほど消費が増える",[52]]
+  ]
+}

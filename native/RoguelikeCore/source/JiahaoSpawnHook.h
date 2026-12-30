@@ -226,8 +226,112 @@ inline float* __fastcall LookBuild(float* out, const float* pos, const float* di
 }
 inline UP LocalHandle() noexcept {const UP p = LocalPlayer(); return p ? Read<UP>(p + 8) : 0;}
 // True = a wave was turned (d = the swing to keep for it). orb = a local 想象中的敌人 orb (followed once its handle exists).
+inline SRWLOCK hawkLock=SRWLOCK_INIT;
+inline UP hawkOwner{};
+inline std::uint64_t hawkUntil{};
+inline fate_signals::Position hawkPoint{};
+inline void HawkArm(UP owner,fate_signals::Position at,std::uint64_t now) noexcept {
+    AcquireSRWLockExclusive(&hawkLock);
+    hawkPoint=at; hawkOwner=owner; hawkUntil=now+750;
+    ReleaseSRWLockExclusive(&hawkLock);
+}
+inline bool HawkPlace(UP owner,float* m,std::uint64_t now) noexcept {
+    AcquireSRWLockExclusive(&hawkLock);
+    const bool ok=owner&&owner==hawkOwner&&now<=hawkUntil;
+    const auto p=hawkPoint;
+    if(ok)hawkOwner=0;
+    ReleaseSRWLockExclusive(&hawkLock);
+    if(ok){m[3]=p.x;m[7]=p.y;m[11]=p.z;}
+    return ok;
+}
+// 大狗嚼嚼嚼 蓄力发射 (BeastLaunch.inc): the one blow of this machine's beast that is waiting for its place.
+inline SRWLOCK blastLock=SRWLOCK_INIT;
+inline UP blastOwner{};
+inline std::uint64_t blastUntil{};
+inline fate_signals::Position blastPoint{};
+inline void BlastArm(UP owner,fate_signals::Position at,std::uint64_t now) noexcept {
+    AcquireSRWLockExclusive(&blastLock);
+    blastPoint=at; blastOwner=owner; blastUntil=now+750;
+    ReleaseSRWLockExclusive(&blastLock);
+}
+inline bool BlastPlace(UP owner,float* m,std::uint64_t now) noexcept {
+    AcquireSRWLockExclusive(&blastLock);
+    const bool ok=owner&&owner==blastOwner&&now<=blastUntil;
+    const auto p=blastPoint;
+    if(ok)blastOwner=0;
+    ReleaseSRWLockExclusive(&blastLock);
+    if(ok){m[3]=p.x;m[7]=p.y;m[11]=p.z;}
+    return ok;
+}
+// The three weapons can each fire twice per six-action cycle. Each sword also has its own emitter.
+struct OmenOrigin {UP owner{}; std::uint64_t expire{}; fate_signals::Position at{};};
+inline SRWLOCK omenLock=SRWLOCK_INIT;
+inline OmenOrigin omen[14]{};
+inline void OmenArm(UP owner,U32 slot,fate_signals::Position at,std::uint64_t now) noexcept {
+    if(slot>=14)return;
+    AcquireSRWLockExclusive(&omenLock);
+    omen[slot]={owner,now+750,at};
+    ReleaseSRWLockExclusive(&omenLock);
+}
+inline bool OmenPlace(UP owner,U32 slot,float* m,std::uint64_t now) noexcept {
+    if(!owner||slot>=14||!m)return false;
+    AcquireSRWLockExclusive(&omenLock);
+    auto& p=omen[slot];
+    const bool ok=p.owner==owner&&now<=p.expire;
+    if(ok){m[3]=p.at.x;m[7]=p.at.y;m[11]=p.at.z;p={};}
+    ReleaseSRWLockExclusive(&omenLock);
+    return ok;
+}
+// Local c2130 scenery shots. Their seven pools never share an origin with
+// the fourteen damaging emitters above, even with six simultaneous owners.
+constexpr U32 OmenFirst=8975400, OmenPool=12, OmenKinds=7;
+struct OmenShot {UP actor{};std::uint64_t until{};float basis[12]{};};
+inline OmenShot omenShot[OmenKinds*OmenPool]{};
+inline U32 omenNext[OmenKinds]{};
+inline U32 ArmLight(UP actor,U32 kind,fate_signals::Position pos,float dx,float dz,float pitch,std::uint64_t now) noexcept {
+ if(!actor||kind>=OmenKinds||!fate_signals::Valid(pos))return 0;
+ const float sn=std::sin(pitch),cs=std::cos(pitch);
+ OmenShot shot{actor,now+600,{
+    dz, -sn*dx, cs*dx, pos.x,
+    0.f, cs, sn, pos.y,
+    -dx, -sn*dz, cs*dz, pos.z}};
+ U32 id=0;
+ AcquireSRWLockExclusive(&omenLock);
+ for(U32 i=0;i<OmenPool;++i){
+    const auto index=kind*OmenPool+(omenNext[kind]++%OmenPool);
+    auto& slot=omenShot[index];
+    if(!slot.actor||now>slot.until){slot=shot;id=OmenFirst+index;break;}
+ }
+ ReleaseSRWLockExclusive(&omenLock);
+ return id;
+}
+inline bool PlaceLight(UP actor,U32 id,float* m,std::uint64_t now) noexcept {
+ if(!actor||!m||id-OmenFirst>=OmenKinds*OmenPool)return false;
+ AcquireSRWLockExclusive(&omenLock);
+ auto& slot=omenShot[id-OmenFirst];
+ const bool ok=slot.actor==actor&&now<=slot.until;
+ const auto copy=slot;
+ if(ok)slot={};
+ ReleaseSRWLockExclusive(&omenLock);
+ if(ok)memcpy(m,copy.basis,sizeof copy.basis);
+ return ok;
+}
+
 inline bool OnSpawn(UP emitter, float* m, float* d, bool* orb) noexcept {
     const int id = Read<int>(emitter + EmitterBullet, -1);
+    if(U32(id)-OmenFirst<OmenPool*OmenKinds){
+        const bool placed=PlaceLight(Read<UP>(emitter+EmitterOwner),U32(id),m,GetTickCount64());
+        if(!placed)m[7]=-9999.f;
+        
+        return false;
+    }
+    if(U32(id)-8975301u<14u){
+        if(!OmenPlace(Read<UP>(emitter+EmitterOwner),U32(id)-8975301u,m,GetTickCount64()))
+            m[7]=-9999.f; // Unmatched emitter: never strike at the holder's feet.
+        return false;
+    }
+    if(id==8975108){if(!BlastPlace(Read<UP>(emitter+EmitterOwner),m,GetTickCount64()))m[7]=-9999.f;return false;}   // 大狗嚼嚼嚼 蓄力发射: another machine's copy of the blow strikes nothing
+    if(id==8972270){HawkPlace(Read<UP>(emitter+EmitterOwner),m,GetTickCount64());return false;}
     const bool isProbeR = id == quest_jiahao::BlackMoonProbeBullet;
     const bool isProbeL = id == quest_jiahao::BlackMoonProbeBulletL;
     const bool isWaveR = id == quest_jiahao::BlackMoonWaveBullet;
@@ -261,10 +365,58 @@ inline bool OnSpawn(UP emitter, float* m, float* d, bool* orb) noexcept {
                 double(d[0]), double(d[1]), double(d[2]), double(fwd[0]), double(fwd[1]), double(fwd[2]), double(raise), dual ? 1u : 0u, double(sideOff), static_cast<unsigned long long>(owner), rolled.load(), kept.load());
     return turned;
 }
+// bullet per tagged attack (100/104) counts, never the remaining cloud or its children.
+inline bool PerfumeLead(int id) noexcept {
+    if(unsigned(id)-17900154u>17902768u-17900154u)return false;
+    switch(id){
+        case 17900154: case 17900706: case 17901258: case 17901810: case 17902362: // judge 30
+        case 17900165: case 17900717: case 17901269: case 17901821: case 17902373: // judge 105
+        case 17900175: case 17900727: case 17901279: case 17901831: case 17902383: // judge 115
+        case 17900263: case 17900815: case 17901367: case 17901919: case 17902472: // judge 230
+        case 17900369: case 17900921: case 17901473: case 17902025: case 17902578: // judge 430
+        case 17900385: case 17900937: case 17901489: case 17902041: case 17902594: // judge 610
+        case 17900395: case 17900947: case 17901499: case 17902051: case 17902604: // judge 635
+        case 17900417: case 17900969: case 17901521: case 17902073: case 17902626: // judge 710
+        case 17900427: case 17900979: case 17901531: case 17902083: case 17902636: // judge 735
+        case 17900469: case 17901021: case 17901573: case 17902125: case 17902678: // judge 830
+        case 17900539: case 17901091: case 17901643: case 17902195: case 17902748: // judge 920
+        case 17900559: case 17901111: case 17901663: case 17902215: case 17902768: // judge 940
+            return true;
+        default:return false;
+    }
+}
+struct PerfumeThrow {UP owner{}; ULONGLONG at{}; int arm{},fire{};};
+inline PerfumeThrow perfumePending{};
+inline SRWLOCK perfumeLock=SRWLOCK_INIT;
+inline void PerfumeQueue(UP owner,UP handle) noexcept {
+    if(!owner||owner==~UP{}||!handle||handle==~UP{}||!private_trance::originalHas)return;
+    const UP player=LocalPlayer();
+    if(!player||owner!=Read<UP>(player+8))return;
+    const bool holy=private_trance::Marked(player,ut_quake::ArmHoly);
+    if(!holy&&!private_trance::Marked(player,ut_quake::ArmBlood))return;
+    const int fire=holy?ut_quake::FireHoly:ut_quake::FireBlood;
+    if(private_trance::Marked(player,fire))return;
+    // Do not generate another bullet recursively while the native emitter is active.
+    AcquireSRWLockExclusive(&perfumeLock);
+    perfumePending={owner,GetTickCount64(),holy?ut_quake::ArmHoly:ut_quake::ArmBlood,fire};
+    ReleaseSRWLockExclusive(&perfumeLock);
+}
+inline void PerfumeTick(UP player) noexcept {
+    AcquireSRWLockExclusive(&perfumeLock);
+    const auto shot=perfumePending;perfumePending={};
+    ReleaseSRWLockExclusive(&perfumeLock);
+    if(!shot.owner||!player||GetTickCount64()-shot.at>250||shot.owner!=Read<UP>(player+8)||
+       !private_trance::originalHas||!private_trance::originalApply)return;
+    if(private_trance::Marked(player,shot.arm)&&!private_trance::Marked(player,shot.fire))
+        private_trance::originalApply(reinterpret_cast<void*>(player),shot.fire,false);
+}
 inline void __fastcall Spawn(UP emitter, UP out, float* m, int index, int p5) {
     float d[3]{}, at[3]{}; bool keep = false, orb = false;
     if (emitter && m) {__try {keep = OnSpawn(emitter, m, d, &orb); at[0] = m[3]; at[1] = m[7]; at[2] = m[11];} __except (EXCEPTION_EXECUTE_HANDLER) {keep = orb = false;}}
+    const UP perfumeOwner=emitter&&out&&PerfumeLead(Read<int>(emitter+EmitterBullet,-1))?
+        Read<UP>(emitter+EmitterOwner):0;
     original(emitter, out, m, index, p5);
+    if(perfumeOwner)PerfumeQueue(perfumeOwner,Read<UP>(out));
     if ((keep || orb) && out) {__try {
         const UP handle = *reinterpret_cast<const UP*>(out);
         if (handle && handle != ~UP{0}) {

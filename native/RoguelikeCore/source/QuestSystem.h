@@ -2,13 +2,11 @@
 // 任务 (/06): a relic line gives the player a quest for the expedition.
 // The line's passive SpEffect is the quest's marker; while the local player has it, Core counts and pays:
 // 0 锻造之路 team kills -> a smithing stone per stage through the game's get-item route
-//   1 射手大师  bow hits (arrow AtkParam) -> arrow tier marker N (GF MultiShot fires N extra pellets per shot)
 //   2 大器晚成  level (rune cut = the line's second passive, vanilla 6840000) -> a three-choice ability orb every level
 // (永夜's level-up odds
 //                   96/3/1 per choice; at Lv 12 one choice is purple, at Lv 15 one is gold; the quest's own lots)
-//   3 升级！大饼超进化！ weapon-skill projectile hits (SkillAtk) -> skill tier marker N (GF MultiShot skill family adds N
-//                   copies of every skill projectile, fanned out beside it)
-//   4 多重咏唱  spell / incantation projectile hits (SpellAtk) -> spell tier marker N (GF MultiShot spell family, same way)
+//   1, 3, 4 were 射手大师, 升级！大饼超进化！ and 多重咏唱 until  弹幕大师 now, one card
+//                   without a quest (QuestJiahaoPolicy.h quest_master, GF MultiShot reads it); their places stay empty.
 // Hits come from the resolve-hit observer (ResolveHitObserver.h Complete: before/after HP of the victim, attacker =
 // the local). Kills (poison and bleed included,
 //every enemy the team kills) = the game's own team 「打倒的敌人」 result counter, with the
@@ -20,11 +18,7 @@
 // gives (RelicOutpost.inc layers, RelicItems.inc top-ups) and hands its numbers over through Relic() on this update thread;
 // their stages pay nothing here. 11 如履薄冰, the 核心遗物's quest (RelicEngine.inc): count = the orbs banked,
 // stages = the nights paid; a death fails it (fails / lost) and it goes on; paid = the orbs the last night gave; risk = the orbs
-// a death would take now (was the %). 12 流浪商人 (RelicItems.inc merchant): count = the runes weapon
-// sales brought in this run (merchant menu and ground), stages 40000 / 70000 / 110000 / 160000 / 220000 (a weapon then sells for +50 / +100 / +175 / +225 / +275 %).
-// 14 嘉豪之路 (namespace jiahao below, relic slot 9); 射手大师 / 升级！大饼超进化！ / 多重咏唱 take at most five
-// hits a second (Rated) and have five stages: +1 copy, +12 copy damage, +1 copy, +12 copy damage, +1 copy; copies deal 25 / 37 / 49 % (copySteps -> the
-// settlement, IroneyeTripleDamage.h ScaleCopy).
+// sales brought in this run (merchant menu and ground), stages 40000 / 70000 / 110000 / 160000 / 220000 (a weapon then sells for +50 / +100 / +175 / +225 / +275 %, ).
 #include "QuestPolicy.generated.h"
 #include "QuestSomberAtk.generated.h"
 #include "QuestJiahaoPolicy.h"   //  嘉豪之路 / quest copies
@@ -34,12 +28,19 @@ namespace usable_item_overflow {bool Usable(U32 packed) noexcept; bool FullWitho
 namespace talisman_pouch {bool GroundAbi() noexcept;}
 namespace relic_sys {namespace eng {bool AwardAbi() noexcept; int AwardLot(U32 lot) noexcept; int AwardLotMade(U32 lot, int& made) noexcept; bool Landed(UP chr, std::uint64_t now) noexcept;}}
 namespace relic_sys {namespace eng {int StrongKindForNpc(int npc, const int* lots) noexcept;}}
-namespace training_ground {bool PracticeCard(UP player,U32 id) noexcept; void ClearBoost(UP player,U32 q) noexcept;}
+namespace training_ground {
+bool PracticeCard(UP player,U32 id) noexcept;
+U32 ClearAbilities(UP player, const char* why) noexcept;
+bool Inside() noexcept;
+}
+namespace relic_sys::ab10 {void PracticePerfumer(bool on, const char* why) noexcept;}
 namespace recluse_latent {void OverlayTrainingWitch(U32& held, U32* count, U32* done, U32* goalRow, U32 maxTiers, U32 viewCount) noexcept;}
 bool ExactGuard(UP rva, const U8* data, std::size_t length);   // ../common/NativePatch.h
 namespace quest {
 using quest_policy::QuestCount;using quest_policy::MaxTiers;
-inline constexpr U32 kRelicQuests = 11, kQuests = QuestCount + kRelicQuests, kTiers = 29;   // 升级补给 every level 2..30; +10 魔女之路
+inline constexpr U32 kRelicQuests = 12, kQuests = QuestCount + kRelicQuests, kTiers = 29;   // 升级补给 every level 2..30; +10 魔女之路; +11 命运武器
+inline constexpr U32 kPerfumerSlot = 8u;
+inline constexpr U32 kPracticePerfumer = 1u << (QuestCount + kPerfumerSlot), kPracticeJiahao = 1u << (QuestCount + quest_jiahao::Slot), kPracticeFate = 1u << (QuestCount + fate_weapon::Slot);
 static_assert(MaxTiers <= kTiers && kTiers <= 32 && kQuests <= 32);
 inline constexpr std::uint64_t kPollMs = 250, kRetryMs = 2000, kPayGapMs = 1200, kHubPollMs = 1000;
 inline constexpr U32 kTries = 5;
@@ -49,28 +50,29 @@ inline constexpr U32 kTries = 5;
 template <U32 N> struct ViewOf {U32 size, serial, held, level; U32 count[N], done[N], goal[N][kTiers]; U32 dropped[N];
                                  U32 fails[N], lost[N], paid[N], risk[N];};
 using View = ViewOf<kQuests>;
-static_assert(sizeof(View) == 16 + 4 * kQuests * (7 + kTiers) && sizeof(View) == 2320);   // sixteen quests (魔女之路)
-// an Abyss still on v6 gets the first twelve quests (no 流浪商人), so a Core ahead of its Abyss keeps the board;
-// v8 the same for an Abyss on v7 (no 调香师), v9 for an Abyss on v8 (no 嘉豪之路), v10 for an Abyss on v9 (no 魔女之路).
-using ViewV9 = ViewOf<kQuests - 1>;
+static_assert(sizeof(View) == 16 + 4 * kQuests * (7 + kTiers) && sizeof(View) == 2464);   // v11 : seventeen quests (命运武器)
+// v7 : an Abyss still on v6 gets the first twelve quests (no 流浪商人), so a Core ahead of its Abyss keeps the board;
+// v8 the same for an Abyss on v7 (no 调香师), v9 for an Abyss on v8 (no 嘉豪之路), v10 for an Abyss on v9 (no 魔女之路),
+// v11 for an Abyss on v10 (no 命运武器).
+using ViewV10 = ViewOf<kQuests - 1>;
+static_assert(sizeof(ViewV10) == 2320);
+using ViewV9 = ViewOf<kQuests - 2>;
 static_assert(sizeof(ViewV9) == 2176);
-using ViewV8 = ViewOf<kQuests - 2>;
+using ViewV8 = ViewOf<kQuests - 3>;
 static_assert(sizeof(ViewV8) == 2032);
-using ViewV7 = ViewOf<kQuests - 3>;
+using ViewV7 = ViewOf<kQuests - 4>;
 static_assert(sizeof(ViewV7) == 1888);
-using ViewV6 = ViewOf<kQuests - 4>;
+using ViewV6 = ViewOf<kQuests - 5>;
 static_assert(sizeof(ViewV6) == 1744);
 using TierGoals = std::array<U32, kTiers>;
 struct State {
-    bool practice{};
+    U32 practice{};   // station cards in board-bit order, including the two reported via Relic()
     U32 serial{}, held{}, level{}, tries{}; std::array<U32, kQuests> count{}, done{}, dropped{};   // dropped: bit per stage
     std::array<U32, kQuests> fails{}, lost{}, paid{}, risk{};   // v6, relic quests only (如履薄冰)
     std::array<TierGoals, kRelicQuests> relicGoal{};   // the relic quests' stage goals as relic_sys gave them
     int killBase{-1}; U32 killNative{}, killSeen{};   // native counter at the start / native delta / observer kills
     U32 killCarry{};   //  the kills from before a rejoin (Fold), on top of the two above
     UP data{}; std::uint64_t lastPoll{}, nextPay{};
-    std::array<std::array<std::uint64_t, quest_boost::RateHits>, QuestCount> recent{};   // when the last counted hits came
-    std::array<U32, QuestCount> recentAt{}, rateDropped{};
 };
 // relic_sys -> board (update thread only). reach = what the goals are judged by: the layers, or for 定时补给 the grants
 // made (grants × gap; the goals are the grant times so far and the next one, count = the run's clock in seconds).
@@ -87,20 +89,17 @@ inline void Relic(U32 k, bool held, U32 count, U32 reach, const U32* goals, U32 
 inline State state{};
 inline SRWLOCK lock = SRWLOCK_INIT;
 // Written from the hit path, folded into the state on the update thread. heldMask leaves finished quests out.
-inline std::atomic<U32> heldMask{0}, kills{0}, hits{0}, skillHits{0}, spellHits{0};
+inline std::atomic<U32> heldMask{0}, kills{0};
 // Kept for the existing StatsMsg bow-share field. Reward weights no longer use it.
 inline std::atomic<U32> runHits{0}, runArrowHits{0};
-inline std::atomic<unsigned> observed{0}, killLogs{0}, rateLogs{0};
-// the copies' damage steps of the local player's quests (byte c = quest_boost::Copies[c]), read by the settlement.
-inline std::atomic<U32> copySteps{0};
-// The settled damage of copy row `attack` becomes num / den of itself (false: leave it): every family's copies deal
-// quest_boost::Percent(steps) % of their source; the rows deal Copies[c].row %.
-inline bool CopyScale(U32 attack, U32& num, U32& den) noexcept {
-    const U32 steps = copySteps.load(std::memory_order_relaxed);
-    for (U32 c = 0; c < quest_boost::Copies.size(); ++c) {
-        const auto& r = quest_boost::Copies[c];
+inline std::atomic<unsigned> observed{0}, killLogs{0};
+// The settled damage of 弹幕大师's copy row `attack` becomes num / den of itself (false: leave it): every family's copies deal
+// quest_boost::Share of their source at this step; the rows deal Copies[c].row %.
+constexpr U32 CopyLine(U32 attack) noexcept {for (const auto& r : quest_boost::Copies) if (attack >= r.first && attack <= r.last) return r.line; return 0u;}
+constexpr bool CopyScale(U32 attack, U32 step, U32& num, U32& den) noexcept {
+    for (const auto& r : quest_boost::Copies) {
         if (attack < r.first || attack > r.last) continue;
-        num = quest_boost::Percent(steps >> (8 * c) & 0xFFu); den = r.row;
+        num = quest_boost::Permille(step); den = r.row * 10u;
         return num != den;
     }
     return false;
@@ -127,14 +126,9 @@ inline void Observe(U32 attack, U32 domain, U32 hpBefore, U32 hpAfter) noexcept 
     runHits.fetch_add(1, std::memory_order_relaxed);
     if (ArrowAttack(attack)) runArrowHits.fetch_add(1, std::memory_order_relaxed);
     const U32 held = heldMask.load(std::memory_order_relaxed);
-    if (!held) return;
-    const bool kill = hpBefore > 0 && hpAfter == 0, arrow = ArrowAttack(attack), skill = SkillAttack(attack), spell = SpellAttack(attack);
-    if ((held & 1u) && kill) kills.fetch_add(1, std::memory_order_relaxed);
-    if ((held & 2u) && arrow) hits.fetch_add(1, std::memory_order_relaxed);
-    if ((held & 8u) && skill) skillHits.fetch_add(1, std::memory_order_relaxed);
-    if ((held & 16u) && spell) spellHits.fetch_add(1, std::memory_order_relaxed);
-    if (observed.fetch_add(1, std::memory_order_relaxed) < 24 || ((skill || spell) && observed.load(std::memory_order_relaxed) < 64))
-        Log("QUEST_HIT|attack=%u|domain=%u|arrow=%u|skill=%u|spell=%u|kill=%u|hp=%u->%u|held=%x", attack, domain, arrow ? 1u : 0u, skill ? 1u : 0u, spell ? 1u : 0u, kill ? 1u : 0u, hpBefore, hpAfter, held);
+    if (!(held & 1u) || !hpBefore || hpAfter) return;
+    kills.fetch_add(1, std::memory_order_relaxed);
+    if (observed.fetch_add(1, std::memory_order_relaxed) < 24) Log("QUEST_HIT|attack=%u|domain=%u|kill=1|hp=%u->%u|held=%x", attack, domain, hpBefore, hpAfter, held);
 }
 //The team's 「打倒的敌人」: ResultGameData+0x40, the result screen's team header (summary +0x10, field +0x30,
 // property 21000). Death processing 0x1403DD3D0 adds 1 there (0x1402125D0) for every enemy that dies in this game, once
@@ -157,7 +151,7 @@ inline void Reset(State& s, const char* why) noexcept {
         Log("QUEST_RESET|%s|counts=%u,%u,%u,%u,%u|done=%u,%u,%u,%u,%u", why, s.count[0], s.count[1], s.count[2], s.count[3], s.count[4], s.done[0], s.done[1], s.done[2], s.done[3], s.done[4]);
     const U32 serial = s.serial + 1; const UP data = s.data;
     s = State{}; s.serial = serial; s.data = data;
-    heldMask.store(0); kills.store(0); hits.store(0); skillHits.store(0); spellHits.store(0); copySteps.store(0);
+    heldMask.store(0); kills.store(0);
 }
 //a member back into the same run (title -> roundtable ->
 // the room's run again, or a restart) found the board's own quests (0..4) and 嘉豪之路 at 0: the roundtable and a new
@@ -166,9 +160,21 @@ inline void Reset(State& s, const char* why) noexcept {
 // roundtable when the run was left unsettled) and hands it back once the run id matches; Fold adds it on the next Tick.
 // Payouts wait while that is open, so a stage paid before the drop is not paid again.
 struct Keep {U32 held{}; U32 count[QuestCount]{}, done[QuestCount]{}, dropped[QuestCount]{}; U32 kills{}, jiahaoCount{}, jiahaoDone{};};
+inline constexpr U32 kWitchShift = 24u;
+inline constexpr U32 kStarterPaid = 1u << 23; // reserved bit below the witch count, same v7 size
+static_assert(QuestCount <= 23u);
+inline std::atomic<U32> witchStacks{0u};   // recluse_latent counts and resets it
+inline bool waitingForOwner{};   // a temporary local save is not part of the owner's earlier snapshot
+inline U32 witchNoted{};   // how many of them `kept` already holds; the rest came after a reset or a restart (update thread)
+inline constexpr U32 kWitchCap = 200u;
 static_assert(sizeof(Keep) == 4 * (4 + 3 * QuestCount));
 inline Keep kept{}, back{};
-inline bool backDue{};
+inline bool backDue{}, boardReady{};
+inline Keep guestPaid{}; // stages already paid in a possible same-run file, while the guest lacks an owner ID
+// Neither wait may keep a reward for good: an owner that never says its run id, a place where relic_sys never goes live.
+inline constexpr std::uint64_t kGuestHoldMs = 180000, kBoardWaitMs = 180000;
+inline std::uint64_t guestUntil{}, fieldAt{};
+inline void HoldPaid(const Keep& k, std::uint64_t now) noexcept {guestPaid = k; guestUntil = now + kGuestHoldMs;}
 inline std::atomic<bool> restoreOpen{};   // relic_sys has a run file and no run id yet
 inline bool Kept(const Keep& k) noexcept {
     if (k.held || k.kills || k.jiahaoCount || k.jiahaoDone) return true;
@@ -177,33 +183,26 @@ inline bool Kept(const Keep& k) noexcept {
 }
 // relic_sys (runsave), the same update thread: a file to judge / the run id is known (k = its numbers when it is this run)
 inline void RestoreOpen() noexcept {restoreOpen = true;}
+inline bool CanPay() noexcept {return boardReady && !restoreOpen.load() && !backDue;}
+inline void PayWaits(bool hub, std::uint64_t now) noexcept {
+    if (guestUntil && now >= guestUntil) {guestUntil = 0; if (Kept(guestPaid)) Log("QUEST_GUEST_HOLD_OVER|owner_silent"); guestPaid = {};}
+    if (hub) fieldAt = 0;
+    else if (!fieldAt) fieldAt = now;
+    else if (!boardReady && !restoreOpen.load() && now - fieldAt >= kBoardWaitMs) {boardReady = true; Log("QUEST_BOARD_OPEN|run_not_live");}
+}
 inline void RestoreDecided(const Keep* k) noexcept {
-    restoreOpen = false;
+    restoreOpen = false; boardReady = true; guestPaid = {};
     if (k) {back = *k; backDue = Kept(*k);}
     else {kept = Keep{}; backDue = false;}   // another run: what was kept belongs to the last one
 }
-// a hit of quest q counts when fewer than RateHits were counted in the last RateMs; the rest are dropped.
-inline U32 Rated(State& s, U32 q, U32 got, std::uint64_t now) noexcept {
-    U32 n = 0;
-    while (n < got) {
-        std::uint64_t& oldest = s.recent[q][s.recentAt[q]];
-        if (oldest && now - oldest < quest_boost::RateMs) break;
-        oldest = now; s.recentAt[q] = (s.recentAt[q] + 1) % quest_boost::RateHits; ++n;
-    }
-    if (n < got) {
-        s.rateDropped[q] += got - n;
-        if (rateLogs.fetch_add(1, std::memory_order_relaxed) < 40) Log("QUEST_RATE|quest=%u|hits=%u|counted=%u|dropped_total=%u", q, got, n, s.rateDropped[q]);
-    }
-    return n;
-}
-// Roundtable Hold: a new expedition starts every quest again, and nothing is held or counted while there
+// Roundtable Hold: a new expedition starts every quest again. Only station cards count in training
 // (relic passives may be on at the hub too). Called every update before the reward gate, which can stay
 // closed at the hub; judged like the 命运轮盘 price (Abyss's hub flag 7599, else the fixed hub map).
 inline std::atomic<bool> atHub{false};
 // 嘉豪之路: while the local player holds card 8972453, every parry GF's parry module counts for the local
 // player (NotifyParrySuccess 0x140436FB0, export GetLocalParryCount) adds one; 12 / 24 / 36 / 48 give one weapon each at the
 // player's feet (quest_jiahao::Lots on the personal route, like 如履薄冰's weapons). Parries made without the card are not counted.
-// (→「黄色特色」): the yellow relic line 任务：嘉豪之路 runs it too (its marker
+//  the yellow relic line 任务：嘉豪之路 runs it too (its marker
 // quest_jiahao::RelicMarker, on while the relic is equipped); the card has left the pools.
 // The board shows it as relic quest slot 9 (quest 14). Off at the Roundtable Hold (Hub) and on a new world.
 // 豪意值 uses the enemy of each individual parry. Goals 500 / 1000 / 3000 / 9000.
@@ -214,7 +213,7 @@ using ParryEnemyFn = int(__cdecl*)(long, std::int32_t*, U32);
 struct Run {
     U32 count{}, done{}, tries{}, starterTries{};
     long seen{};
-    bool seeded{}, shown{}, starterDone{};
+    bool seeded{}, shown{}, starterDone{}, starterPaid{};
     UP data{};
     std::uint64_t nextPay{}, lastPoll{}, lastImaginaryCountAt{}, lastAirUltAt{};
 };
@@ -235,6 +234,7 @@ inline unsigned parryLogs{}, weaponLogs{};
 // Weapon runtime (active both in expeditions and at the Roundtable Hold / Training Ground)
 struct WeaponState {
     UP player{};
+    U32 supplied{};  // only the missing affinity effects applied by this actor
     long parrySeen{};
     bool parrySeeded{};
     std::uint64_t lastImaginarySeenAt{}, lastAsimiCrossAt{};
@@ -277,7 +277,8 @@ struct Saved {UP row; float base, wrote;};
 inline std::array<Saved, MaxRows> saved{};
 inline unsigned count{};
 inline UP file{};
-inline float applied{};
+inline float applied{}, wrote{};
+inline std::atomic<float> other{};   // metres further back that something else asks for (AllyToss.inc View), ramped by itself; the larger of the two is taken
 inline std::uint64_t waveAt{}, last{};
 inline unsigned waveBirths{};
 inline bool waveOn{};
@@ -426,14 +427,16 @@ inline void Tick(UP player, std::uint64_t now) noexcept {
     const bool born = tracked && orbBirths.load(std::memory_order_relaxed) != waveBirths;
     const bool waiting = waveAt && now - waveAt < (born ? quest_jiahao::OrbWaitMs : quest_jiahao::CamFallbackMs);
     const float target = player && (s.left || waiting) ? quest_jiahao::CamExtra : 0.f;
-    if (applied == target) return;
+    const float ask = player ? other.load(std::memory_order_relaxed) : 0.f;
+    if (applied == target && std::max(applied, ask) == wrote) return;
     const float rate = quest_jiahao::CamExtra / static_cast<float>(target > applied ? quest_jiahao::CamRampInMs : quest_jiahao::CamRampOutMs);
     const float step = rate * static_cast<float>(dt);
     const float next = target > applied ? std::min(target, applied + step) : std::max(target, applied - step);
-    if (next == applied) return;
-    if (Apply(next)) {
-        applied = next;
-        if (next == target && logs++ < 40) Log("JIAHAO_CAM_%s|extra=%.2f|rows=%u", target > 0.f ? "OUT" : "BACK", next, count);
+    const float sum = std::max(next, ask); const bool moved = next != applied;
+    if (!moved && sum == wrote) return;
+    if (Apply(sum)) {
+        applied = next; wrote = sum;
+        if (moved && next == target && logs++ < 40) Log("JIAHAO_CAM_%s|extra=%.2f|rows=%u", target > 0.f ? "OUT" : "BACK", next, count);
     }
 }
 }
@@ -469,6 +472,8 @@ inline void Off(const char* why) noexcept {
     rescuePending.store(0, std::memory_order_relaxed);
     Relic(quest_jiahao::Slot, false, 0, 0, nullptr, 0);
 }
+// Defined after the existing six-slot ABI reader.
+inline void AffinityPassives(UP player) noexcept;
 // Runs every frame on the game update thread (including Training Ground):
 // - 诺克斯仪式匕首 (6-slot passive 89762400): real or imaginary parry -> +5% ult gauge (89762401) (no crit orbs)
 // - 阿史米之刃 (6-slot passive 89762403): crit hit -> derived 王者十字 (89762404 + 89762405, 5s CD)
@@ -479,6 +484,7 @@ inline bool WeaponsFrame(UP player, std::uint64_t now) noexcept {
         wstate.player = player;
         critPending.store(false, std::memory_order_relaxed);
     }
+    AffinityPassives(player);
     const bool hasNox = HasAbility(player, quest_jiahao::NoxPassive);
     const bool hasAsimi = HasAbility(player, quest_jiahao::AsimiCritPassive);
 
@@ -617,9 +623,10 @@ inline int ParryFixtures() {
     return failed;
 }
 #endif
-inline void Tick(UP data, UP player, U32 role, std::uint64_t now, bool imaginaryParry) noexcept {
+inline void Tick(UP data, UP player, U32 role, std::uint64_t now, bool imaginaryParry, bool practice) noexcept {
     if (data != run.data) {Off("world_changed"); run.data = data;}
-    const bool card = HasAbility(player, quest_jiahao::Card), relic = HasAbility(player, quest_jiahao::RelicMarker), held = card || relic;
+    const bool card = practice || HasAbility(player, quest_jiahao::Card);
+    const bool relic = !practice && HasAbility(player, quest_jiahao::RelicMarker), held = card || relic;
     //  an air ult (c0000.hks ExecAirUlt puts AirUltSignal on the local player as it starts one) and the rescues
     if (HasAbility(player, quest_jiahao::AirUltSignal)) {
         RemoveSignal(player, quest_jiahao::AirUltSignal);
@@ -646,9 +653,13 @@ inline void Tick(UP data, UP player, U32 role, std::uint64_t now, bool imaginary
             if (held && run.done < quest_jiahao::Stages) ScoreBatch(previous, n, MatesInView(player), held);
         }
     }
-    if (held && !run.shown) {run.shown = true; Log("QUEST_JIAHAO_HELD|count=%u|parry_source=%u|slot=%u|card=%u|relic=%u", run.count, n >= 0 ? 1u : 0u, role, card ? 1u : 0u, relic ? 1u : 0u);}
+    if (held && !run.shown) {
+        run.shown = true;
+        Log("QUEST_JIAHAO_HELD|count=%u|parry_source=%u|slot=%u|card=%u|relic=%u%s", run.count, n >= 0 ? 1u : 0u, role,
+            card ? 1u : 0u, relic ? 1u : 0u, practice ? "|why=training_station" : "");
+    }
     // Starter Buckler for non-Wylder heroes starting an expedition with 嘉豪之路
-    if (held && !run.starterDone && now >= run.nextPay && stone.stage == StoneStage::Idle && !stoneRequests.load()) {
+    if (!practice && held && !run.starterDone && CanPay() && !(guestPaid.held & kStarterPaid) && now >= run.nextPay && stone.stage == StoneStage::Idle && !stoneRequests.load()) {
         const U8 hero = Read<U8>(data + 0xC7, 0);
         if (hero == quest_jiahao::WylderHeroType) {
             run.starterDone = true;
@@ -671,6 +682,7 @@ inline void Tick(UP data, UP player, U32 role, std::uint64_t now, bool imaginary
             }
             Log("QUEST_JIAHAO_STARTER_BUCKLER|hero=%u|lot=%u|route=%s|award_made=%d|done=%u|try=%u",
                 static_cast<unsigned>(hero), quest_jiahao::StarterBucklerLot, route, made, done ? 1u : 0u, run.starterTries);
+            if (done) run.starterPaid = true;
             if (done || ++run.starterTries >= kTries) {
                 run.starterDone = true;
                 run.nextPay = now + kPayGapMs;
@@ -680,7 +692,8 @@ inline void Tick(UP data, UP player, U32 role, std::uint64_t now, bool imaginary
         }
     }
     // One stage at a time, like the policy quests; the native stone / menu transaction stays authoritative.
-    if (held && run.done < quest_jiahao::Stages && run.count >= quest_jiahao::Goals[run.done] && now >= run.nextPay &&
+    if (held && (practice || (CanPay() && run.done >= guestPaid.jiahaoDone)) &&
+        run.done < quest_jiahao::Stages && run.count >= quest_jiahao::Goals[run.done] && now >= run.nextPay &&
         stone.stage == StoneStage::Idle && !stoneRequests.load()) {
         const U32 lot = quest_jiahao::Lots[run.done]; U32 created = 0;
         const bool ok = NativeChoiceReward(player, lot, role, created);
@@ -706,53 +719,10 @@ inline void Tick(UP data, UP player, U32 role, std::uint64_t now, bool imaginary
 inline constexpr UP kHubWorldMapRva = 0x3c123f8;   // = sinner_native::WorldMapRva
 inline U32 HubWorldMap() noexcept { const UP m = Read<UP>(imageBase + kHubWorldMapRva); return m ? Read<U32>(m + 0x2c, 0xffffffffu) : 0xffffffffu; }
 inline std::atomic<bool> hubMapEntered{false};
-// a real local master pick freezes the phase in RewardRequest. Only a successful
-// private group can arm a start, and only a committed choice from its offered goods can consume it.
-// Seeing a marker (practice, direct grant, death recovery) never creates a start.
-namespace master {
-struct Choice {std::uint64_t tx{}; U32 stages{}, mask{};};
-inline Choice open{};
-inline std::array<Choice, QuestCount> picks{};  // separate picks can land before the next board poll
 inline bool InExpedition() noexcept {
     const U32 map = HubWorldMap();
     return !atHub.load() && !hubMapEntered.load() && map && map != 0xffffffffu && map != lottery::kHubMap;
 }
-inline U32 PendingMask() noexcept { // under the board lock
-    U32 mask = 0;
-    for (const auto& c : quest_boost::Copies) if (picks[c.quest].tx) mask |= 1u << c.quest;
-    return mask;
-}
-constexpr U32 Quest(U32 effect) noexcept {
-    for (const auto& c : quest_boost::Copies) if (quest_policy::Marker[c.quest] == effect) return c.quest;
-    return QuestCount;
-}
-inline void Open(const RewardRequest& request, UP node, U32 created) noexcept {
-    if (!InExpedition()) return;
-    U32 mask = 0;
-    for (U32 i = 0; node && i < created; ++i, node = Read<UP>(node + 0x10)) {
-        const U32 item = Read<U32>(node + 0x28);
-        if ((item & 0xF0000000u) != selection_abi::goodsCategoryBits) continue;
-        const U32 q = Quest(item & 0x0FFFFFFFu);
-        if (q < QuestCount) mask |= 1u << q;
-    }
-    AcquireSRWLockExclusive(&lock);
-    open = {request.sequence, request.masterStages, mask};
-    ReleaseSRWLockExclusive(&lock);
-}
-inline void Pick(UP player, U32 effect) noexcept {
-    const U32 q = Quest(effect);
-    if (q == QuestCount || !player || player != LocalPlayer() || !InExpedition()) return;
-    AcquireSRWLockExclusive(&lock);
-    if (open.mask & (1u << q)) {
-        if (!(state.held & (1u << q))) {picks[q] = open; state.lastPoll = 0;}
-        open = {};
-    }
-    ReleaseSRWLockExclusive(&lock);
-}
-inline void Clear() noexcept {
-    AcquireSRWLockExclusive(&lock); open = {}; picks = {}; ReleaseSRWLockExclusive(&lock);
-}
-} // namespace master
 inline void Hub(std::uint64_t now) noexcept {
     static std::uint64_t last{};
     static U32 lastMap = 0xffffffffu;
@@ -768,16 +738,17 @@ inline void Hub(std::uint64_t now) noexcept {
     const int flag = HubFlag();
     const bool hub = flag == 1 || ReadRewardMap() == lottery::kHubMap || hubMapEntered.load();
     if (hub != atHub.exchange(hub)) {
-        if (hub) master::Clear();
+        draw_sword::Transition(hub);
         Log("QUEST_HUB|at=%u|flag7599=%d|map=%08x", hub ? 1u : 0u, flag, map);
     }
+    run_counts::Poll(now, hub, map);
     if (!hub) return;
-    if (state.practice) return; // Tick retires individual practice cards and their boosts
+    if (state.practice) return; // Tick retires individual practice cards
     heldMask.store(0); runHits.store(0); runArrowHits.store(0);
     jiahao::Off("roundtable");
     AcquireSRWLockShared(&lock); const bool any = state.held || state.count != std::array<U32, kQuests>{} || state.done != std::array<U32, kQuests>{};
     ReleaseSRWLockShared(&lock);
-    if (!any && !kills.load() && !hits.load() && !skillHits.load() && !spellHits.load()) return;
+    if (!any && !kills.load()) return;
     AcquireSRWLockExclusive(&lock); Reset(state, flag == 1 ? "roundtable|flag7599" : "roundtable|map"); ReleaseSRWLockExclusive(&lock);
 }
 inline bool Apply(UP player, U32 id) noexcept {
@@ -844,24 +815,30 @@ inline int Give(U32 packed) noexcept {
 inline bool Fold(State& s) noexcept {
     if (!backDue) return false;
     backDue = false;
-    const Keep& k = back; constexpr U32 policy = (1u << QuestCount) - 1;
-    s.held |= k.held & policy;
+    const Keep& k = back;
     for (U32 q = 0; q < QuestCount; ++q) {
-        s.done[q] = std::max(s.done[q], k.done[q]); s.dropped[q] |= k.dropped[q];
-        if (q != 0 && q != 2) s.count[q] += k.count[q];
+        if (!quest_policy::Marker[q]) continue;   // a run file from before has 射手大师's numbers and the like
+        s.held |= k.held & (1u << q); s.done[q] = std::max(s.done[q], k.done[q]); s.dropped[q] |= k.dropped[q];
     }
+    // The stacks made since the rejoin (waiting for the owner's run id) go on top, those still here from before do not.
+    if (const U32 witch = k.held >> kWitchShift, now = witchStacks.load(), fresh = now - std::min(now, witchNoted); witch) witchStacks = std::max(now, std::min(witch + fresh, kWitchCap));
     s.killCarry += k.kills; s.count[0] = std::max(s.killSeen, s.killNative) + s.killCarry;
+    if (k.held & kStarterPaid) jiahao::run.starterPaid = jiahao::run.starterDone = true;
     jiahao::run.count += k.jiahaoCount; jiahao::run.done = std::max(jiahao::run.done, k.jiahaoDone);
-    Log("QUEST_RESTORED|held=%x|counts=%u,%u,%u,%u,%u|done=%u,%u,%u,%u,%u|kills=%u|jiahao=%u/%u", s.held, s.count[0], s.count[1], s.count[2],
+    Log("QUEST_RESTORED|witch=%u|held=%x|counts=%u,%u,%u,%u,%u|done=%u,%u,%u,%u,%u|kills=%u|jiahao=%u/%u", witchStacks.load(), s.held, s.count[0], s.count[1], s.count[2],
         s.count[3], s.count[4], s.done[0], s.done[1], s.done[2], s.done[3], s.done[4], k.kills, jiahao::run.count, jiahao::run.done);
     return true;
 }
 inline void Note(const State& s) noexcept {
     if (atHub.load() || restoreOpen.load() || backDue) return;
-    Keep k{}; k.held = s.held & ((1u << QuestCount) - 1);
+    Keep k{}; k.held = (s.held & ((1u << QuestCount) - 1)) | std::min(witchStacks.load(), 255u) << kWitchShift;
     for (U32 q = 0; q < QuestCount; ++q) {k.count[q] = s.count[q]; k.done[q] = s.done[q]; k.dropped[q] = s.dropped[q];}
+    if (jiahao::run.starterPaid) k.held |= kStarterPaid;
     k.kills = s.count[0]; k.jiahaoCount = jiahao::run.count; k.jiahaoDone = jiahao::run.done;
-    if (k.held || k.jiahaoCount || k.jiahaoDone) kept = k;   // nothing on the board (a reset): the last numbers stay
+    if (k.held || k.jiahaoCount || k.jiahaoDone) {
+        kept = k;
+        if (boardReady && !waitingForOwner) witchNoted = k.held >> kWitchShift;
+    }   // nothing on the board (a reset): the last numbers stay
 }
 // A smithing stone: the native get-item route above (notice, or the stone at the player's feet when the bar is full),
 // judged by the held count. Without that route (bytes changed), the previous quantity endpoint and single native pickup.
@@ -887,7 +864,7 @@ inline bool GiveStone(UP player, UP data, U32 role, U32 lot, U32 goods, bool& dr
         __try {
             Fn<void(__fastcall*)(int, int, int)>(abi::itemQuantityChangeRva)(static_cast<int>(selection_abi::goodsCategoryBits), static_cast<int>(goods), 1);
             called = true;
-        } __except (EXCEPTION_EXECUTE_HANDLER) {Log("QUEST_STONE_EXCEPTION|goods=%u|no_replay", goods);}
+        } __except (EXCEPTION_EXECUTE_HANDLER) {Log("QUEST_STONE_EXCEPTION|goods=%u|no_replay", goods); return true;}
         const int after = Count(data, goods);
         Log("QUEST_STONE_DIRECT|goods=%u|held=%d->%d|called=%u", goods, before, after, called ? 1u : 0u);
         if (called && after > before) return true;
@@ -913,79 +890,55 @@ inline bool Pay(UP player, UP data, U32 role, U32 quest, U32 stage, bool& drop) 
     Log("QUEST_PAY|quest=%u|stage=%u|lot=%u|orb=1|created=%u|complete=%u", quest, stage + 1, lot, created, complete ? 1u : 0u);
     return complete || created;
 }
-// The three copy quests pay through BoostTier and DamageSteps in this same poll.
-// Record the ordinary count/done pair in Keep. Never add a start on top of a restored stage.
-inline bool StartMasterQuests(State& s, U32 held, UP player, UP data, U32 role) noexcept {
-    std::array<master::Choice, QuestCount> starts{};
-    AcquireSRWLockExclusive(&lock);
-    for (const auto& c : quest_boost::Copies) if (held & (1u << c.quest)) {
-        starts[c.quest] = master::picks[c.quest]; master::picks[c.quest] = {};
-    }
-    ReleaseSRWLockExclusive(&lock);
-    bool changed = false;
-    for (const auto& c : quest_boost::Copies) {
-        const U32 q = c.quest;
-        const auto& start = starts[q];
-        if (!start.tx) continue;
-        if (start.stages && !s.done[q]) {
-            s.count[q] += quest_policy::Goals[q][start.stages - 1]; // keep real hits during a pending restore
-            while (s.done[q] < start.stages) {
-                bool drop = false;
-                if (!Pay(player, data, role, q, s.done[q], drop)) break;
-                ++s.done[q];
-                Log("QUEST_STAGE|quest=%u|stage=%u|count=%u|goal=%u|finished=0|master=1", q, s.done[q], s.count[q], quest_policy::Goals[q][s.done[q]-1]);
-            }
-            changed = true;
-        }
-        Log("QUEST_MASTER_START|tx=%llu|quest=%u|count=%u|stages=%u|done=%u", start.tx, q, s.count[q], start.stages, s.done[q]);
-    }
-    return changed;
-}
 inline void Tick(UP data, UP player, U32 role, std::uint64_t now) noexcept {
     AcquireSRWLockShared(&lock);
     State s = state;
-    const U32 starting = master::PendingMask();
     ReleaseSRWLockShared(&lock);
-    constexpr U32 cardMask = (1u<<1)|(1u<<3)|(1u<<4);
     const bool hub = atHub.load();
+    PayWaits(hub, now);
     U32 practice = 0;
-    if (hub) for (U32 q=0;q<QuestCount;++q)
-        if ((cardMask>>q&1) && training_ground::PracticeCard(player,quest_policy::Marker[q])) practice |= 1u<<q;
-    bool practiceChanged=false;
-    if (s.practice) for (U32 q=0;q<QuestCount;++q) if ((s.held & cardMask & ~practice)>>q&1) {
-        training_ground::ClearBoost(player,q);
-        s.held &= ~(1u<<q); heldMask.fetch_and(~(1u<<q)); s.count[q]=s.done[q]=0; s.recent[q]={}; s.lastPoll=0;
-        if(q==1) hits=0;
-        if(q==3) skillHits=0;
-        if(q==4) spellHits=0;
-        practiceChanged=true;
+    if (hub) {
+        if (training_ground::PracticeCard(player, ab10_policy::Perfumer)) practice |= kPracticePerfumer;
+        if (training_ground::PracticeCard(player, quest_jiahao::Card)) practice |= kPracticeJiahao;
+        if (training_ground::PracticeCard(player, fate_weapon::Card)) practice |= kPracticeFate;   // FateWeapon.h resets itself
+    } else if (s.practice) {
+        // Direct departure: the station normally strips its saved effects AFTER this Tick. Do it
+        // before field acquisition so a lingering practice card cannot claim a starter or stick on the board.
+        training_ground::ClearAbilities(player, "training_departure");
     }
-    if (s.practice != (practice!=0)) {
-        Reset(s,"training_boundary"); s.practice=practice!=0;
-    } else if (data != s.data && (hub || !s.held)) Reset(s,"world_changed");
+    const U32 removed = s.practice & ~practice;
+    if (removed) {
+        const char* why = !hub ? "training_departure" : training_ground::Inside() ? "training_removed" : "left_training_ground";
+        if (removed & kPracticePerfumer) relic_sys::ab10::PracticePerfumer(false, why);
+        if (removed & kPracticeJiahao) jiahao::Off(why);
+        for (U32 k : {kPerfumerSlot, quest_jiahao::Slot, fate_weapon::Slot}) {
+            const U32 q = QuestCount + k;
+            if (!(removed & (1u << q))) continue;
+            s.held &= ~(1u << q); s.count[q] = s.done[q] = 0;
+            s.relicGoal[k] = {}; relicIn[k] = {};
+        }
+        if (!practice) {runHits = 0; runArrowHits = 0;}
+    }
+    if (practice & ~s.practice & kPracticePerfumer) relic_sys::ab10::PracticePerfumer(true, "training_station");
+    if ((s.practice != 0) != (practice != 0)) Reset(s,"training_boundary");
+    else if (data != s.data && (hub || !s.held)) Reset(s,"world_changed");
+    s.practice = practice;
     s.data=data;
     const bool imgParry = jiahao::WeaponsFrame(player, now);   // Nox/Asimi weapon procs active everywhere (incl. Training Ground)
-    jiahao::cam::Tick(player, now);   //  camera pulls back while 想象中的敌人 orbs fly
-    if (!atHub.load()) jiahao::Tick(data, player, role, now, imgParry);   // Feed relic slot 9 before the board loop below.
-    bool changed = practiceChanged;
+    jiahao::cam::Tick(player, now);   //  v2: camera pulls back while 想象中的敌人 orbs fly
+    if (!hub || (practice & kPracticeJiahao)) jiahao::Tick(data, player, role, now, imgParry, hub);
+    bool changed = removed != 0;
     U32 finished = FinishedMask(s);
     // Hits and kills arrive between polls; a finished quest takes no more (Observe already skips it).
     if (const U32 k = kills.exchange(0); k && !(finished & 1u)) s.killSeen += k;
-    if (const U32 h = hits.exchange(0); h && !(finished & 2u)) if (const U32 n = Rated(s, 1, h, now)) {s.count[1] += n; changed = true;}
-    if (const U32 h = skillHits.exchange(0); h && !(finished & 8u)) if (const U32 n = Rated(s, 3, h, now)) {s.count[3] += n; changed = true;}
-    if (const U32 h = spellHits.exchange(0); h && !(finished & 16u)) if (const U32 n = Rated(s, 4, h, now)) {s.count[4] += n; changed = true;}
-    const bool startReady = starting && !hub && !restoreOpen.load() && !backDue;
-    if (now - s.lastPoll >= kPollMs || (startReady && (starting & s.held))) {
+    if (now - s.lastPoll >= kPollMs) {
         s.lastPoll = now;
-        // A selected quest stays active when the actor loses its marker on a fall.
-        // Outside a run the only eligible cards are those added by the training station.
-        U32 held = hub ? practice : (s.held & cardMask);
-        if (!hub) for (U32 q = 0; q < QuestCount; ++q) if (HasAbility(player, quest_policy::Marker[q])) held |= 1u << q;
+        U32 held = 0;
+        if (!hub) for (U32 q = 0; q < QuestCount; ++q) if (quest_policy::Marker[q] && HasAbility(player, quest_policy::Marker[q])) held |= 1u << q;
         if (held & ~s.held) {   // new ones only: the board also holds relic quests, and nothing ever leaves it in an expedition
             Log("QUEST_HELD|mask=%x->%x|counts=%u,%u,%u,%u,%u|done=%u,%u,%u,%u,%u|slot=%u", s.held, s.held | held, s.count[0], s.count[1], s.count[2], s.count[3], s.count[4], s.done[0], s.done[1], s.done[2], s.done[3], s.done[4], role);
             s.held |= held; changed = true;   // a quest stays on the board for the expedition once seen
         }
-        if (startReady && StartMasterQuests(s, held, player, data, role)) changed = true;
         heldMask.store(held & ~finished);
         if ((held & 1u) && !(finished & 1u)) {
             const int native = ResultCount(kTeamKills);
@@ -997,16 +950,6 @@ inline void Tick(UP data, UP player, U32 role, std::uint64_t now) noexcept {
         const int level = Read<int>(data + quest_policy::LevelOffset, -1);
         if (level >= 1 && level <= 999 && static_cast<U32>(level) != s.level) {s.level = static_cast<U32>(level); changed = true;}
         if ((held & 4u) && !(finished & 4u)) {if (s.count[2] != s.level) {s.count[2] = s.level; changed = true;}}
-        // 射手大师 / 升级！大饼超进化！ / 多重咏唱: the tier marker GF reads stays on while the quest is held (re-applied after death or a reload).
-        for (U32 q = 0; q < QuestCount; ++q) {
-            if (!(held & (1u << q)) || !s.done[q] || !quest_policy::BoostTier[q][0]) continue;
-            const U32 tier = quest_policy::BoostTier[q][std::min<U32>(s.done[q], quest_policy::BoostTiers) - 1];
-            if (!HasAbility(player, tier)) {const bool ok = Apply(player, tier); Log("QUEST_BOOST_TIER|quest=%u|tier=%u|marker=%u|applied=%u", q, s.done[q], tier, ok ? 1u : 0u);}
-        }
-        // the copies' damage steps (stages 2 and 4) of the quests held now.
-        U32 steps = 0;
-        for (U32 c = 0; c < quest_boost::Copies.size(); ++c) {const U32 q = quest_boost::Copies[c].quest; if (held >> q & 1) steps |= quest_boost::DamageSteps(s.done[q]) << (8 * c);}
-        if (copySteps.exchange(steps) != steps) Log("QUEST_COPY_DAMAGE|steps=%06x", steps);
     }
     if (!(finished & 1u)) {
         const U32 k = std::max(s.killSeen, s.killNative) + s.killCarry;
@@ -1017,8 +960,13 @@ inline void Tick(UP data, UP player, U32 role, std::uint64_t now) noexcept {
         }
     }
     // Relic-line quests: relic_sys's numbers as they are now; once seen a quest stays on the board for the expedition.
-    if (!atHub.load()) for (U32 k = 0; k < kRelicQuests; ++k) {
-        if (!(relicHeld >> k & 1)) continue;
+    const U32 visibleRelics = hub ? (relicHeld & (practice >> QuestCount)) : relicHeld;
+    if (constexpr U32 q = QuestCount + fate_weapon::Slot; (s.held >> q & 1u) && !(visibleRelics >> fate_weapon::Slot & 1u)) {
+        s.held &= ~(1u << q); s.count[q] = s.done[q] = s.dropped[q] = s.fails[q] = s.lost[q] = s.paid[q] = s.risk[q] = 0; s.relicGoal[fate_weapon::Slot] = {}; changed = true;
+        Log("QUEST_RELIC_GONE|quest=%u", q);
+    }
+    if (visibleRelics) for (U32 k = 0; k < kRelicQuests; ++k) {
+        if (!(visibleRelics >> k & 1)) continue;
         const U32 q = QuestCount + k; const RelicIn& r = relicIn[k];
         if (!(s.held >> q & 1)) {s.held |= 1u << q; changed = true; Log("QUEST_RELIC_HELD|quest=%u|count=%u|done=%u", q, r.count, r.done);}
         if (s.count[q] == r.count && s.done[q] == r.done && s.relicGoal[k] == r.goal && s.fails[q] == r.fails && s.lost[q] == r.lost && s.paid[q] == r.paid && s.risk[q] == r.risk) continue;
@@ -1027,12 +975,11 @@ inline void Tick(UP data, UP player, U32 role, std::uint64_t now) noexcept {
         s.count[q] = r.count; s.done[q] = r.done; s.relicGoal[k] = r.goal; s.fails[q] = r.fails; s.lost[q] = r.lost; s.paid[q] = r.paid; s.risk[q] = r.risk; changed = true;
     }
     // Stage payouts, one at a time; the native stone/menu transaction stays authoritative, as for the 命运轮盘 orbs.
-    if (now >= s.nextPay && stone.stage == StoneStage::Idle && !stoneRequests.load() && !restoreOpen.load()) {   // not before the restore is decided
+    if (now >= s.nextPay && stone.stage == StoneStage::Idle && !stoneRequests.load() && CanPay()) {
         for (U32 q = 0; q < QuestCount; ++q) {
-            if (starting & (1u << q)) continue; // first Fold, then the start, then any hits earned during the rejoin
             if (!(s.held & (1u << q)) || !(heldMask.load() & (1u << q))) continue;
             const U32 stage = s.done[q];
-            if (stage >= MaxTiers || !quest_policy::Goals[q][stage] || s.count[q] < quest_policy::Goals[q][stage]) continue;
+            if (stage < guestPaid.done[q] || stage >= MaxTiers || !quest_policy::Goals[q][stage] || s.count[q] < quest_policy::Goals[q][stage]) continue;
             bool drop = false;
             if (Pay(player, data, role, q, stage, drop) || ++s.tries >= kTries) {
                 if (s.tries >= kTries) Log("QUEST_PAY_GAVE_UP|quest=%u|stage=%u|tries=%u", q, stage + 1, s.tries);
@@ -1055,7 +1002,8 @@ inline void Tick(UP data, UP player, U32 role, std::uint64_t now) noexcept {
 // Abyss polls every frame (a copy under a shared lock); returns 1 when filled.
 namespace quest {
 template <U32 N> U32 Fill(ViewOf<N>* out) noexcept {
-    AcquireSRWLockShared(&lock); const State s = state; ReleaseSRWLockShared(&lock);
+    if (!PollShared(lock)) return 0;
+    const State s = state; ReleaseSRWLockShared(&lock);
     out->serial = s.serial; out->held = s.held & ((1u << N) - 1); out->level = s.level;
     for (U32 q = 0; q < N; ++q) {
         out->count[q] = s.count[q]; out->done[q] = s.done[q]; out->dropped[q] = s.dropped[q];
@@ -1071,6 +1019,7 @@ template <U32 N> U32 Fill(ViewOf<N>* out) noexcept {
 extern "C" __declspec(dllexport) U32 __cdecl EldenNR_QuestPollV1(quest::View* out) noexcept {
     if (!out) return 0;
     if (out->size == sizeof(quest::View)) return quest::Fill(out);
+    if (out->size == sizeof(quest::ViewV10)) return quest::Fill(reinterpret_cast<quest::ViewV10*>(out));
     if (out->size == sizeof(quest::ViewV9)) return quest::Fill(reinterpret_cast<quest::ViewV9*>(out));
     if (out->size == sizeof(quest::ViewV8)) return quest::Fill(reinterpret_cast<quest::ViewV8*>(out));
     if (out->size == sizeof(quest::ViewV7)) return quest::Fill(reinterpret_cast<quest::ViewV7*>(out));

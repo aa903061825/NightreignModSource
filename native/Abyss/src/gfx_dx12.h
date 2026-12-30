@@ -72,10 +72,17 @@ public:
     const std::vector<uint64_t>& IconCellHashes() const { return iconCells_; }
     std::string error;
     double uploadMs = 0, fenceWaitMs = 0;
+    //  (VRAM): Load takes a sprite from abyss_ui_bc7.pak beside the pak (BC7 copies built by
+    // pak; otherwise the RGBA. stale = copies whose sprite changed since they were built (rebuild the BC7 pak).
+    unsigned bc7Sprites = 0, rgbaSprites = 0, staleBc7 = 0;
+    double spriteMB = 0, hashMs = 0;
+    static uint64_t ContentHash(const unsigned char* p, size_t len);   // = UiPakHash.Hash in the build script
 private:
     bool BeginUpload(ID3D12Device* dev);
     bool RecordRgba(const char* name, UINT width, UINT height, const unsigned char* pixels,
                     ID3D12Device* dev, SrvHeap& heap, bool alpha8 = false);
+    bool RecordTexture(const char* name, UINT width, UINT height, DXGI_FORMAT format, const unsigned char* data,
+                       ID3D12Device* dev, SrvHeap& heap);
     bool EndUpload(ID3D12CommandQueue* queue);
     bool ReleaseUpload();
     std::unordered_map<std::string, Sprite> map_;

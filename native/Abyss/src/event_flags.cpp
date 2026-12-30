@@ -114,6 +114,10 @@ bool FlagReader::SetTalent(int flag,bool on){
     if(!((flag>=7450&&flag<=7481)||(flag>=7064&&flag<=7095))||!Ready())return false;   // second range 7064..7095
     const auto l=Snapshot();return (!fixture_||Phase(l)>=0)&&WriteBit(l,flag,on);
 }
+bool FlagReader::SetLordGuard(int flag,bool on){
+    if(flag<7540||flag>7542||!Ready())return false;
+    const auto l=Snapshot();return (!fixture_||Phase(l)>=0)&&WriteBit(l,flag,on);
+}
 bool FlagReader::SetTalk(int flag,bool on){
     if(flag<7400||flag>7449||!Ready())return false;
     const auto l=Snapshot();return (!fixture_||Phase(l)>=0)&&WriteBit(l,flag,on);

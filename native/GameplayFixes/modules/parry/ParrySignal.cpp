@@ -4,7 +4,7 @@
 // 0x140436FB0 (called from the parry collision 0x14043ED80 after the victim's JT5 / angle checks) checks the parrier's own
 // JT18 window, sets ActionFlag +0x25C bit0 and returns 1. After it returns 1 we add the token to the parrier when the
 // parrier is the local player; c0000.hks FourHeroesTrackerShieldNightParry clears it on the next frame it sees it.
-//
+
 // : the red relic
 // 「安定的遗志」(EquipParamAntique 2071) carries 7037800 「减伤率降低时，偶尔会让敌人攻击失效」 (stateInfo 2130). Its check
 // 0x140504520 (SpEffect manager = [chr+0x190]: some row has stateInfo 2130 and some live row raises a damage-cut rate above
@@ -126,13 +126,21 @@ ParryEnemy Snapshot(const void* victim,uintptr_t caller) noexcept {
 // Non-consuming, one-based sequence = GetLocalParryCount. Publish the scalar snapshot
 // before the count. No game or client calls under the lock. Stale slots never alias.
 constexpr uint32_t kHistory=256;
-struct ParryEntry {uint32_t seq; ParryEnemy enemy;};
+struct ParryEntry {uint32_t seq; ParryEnemy enemy; uint64_t handle;};
+constexpr uint64_t kNoHandle=~uint64_t{};
+// The parried character's own handle (ChrIns+8), the key the game resolves characters by. A value, never a pointer: the
+// caller resolves it again on each use, so a character that is gone simply no longer resolves.
+uint64_t HandleOf(const void* victim) noexcept {
+    if(!victim)return kNoHandle;
+    __try{return *reinterpret_cast<const uint64_t*>(static_cast<const uint8_t*>(victim)+8);}
+    __except(EXCEPTION_EXECUTE_HANDLER){return kNoHandle;}
+}
 ParryEntry history[kHistory]{};
 SRWLOCK historyLock=SRWLOCK_INIT;
-void Record(const ParryEnemy& enemy) noexcept {
+void Record(const ParryEnemy& enemy,uint64_t handle=kNoHandle) noexcept {
     AcquireSRWLockExclusive(&historyLock);
     const uint32_t seq=static_cast<uint32_t>(localHits)+1u;
-    history[seq%kHistory]={seq,enemy};
+    history[seq%kHistory]={seq,enemy,handle};
     InterlockedIncrement(&localHits);
     ReleaseSRWLockExclusive(&historyLock);
 }
@@ -145,6 +153,18 @@ int EnemyAt(long sequence,int32_t* out,uint32_t words) noexcept {
     if(entry.seq!=seq)return 0;
     if(entry.enemy.status==1)std::memcpy(out,entry.enemy.data,sizeof entry.enemy.data);
     return entry.enemy.status;
+}
+
+// 1 = handle written, 0 = no such parry kept or its victim could not be read.
+int VictimAt(long sequence,uint64_t* handle) noexcept {
+    if(sequence<=0||!handle)return 0;
+    const auto seq=static_cast<uint32_t>(sequence);
+    AcquireSRWLockShared(&historyLock);
+    const auto entry=history[seq%kHistory];
+    ReleaseSRWLockShared(&historyLock);
+    if(entry.seq!=seq||entry.handle==kNoHandle)return 0;
+    *handle=entry.handle;
+    return 1;
 }
 
 // The red relic voids nothing while the actor's manager holds the counter window; any fault keeps the native answer.
@@ -169,7 +189,7 @@ void Token(void* damageModule,const void* victim,uintptr_t caller) noexcept {
         if(parrier&&parrier==LocalPlayer()){
             const ParryEnemy enemy=Snapshot(victim,caller);
             reinterpret_cast<AddFn>(gameBase+kAddRva)(parrier,kToken,kAddSource);
-            Record(enemy);
+            Record(enemy,HandleOf(victim));
         }
     }__except(EXCEPTION_EXECUTE_HANDLER){InterlockedIncrement(&faults);}
 }
@@ -259,6 +279,8 @@ DWORD WINAPI Install(void*) {
 // 嘉豪之路 (Core QuestSystem.h jiahao): the local player's parry successes since the process started (never goes down).
 extern "C" __declspec(dllexport) long GetLocalParryCount() {return localHits;}
 extern "C" __declspec(dllexport) int GetLocalParryEnemyV1(long seq,int32_t* out,uint32_t words) {return EnemyAt(seq,out,words);}
+//  魔女的水镜 (Core MirrorReturn.h): who the local player's parry number seq hit.
+extern "C" __declspec(dllexport) int GetLocalParryVictimV1(long seq,uint64_t* handle) {return VictimAt(seq,handle);}
 
 BOOL WINAPI DllMain(HINSTANCE,DWORD reason,LPVOID) {
     if(reason==DLL_PROCESS_ATTACH){HANDLE thread=CreateThread(nullptr,0,Install,nullptr,0,nullptr);if(thread)CloseHandle(thread);}
@@ -349,6 +371,13 @@ void EnemyChecks(const Image& image) {
     Check(localHits==5&&EnemyAt(4,out,4)==-2&&EnemyAt(5,out,4)==-4,"unknown caller and fault keep both counts");
     for(uint32_t i=0;i<kHistory;++i)Record(Snapshot(chr,0x43f4ea));
     Check(EnemyAt(5,out,4)==0&&EnemyAt(localHits,out,4)==1&&out[0]==ref.id,"overwritten slots never misattributed");
+    uint64_t who=7;
+    Check(VictimAt(localHits,&who)==0&&who==7,"a parry without a victim gives no handle");
+    chr[1]=0x1234567800000042ull;
+    Record(Snapshot(chr,0x43f4ea),HandleOf(chr));
+    Check(VictimAt(localHits,&who)==1&&who==0x1234567800000042ull,"victim handle by sequence");
+    Check(VictimAt(localHits+1,&who)==0&&VictimAt(0,&who)==0&&VictimAt(localHits,nullptr)==0,"no invalid victim read");
+    Check(HandleOf(nullptr)==kNoHandle&&HandleOf(reinterpret_cast<void*>(uintptr_t{16}))==kNoHandle,"unreadable victim");
     std::printf("PARRY_ENEMY_SELF_TEST_PASS checks=%d|both_callers|actual_vtables|snapshot|abi_and_fault_fallback|wrap|NOT_GAMEPLAY\n",checks-start);
 }
 void Run() {

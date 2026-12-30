@@ -10,6 +10,8 @@
 | Belurat Tower Settlement（Nexus Mods 979） | `native/Abyss` 的塔之镇路线、地图切换与赐福重生逻辑及 `content/maps/belurat` 的地图处理 | 重写自其 FatePrelude 模块，经原作者许可 |
 | RevenantFix（RogoShum） | `native/RevenantFix` | MIT，见 [native/RevenantFix/LICENSE.txt](native/RevenantFix/LICENSE.txt) |
 
+[塔之镇近景加载](native/BeluratFarLoad/) 和 [地图编辑脚本](content/maps/authoring/) 是本项目对塔之镇的扩展，原作署名及许可见上表。
+
 ## 随附的代码和字体
 
 | 组件 | 许可 | 位置 |
@@ -25,7 +27,7 @@
 
 不随仓库分发，由使用者按各自许可取得。版本和放置位置见 [tools/README.md](tools/README.md)。
 
-- WitchyBND、SoulsFormatsNEXT、yonder、Nuxe：GPL-3.0。`tools/patches` 里对 SoulsFormats 的补丁随附其 GPL-3.0 许可。
+- WitchyBND、SoulsFormatsNEXT、yonder、Nuxe：GPL-3.0。`tools/patches` 里对 SoulsFormats 的补丁随附其 GPL-3.0 许可。`tools/EldenNR.ContentMerge` 使用 SoulsFormats，整个程序采用 GPL-3.0；另用 ZstdNet（BSD-3-Clause）。
 - HKLib、Smithbox、DSLuaDecompiler、Lua：MIT。`tools/patches` 里对 HKLib 的补丁随附其许可。
 - Atlas 导出器使用 Smithbox、HKLib、SoulsFormatsNEXT 和 [BCnEncoder.Net 2.3.0](https://github.com/Nominom/BCnEncoder.NET)（MIT 或 Unlicense）。地图连接检查工具使用 Smithbox 的 Andre.SoulsFormats。
 - CCCode FXR：Unlicense。SoulsIds、ESDLang 的 Script 部分：Apache-2.0。

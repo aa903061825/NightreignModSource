@@ -5,6 +5,7 @@
 #include <vector>
 #include "relic_api.h"
 #include "relic_catalog.generated.h"
+#include "tune_rank.h"
 #include "relic_custom.generated.h"
 #include "tree_share.h"
 
@@ -47,6 +48,9 @@ inline int EnvInt(const char* name) { char b[8]{}; return GetEnvironmentVariable
 inline uint8_t RoomOff() { static const int env = EnvInt("RELIC_OFF") & 3; return uint8_t(env); }
 inline bool SimFollow() { static const bool on = EnvInt("RELIC_HOST") != 0; return on; }
 inline bool SimHold() { static const bool on = EnvInt("RELIC_HOLD") != 0; return on; }
+//  防误卖 (OpGuard): RELIC_GUARD = the owner's byte while RELIC_HOST=1
+inline uint8_t gGuard = kGuardDefault;
+inline uint8_t RoomGuard() { static const int env = EnvInt("RELIC_GUARD") & 255; return uint8_t(env); }
 // the ten a 抽取 gives (pool: a 特色 of the relic's colour + two colourless numbers; one attack number at most, its
 // partner a non-attack number or a 特色)
 inline std::vector<Rec> Pulls() {
@@ -72,7 +76,7 @@ inline Rec Core(int e, int n) {
     for (unsigned t = 0; t < relic_cat_ui::kTunes && k < n; ++t)
         if (relic_cat_ui::kTune[t].engine == e) {
             const auto& T = relic_cat_ui::kTune[t];
-            r.tune[k] = int16_t(t); r.step[k] = int16_t(T.step > 0 ? (T.hi - T.lo) / T.step / 2 : 0); ++k;
+            r.tune[k] = int16_t(t); r.step[k] = int16_t(tune_rank::Store(int(t), int(T.step > 0 ? (T.hi - T.lo) / T.step / 2 : 0))); ++k;
         }
     return r;
 }
@@ -101,7 +105,7 @@ inline void Seed(bool inRun, int settle) {   // settle: how many relics the last
     Rec core = Core(wornEngine, wornTunes);
     for (int i = 0; i < 3; ++i) if (wornTune[i] >= 0) {   // at the top value
         const auto& T = relic_cat_ui::kTune[wornTune[i]];
-        core.tune[i] = int16_t(wornTune[i]); core.step[i] = int16_t(T.step > 0 ? (T.hi - T.lo) / T.step + .5f : 0);
+        core.tune[i] = int16_t(wornTune[i]); core.step[i] = int16_t(tune_rank::Store(wornTune[i], int(T.step > 0 ? (T.hi - T.lo) / T.step + .5f : 0)));
     }
     recs.push_back(core); head.equip[9][0][6] = core.uid;
     recs.push_back(Core(1, 3)); recs.push_back(Core(2, 1)); recs.push_back(Core(4, 0)); recs.push_back(Core(6, 2));   // 一掷千金 too
@@ -123,7 +127,7 @@ inline void Seed(bool inRun, int settle) {   // settle: how many relics the last
         //two 核心遗物 among them (大器晚成 example; 登峰造极 with the longest 调律)
         auto core = [](int e, std::initializer_list<int> tunes) {
             Rec c = Core(e, 0); int k = 0;
-            for (int t : tunes) { const auto& T = relic_cat_ui::kTune[t]; c.tune[k] = int16_t(t); c.step[k++] = int16_t(T.step > 0 ? (T.hi - T.lo) / T.step / 2 : 0); }
+            for (int t : tunes) { const auto& T = relic_cat_ui::kTune[t]; c.tune[k] = int16_t(t); c.step[k++] = int16_t(tune_rank::Store(int(t), int(T.step > 0 ? (T.hi - T.lo) / T.step / 2 : 0))); }
             c.grade = uint8_t(k);
             return c;
         };
@@ -189,6 +193,8 @@ inline uint32_t __cdecl Poll(void* out, uint32_t cap) {
     head.size = sizeof head; head.version = 1; head.count = uint32_t(recs.size()); head.loaded = 1; head.unlocked = 5;
     head.murk = 88445; head.price = 900; head.sigils = 3; head.histN = 0;
     head.legal = uint8_t(gMine | (SimFollow() ? RoomOff() : gMine) << 2 | (SimFollow() ? LegalFollow : 0) | (SimHold() ? LegalHold : 0));
+    head.guard = gGuard; head.guardRoom = SimFollow() ? RoomGuard() : gGuard;
+    head.guardFlags = uint8_t((SimFollow() ? LegalFollow : 0) | (SimHold() ? LegalHold : 0));
     const uint32_t need = uint32_t(sizeof head + recs.size() * sizeof(Rec));
     if (out && cap >= sizeof head) memcpy(out, &head, sizeof head);
     if (out && cap >= need && !recs.empty()) memcpy(static_cast<char*>(out) + sizeof head, recs.data(), recs.size() * sizeof(Rec));
@@ -210,6 +216,7 @@ inline int32_t __cdecl Request(const Req* q) {
         }
     }
     else if (q->op == OpLegal) gMine = uint8_t(q->a & 3);
+    else if (q->op == OpGuard) gGuard = uint8_t(q->a);
     else if (q->op == OpVessel && q->a < kHeroes && q->b < kVessels) head.active[q->a] = uint8_t(q->b);   //  选角
     else if (q->op == OpEquip && q->a < kHeroes && q->b < kVessels && q->c < kSlots) {   //  方案 套用到: as Core (a relic moves within the vessel)
         uint32_t* e = head.equip[q->a][q->b]; const uint32_t u = q->n ? q->uid[0] : 0;

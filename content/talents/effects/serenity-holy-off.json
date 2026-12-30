@@ -1,0 +1,12 @@
+{
+  "text": [
+    ["msg/zhocn/menu_dlc01.msgbnd.dcx",98988410,0,"执行者\n\n· 技艺：解封妖刀进入「内在平静」，持续回血、命中回血，防御更稳\n· 内在平静中按重攻击切换「内在力量」：攻击更快、附加命定之死，受到的伤害增加\n· 潜在能力「芦苇的命运」：直接改变妖刀形态的战技与独特重攻击\n· 遗物「善良／邪恶大狗」：绝招变为日兽（更耐打、治疗队友）或影兽（攻击更强、附带影焰）",[34]],
+    ["msg/engus/menu_dlc01.msgbnd.dcx",98988410,0,"Executor\n\n· Skill: unsealing the cursed sword enters Inner Calm: heals over time and on hit, guards better\n· In Inner Calm a heavy attack switches to Inner Strength: faster attacks and Destined Death, but more damage taken\n· Dormant power Fate of the Reed: changes the unsealed sword's skill and its unique heavy attack\n· Good / evil beast relics: the Ultimate Art becomes a sun beast (tougher, heals allies) or a shadow beast (stronger, shadow flame)",[34]],
+    ["msg/zhotw/menu_dlc01.msgbnd.dcx",98988410,0,"執行者\n\n‧ 技藝：解封妖刀進入「內在平靜」，持續回血、命中回血，防禦更穩\n‧ 內在平靜中按重攻擊切換「內在力量」：攻擊更快、附加命定之死，受到的傷害增加\n‧ 潛在能力「蘆葦的命運」：直接改變妖刀形態的戰技與獨特重攻擊\n‧ 遺物「善良／邪惡大狗」：絕活變為日獸（更耐打、治療隊友）或影獸（攻擊更強、附帶影焰）",[34]],
+    ["msg/jpnjp/menu_dlc01.msgbnd.dcx",98988410,0,"執行者\n\n・スキル：妖刀を解封して「内なる静寂」に入り、HP継続回復・命中時HP回復・ガード安定化を得る\n・内なる静寂中に強攻撃で「内なる力」へ切り替え：攻撃速度上昇・運命の死付与、ただし被ダメージ増加\n・潜在する力「葦の運命」：妖刀形態の戦技と固有強攻撃が直接変化\n・遺物「善良／邪悪な大犬」：アーツが陽光の獣（耐久強化・味方回復）または暗影の獣（攻撃強化・影炎付与）に変化",[34]]
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":8975232,"set":{"darkAttackPower":0}},
+    {"table":"SpEffectParam","id":9778670,"set":{"darkAttackPower":0}}
+  ]
+}

@@ -18,6 +18,7 @@
 //   judge: hero variation first, then V, then V//100*100 for judges < 1000. While the trigger 8972161 is on, a native move-hit id
 //   comes back as its private copy (WeaponMasterMoves.h: no guard-counter / backstep tags, guard-counter MV).
 #include "WeaponMasterMoves.h"
+#include "../WeaponMasterFull.h"
 namespace weaponmaster {
 constexpr int kProbe=9790000,kWave=9790001,kGround=9790002,kSlash=9790010,kThrust=9790030,kStrike=9790050,kTrail=9790090;
 constexpr int kElements=12;
@@ -211,7 +212,8 @@ bool OnCreate(uint8_t* request,int id) noexcept {
     const int to=(shape==0?kSlash:shape==1?kThrust:kStrike)+element;
     *reinterpret_cast<int*>(request+kReqBulletId)=to;
     InterlockedIncrement(&made[shape]);
-    if(InterlockedIncrement(&createLogs)<=32){
+    wm6::Wave(chr,to,false);
+    InterlockedIncrement(&createLogs);{
         char line[160]{};
         sprintf_s(line,"WEAPON_MASTER_WAVE|weapon=%d|wepType=%d|shape=%d|element=%d|enchant=%u|bullet=%d",weapon,row?int(type):-1,shape,element,
                   unsigned(enchant),to);
@@ -220,13 +222,14 @@ bool OnCreate(uint8_t* request,int id) noexcept {
     return false;
 }
 
-// Swing probes: the last two spawn points per owner.
+// Separate histories prevent same-frame A,A,B,B from replacing A with B.
 struct Probes {uint64_t owner;float p[2][3];ULONGLONG t[2];unsigned n;};
-Probes probes[8]{};
+Probes samples[2][8]{};
 SRWLOCK probeLock=SRWLOCK_INIT;
 constexpr ULONGLONG kProbeGapMs=500,kProbeAgeMs=1500;
 constexpr float kMinSwing=0.03f;   // m across the flight direction; less = no roll
-void Record(uint64_t owner,const float* m) noexcept {
+void Record(uint64_t owner,const float* m,bool carian=false) noexcept {
+    auto& probes=samples[carian?1:0];
     const ULONGLONG now=GetTickCount64();
     AcquireSRWLockExclusive(&probeLock);
     Probes* slot=nullptr;Probes* oldest=&probes[0];
@@ -237,7 +240,8 @@ void Record(uint64_t owner,const float* m) noexcept {
     if(slot->n<2)++slot->n;
     ReleaseSRWLockExclusive(&probeLock);
 }
-bool Swing(uint64_t owner,float* d) noexcept {
+bool Swing(uint64_t owner,float* d,bool carian=false) noexcept {
+    const auto& probes=samples[carian?1:0];
     const ULONGLONG now=GetTickCount64();bool ok=false;
     AcquireSRWLockShared(&probeLock);
     for(const auto& s:probes){
@@ -301,17 +305,64 @@ bool HasEffect(uint8_t* chr,int id) noexcept {
     }
     return false;
 }
+
+#include "WeaponMasterLink.h"
+// The native resolver receives its original judge, flags, hand and arrow mode.
+// Every private fallback is an inert row even when the module is unavailable.
+int LinkedJudge(void* actor,int token) noexcept {
+    if(!movesReady||!ready||!actor||token<9720||token>=9740)return 0;
+    __try{
+        auto* chr=static_cast<uint8_t*>(actor);
+        if(!HasEffect(chr,kTrigger))return 0;
+        const auto& route=dispatch[token-9720];
+        return HasEffect(chr,route[1])?route[0]:0;
+    }__except(EXCEPTION_EXECUTE_HANDLER){return 0;}
+}
+
+// Private hits retain the native reach, impact, statuses and grip. Scale only the
+// physical/element MV sum to the previous switch; no intercept of a normal R2.
+int FullMove(void* actor,int id) noexcept {
+    int lo=0,hi=static_cast<int>(sizeof(heavyHits)/sizeof(heavyHits[0]));
+    while(lo<hi){
+        const int m=lo+(hi-lo)/2;
+        if(heavyHits[m][0]<id)lo=m+1;else hi=m;
+    }
+    constexpr int n=static_cast<int>(sizeof(heavyHits)/sizeof(heavyHits[0]));
+    if(lo==n||heavyHits[lo][0]!=id)return -1;
+    __try{
+        auto* chr=static_cast<uint8_t*>(actor);
+        if(!HasEffect(chr,kTrigger))return -1;
+        const int key=autoheavy::Lookup(RightWeapon(chr),1);
+        for(int j=lo;j<n && heavyHits[j][0]==id;++j)if(heavyHits[j][1]==key)return heavyHits[j][2];
+    }__except(EXCEPTION_EXECUTE_HANDLER){return -1;}
+    return -1;
+}
+// Missing 9xxx affix rows fall back to an unrelated melee row. Use the corresponding
+// native, same-affix projectile only inside LinkedJudge, after validating the gate.
+int LinkedRow(int judge,int nativeId) noexcept {
+ if(judge>=9000&&judge<=9085&&nativeId==900000000+judge-9000)return 900200000+judge-9000;
+ return nativeId;
+}
+// The internal 11000 has no Type1 140/380. Only its automatic swing may use the class donor.
+int InternalMove(void* actor,int judge,int nativeId) noexcept {
+ if(nativeId>0||!actor||!movesReady||(judge!=140&&judge!=380))return nativeId;
+ __try{
+  auto* chr=static_cast<uint8_t*>(actor);
+  if(RightWeapon(chr)/100==110&&HasEffect(chr,kTrigger))return 101800000+judge;
+ }__except(EXCEPTION_EXECUTE_HANDLER){}
+ return nativeId;
+}
 // Called from HookBehavior with the native result (any player, so teammates' replicas match their owner).
 int OnBehavior(void* chr,int id) noexcept {
     if(!movesReady||id<=0||!chr)return id;
-    const int to=PrivateMove(id);if(to<0)return id;
+    const int normal=PrivateMove(id);
+    const int to=normal>=0?normal:FullMove(chr,id);if(to<0)return id;
     bool on=false;
     __try{on=HasEffect(static_cast<uint8_t*>(chr),kTrigger);}__except(EXCEPTION_EXECUTE_HANDLER){on=false;}
     if(!on)return id;
     InterlockedIncrement(&movesSwapped);
-    if(InterlockedIncrement(&movesLogs)<=48){
-        char line[112]{};sprintf_s(line,"WEAPON_MASTER_MOVE|from=%d|to=%d|local=%u",id,to,unsigned(chr==LocalPlayer()));ModuleLog(line);
-    }
+    // Store the first/last resolution per switch, not one disk write per hit frame.
+    InterlockedIncrement(&movesLogs);wm6::Hit(chr,id,to);
     return to;
 }
 // Called from multishot::HookSpawn for every bullet spawn.

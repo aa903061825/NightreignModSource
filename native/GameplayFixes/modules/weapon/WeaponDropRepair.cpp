@@ -35,11 +35,12 @@ using ValidatePacket=uint64_t(__fastcall*)(Ptr);ValidatePacket originalValidateP
 using ValidateIncoming=uint64_t(__fastcall*)(Ptr,Ptr);ValidateIncoming originalValidateIncoming{};
 using CreateGround=Ptr(__fastcall*)(Ptr,Ptr);CreateGround originalCreateGround{};
 using Dispatch=void(__fastcall*)(Ptr,Ptr);Dispatch originalDispatch{},originalBroadcast{};
-void __fastcall ParseHook(Ptr packet,Ptr reader){const Ptr caller=reinterpret_cast<Ptr>(_ReturnAddress())-game;originalParse(packet,reader);PacketLog("NET_DECODE",packet,caller);if(GroundPacket(packet))Log("NET_DECODE_STATE|net=%08x|remaining=%d|error=%u",Read<U32>(packet+0x5c),Read<int>(reader+8),Read<uint8_t>(reader+0xc));}
-uint64_t __fastcall ValidatePacketHook(Ptr packet){const auto result=originalValidatePacket(packet);if(GroundPacket(packet))Log("NET_PAYLOAD_VALIDATION|net=%08x|ok=%u",Read<U32>(packet+0x5c),unsigned(result&255));return result;}
-uint64_t __fastcall ValidateIncomingHook(Ptr manager,Ptr packet){const auto result=originalValidateIncoming(manager,packet);if(GroundPacket(packet))Log("NET_RECEIVE_VALIDATION|net=%08x|ok=%u",Read<U32>(packet+0x5c),unsigned(result&255));return result;}
+// One line per drop since  (GROUND_CREATE_RESULT carries the packet); the receive steps are logged only when they fail.
+void __fastcall ParseHook(Ptr packet,Ptr reader){originalParse(packet,reader);if(GroundPacket(packet)&&(Read<int>(reader+8)||Read<uint8_t>(reader+0xc)))Log("NET_DECODE_STATE|net=%08x|remaining=%d|error=%u",Read<U32>(packet+0x5c),Read<int>(reader+8),Read<uint8_t>(reader+0xc));}
+uint64_t __fastcall ValidatePacketHook(Ptr packet){const auto result=originalValidatePacket(packet);if(!(result&255)&&GroundPacket(packet))Log("NET_PAYLOAD_VALIDATION|net=%08x|ok=%u",Read<U32>(packet+0x5c),unsigned(result&255));return result;}
+uint64_t __fastcall ValidateIncomingHook(Ptr manager,Ptr packet){const auto result=originalValidateIncoming(manager,packet);if(!(result&255)&&GroundPacket(packet))Log("NET_RECEIVE_VALIDATION|net=%08x|ok=%u",Read<U32>(packet+0x5c),unsigned(result&255));return result;}
 Ptr __fastcall CreateGroundHook(Ptr manager,Ptr packet){
- PacketLog("GROUND_CREATE_ENTER",packet,reinterpret_cast<Ptr>(_ReturnAddress())-game);
+ const Ptr caller=reinterpret_cast<Ptr>(_ReturnAddress())-game;
  const bool tracked=GroundPacket(packet);const U32 net=Read<U32>(packet+0x5c);
  // Native 5808a0 keeps at most 30 type-1 records (count m+0x30) and first
  // removes the oldest one (m+0x40) through 57d400(m,id,1). Log it when that
@@ -47,11 +48,11 @@ Ptr __fastcall CreateGroundHook(Ptr manager,Ptr packet){
  const int records=Read<int>(manager+0x30);const Ptr oldest=records>=30?Read<Ptr>(manager+0x40):0;
  if(TrackedNode(oldest))Log("GROUND_EVICT|slot=%d|mode=%d|records=%d|evict_handle=%08x|evict_net=%08x|evict_item=%u|evict_flags=%04x|incoming_net=%08x|incoming_item=%u|cap=30",Slot(),NetMode(),records,Read<U32>(oldest+0x78),Read<U32>(oldest+0x7c),Read<U32>(oldest+0x28),Read<U16>(oldest+0xca),net,Read<U32>(packet+8));
  const Ptr node=originalCreateGround(manager,packet);
- if(tracked)Log("GROUND_CREATE_RESULT|slot=%d|mode=%d|net=%08x|created=%d|handle=%08x|flags=%04x|records_before=%d|records_after=%d|record_only_not_render_ack=1",Slot(),NetMode(),net,node?1:0,Read<U32>(node+0x78),Read<U16>(node+0xca),records,Read<int>(manager+0x30));
+ if(tracked){char head[128];sprintf_s(head,"GROUND_CREATE_RESULT|created=%d|record=%08x|record_flags=%04x|records=%d->%d",node?1:0,Read<U32>(node+0x78),Read<U16>(node+0xca),records,Read<int>(manager+0x30));PacketLog(head,packet,caller);}
  return node;
 }
-void __fastcall DispatchHook(Ptr manager,Ptr packet){PacketLog("NATIVE_DISPATCH",packet);originalDispatch(manager,packet);}
-void __fastcall BroadcastHook(Ptr manager,Ptr packet){PacketLog("HOST_BROADCAST",packet);originalBroadcast(manager,packet);}
+void __fastcall DispatchHook(Ptr manager,Ptr packet){originalDispatch(manager,packet);}
+void __fastcall BroadcastHook(Ptr manager,Ptr packet){if(GroundPacket(packet))Log("HOST_BROADCAST|net=%08x|item=%u",Read<U32>(packet+0x5c),Read<U32>(packet+8));originalBroadcast(manager,packet);}
 // 57d400(m,id,notify) removes one map-item record (pickup, eviction at 58098d,
 // remote removal in the receive loop 57d8aa/57d9ad, ...). The caller tells which.
 using RemoveRecord=uint64_t(__fastcall*)(Ptr,U32,uint8_t);RemoveRecord originalRemove{};

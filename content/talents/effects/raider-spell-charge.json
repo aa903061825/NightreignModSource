@@ -1,0 +1,7 @@
+{
+  "hks": [
+    {"kind":"function","name":"MagicLaunchRight_Upper_onUpdate","lines":16,"match":"e97a9c9c4fdc03ba12dbdecba5a22aba9f1d909f7a2b97a80e35933c7a9e06ed","edits":[[1,0,["    if type(RAIDER_TREE) == \"table\" then RAIDER_TREE.rfbLaunch = true end"]]]},
+    {"kind":"function","name":"MagicLaunchLeft_Upper_onUpdate","lines":15,"match":"ef0ac1e0c82b7c01681f813c7aee453672c934ad9854308b34745efc2b611ee4","edits":[[1,0,["    if type(RAIDER_TREE) == \"table\" then RAIDER_TREE.rfbLaunch = true end"]]]},
+    {"kind":"function","name":"EldenNRRaiderTreeTick","lines":292,"match":"937f87ffe8201a4f4087eeafb29c2f3010526a4d313e232e193f6724b314b0b2","edits":[[79,1,["","    -- Charging Window, put on by the chargeable spells' TAE) until that cast ends: the Magic state machines are left or the","    -- next MagicLaunch starts (rfbLaunch, set by the MagicLaunch onUpdates). Spells cast from a heavy attack count above.","    local launch = s.rfbLaunch == true","    if not alive or not On(1264000) or not cast or (launch and not s.rfbLaunchPrev) then s.rfbSpell = false end","    if alive and On(1264000) and cast and On(100610) then s.rfbSpell = true end","    s.rfbLaunchPrev = launch","    s.rfbLaunch = false","    Hold(1264003, s.rfbCharging == true or s.rfbSpell == true)"]]]}
+  ]
+}

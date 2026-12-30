@@ -38,3 +38,7 @@ reserve 生成 id-request.json。继续 plan 前，依据自己的编号分配�
 data/speffect-markers.json 只含规则及参考身份。用 InspectParamRows 从自己的 NR 参数中完整导出 reference.provenance 指定的 SpEffectParam 行，保留 regulationSha256。如果有另行核实的参考版本，请将模板的哈希、行号及理由与实际输入对齐。然后运行 `python prepare_marker_catalog.py row.json`，程序会校验并新建 data/speffect-markers.local.json。该文件含本地数据，请勿随源码分发。
 
 使用 `python -m pytest -q` 时，部分用例需要原版脚本、Oodle、HKLib.CLI、Paramdex 与本地测试材料，包括 data/port-workflow-regressions/avionette-producer.hks 和 Tests/parts_member_reference_v9.json。使用独立的 ELDENNR_TEST_WORK 目录。
+
+## 行为节点编号
+
+`py -3 behavior_node_ids.py 路径` 检查状态机编号重复和保留编号冲突。输入为本地 HKX 或行为容器。读取容器需要 PowerShell 7 和同级 BinderMergeTool 的 Release 构建。

@@ -5,6 +5,45 @@ namespace tier_fixture {
 template<class Require>void PersonalTierTransactionFixtures(Require& require,UP d,UP p){
  using namespace fixture;
  endpoint(personal_tier::lookupRva,reinterpret_cast<UP>(&tier_fixture::lookup));
+ {
+  namespace rr=run_record;
+  reset(1);rr::check::Clear();rr::fixtureName=&rr::check::Msg;rr::fixtureGoods=&rr::check::Goods;rr::Start();
+  auto acquire=[&](U32 offered,U32 expected){
+   std::array<U8,0x50> rec{};std::array<UP,2> row{};
+   *reinterpret_cast<U32*>(rec.data())=selection_abi::goodsCategoryBits|offered;
+   *reinterpret_cast<std::uint16_t*>(rec.data()+0x48)=1;
+   PersonalTierLookupHook(row.data(),int(offered),rec.data());
+   require(row[0]==expected && Read<U32>(reinterpret_cast<UP>(rec.data()))==(rr::kGoods|expected),"record_normalized_goods");
+   const U32 old=rr::v.rows;
+   rr::clock.fetch_add(4);
+   PassiveChoiceHook(player.data(),int(expected),false,rec.data());
+   ownedTierEffects.push_back(expected);
+   rr::Installed(p,rr::kGoods|expected,expected);
+   require(!rr::choiceTop && !rr::postChoice && rr::v.rows==old+1 && rr::v.row[old].item==(rr::kGoods|expected) &&
+      rr::Recorded(rr::kGoods|expected)==1,"one_visible_row_per_real_pick");
+  };
+  acquire(8972000,8972000);acquire(8972000,8972001);
+  acquire(8972033,8972033);acquire(8972033,8972034);acquire(8972033,8972035);
+  acquire(8430000,9402000);acquire(8430000,9402001);
+  acquire(8972240,8972240);acquire(8972240,9402501);acquire(8972240,9402502);
+  acquire(8972240,9402503);acquire(8972240,9402504);
+  { rr::PostScope post;
+    rr::Installed(p,rr::kGoods|8972240,8972240);
+    rr::Installed(p,rr::kGoods|8430000,8430000);
+  }
+  const U32 helpers[]={rr::kGoods|8972240,rr::kGoods|8430000};
+  rr::Observe(helpers,2,false);
+  require(rr::v.rows==12 && rr::Recorded(helpers[0])==1 && !rr::Recorded(helpers[1]),"tier_and_blood_maintenance_not_grants");
+  acquire(8972260,8972260);
+  std::array<U8,0x50> late{};
+  *reinterpret_cast<U32*>(late.data())=rr::kGoods|8972260;
+  *reinterpret_cast<std::uint16_t*>(late.data()+0x48)=1;
+  const auto calls=passiveCalls;
+  require(!PassiveChoiceHook(player.data(),8972260,false,late.data()) && calls==passiveCalls && rr::v.rows==13 &&
+          rr::Recorded(rr::kGoods|8972260)==1,"record_once_delayed_second_rejected");
+  rr::check::Clear();rr::collecting=false;rr::fixtureName=nullptr;rr::fixtureGoods=nullptr;
+  printf("RUN_RECORD_REAL_PICK_PASS|original_lookup_and_passive_hooks|marika_2|skill_damage_plus1_plus2|repeat_2|blood_5|once_late_reject|13_grants\n");
+ }
  unsigned cases=0;
  for(U32 role=1;role<=6;++role)for(unsigned f=0;f<personal_tier::families.size();++f){
   const auto& family=personal_tier::families[f];const auto length=personal_tier::lengths[f];

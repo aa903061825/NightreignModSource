@@ -1,0 +1,33 @@
+{
+  "params": [
+    {"table":"Magic","id":7484,"set":{"mp":28,"mp_charge":28,"stamina":29,"stamina_charge":38,"slotLength":1}},
+    {"table":"Bullet","id":99304120,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":99304121,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200}},
+    {"table":"Bullet","id":99304122,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":99304123,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200}},
+    {"table":"Bullet","id":209800297,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":209800298,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200}},
+    {"table":"Bullet","id":209800299,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":209800300,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200}},
+    {"table":"Bullet","id":209801297,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":209801298,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200}},
+    {"table":"Bullet","id":209801299,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":209801300,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":200}},
+    {"table":"Bullet","id":209802297,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":274,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":209802298,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":274}},
+    {"table":"Bullet","id":209802299,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":274,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":209802300,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":274}},
+    {"table":"Bullet","id":209803297,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":274,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":209803298,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":274}},
+    {"table":"Bullet","id":209803299,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":274,"spEffectIDForShooter":0}},
+    {"table":"Bullet","id":209803300,"set":{"hormingStopRange":0.8,"accelInRange":10,"maxVellocity":35,"dmgHitRecordLifeTime":0.3,"homingAngle":274}},
+    {"table":"AtkParam_Pc","id":99305121,"set":{"atkDarkCorrection":100,"atkFireCorrection":100,"atkMagCorrection":100,"atkPhys":180,"atkStam":10,"atkStamCorrection":100,"atkSuperArmor":3,"atkSuperArmorCorrection":100,"atkThunCorrection":100,"isDisableBothHandsAtkBonus":0,"knockbackDist":0,"regainableTimeScale":1,"spEffectAtkPowerCorrectRate_byPoint":100,"wepRegainHpScale":100}},
+    {"table":"AtkParam_Pc","id":99305122,"set":{"atkDarkCorrection":100,"atkFireCorrection":100,"atkMagCorrection":100,"atkPhys":230,"atkStam":10,"atkStamCorrection":100,"atkSuperArmor":4,"atkSuperArmorCorrection":100,"atkThunCorrection":100,"isDisableBothHandsAtkBonus":0,"knockbackDist":0,"regainableTimeScale":1,"spEffectAtkPowerCorrectRate_byPoint":100,"wepRegainHpScale":100}},
+    {"table":"AtkParam_Pc","id":209808337,"set":{"atkDarkCorrection":100,"atkFireCorrection":100,"atkMagCorrection":100,"atkPhys":54,"atkStam":3,"atkStamCorrection":30,"atkSuperArmor":1,"atkSuperArmorCorrection":30,"atkThunCorrection":100,"isDisableBothHandsAtkBonus":0,"knockbackDist":0,"regainableTimeScale":1,"spEffectAtkPowerCorrectRate_byPoint":100,"wepRegainHpScale":30}},
+    {"table":"AtkParam_Pc","id":209808338,"set":{"atkDarkCorrection":100,"atkFireCorrection":100,"atkMagCorrection":100,"atkPhys":69,"atkStam":3,"atkStamCorrection":30,"atkSuperArmor":1,"atkSuperArmorCorrection":30,"atkThunCorrection":100,"isDisableBothHandsAtkBonus":0,"knockbackDist":0,"regainableTimeScale":1,"spEffectAtkPowerCorrectRate_byPoint":100,"wepRegainHpScale":30}},
+    {"table":"SpEffectParam","id":99306210,"set":{"diseaseAttackPower":40}},
+    {"table":"SpEffectParam","id":9915711,"set":{"diseaseAttackPower":40}},
+    {"table":"SpEffectParam","id":99306211,"set":{"diseaseAttackPower":50}},
+    {"table":"SpEffectParam","id":9915712,"set":{"diseaseAttackPower":50}}
+  ]
+}

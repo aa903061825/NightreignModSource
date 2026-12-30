@@ -23,8 +23,8 @@ constexpr ImU32 kMember[5] = {IM_COL32(214, 186, 120, 255), IM_COL32(126, 168, 2
 constexpr ImU32 kElement[6] = {IM_COL32(206, 200, 188, 255), IM_COL32(104, 146, 255, 255), IM_COL32(238, 128, 66, 255), IM_COL32(236, 212, 84, 255), IM_COL32(250, 236, 186, 255), IM_COL32(92, 92, 104, 255)};
 constexpr const char* kElementName[6] = {TK("物理"), TK("魔力"), TK("火"), TK("雷"), TK("圣"), TK("未分类")};   // shown via T()
 // 异常：出血、冻伤、中毒、腐败、睡眠、发狂、咒死
-// 技艺伤害：重演玫红（女爵）、破标青绿（铁之眼）；和异常、伤害分档的颜色都分得开
-constexpr ImU32 kSkillColor[kSkills] = {IM_COL32(255, 255, 255, 255), IM_COL32(238, 124, 200, 255), IM_COL32(92, 222, 198, 255)};
+// 技艺伤害：重演玫红（女爵）、破标青绿（铁之眼）、致命橙金；和异常、伤害分档的颜色都分得开
+constexpr ImU32 kSkillColor[kSkills] = {IM_COL32(255, 255, 255, 255), IM_COL32(238, 124, 200, 255), IM_COL32(92, 222, 198, 255), IM_COL32(255, 160, 72, 255)};
 constexpr ImU32 kAilment[kAilments] = {IM_COL32(214, 58, 64, 255), IM_COL32(150, 214, 246, 255), IM_COL32(128, 186, 76, 255), IM_COL32(222, 120, 64, 255), IM_COL32(140, 126, 230, 255), IM_COL32(246, 196, 64, 255), IM_COL32(150, 136, 160, 255)};
 
 ImU32 Alpha(ImU32 c, float a) { a = std::clamp(a, 0.0f, 1.0f); return (c & 0x00FFFFFF) | (ImU32(float((c >> 24) & 0xFF) * a) << 24); }
@@ -75,6 +75,49 @@ float GlyphW(Spr id, float h) { const SprInfo& t = Info(id); return t.srcW / t.s
 float Glyph(Spr id, float x, float cy, float h, ImU32 col) { const float w = GlyphW(id, h); Img(id, x, cy - h * 0.5f, w, h, col); return w; }
 void Rect(float x0, float y0, float x1, float y1, ImU32 c) { g.dl->AddRectFilled(V(x0, y0), V(x1, y1), c); }
 void HGrad(float x0, float y0, float x1, float y1, ImU32 l, ImU32 r) { g.dl->AddRectFilledMultiColor(V(x0, y0), V(x1, y1), l, r, r, l); }
+
+// 从韧性条下沿往下渗紫雾，从左端起，长度是剩余时间，往左收完就是窗口结束。不碰韧性条和血条；慢慢飘，不闪。
+struct Mist { bool boss = false; float W = 0, top = 0, span = 0, a = 0, time = 0; };   // top 雾从哪往下，span 剩余时间 0..1
+float Rnd(int n, int salt) { const float v = std::sin(float(n * 37 + salt * 101 + 7) * 12.9898f) * 43758.547f; return v - std::floor(v); }
+float Noise(float x, int salt) {   // 平滑噪声，随机数查表（每帧要算上千次）
+    static const auto table = [] { std::array<float,256> r{}; for (int i = 0; i < 256; ++i) r[std::size_t(i)] = Rnd(i, 3); return r; }();
+    const float f = std::floor(x), t = x - f, k = t * t * (3 - 2 * t); const unsigned n = unsigned(int(f)) + unsigned(salt) * 53u;
+    return table[n & 255] * (1 - k) + table[(n + 1) & 255] * k;
+}
+void DrawMist(const Mist& c) {
+    const float x0 = 0, x1 = c.W * std::clamp(c.span, 0.0f, 1.0f), bottom = c.top;
+    const float soft = std::clamp(x1 * 0.5f, 0.5f, c.boss ? 26.0f : 14.0f), nums = c.boss ? 78.0f : 62.0f;                // 数字那一段雾淡一些
+    auto ends = [&](float x) { return Smooth((x - x0) / soft) * Smooth((x1 - x) / soft); };
+    auto depth = [&](float x, int layer) {
+        const float n = Noise(x * (layer ? 0.040f : 0.019f) - c.time * (layer ? 0.50f : 0.28f), 20 + layer) * 0.68f + Noise(x * (layer ? 0.095f : 0.055f) + c.time * 0.36f, 30 + layer) * 0.32f;
+        return std::clamp((n - 0.04f) * 1.25f, 0.0f, 1.0f) * (1.0f - 0.45f * Smooth((x - (c.W - nums - 20)) / 20));
+    };
+    if (x1 > 0.5f) {
+        // 雾：两层，下沿飘动；每列五个高度，越往下越淡
+        const float step = c.boss ? 8.0f : 4.0f, tall = (c.boss ? 27.0f : 20.0f) * std::min(1.0f, x1 / (c.boss ? 90.0f : 45.0f));   // 快收完时雾也跟着变短
+        static constexpr float at[5] = {0, 0.22f, 0.48f, 0.76f, 1}, thick[5] = {1, 0.74f, 0.40f, 0.13f, 0};
+        const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+        const int columns = std::max(1, int(std::ceil((x1 - x0) / step)));
+        for (int layer = 0; layer < 2; ++layer) {
+            const ImU32 col = layer ? IM_COL32(186, 122, 255, 255) : IM_COL32(122, 54, 220, 255);
+            g.dl->PrimReserve(columns * 24, (columns + 1) * 5);
+            const unsigned first = g.dl->_VtxCurrentIdx;
+            for (int k = 0; k < columns; ++k) for (unsigned row = 0; row < 4; ++row) {
+                const unsigned p = first + unsigned(k) * 5 + row, q = p + 5;
+                for (const unsigned id : {p, q, q + 1, p, q + 1, p + 1}) g.dl->PrimWriteIdx(ImDrawIdx(id));
+            }
+            for (int k = 0; k <= columns; ++k) {
+                const float x = std::min(x1, x0 + step * float(k)), d = depth(x, layer), k0 = (layer ? 0.58f : 0.90f) * (0.30f + 0.70f * d) * ends(x) * c.a, deep = tall * (layer ? 0.66f : 1.0f) * (0.18f + 0.82f * d), sway = 4.0f * std::sin(x * 0.045f + c.time * 0.7f + float(layer));
+                for (int row = 0; row < 5; ++row) g.dl->PrimWriteVtx(V(x + at[row] * sway, bottom + deep * at[row]), uv, Alpha(col, k0 * thick[row]));
+            }
+        }
+        // 亮屑：跟着雾往下落，避开数字
+        for (int k = 0; k < (c.boss ? 26 : 8); ++k) {
+            const float q = std::fmod(c.time / (2.2f + 1.8f * Rnd(k, 12)) + Rnd(k, 13), 1.0f), x = (c.W - nums - 8) * Rnd(k, 14) + 4 + std::sin(c.time * 0.9f + float(k)) * 5, show = ends(x) * std::sin(q * 3.1416f);
+            if (show > 0.02f) g.dl->AddCircleFilled(V(x, bottom + tall * 0.95f * q), (0.7f + 0.8f * Rnd(k, 15)) * g.s, Tint(212, 168, 255, 0.9f * show * c.a), 8);
+        }
+    }
+}
 
 // ---------------------------------------------------------------- 文字（带一层落影，压得住亮背景）
 constexpr float kMinPx = 17;
@@ -193,6 +236,13 @@ void ElementBar(const Counters& c, float x, float y, float w, float h, float a) 
 }
 }
 
+// 缩圈速度的写法：×60、×1、×1/60
+namespace {
+void SpeedText(int v, char* out, std::size_t size) {
+    if (v < 0) std::snprintf(out, size, "\xC3\x97" "1/%d", -v);
+    else std::snprintf(out, size, "\xC3\x97%d", v ? v : 1);
+}
+}
 // ================================================================ 按键入口
 void Hud::ToggleSettings() {
     // 自动弹出的结算开着时，F7 先把它转成可翻看（原来是 F9），Esc 关掉后再按 F7 才是设置
@@ -206,8 +256,9 @@ void Hud::ToggleSettings() {
     }
 }
 bool Hud::NeedsDraw(const HudState& state) const {
-    if (settingsOpen_ || settleShown_ || browse_ || state.pause.paused || state.shrink.paused) return true;
+    if (settingsOpen_ || settleShown_ || browse_ || state.pause.paused || state.shrink.paused || shrink_.applied || state.shrink.applied) return true;
     if (shrinkResumeNote_ && time_ - shrinkAt_ < kShrinkNoteSeconds) return true;
+    if (dial_.Busy() || state.speed.value || state.speed.value != speed_.value || (speedNote_ && time_ - speedAt_ < kShrinkNoteSeconds)) return true;
     if (time_ - toastAt_ < toastSeconds_ && toast_[0]) return true;
     if (!state.popups.empty()) return true;
     if (settings.netStatus) {
@@ -237,11 +288,18 @@ void Hud::Frame(ImDrawList* draw, ImVec2 display, const UiInput& in, const HudSt
     g.body = assets.body ? assets.body : fallback; g.bold = assets.bold ? assets.bold : g.body; g.number = assets.number ? assets.number : g.bold;
     if (state.pause.paused && !pause_.paused) pauseAt_ = time_;
     pause_ = state.pause;
-    if (state.shrink.paused != shrink_.paused) {
+    if (state.shrink.applied != shrink_.applied) {
         shrinkAt_ = time_;
-        shrinkResumeNote_ = !state.shrink.paused && state.shrink.reason != 2;   // 2 = 本机回圆桌，不用提示
+        shrinkResumeNote_ = !state.shrink.applied && state.shrink.reason != 2;   // 2 = 本机回圆桌，不用提示
     }
     shrink_ = state.shrink;
+    if (state.speed.value != speed_.value) {
+        speedAt_ = time_;
+        speedNote_ = !state.speed.value && state.speed.reason != 2;
+    }
+    speed_ = state.speed;
+    if (speed_.available != 1) dial_.Cancel();
+    else { if (!settingsOpen_) dial_.Finish(time_); dial_.Tick(speed_.value, time_); }
     if (settingsOpen_) HandleSettings(in);
     else if (browse_) HandleBrowse(in, state);
     DrawNetTags(state);
@@ -257,16 +315,31 @@ void Hud::Frame(ImDrawList* draw, ImVec2 display, const UiInput& in, const HudSt
     else if (!settingsOpen_) DrawShrinkBanner();
     DrawToast();
 }
+// 缩圈速度：不是原速时上方一直挂一条小提示 ；回到原速再提示 3 秒
+void Hud::DrawSpeedNote() {
+    const float t = time_ - speedAt_;
+    if (!speed_.value && (!speedNote_ || t >= kShrinkNoteSeconds)) return;
+    const float a = speed_.value ? 1.0f : 1.0f - Smooth((t - (kShrinkNoteSeconds - 0.5f)) / 0.5f);
+    char line[192], text[16]; SpeedText(speed_.value, text, sizeof text);
+    if (!speed_.value) std::snprintf(line, sizeof line, "%s", T("缩圈速度已恢复"));
+    else if (speed_.mine) std::snprintf(line, sizeof line, T("缩圈速度 %s · %s调整的"), text, T("你"));
+    else std::snprintf(line, sizeof line, T("缩圈速度 %s · %s 调整的"), text, speed_.by[0] ? speed_.by : T("队友"));
+    const float cx = 960, tw = TextW(g.body, 18, line), w = tw + 56, h = 34, cy = 120;
+    Rect(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f, Tint(4, 6, 12, 0.72f * a));
+    Rect(cx - w * 0.5f, cy + h * 0.5f - 2, cx + w * 0.5f, cy + h * 0.5f, Alpha(C_GOLD, 0.55f * a));
+    TextMid(g.body, 18, cx, cy, Alpha(C_TEXT, 0.92f * a), line, 0.5f);
+}
 // 暂停缩圈：刚停时和全队暂停一样的横幅（谁停的、F7 继续），4 秒后收成上方一条小提示一直挂着（游戏还在跑，不挡视线）；
 // 有人继续时再提示 3 秒「缩圈已恢复」。全队暂停的横幅在时让它（同一个位置）
 void Hud::DrawShrinkBanner() {
+    if (shrink_.paused != shrink_.applied) return;
     const float t = time_ - shrinkAt_;
     char who[96];
     if (shrink_.mine) std::snprintf(who, sizeof who, "%s", T("你"));
     else std::snprintf(who, sizeof who, "%s", shrink_.by[0] ? shrink_.by : T("队友"));
     const float cx = 960;
     if (!shrink_.paused) {
-        if (!shrinkResumeNote_ || t >= kShrinkNoteSeconds) return;
+        if (!shrinkResumeNote_ || t >= kShrinkNoteSeconds) { DrawSpeedNote(); return; }
         const float a = Ease(t / 0.25f) * (1.0f - Smooth((t - (kShrinkNoteSeconds - 0.5f)) / 0.5f)), drop = (1.0f - Ease(t / 0.3f)) * 12.0f;
         char sub[160];
         if (shrink_.reason == 1) std::snprintf(sub, sizeof sub, "%s", T("暂停缩圈的人离开了，缩圈接着走"));
@@ -327,8 +400,10 @@ void Hud::DrawPoise(const HudState& state) {
             std::isfinite(bar.remaining) && std::isfinite(bar.maximum) && bar.maximum > 0 && bar.remaining >= 0 && bar.remaining <= bar.maximum;
         if (live) {
             const float frac = std::clamp(bar.remaining / bar.maximum, 0.0f, 1.0f);
+            const bool open = std::isfinite(bar.breakLeft) && std::isfinite(bar.breakTotal) && bar.breakLeft > 0 && bar.breakTotal > 0;
+            const float span = open ? std::clamp(bar.breakLeft / bar.breakTotal, 0.0f, 1.0f) : 0.0f;
             if (bar.key != r.key || r.shown < 0 || time_ - r.seenAt > 0.5f) {
-                r.key = bar.key; r.shown = r.trail = frac; r.hitAt = r.breakAt = -100; r.fadeIn = time_;
+                r.key = bar.key; r.shown = r.trail = frac; r.hitAt = r.breakAt = -100; r.fadeIn = time_; r.violet = open ? 1.0f : 0.0f; r.span = span;
             } else if (frac < r.shown - 0.0005f) {
                 r.hitAt = time_;
                 if (frac <= 0.0f) r.breakAt = time_;
@@ -340,6 +415,11 @@ void Hud::DrawPoise(const HudState& state) {
             }
             if (time_ - r.hitAt > 0.45f) r.trail = Approach(r.trail, r.shown, 7.0f, dt);
             r.trail = std::max(r.trail, r.shown);
+            if (open) {                                              // 读数每秒 20 次，画面上慢慢靠拢；刚破韧、复破时往右张开
+                if (r.violet <= 0) r.span = 0;
+                r.span = Approach(r.span, span, 12.0f, dt);
+            }
+            r.violet = std::clamp(r.violet + (open ? dt : -dt) / 0.2f, 0.0f, 1.0f);
             r.at = bar.anchor; r.seenAt = time_;
         }
         const float since = time_ - r.seenAt;
@@ -350,6 +430,7 @@ void Hud::DrawPoise(const HudState& state) {
         g.s = at.scale; g.ox = at.x; g.oy = at.y;
         const float W = at.w / at.scale, y = 2, h = at.boss ? 5.0f : 4.0f;
         const ImU32 fill = IM_COL32(255, 226, 150, 255), trail = IM_COL32(255, 250, 236, 255);
+        if (r.violet > 0) DrawMist({at.boss, W, y + h, r.span, r.violet * a, time_});   // 先画，韧性条压在上面
         Rect(-1, y - 1, W + 1, y + h + 1, Tint(4, 4, 6, 0.72f * a));
         Img(Spr::GaugeBg, 0, y, W, h, White(0.45f * a));
         const SprInfo& t = Info(Spr::Gauge);
@@ -796,10 +877,10 @@ void Hud::DrawSettlement(const HudState& state) {
 // ================================================================ 设置（F7）：画面特效 / 伤害统计 / 按键 / 手柄 / 战斗 / 对局，Q / E 或点页签切换
 namespace {
 enum RowId { RLive, RPos, RSize, RDps, RTaken, RLockedPoise, RPoiseNum, RPopups, RPopupSize, RMerge, RStatus, RSettle, RStay, RIdle, RNet,
-             RHistory, EPreset, EMateHide, ESelfHide, EMateFade, ESelfFade, GPause, GShrink, FDual, PQuick, PDrop, PRise, ESources, RCount };
+             RHistory, EPreset, EMateHide, ESelfHide, EMateFade, ESelfFade, GPause, GShrink, GSpeed, GRule, FDual, FDodge, PQuick, PDrop, PRise, ESources, RCount };
 constexpr const char* kRowLabel[RCount] = {TK("实时面板"), TK("面板位置"), TK("面板大小"), TK("秒伤"), TK("承伤"), TK("韧性条"), TK("韧性数值"), TK("伤害数字"), TK("伤害数字大小"), TK("伤害缓存"), TK("异常数字"), TK("结算面板"), TK("结算停留"), TK("打完判定"), TK("联机延迟"),
-    TK("本局结算"), TK("一键设置"), TK("隐藏队友特效"), TK("隐藏自己的特效"), TK("队友特效透明度"), TK("自己的特效透明度"), TK("暂停游戏"), TK("暂停缩圈"), TK("左手防御"),
-    TK("扳机快速松开"), TK("回弹多少算松开"), TK("再压多少算按下"), TK("按来源隐藏")};
+    TK("本局结算"), TK("一键设置"), TK("精简队友特效"), TK("精简自己的特效"), TK("队友特效透明度"), TK("自己的特效透明度"), TK("暂停游戏"), TK("暂停缩圈"), TK("缩圈速度"), TK("允许调整缩圈"), TK("左手防御"), TK("按下即翻滚"),
+    TK("扳机快速松开"), TK("回弹多少算松开"), TK("再压多少算按下"), TK("按类别调整")};
 constexpr const char* kRowHelp[RCount] = {
     TK("设定实时面板的显示方式。「战斗中显示」：战斗开始时显示，结束数秒后隐藏。"),
     TK("设定实时面板的位置。开启设定画面时也可直接拖动面板。"),
@@ -817,30 +898,30 @@ constexpr const char* kRowHelp[RCount] = {
     TK("全队在此时间内未造成伤害时，判定战斗结束。击败 Boss 后会提前结算。"),
     TK("设定是否在队友名称旁显示延迟。发生丢包时一并显示丢包率。"),
     TK("查看本局结算，也可查看之前几局与各场 Boss 战。"),
-    TK("一次调整下方的特效设定。\n「省性能」：大幅隐藏队友特效，精简自己的特效。「不刺眼」：保留特效，使其变淡。"),
-    TK("减少队友反复出现的子弹、爆炸、命中火花与技艺特效，以减轻卡顿。\n「精简」：同类特效短时间内仅显示一个。「大量」：减少更多。「全部」：全部隐藏。"),
-    TK("减少自己反复出现的子弹与命中火花。身上的特效与光环不受影响。"),
+    TK("一次调整下方的特效设定。\n「省性能」：大量精简队友特效，少量精简自己的特效。「不刺眼」：队友的特效很淡，自己的半透明。"),
+    TK("同类特效短时间内反复出现时只显示一个，以减轻卡顿。\n「大量」：减少更多。身上的特效与刀光不受影响。"),
+    TK("减少自己反复出现的子弹与命中火花。"),
     TK("调整队友特效的透明度。"),
     TK("调整自己特效的透明度。"),
     TK("暂停全队的游戏。任何队员都可以继续。"),   // 暂停那一行的说明随状态变，见 PauseHelp
     TK("仅暂停缩圈与夜晚计时，敌人与角色照常行动。"),   // 随状态变，见 ShrinkHelp
+    TK("调整缩圈与夜晚计时的速度。"),
+    TK("由房主设置。"),
     TK("左手装备的不是圣印记或法杖时，按下防御键即进行防御。"),
+    TK("按下按键时立即翻滚或后跃，无需松开。\n按住冲刺时，会先翻滚一次。"),
     TK("LT、RT 无需完全松开即可再次输入，便于连续施放蓄力祷告与蓄力重击。"),
     TK("设定扳机回弹多少视为松开。数值越小越易连续输入；蓄力中途误放时请调大。"),
     TK("设定松开后再按下多少视为按下。扳机抖动造成误输入时请调大。"),
-    TK("分别选择要隐藏的特效来源。")};
-constexpr int kRowCount[RCount] = {3, 4, 3, 2, 2, 3, 2, 2, 3, 4, 2, 3, 4, 3, 2, 1, 4, 4, 3, 5, 5, 1, 1, 2, 2, 4, 3, 1};   // 扳机两项的档位见 pad::kDropOptions / kRiseOptions
-struct Preset { int mateHide, selfHide, mateFade, selfFade; };
-constexpr Preset kPresets[3] = {{0, 0, 0, 0}, {2, 1, 0, 0}, {0, 0, 3, 2}};   // 原版、省性能、不刺眼
+    nullptr};
+constexpr int kRowCount[RCount] = {3, 4, 3, 2, 2, 3, 2, 2, 3, 4, 2, 3, 4, 3, 2, 1, 4, 3, 3, 5, 5, 1, 1, 1, 2, 2, 2, 2, 4, 3, 1};   // 扳机两项的档位见 pad::kDropOptions / kRiseOptions
+struct Preset { int mateHide, selfHide, mateFx, selfFx; };   // 按类别调整那张表整列一个档位
+constexpr Preset kPresets[3] = {{0, 0, Settings::FxShow, Settings::FxShow}, {2, 1, Settings::FxShow, Settings::FxShow}, {0, 0, Settings::FxFaint, Settings::FxHalf}};   // 原版、省性能、不刺眼
 // 一页里的一行：kind 0 = 设置项，1 = 小标题（不能选中），2 = 设置项且上方加一条细线分组
 struct Item { int kind; int row; const char* text; };
-constexpr Item kGamePage[] = {{0, GPause, nullptr}, {0, GShrink, nullptr}};
-constexpr Item kFightPage[] = {{0, FDual, nullptr}};
+constexpr Item kGamePage[] = {{0, GPause, nullptr}, {0, GShrink, nullptr}, {0, GSpeed, nullptr}, {2, GRule, nullptr}};   // GRule 放最后：联机出征中少数一行就是隐藏它
+constexpr Item kFightPage[] = {{0, FDual, nullptr}, {0, FDodge, nullptr}};
 constexpr Item kPadPage[] = {{0, PQuick, nullptr}, {0, PDrop, nullptr}, {0, PRise, nullptr}};
-constexpr Item kEffectsPage[] = {
-    {0, EPreset, nullptr},
-    {1, -1, TK("隐藏：减少绘制，减轻负载")}, {0, EMateHide, nullptr}, {0, ESelfHide, nullptr}, {0, ESources, nullptr},
-    {1, -1, TK("透明度：仅改变显示，不减轻负载")}, {0, EMateFade, nullptr}, {0, ESelfFade, nullptr}};
+constexpr Item kEffectsPage[] = {{0, EPreset, nullptr}, {2, EMateHide, nullptr}, {0, ESelfHide, nullptr}, {2, ESources, nullptr}};
 constexpr Item kMeterPage[] = {
     {0, RHistory, nullptr}, {2, RLive, nullptr}, {0, RPos, nullptr}, {0, RSize, nullptr}, {0, RDps, nullptr}, {0, RTaken, nullptr},
     {0, RLockedPoise, nullptr}, {0, RPoiseNum, nullptr}, {2, RPopups, nullptr}, {0, RPopupSize, nullptr}, {0, RMerge, nullptr}, {0, RStatus, nullptr},
@@ -848,30 +929,46 @@ constexpr Item kMeterPage[] = {
 constexpr const char* kTabName[kTabs] = {TK("画面特效"), TK("伤害统计"), TK("按键"), TK("手柄"), TK("战斗"), TK("对局")};   // shown via T()
 constexpr const char* kEffectsNote = TK("仅改变自己的画面显示，不影响伤害与敌人的特效。");
 
-// ---------------------------------------------------------------- 画面特效 →「按来源隐藏」
-constexpr const char* kSourceName[Settings::kSourceCount] = {TK("潜在能力与其它"), TK("魔法与祷告"), TK("战技"), TK("技艺"), TK("绝招"), TK("投掷道具"), TK("复仇者家人")};
-constexpr const char* kSourceHelp[Settings::kSourceCount] = {TK("潜在能力、遗物、天赋与武器词条触发的特效。"), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
-int Bits(int mask) { int n = 0; for (; mask; mask &= mask - 1) ++n; return n; }
+// ---------------------------------------------------------------- 画面特效 →「按类别调整」（ 按来源隐藏的勾选， 改成每格四档）
+// 表的第 0 行是「全部」，下面一行一类（Settings::FxCat 的顺序）；「普通攻击」上面画一条细线分组
+constexpr int kFxRows = Settings::kFxCount + 1;
+constexpr const char* kFxName[Settings::kFxCount] = {TK("潜在能力与其它"), TK("魔法与祷告"), TK("战技"), TK("技艺"), TK("绝招"), TK("投掷道具"), TK("复仇者家人"),
+    TK("普通攻击"), TK("身上与武器"), TK("刀光")};
+constexpr const char* kFxHelp[Settings::kFxCount] = {TK("潜在能力、遗物、天赋与武器词条触发的特效。"), nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+    TK("其余的子弹与命中火花，含近战的命中火花。"), TK("角色身上、武器上的光效，含挥砍时的特效。"), TK("武器挥动时的拖尾。")};
+constexpr const char* kFxLevelName[Settings::kFxLevels] = {TK("显示"), TK("半透明"), TK("很淡"), TK("隐藏")};
+constexpr const char* kFxNote = TK("「隐藏」的特效不会创建，可减轻负载。");
+// 一列全是同一档就返回那一档，否则 -1
+int FxUniform(const std::uint8_t (&fx)[Settings::kFxCount]) {
+    for (int i = 1; i < Settings::kFxCount; ++i) if (fx[i] != fx[0]) return -1;
+    return fx[0];
+}
+int FxChanged(const std::uint8_t (&fx)[Settings::kFxCount]) { int n = 0; for (const auto v : fx) n += v != Settings::FxShow ? 1 : 0; return n; }
 std::string SourcesText(const Settings& s) {
-    const int m = Bits(s.mateSources & Settings::kSourceMask), o = Bits(s.selfSources & Settings::kSourceMask);
-    if (!m && !o) return T("不隐藏");
+    const int m = FxChanged(s.fxMate), o = FxChanged(s.fxSelf);
+    if (!m && !o) return T("原样");
     char t[96];
     if (m && o) std::snprintf(t, sizeof t, T("队友 %d · 自己 %d"), m, o);
     else if (m) std::snprintf(t, sizeof t, T("队友 %d 项"), m);
     else std::snprintf(t, sizeof t, T("自己 %d 项"), o);
     return t;
 }
-// 勾选框：深底浅边的方格，勾上是金色对勾。t = 刚勾上／取消的动画 0→1，hot = 选中程度
-void CheckBox(float cx, float cy, float size, bool on, float t, float hot, float a) {
-    const float h = size * 0.5f;
-    Rect(cx - h, cy - h, cx + h, cy + h, Tint(8, 10, 18, 0.92f * a));
-    g.dl->AddRect(V(cx - h, cy - h), V(cx + h, cy + h), Alpha(Mix(IM_COL32(150, 152, 165, 255), IM_COL32(222, 220, 230, 255), hot), (0.7f + 0.3f * hot) * a), 0, 0, std::max(1.0f, 1.6f * g.s));
-    const float k = on ? t : 1.0f - t;
-    if (k <= 0.01f) return;
-    Rect(cx - h + 2, cy - h + 2, cx + h - 2, cy + h - 2, Alpha(C_GOLD, 0.16f * k * a));
-    const float s = size * (0.75f + 0.25f * k);
-    const ImVec2 pts[3] = {V(cx - 0.30f * s, cy + 0.02f * s), V(cx - 0.08f * s, cy + 0.24f * s), V(cx + 0.32f * s, cy - 0.24f * s)};
-    g.dl->AddPolyline(pts, 3, Alpha(Mix(C_GOLD, C_TEXT, 0.2f), k * a), ImDrawFlags_None, std::max(1.5f, 3.2f * g.s));
+// 每格是一条四档的刻度 每边从左到右 显示、半透明、很淡、隐藏
+constexpr float kFxStopGap = 54, kFxSideGap = 66, kFxHeadH = 62;
+float FxStopX(float X, float W, int side, int level) {
+    const float self0 = X + W - 60 - 3 * kFxStopGap;
+    return (side ? self0 : self0 - kFxSideGap - 3 * kFxStopGap) + float(level) * kFxStopGap;
+}
+// 钮：亮度就是这一档把特效画成多亮；「隐藏」画空心圈加一道斜线
+void FxKnob(float cx, float cy, float r, int level, float a) {
+    static constexpr float kBright[Settings::kFxLevels] = {1.0f, 0.5f, 0.16f, 0.0f};
+    const ImU32 col = Mix(C_TEXT, C_GOLD, 0.45f);
+    const float k = kBright[level], R = r * g.s;
+    g.dl->AddCircleFilled(V(cx, cy), R + 1.0f * g.s, Tint(6, 8, 16, 0.95f * a), 24);   // 盖住底下的刻度线和小点
+    if (level == Settings::FxShow) g.dl->AddCircleFilled(V(cx, cy), R * 1.9f, Alpha(C_GOLD, 0.14f * a), 24);
+    if (k > 0) g.dl->AddCircleFilled(V(cx, cy), R, Alpha(col, k * a), 24);
+    if (level != Settings::FxShow) g.dl->AddCircle(V(cx, cy), R, Alpha(col, (level == Settings::FxHide ? 0.6f : 0.45f) * a), 24, std::max(1.0f, 1.5f * g.s));
+    if (level == Settings::FxHide) { const float d = r * 0.72f; g.dl->AddLine(V(cx - d, cy + d), V(cx + d, cy - d), Alpha(C_WARN, 0.9f * a), std::max(1.5f, 2.0f * g.s)); }
 }
 constexpr const char* kGameNote = TK("暂停时，所有玩家的画面上方会显示暂停者。暂停者断线 3 秒后自动继续。");
 constexpr const char* kPadNote = TK("仅对手柄的 LT、RT 有效。");
@@ -929,16 +1026,16 @@ void KeyNoteText(int note, int other, char* out, std::size_t size, bool& warn) {
     default: std::snprintf(out, size, "%s", T("这个键不能用。")); return;
     }
 }
-int PageItems(int tab, const Item*& items) {
+int PageItems(int tab, const Item*& items, bool hideRule) {
     if (tab == 0) { items = kEffectsPage; return int(std::size(kEffectsPage)); }
     if (tab == 1) { items = kMeterPage; return int(std::size(kMeterPage)); }
     if (tab == kPadTab) { items = kPadPage; return int(std::size(kPadPage)); }
     if (tab == kFightTab) { items = kFightPage; return int(std::size(kFightPage)); }
-    if (tab == kGameTab) { items = kGamePage; return int(std::size(kGamePage)); }
+    if (tab == kGameTab) { items = kGamePage; return int(std::size(kGamePage)) - (hideRule ? 1 : 0); }
     items = nullptr; return 0;
 }
-int SelectableRows(int tab, int* rows) {
-    const Item* items = nullptr; const int n = PageItems(tab, items); int k = 0;
+int SelectableRows(int tab, int* rows, bool hideRule) {
+    const Item* items = nullptr; const int n = PageItems(tab, items, hideRule); int k = 0;
     for (int i = 0; i < n; ++i) if (items[i].kind != 1) rows[k++] = items[i].row;
     return k;
 }
@@ -954,14 +1051,13 @@ const char* OptionText(int row, int v) {
     static constexpr const char* stay[] = {TK("8 秒"), TK("12 秒"), TK("20 秒"), TK("不自动关")};
     static constexpr const char* idle[] = {TK("6 秒"), TK("10 秒"), TK("15 秒")};
     static constexpr const char* preset[] = {TK("原版"), TK("省性能"), TK("不刺眼"), TK("自定义")};
-    static constexpr const char* hide[] = {TK("不隐藏"), TK("精简"), TK("大量"), TK("全部")};   // 「全部」只有队友那一行有
-    static constexpr const char* fade[] = {TK("原样"), "20%", "40%", "60%", "80%"};
+    static constexpr const char* hide[] = {TK("关"), TK("少量"), TK("大量")};
     switch (row) {
     case RLive: return live[v]; case RPos: return pos[v]; case RSize: case RPopupSize: return size[v];
     case RDps: case RTaken: case RNet: return onoff[v]; case RLockedPoise: return poise[v]; case RPoiseNum: case RPopups: case RStatus: return sw[v];
     case RMerge: return merge[v]; case RSettle: return settle[v]; case RStay: return stay[v];
-    case RHistory: return TK("查看"); case GPause: case GShrink: return TK("暂停"); case EPreset: return preset[v]; case PQuick: case FDual: return sw[v];
-    case EMateHide: case ESelfHide: return hide[v]; case EMateFade: case ESelfFade: return fade[v];
+    case RHistory: return TK("查看"); case GPause: case GShrink: return TK("暂停"); case EPreset: return preset[v]; case PQuick: case FDual: case FDodge: case GRule: return sw[v];
+    case EMateHide: case ESelfHide: return hide[v];
     default: return idle[v];
     }
 }
@@ -971,7 +1067,8 @@ int* Field(Settings& c, int row) {
     case RLockedPoise: return &c.poiseBars; case RPoiseNum: return &c.poiseNumbers; case RPopups: return &c.popups; case RPopupSize: return &c.popupSize;
     case RMerge: return &c.popupMerge; case RStatus: return &c.statusPopups; case RSettle: return &c.settle; case RStay: return &c.settleStay;
     case RIdle: return &c.idle; case RNet: return &c.netStatus;
-    case EMateHide: return &c.mateHide; case ESelfHide: return &c.selfHide; case EMateFade: return &c.mateFade; case ESelfFade: return &c.selfFade;
+    case EMateHide: return &c.mateHide; case ESelfHide: return &c.selfHide; case FDodge: return &c.instantDodge;
+    case GRule: return &c.shrinkAllow;
     default: return nullptr;
     }
 }
@@ -990,7 +1087,7 @@ void PadHelp(const pad::TriggerConfig& c, int row, char* out, std::size_t size) 
 int PresetOf(const Settings& c) {
     for (int i = 0; i < 3; ++i) {
         const Preset& p = kPresets[i];
-        if (c.mateHide == p.mateHide && c.selfHide == p.selfHide && c.mateFade == p.mateFade && c.selfFade == p.selfFade) return i;
+        if (c.mateHide == p.mateHide && c.selfHide == p.selfHide && FxUniform(c.fxMate) == p.mateFx && FxUniform(c.fxSelf) == p.selfFx) return i;
     }
     return 3;
 }
@@ -1003,11 +1100,14 @@ const char* PauseValue(const HudState::Pause& p) {
     if (p.paused) return T("继续");
     return p.available == 0 ? T("不可用") : p.available == 2 ? T("出征中可用") : T("暂停");
 }
+// 房间不允许时，暂停缩圈和缩圈速度两行共用的说明
+const char* RuleHelp(const HudState::Pause& p) { return p.ruled ? T("房主已禁止调整缩圈。") : T("已关闭调整缩圈。"); }
 void ShrinkHelp(const HudState::Pause& p, char* out, std::size_t size) {
     char held[16]; HeldText(p.heldSeconds, held, sizeof held);
     if (p.paused && p.mine) std::snprintf(out, size, T("你暂停了缩圈，已暂停 %s。按回车或 → 继续。"), held);
     else if (p.paused) std::snprintf(out, size, T("%s暂停了缩圈，已暂停 %s。按回车或 → 继续。"), p.by[0] ? p.by : T("队友"), held);
     else if (p.available == 0) std::snprintf(out, size, "%s", T("未加载无缝联机，无法暂停缩圈。"));
+    else if (p.available == 3) std::snprintf(out, size, "%s", RuleHelp(p));
     else if (p.available == 2) std::snprintf(out, size, "%s", T("仅可在出征中暂停缩圈。"));
     else std::snprintf(out, size, "%s", T(kRowHelp[GShrink]));
 }
@@ -1033,7 +1133,8 @@ float KeyCapW(const char* label, float h) { return std::max(h * 1.5f, TextW(g.bo
 }
 int Hud::Value(int row) const {
     if (row == EPreset) return PresetOf(settings);
-    if (row == RHistory || row == GPause || row == GShrink || row == ESources) return 0;
+    if (row == RHistory || row == GPause || row == GShrink || row == GSpeed || row == ESources) return 0;
+    if (row == GRule && shrink_.ruled) return shrink_.rule > 0 ? 1 : 0;   // 队员：显示房主的
     if (row == PQuick) return pad.quick ? 1 : 0;
     if (row == FDual) return dualGuard > 0 ? 1 : 0;
     Settings copy = settings;
@@ -1043,9 +1144,13 @@ int Hud::Value(int row) const {
 std::string Hud::ValueText(int row) const {
     if (row == ESources) return SourcesText(settings);
     if (row == GPause) return PauseValue(pause_);
-    if (row == GShrink) return shrink_.paused ? T("继续") : shrink_.available == 0 ? T("不可用") : shrink_.available == 2 ? T("出征中可用") : T("暂停");
+    if (row == GShrink) return shrink_.paused ? T("继续") : shrink_.available == 0 || shrink_.available == 3 ? T("不可用") : shrink_.available == 2 ? T("出征中可用") : T("暂停");
+    if (row == GSpeed) {
+        if (speed_.available != 1) return speed_.available == 2 ? T("出征中可用") : T("不可用");
+        return "";   // 出征中画刻度条
+    }
     if (IsPadRow(row) && !pad.available) return T("不可用");
-    if (row == FDual && dualGuard < 0) return T("不可用");
+    if ((row == FDual && dualGuard < 0) || (row == FDodge && !dodgeReady)) return T("不可用");
     if (row == PDrop || row == PRise) return std::to_string(row == PDrop ? pad.drop : pad.rise) + "%";
     return T(OptionText(row, Value(row)));
 }
@@ -1053,8 +1158,14 @@ void Hud::Change(int row, int delta) {
     if (row == RHistory) { historyRequest_ = true; return; }
     if (row == ESources) { OpenSources(true); return; }
     if (row == FDual) { if (dualGuard >= 0) { dualGuard = dualGuard ? 0 : 1; dualRequest_ = dualGuard; valueAt_ = time_; valueDir_ = delta; } return; }
+    if (row == FDodge && !dodgeReady) return;
+    if (row == GRule && (shrink_.ruled || shrink_.ruleHidden)) return;   // 队员、联机出征途中改不了
     if (row == GPause) { if (pause_.available == 1 || pause_.paused) { pauseRequest_ = true; valueAt_ = time_; valueDir_ = delta; } return; }
     if (row == GShrink) { if (shrink_.available == 1 || shrink_.paused) { shrinkRequest_ = true; valueAt_ = time_; valueDir_ = delta; } return; }
+    if (row == GSpeed) {
+        SetSpeed(speed::Step(SpeedValue(), delta));
+        return;
+    }
     if (IsPadRow(row)) {
         if (!pad.available) return;
         if (row == PQuick) pad.quick = pad.quick ? 0 : 1;
@@ -1067,12 +1178,39 @@ void Hud::Change(int row, int delta) {
         const int cur = PresetOf(settings);
         const int next = cur == 3 ? (delta > 0 ? 0 : 2) : (cur + delta + 3) % 3;
         const Preset& p = kPresets[next];
-        settings.mateHide = p.mateHide; settings.selfHide = p.selfHide; settings.mateFade = p.mateFade; settings.selfFade = p.selfFade;
+        settings.mateHide = p.mateHide; settings.selfHide = p.selfHide;
+        for (int i = 0; i < Settings::kFxCount; ++i) { settings.fxMate[i] = std::uint8_t(p.mateFx); settings.fxSelf[i] = std::uint8_t(p.selfFx); }
     } else if (int* f = Field(settings, row)) {
         const int n = kRowCount[row];
         *f = ((std::clamp(*f, 0, n - 1) + delta) % n + n) % n;
     } else return;
     settingsChanged_ = true; valueAt_ = time_; valueDir_ = delta;
+}
+// ---------------------------------------------------------------- 缩圈速度的刻度条
+float Hud::RowGrow(int row) const { return row == GSpeed && speed_.available == 1 ? 44.0f : 0.0f; }   // 名字下面一条刻度、一排数字
+int Hud::SpeedStopAt(float x) const { return speed::kSteps[std::clamp(int(std::lround((x - speedX_) / speedDx_)), 0, speed::kStepCount - 1)]; }
+ImVec2 Hud::SpeedStopCenter(int value) const { return ImVec2(speedX_ + speedDx_ * float(speed::Index(value)), speedBox_.y + speedBox_.h * 0.5f); }
+void Hud::SetSpeed(int value) { if (speed_.available == 1 && dial_.Set(value, speed_.value, time_)) valueAt_ = time_; }
+void Hud::DrawSpeedDial(float x0, float x1, float y, float focus, float a) {
+    constexpr int N = speed::kStepCount, Mid = N / 2;
+    const float dx = (x1 - x0) / float(N - 1), ly = y + 48, ty = y + 68;
+    { const ImVec2 p0 = V(x0 - dx * 0.5f, y + 34), p1 = V(x1 + dx * 0.5f, y + 84), s0 = V(x0, y), s1 = V(x0 + dx, y);
+      speedBox_ = Box{p0.x, p0.y, p1.x - p0.x, p1.y - p0.y}; speedX_ = s0.x; speedDx_ = s1.x - s0.x; }
+    const int at = speed::Index(SpeedValue()), hot = dial_.Dragging() ? at : speedHover_;
+    speedKnob_ = speedKnob_ < 0 ? float(at) : Approach(speedKnob_, float(at), 30.0f, frameDt_);
+    const float kx = x0 + dx * speedKnob_, mx = x0 + dx * float(Mid), k = 0.6f + 0.4f * focus;
+    Rect(x0, ly - 1, x1, ly + 1, Alpha(C_DIM, 0.45f * k * a));
+    Rect(std::min(kx, mx), ly - 1.5f, std::max(kx, mx), ly + 1.5f, Alpha(C_GOLD, 0.85f * k * a));
+    for (int i = 0; i < N; ++i) {
+        const float x = x0 + dx * float(i);
+        if (i == Mid) Rect(x - 1, ly - 7, x + 1, ly + 7, Alpha(C_DIM, 0.8f * k * a));
+        else g.dl->AddCircleFilled(V(x, ly), 2.5f * g.s, Alpha(i == hot ? C_TEXT : C_DIM, (i == hot ? 1.0f : 0.8f) * k * a), 12);
+        char text[16]; const int v = speed::kSteps[i];
+        if (v < 0) std::snprintf(text, sizeof text, "1/%d", -v); else std::snprintf(text, sizeof text, "%d", v ? v : 1);
+        const ImU32 col = i == at ? (v ? C_GOLD : C_TEXT) : i == hot ? C_TEXT : C_DIM;
+        TextMid(i == at ? g.bold : g.body, i == at ? 19.0f : 17.0f, x, ty, Alpha(col, (i == at || i == hot ? 1.0f : 0.85f) * k * a), text, 0.5f);
+    }
+    FxKnob(kx, ly, dial_.Dragging() ? 8.5f : 7.0f, Settings::FxShow, a);
 }
 void Hud::SwitchTab(int tab) {
     tab = (tab % kTabs + kTabs) % kTabs;
@@ -1094,6 +1232,13 @@ void Hud::HandleSettings(const UiInput& in) {
         if (in.back) settingsOpen_ = false;
         return;
     }
+    // 缩圈速度的刻度：按住拖，松手才算
+    if (dial_.Dragging()) {
+        if (!in.mouseDown || !in.mouseValid) dial_.Finish(time_);
+        else SetSpeed(SpeedStopAt(in.mouse.x));
+        if (in.back) settingsOpen_ = false;
+        return;
+    }
     if (sourcesOpen_) { HandleSources(in); return; }
     if (tab_ == 2 && capture_ >= 0) { HandleKeys(in); return; }   // 等按键：Q E 也是要绑的键，不换页
     if (in.prevPage) SwitchTab(tab_ - 1);
@@ -1101,7 +1246,7 @@ void Hud::HandleSettings(const UiInput& in) {
     if (in.mouseValid && in.mousePressed)
         for (int i = 0; i < int(settingTabBoxes_.size()); ++i) if (settingTabBoxes_[size_t(i)].Contains(in.mouse)) SwitchTab(i);
     if (tab_ == 2) { HandleKeys(in); return; }
-    int rows[24]{}; const int count = SelectableRows(tab_, rows);
+    int rows[24]{}; const int count = SelectableRows(tab_, rows, shrink_.ruleHidden);
     if (count > 0) {
         int& row = rowOf_[tab_];
         row = std::clamp(row, 0, count - 1);
@@ -1110,11 +1255,19 @@ void Hud::HandleSettings(const UiInput& in) {
         if (in.wheel > 0) row = std::max(0, row - 1);
         if (in.wheel < 0) row = std::min(count - 1, row + 1);
         if (in.left) Change(rows[row], -1);
-        if (in.right || in.confirm) Change(rows[row], 1);
+        if (in.right || (in.confirm && rows[row] != GSpeed)) Change(rows[row], 1);
+        if (in.confirm && rows[row] == GSpeed) { SetSpeed(0); dial_.Finish(time_); }
+        speedHover_ = -1;
         if (in.mouseValid && rowBoxes_.size() == size_t(count)) {
             const ImVec2 m(in.mouse.x, in.mouse.y);
             for (int i = 0; i < count; ++i) if (rowBoxes_[size_t(i)].Contains(m)) {
                 row = i;
+                if (rows[i] == GSpeed) {
+                    if (speed_.available != 1 || !speedBox_.Contains(m)) continue;
+                    const int v = SpeedStopAt(m.x); speedHover_ = speed::Index(v);
+                    if (in.mousePressed && dial_.Press(v, speed_.value, time_)) valueAt_ = time_;
+                    continue;
+                }
                 if (in.mousePressed) Change(rows[i], i < int(leftBoxes_.size()) && leftBoxes_[size_t(i)].Contains(m) ? -1 : 1);
             }
         }
@@ -1171,29 +1324,35 @@ void Hud::HandleKeys(const UiInput& in) {
 void Hud::OpenSources(bool open) {
     if (sourcesOpen_ == open) return;
     sourcesOpen_ = open; tabAt_ = time_; tabDir_ = open ? 1 : -1; rowY_ = -1; srcColX_ = -1; srcFlip_ = -1;
+    for (auto& side : srcKnob_) for (auto& k : side) k = -1;
 }
-void Hud::ToggleSource(int row, int col) {
-    int& mask = col ? settings.selfSources : settings.mateSources;
-    mask = (mask ^ (1 << row)) & Settings::kSourceMask;
-    srcFlip_ = row * 2 + col; srcFlipAt_ = time_; settingsChanged_ = true;
+// 设成某一档；「全部」那一行设整列
+void Hud::SetFx(int row, int side, int level) {
+    std::uint8_t (&fx)[Settings::kFxCount] = side ? settings.fxSelf : settings.fxMate;
+    if (row == 0) for (auto& v : fx) v = std::uint8_t(level);
+    else fx[row - 1] = std::uint8_t(level);
+    srcFlip_ = row * 2 + side; srcFlipAt_ = time_; settingsChanged_ = true;
 }
+// ↑↓ 换行，←→ 在一行的八个档位间移动（队友四档接着自己四档），Enter 选定；鼠标直接点哪一档就是哪一档
 void Hud::HandleSources(const UiInput& in) {
-    constexpr int N = Settings::kSourceCount;
-    srcRow_ = std::clamp(srcRow_, 0, N - 1); srcCol_ = std::clamp(srcCol_, 0, 1);
+    constexpr int N = kFxRows, L = Settings::kFxLevels;
+    srcRow_ = std::clamp(srcRow_, 0, N - 1); srcCol_ = std::clamp(srcCol_, 0, 1); srcStop_ = std::clamp(srcStop_, 0, L - 1);
     if (in.prevPage || in.nextPage) { OpenSources(false); SwitchTab(tab_ + (in.nextPage ? 1 : -1)); return; }
     if (in.up) srcRow_ = (srcRow_ + N - 1) % N;
     if (in.down) srcRow_ = (srcRow_ + 1) % N;
     if (in.wheel > 0) srcRow_ = std::max(0, srcRow_ - 1);
     if (in.wheel < 0) srcRow_ = std::min(N - 1, srcRow_ + 1);
-    if (in.left) srcCol_ = 0;
-    if (in.right) srcCol_ = 1;
-    if (in.confirm) ToggleSource(srcRow_, srcCol_);
+    int at = srcCol_ * L + srcStop_;
+    if (in.left) at = std::max(0, at - 1);
+    if (in.right) at = std::min(2 * L - 1, at + 1);
+    srcCol_ = at / L; srcStop_ = at % L;
+    if (in.confirm) SetFx(srcRow_, srcCol_, srcStop_);
     if (in.mouseValid) {
         if (in.mousePressed && crumbBox_.Contains(in.mouse)) { OpenSources(false); return; }
         for (int i = 0; i < int(rowBoxes_.size()) && i < N; ++i) if (rowBoxes_[size_t(i)].Contains(in.mouse)) srcRow_ = i;
         for (const Box& b : srcBoxes_) if (b.Contains(in.mouse)) {
-            srcRow_ = int(b.tag / 2); srcCol_ = int(b.tag % 2);
-            if (in.mousePressed) ToggleSource(srcRow_, srcCol_);
+            srcRow_ = int(b.tag) / (2 * L); srcCol_ = int(b.tag) / L % 2; srcStop_ = int(b.tag) % L;
+            if (in.mousePressed) SetFx(srcRow_, srcCol_, srcStop_);
         }
     }
     if (in.back) OpenSources(false);
@@ -1202,7 +1361,7 @@ void Hud::DrawSourcesCrumb(float X, float tabsY, float a) {
     auto box = [&](float x0, float y0, float x1, float y1) { const ImVec2 p0 = V(x0, y0), p1 = V(x1, y1); return Box{p0.x, p0.y, p1.x - p0.x, p1.y - p0.y}; };
     float tx = X + 40;
     const char* back = T(kTabName[0]);
-    const char* here = T("按来源隐藏");
+    const char* here = T("按类别调整");
     const float bw = TextW(g.bold, 22, back);
     TextMid(g.bold, 22, tx, tabsY, Alpha(C_DIM, 0.8f * a), back);
     crumbBox_ = box(tx - 14, tabsY - 22, tx + bw + 14, tabsY + 22);
@@ -1213,48 +1372,89 @@ void Hud::DrawSourcesCrumb(float X, float tabsY, float a) {
     tabX_ = tx; tabW_ = hw;   // 返回时金线从这里滑回「画面特效」
 }
 void Hud::DrawSources(float X, float W, float listY, float hy, float a, float slide) {
-    constexpr int N = Settings::kSourceCount;
-    constexpr float RowH = 40, Pitch = 42, kCheck = 24;
+    constexpr int N = kFxRows, L = Settings::kFxLevels;
+    constexpr float RowH = 40, Pitch = 42, Knob = 7, CurW = 46, CurH = 30;
     auto box = [&](float x0, float y0, float x1, float y1) { const ImVec2 p0 = V(x0, y0), p1 = V(x1, y1); return Box{p0.x, p0.y, p1.x - p0.x, p1.y - p0.y}; };
-    const float colX[2] = {X + W - 250, X + W - 120};
-    srcRow_ = std::clamp(srcRow_, 0, N - 1); srcCol_ = std::clamp(srcCol_, 0, 1);
+    srcRow_ = std::clamp(srcRow_, 0, N - 1); srcCol_ = std::clamp(srcCol_, 0, 1); srcStop_ = std::clamp(srcStop_, 0, L - 1);
     srcBoxes_.clear();
-    // 列名：选中那一列亮
-    const float hcy = listY + kHeaderH * 0.5f + 4;
-    for (int c = 0; c < 2; ++c)
-        TextMid(g.body, 18, colX[c] + slide, hcy, Alpha(c == srcCol_ ? C_GOLD : Mix(C_DIM, C_GOLD, 0.35f), 0.95f * a), c ? T("自己") : T("队友"), 0.5f);
-    const float y0 = listY + kHeaderH;
+    // 表头：「队友」「自己」各管四档，下面一行写档名；光标所在的那一边和那一档亮
+    const float sideY = listY + 14, levelY = listY + 40;
+    for (int c = 0; c < 2; ++c) {
+        const float x0 = FxStopX(X, W, c, 0) + slide, x3 = FxStopX(X, W, c, L - 1) + slide, mid = (x0 + x3) * 0.5f;
+        const char* name = c ? T("自己") : T("队友");
+        const float nw = TextW(g.body, 18, name);
+        TextMid(g.body, 18, mid, sideY, Alpha(c == srcCol_ ? C_GOLD : Mix(C_DIM, C_GOLD, 0.35f), 0.95f * a), name, 0.5f);
+        Rect(x0 - 16, sideY, mid - nw * 0.5f - 10, sideY + 1, Alpha(C_DIM, 0.4f * a));
+        Rect(mid + nw * 0.5f + 10, sideY, x3 + 16, sideY + 1, Alpha(C_DIM, 0.4f * a));
+        for (int k = 0; k < L; ++k) {
+            const bool on = c == srcCol_ && k == srcStop_;
+            TextMid(g.body, 15, FxStopX(X, W, c, k) + slide, levelY, Alpha(on ? C_GOLD : C_DIM, (on ? 1.0f : 0.8f) * a), T(kFxLevelName[k]), 0.5f);
+        }
+    }
+    const float y0 = listY + kFxHeadH;
     float rowYs[N]{};
     for (int i = 0; i < N; ++i) {
         const float y = y0 + float(i) * Pitch; rowYs[i] = y;
-        Img3H(Spr::RowPlate, X + 24 + slide, y, W - 48, RowH, White(0.6f * a), 0, 0, 440, 70, 60, 60);
+        Img3H(Spr::RowPlate, X + 24 + slide, y, W - 48, RowH, White((i == 0 ? 0.75f : 0.6f) * a), 0, 0, 440, 70, 60, 60);
+        if (i == 1 || i == 1 + Settings::FxNormal) Img(Spr::Line, X + 70 + slide, y - 3, W - 140, 3, White(0.35f * a));
         rowBoxes_.push_back(box(X + 24, y, X + W - 24, y + RowH));
-        for (int c = 0; c < 2; ++c) { Box b = box(colX[c] - 56, y, colX[c] + 56, y + RowH); b.tag = std::uint32_t(i * 2 + c); srcBoxes_.push_back(b); }
+        for (int c = 0; c < 2; ++c)
+            for (int k = 0; k < L; ++k) {
+                const float sx = FxStopX(X, W, c, k);
+                Box b = box(sx - kFxStopGap * 0.5f, y, sx + kFxStopGap * 0.5f, y + RowH); b.tag = std::uint32_t((i * 2 + c) * L + k); srcBoxes_.push_back(b);
+            }
     }
     rowY_ = rowY_ < 0 ? rowYs[srcRow_] : Approach(rowY_, rowYs[srcRow_], 22.0f, 1.0f / 60.0f);
-    srcColX_ = srcColX_ < 0 ? colX[srcCol_] : Approach(srcColX_, colX[srcCol_], 22.0f, frameDt_);
+    const float curX = FxStopX(X, W, srcCol_, srcStop_);
+    srcColX_ = srcColX_ < 0 ? curX : Approach(srcColX_, curX, 26.0f, frameDt_);
     Img3H(Spr::RowFill, X + 24 + slide, rowY_, W - 48, RowH, White(0.85f * a), 21, 21, 883, 119, 60, 60);
     Img3H(Spr::RowFrame, X + 22 + slide, rowY_ - 2, W - 44, RowH + 4, White(0.85f * a), 19, 19, 885, 121, 70, 70);
+    const float nameW = FxStopX(X, W, 0, 0) - 34 - (X + 52);
     for (int i = 0; i < N; ++i) {
         const float cy = rowYs[i] + RowH * 0.5f;
         const float f = std::clamp(1.0f - std::fabs(rowY_ - rowYs[i]) / Pitch, 0.0f, 1.0f);
-        TextMid(g.body, 20, X + 52 + slide, cy, Alpha(Mix(C_DIM, C_TEXT, 0.4f + 0.6f * f), a), T(kSourceName[i]));
+        const char* name = i == 0 ? T("全部") : T(kFxName[i - 1]);
+        ImFont* font = i == 0 ? g.bold : g.body;
+        const float px = std::min(20.0f, 20.0f * nameW / std::max(1.0f, TextW(font, 20, name)));   // 译文太长就缩字
+        TextMid(font, px, X + 52 + slide, cy, Alpha(Mix(C_DIM, C_TEXT, 0.4f + 0.6f * f), a), name);
+        const float ra = a * (0.6f + 0.4f * f);
         for (int c = 0; c < 2; ++c) {
-            const int mask = c ? settings.selfSources : settings.mateSources;
-            const float t = srcFlip_ == i * 2 + c ? Ease((time_ - srcFlipAt_) / 0.16f) : 1.0f;
-            const float hot = f * std::clamp(1.0f - std::fabs(srcColX_ - colX[c]) / 130.0f, 0.0f, 1.0f);
-            CheckBox(colX[c] + slide, cy, kCheck, (mask >> i & 1) != 0, t, hot, a);
+            const std::uint8_t (&fx)[Settings::kFxCount] = c ? settings.fxSelf : settings.fxMate;
+            const int level = i == 0 ? FxUniform(fx) : std::min(int(fx[i - 1]), L - 1);
+            const float x0 = FxStopX(X, W, c, 0) + slide, x3 = FxStopX(X, W, c, L - 1) + slide;
+            // 刻度：一条左亮右暗的线，每档一个小点
+            const ImU32 lit = Alpha(C_TEXT, 0.32f * ra), dark = Alpha(C_TEXT, 0.05f * ra);
+            g.dl->AddRectFilledMultiColor(V(x0, cy - 1), V(x3, cy + 1), lit, dark, dark, lit);
+            for (int k = 0; k < L; ++k) g.dl->AddCircleFilled(V(FxStopX(X, W, c, k) + slide, cy), 2.6f * g.s, Alpha(C_DIM, 0.85f * ra), 12);
+            float& kx = srcKnob_[c][i];
+            if (level < 0) {   // 「全部」：这一列档位不一，用到的档上画小圈
+                kx = -1;
+                for (int k = 0; k < L; ++k) {
+                    bool used = false;
+                    for (const auto v : fx) used = used || int(v) == k;
+                    if (used) g.dl->AddCircle(V(FxStopX(X, W, c, k) + slide, cy), 5.5f * g.s, Alpha(Mix(C_DIM, C_GOLD, 0.35f), 0.9f * ra), 16, std::max(1.0f, 1.3f * g.s));
+                }
+                continue;
+            }
+            const float tx = FxStopX(X, W, c, level);
+            kx = kx < 0 ? tx : Approach(kx, tx, 22.0f, frameDt_);
+            // 刚改的格子 钮弹一下
+            const bool flipped = srcFlip_ == i * 2 + c || (i > 0 && srcFlip_ == c);
+            const float pop = flipped ? 1.0f + 0.35f * (1.0f - Ease((time_ - srcFlipAt_) / 0.22f)) : 1.0f;
+            FxKnob(kx + slide, cy, Knob * pop, level, ra);
         }
     }
-    // 选中的格子：金色细框
+    // 光标：金色细框，在八个档位间滑动
     {
-        const float hb = (kCheck + 14) * 0.5f, cx = srcColX_ + slide, cy = rowY_ + RowH * 0.5f;
-        g.dl->AddRect(V(cx - hb, cy - hb), V(cx + hb, cy + hb), Alpha(C_GOLD, 0.85f * a), 3.0f * g.s, 0, std::max(1.0f, 1.6f * g.s));
+        const float cx = srcColX_ + slide, cy = rowY_ + RowH * 0.5f;
+        g.dl->AddRect(V(cx - CurW * 0.5f, cy - CurH * 0.5f), V(cx + CurW * 0.5f, cy + CurH * 0.5f), Alpha(C_GOLD, 0.85f * a), 3.0f * g.s, 0, std::max(1.0f, 1.6f * g.s));
     }
-    // 说明：这一行有就写，下面再固定一句
+    // 说明：这一行有就写，下面再固定两句
     float used = 0;
-    if (kSourceHelp[srcRow_]) used = Text(g.body, 18, X + 52, hy, Alpha(C_DIM, a), T(kSourceHelp[srcRow_]), 0, W - 104);
-    Text(g.body, 18, X + 52, hy + std::max(used, 52.0f) + 14, Alpha(Mix(C_DIM, C_GOLD, 0.45f), a), T(kEffectsNote), 0, W - 104);
+    if (srcRow_ > 0 && kFxHelp[srcRow_ - 1]) used = Text(g.body, 18, X + 52, hy, Alpha(C_DIM, a), T(kFxHelp[srcRow_ - 1]), 0, W - 104);
+    const float ny = hy + std::max(used, 26.0f) + 14;
+    const float n1 = Text(g.body, 18, X + 52, ny, Alpha(Mix(C_DIM, C_GOLD, 0.45f), a), T(kFxNote), 0, W - 104);
+    Text(g.body, 18, X + 52, ny + std::max(n1, 24.0f) + 4, Alpha(Mix(C_DIM, C_GOLD, 0.45f), a), T(kEffectsNote), 0, W - 104);
 }
 void Hud::DrawKeysPage(float x, float y, float w, float a) {
     int lines[kKeyLineCount]{}; const int count = KeySelectable(lines);
@@ -1308,11 +1508,11 @@ void Hud::DrawSettings(const HudState&, const UiInput&) {
     const float X = 600 - W * 0.5f + 40, top = 76 + (1.0f - a) * 14.0f;
     const float tabsY = top + 96, listY = top + 144;
     // 这一页的内容高度；面板高度跟着页面平滑伸缩
-    const Item* items = nullptr; const int n = PageItems(tab_, items);
+    const Item* items = nullptr; const int n = PageItems(tab_, items, shrink_.ruleHidden);
     float contentH = 0;
-    for (int i = 0; i < n; ++i) contentH += items[i].kind == 1 ? kHeaderH : Pitch;
+    for (int i = 0; i < n; ++i) contentH += items[i].kind == 1 ? kHeaderH : Pitch + RowGrow(items[i].row);
     if (tab_ == 2) contentH = kKeyLineCount * kKeyPitch;
-    if (sourcesOpen_) contentH = kHeaderH + float(int(Settings::kSourceCount)) * Pitch;
+    if (sourcesOpen_) contentH = kFxHeadH + float(kFxRows) * Pitch;
     const float helpH = tab_ == 0 || tab_ == kPadTab || tab_ == kGameTab ? 150.0f : 110.0f;
     const float targetH = (listY - top) + contentH + helpH + 50;
     panelH_ = panelH_ < 0 ? targetH : Approach(panelH_, targetH, 16.0f, frameDt_);
@@ -1365,9 +1565,9 @@ void Hud::DrawSettings(const HudState&, const UiInput&) {
         else if (l.kind == 0 && KeyLineHelp(l.bind)) std::snprintf(note, sizeof note, "%s", T(KeyLineHelp(l.bind)));
         if (note[0]) Text(g.body, 18, X + 52, hy, Alpha(color, ca), note, 0, W - 104);
     } else {
-        int rows[24]{}; const int count = SelectableRows(tab_, rows);
+        int rows[24]{}; const int count = SelectableRows(tab_, rows, shrink_.ruleHidden);
         int& sel = rowOf_[tab_]; sel = std::clamp(sel, 0, std::max(0, count - 1));
-        float rowYs[24]{};
+        float rowYs[24]{}; speedBox_ = Box{};
         auto box = [&](float x0, float y0, float x1, float y1) { const ImVec2 p0 = V(x0, y0), p1 = V(x1, y1); return Box{p0.x, p0.y, p1.x - p0.x, p1.y - p0.y}; };
         float y = listY; int k = 0;
         for (int i = 0; i < n; ++i) {
@@ -1379,44 +1579,50 @@ void Hud::DrawSettings(const HudState&, const UiInput&) {
                 Img(Spr::Line, lx, cy - 1.5f, std::max(0.0f, X + W - 36 - lx), 3, White(0.35f * ca));
                 y += kHeaderH; continue;
             }
-            Img3H(Spr::RowPlate, X + 24 + slide, y, W - 48, RowH, White(0.6f * ca), 0, 0, 440, 70, 60, 60);
+            const float rh = RowH + RowGrow(it.row);
+            Img3H(Spr::RowPlate, X + 24 + slide, y, W - 48, rh, White(0.6f * ca), 0, 0, 440, 70, 60, 60);
             if (it.kind == 2) Img(Spr::Line, X + 70, y - 3, W - 140, 3, White(0.35f * ca));
-            rowBoxes_.push_back(box(X + 24, y, X + W - 24, y + RowH));
-            leftBoxes_.push_back(box(X + W - 380, y, X + W - 230, y + RowH));
-            rightBoxes_.push_back(box(X + W - 230, y, X + W - 24, y + RowH));
-            rowYs[k++] = y; y += Pitch;
+            rowBoxes_.push_back(box(X + 24, y, X + W - 24, y + rh));
+            leftBoxes_.push_back(box(X + W - 380, y, X + W - 230, y + rh));
+            rightBoxes_.push_back(box(X + W - 230, y, X + W - 24, y + rh));
+            rowYs[k++] = y; y += Pitch + RowGrow(it.row);
         }
-        const float targetY = count > 0 ? rowYs[sel] : listY;
+        const float targetY = count > 0 ? rowYs[sel] : listY, targetRowH = RowH + (count > 0 ? RowGrow(rows[sel]) : 0.0f);
+        rowH_ = rowY_ < 0 || rowH_ < 0 ? targetRowH : Approach(rowH_, targetRowH, 22.0f, 1.0f / 60.0f);
         rowY_ = rowY_ < 0 ? targetY : Approach(rowY_, targetY, 22.0f, 1.0f / 60.0f);
         if (count > 0) {
-            Img3H(Spr::RowFill, X + 24 + slide, rowY_, W - 48, RowH, White(0.85f * ca), 21, 21, 883, 119, 60, 60);
-            Img3H(Spr::RowFrame, X + 22 + slide, rowY_ - 2, W - 44, RowH + 4, White(0.85f * ca), 19, 19, 885, 121, 70, 70);
+            Img3H(Spr::RowFill, X + 24 + slide, rowY_, W - 48, rowH_, White(0.85f * ca), 21, 21, 883, 119, 60, 60);
+            Img3H(Spr::RowFrame, X + 22 + slide, rowY_ - 2, W - 44, rowH_ + 4, White(0.85f * ca), 19, 19, 885, 121, 70, 70);
         }
         for (int i = 0; i < count; ++i) {
             const int row = rows[i];
-            const float ry = rowYs[i], cy = ry + RowH * 0.5f;
+            const float ry = rowYs[i], cy = ry + (RowH + RowGrow(row)) * 0.5f;
             const float f = std::clamp(1.0f - std::fabs(rowY_ - ry) / Pitch, 0.0f, 1.0f);
-            TextMid(g.body, 20, X + 52 + slide, cy, Alpha(Mix(C_DIM, C_TEXT, 0.4f + 0.6f * f), ca), T(kRowLabel[row]));
+            const bool dial = row == GSpeed && speed_.available == 1;
+            TextMid(g.body, 20, X + 52 + slide, dial ? ry + RowH * 0.5f : cy, Alpha(Mix(C_DIM, C_TEXT, 0.4f + 0.6f * f), ca), T(kRowLabel[row]));
+            if (dial) { DrawSpeedDial(X + 68 + slide, X + W - 68 + slide, ry, f, ca); continue; }
             const float lx = X + W - 360 + slide, rx = X + W - 70 + slide, vx = (lx + 18 + rx) * 0.5f;
             const bool moving = i == sel && time_ - valueAt_ < 0.18f;
             const float tt = moving ? Ease((time_ - valueAt_) / 0.18f) : 1.0f;
             const std::string v = ValueText(row);
             const bool custom = (row == EPreset && Value(row) == 3) || (row == GPause && !pause_.paused && pause_.available != 1) ||
-                                (row == GShrink && !shrink_.paused && shrink_.available != 1) ||
+                                (row == GShrink && !shrink_.paused && shrink_.available != 1) || (row == GSpeed && speed_.available != 1) || (row == GRule && shrink_.ruled) ||
                                 (IsPadRow(row) && (!pad.available || (row != PQuick && !pad.quick)));
             const ImU32 vc = custom ? C_DIM : (row == GPause && pause_.paused) || (row == GShrink && shrink_.paused) ? C_GOLD : C_TEXT;
             TextMid(g.bold, 21, vx + (1.0f - tt) * 14.0f * float(valueDir_), cy, Alpha(Mix(Alpha(vc, 0.86f), vc, f), ca * (0.35f + 0.65f * tt)), v.c_str(), 0.5f);
-            if (row != RHistory && row != ESources && row != GPause && row != GShrink && !(IsPadRow(row) && !pad.available) && !(row == FDual && dualGuard < 0)) Img(Spr::Chevron, lx + 18, cy - 11, 16, 22, White((0.25f + 0.65f * f) * ca));
-            if (!(IsPadRow(row) && !pad.available) && !(row == FDual && dualGuard < 0)) Img(Spr::Chevron, rx + 18, cy - 11, 16, 22, White((0.25f + 0.65f * f) * ca), true);
+            if (row != RHistory && row != ESources && row != GPause && row != GShrink && row != GSpeed && !(row == GRule && shrink_.ruled) && !(IsPadRow(row) && !pad.available) && !(row == FDual && dualGuard < 0) && !(row == FDodge && !dodgeReady)) Img(Spr::Chevron, lx + 18, cy - 11, 16, 22, White((0.25f + 0.65f * f) * ca));
+            if (row != GSpeed && !(row == GRule && shrink_.ruled) && !(IsPadRow(row) && !pad.available) && !(row == FDual && dualGuard < 0) && !(row == FDodge && !dodgeReady)) Img(Spr::Chevron, rx + 18, cy - 11, 16, 22, White((0.25f + 0.65f * f) * ca), true);
         }
         // 说明：选中项的解释（暂停那一行跟着状态变）；对局页、画面特效页下面再固定一句
         if (count > 0) {
             char pauseHelp[512];
-            const char* help = T(kRowHelp[rows[sel]]);
+            const char* help = kRowHelp[rows[sel]] ? T(kRowHelp[rows[sel]]) : "";
             if (rows[sel] == GPause) { PauseHelp(pause_, pauseHelp, sizeof pauseHelp); help = pauseHelp; }
             else if (rows[sel] == GShrink) { ShrinkHelp(shrink_, pauseHelp, sizeof pauseHelp); help = pauseHelp; }
             else if (IsPadRow(rows[sel])) { PadHelp(pad, rows[sel], pauseHelp, sizeof pauseHelp); help = pauseHelp; }
             else if (rows[sel] == FDual && dualGuard < 0) help = T("未加载永夜，无法使用。");
+            else if (rows[sel] == GSpeed && speed_.available != 1) help = speed_.available == 0 ? T("游戏版本不符，无法调整缩圈速度。") : speed_.available == 3 ? RuleHelp(shrink_) : T("仅可在出征中调整缩圈速度。");
+            else if (rows[sel] == FDodge && !dodgeReady) help = T("游戏修复组件版本过旧，更新后即可使用。");
             const float used = Text(g.body, 18, X + 52, hy, Alpha(C_DIM, ca), help, 0, W - 104);
             const char* note = tab_ == kGameTab ? kGameNote : tab_ == kPadTab ? kPadNote : tab_ == 0 ? kEffectsNote : nullptr;
             if (note) Text(g.body, 18, X + 52, hy + std::max(used, 52.0f) + 14, Alpha(Mix(C_DIM, C_GOLD, 0.45f), ca), T(note), 0, W - 104);
@@ -1428,7 +1634,7 @@ void Hud::DrawSettings(const HudState&, const UiInput&) {
     const char* escText = sourcesOpen_ ? T("返回") : tab_ == 2 && capture_ >= 0 ? T("取消") : T("完成");
     x -= TextW(g.body, 19, escText); TextMid(g.body, 19, x, gy, Alpha(C_DIM, a), escText); x -= 8 + GlyphW(Spr::KeyEsc, 30); Glyph(Spr::KeyEsc, x, gy, 30, White(0.9f * a));
     if (sourcesOpen_) {
-        x -= 34 + TextW(g.body, 19, T("勾选")); TextMid(g.body, 19, x, gy, Alpha(C_DIM, a), T("勾选"));
+        x -= 34 + TextW(g.body, 19, T("调整")); TextMid(g.body, 19, x, gy, Alpha(C_DIM, a), T("调整"));
         x -= 8 + KeyCapW("Enter", 26); KeyCap("Enter", x, gy, 26, 0.9f * a);
         x -= 34 + TextW(g.body, 19, T("选择")); TextMid(g.body, 19, x, gy, Alpha(C_DIM, a), T("选择"));
         x -= 8 + GlyphW(Spr::KeyRight, 30); Glyph(Spr::KeyRight, x, gy, 30, White(0.9f * a)); x -= 4 + GlyphW(Spr::KeyLeft, 30); Glyph(Spr::KeyLeft, x, gy, 30, White(0.9f * a));
@@ -1439,6 +1645,11 @@ void Hud::DrawSettings(const HudState&, const UiInput&) {
         x -= 34 + TextW(g.body, 19, T("选择")); TextMid(g.body, 19, x, gy, Alpha(C_DIM, a), T("选择"));
         x -= 8 + GlyphW(Spr::KeyDown, 30); Glyph(Spr::KeyDown, x, gy, 30, White(0.9f * a)); x -= 4 + GlyphW(Spr::KeyUp, 30); Glyph(Spr::KeyUp, x, gy, 30, White(0.9f * a));
     } else if (tab_ != 2) {
+        int rows[24]{}; const int count = SelectableRows(tab_, rows, shrink_.ruleHidden);
+        if (count > 0 && rows[std::clamp(rowOf_[tab_], 0, count - 1)] == GSpeed && speed_.available == 1 && SpeedValue()) {
+            x -= 34 + TextW(g.body, 19, T("恢复默认")); TextMid(g.body, 19, x, gy, Alpha(C_DIM, a), T("恢复默认"));
+            x -= 8 + KeyCapW("Enter", 26); KeyCap("Enter", x, gy, 26, 0.9f * a);
+        }
         x -= 34 + TextW(g.body, 19, T("修改")); TextMid(g.body, 19, x, gy, Alpha(C_DIM, a), T("修改"));
         x -= 8 + GlyphW(Spr::KeyRight, 30); Glyph(Spr::KeyRight, x, gy, 30, White(0.9f * a)); x -= 4 + GlyphW(Spr::KeyLeft, 30); Glyph(Spr::KeyLeft, x, gy, 30, White(0.9f * a));
         x -= 34 + TextW(g.body, 19, T("选择")); TextMid(g.body, 19, x, gy, Alpha(C_DIM, a), T("选择"));
@@ -1513,7 +1724,7 @@ void Hud::DrawPopups(const HudState& state) {
     for (const auto& p : state.popups) {
         if (p.age < 0) continue;
         if (p.skill > 0) {
-            // 技艺伤害（重演的重放、破标）：技艺颜色的数字，下面写名字（像异常爆发）。重演在伤害数字左上、破标在右上，位置固定。
+            // 技艺伤害（重演的重放、破标）：技艺颜色的数字，下面写名字（像异常爆发）。重演在伤害数字左上、破标在右上、致命在正上，位置固定。
             // 重演几秒内陆续的重放都并进同一条：数值滚动、字号轻鼓；淡出中又并进一段时 0.25 秒内慢慢回到不透明，不一闪一闪。
             if (!settings.popups || p.skill >= kSkills || p.age >= SkillLife) continue;
             const ImU32 col = kSkillColor[p.skill];
@@ -1528,7 +1739,8 @@ void Hud::DrawPopups(const HudState& state) {
             char num[32]; FormatNumber(shownOf(p), num, sizeof num);
             const ImVec2 ns = PopupTextSize(g.number, px, num);
             const float rise = 18.0f * s * Ease(std::min(1.0f, p.born / 0.9f));
-            const ImVec2 c(p.x + (restage ? -190.0f : 196.0f) * s, p.y - 126.0f * s - rise);
+            static constexpr float kSkillX[kSkills] = {0, -190, 196, 0}, kSkillY[kSkills] = {0, -126, -126, -194};
+            const ImVec2 c(p.x + kSkillX[p.skill] * s, p.y + kSkillY[p.skill] * s - rise);
             const ImVec2 at(c.x - ns.x * 0.5f, c.y - ns.y * 0.5f);
             const float unit = base * s;   // 装饰按字号基准算，不随数值鼓
             if (restage) {
@@ -1537,6 +1749,21 @@ void Hud::DrawPopups(const HudState& state) {
                     const float t = p.born / 0.4f, off = float(k) * 0.35f * unit * (1.0f - Ease(t));
                     PopupText(g.number, px, ImVec2(at.x - off, at.y), Alpha(col, a * (1.0f - t) * (k == 1 ? 0.45f : 0.25f)), num);
                 }
+            } else if (p.skill == SkillCrit) {
+                // 匕首：数字左边一把斜着朝右下的小匕首，出现时从左上扎下来，之后不动
+                const float h = unit * 0.42f, w = unit * 0.095f, drop = (1.0f - Ease(p.born / 0.14f)) * unit * 0.8f;
+                const ImVec2 dir(0.62f, 0.785f), side(-0.785f, 0.62f), d(at.x - unit * 0.36f - dir.x * drop, c.y + ns.y * 0.03f - dir.y * drop);
+                auto pt = [&](float along, float across) { return ImVec2(d.x + dir.x * along + side.x * across, d.y + dir.y * along + side.y * across); };
+                const ImU32 edge = Alpha(col, a), lit = Alpha(Mix(white, col, 0.3f), a);
+                auto dagger = [&](float o, ImU32 grip, ImU32 left, ImU32 right) {   // 刃（中线分明暗两面，刃尖收窄）、护手、柄
+                    const float g0 = -h * 0.3f, neck = h * 0.5f;
+                    g.dl->AddQuadFilled(pt(g0, -w - o), pt(g0, 0), pt(h + o * 2, 0), pt(neck, -w * 0.8f - o), left);
+                    g.dl->AddQuadFilled(pt(g0, 0), pt(g0, w + o), pt(neck, w * 0.8f + o), pt(h + o * 2, 0), right);
+                    g.dl->AddLine(pt(g0, -w * 2.1f - o), pt(g0, w * 2.1f + o), grip, w * 0.8f + o * 2);
+                    g.dl->AddLine(pt(g0, 0), pt(-h * 0.8f - o, 0), grip, w * 0.75f + o * 2);
+                };
+                const ImU32 dark = Tint(8, 6, 4, 0.8f * a);
+                dagger(1.6f * s, dark, dark, dark); dagger(0, edge, lit, edge);
             } else {
                 // 准星：数字左边一个小圆环 + 四道刻线，出现时从大缩到合适、转 45°，之后不动
                 const ImVec2 rc(at.x - unit * 0.5f, c.y + ns.y * 0.04f);

@@ -6,6 +6,9 @@
 #include <cstdio>
 #include <cassert>
 #include <intrin.h>
+#include "../WeaponMasterFull.h"
+#include "../WM6Trace.h"
+#include "CopyWatch.h"
 using UP=std::uintptr_t;
 using Backend=int(__fastcall*)(int,void*,void*);
 static UP base{};
@@ -14,9 +17,12 @@ static HMODULE self{};
 static volatile LONG stopping{};
 static HANDLE trace=INVALID_HANDLE_VALUE;
 static volatile LONG roleMask{};
-static void Log(const char* message) noexcept {if(trace!=INVALID_HANDLE_VALUE){DWORD n=0;WriteFile(trace,message,static_cast<DWORD>(std::strlen(message)),&n,nullptr);FlushFileBuffers(trace);}}
+static void Log(const char* message) noexcept {if(trace!=INVALID_HANDLE_VALUE){DWORD n=0;WriteFile(trace,message,static_cast<DWORD>(std::strlen(message)),&n,nullptr);}}
 static bool Read(UP at,void* out,size_t n) noexcept {
- SIZE_T got=0;return at>=0x10000&&at<0x7fffffffffffULL&&ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<void*>(at),out,n,&got)&&got==n;
+ // Direct, guarded: ReadProcessMemory cost 0.4 us a call, eight calls a query, several queries a frame per player.
+ if(at<0x10000||at>=0x7fffffffffffULL)return false;
+ __try {std::memcpy(out,reinterpret_cast<const void*>(at),n);return true;}
+ __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 static UP Ptr(UP at) noexcept {UP p=0;return Read(at,&p,sizeof(p))?p:0;}
 // Same local and controlled actor identities as the unchanged observer.
@@ -92,12 +98,68 @@ static void ThrowWatch(UP actor,int result) noexcept {
  ReleaseSRWLockExclusive(&throwLock);
  if(line[0])Log(line);
 }
+
+// The switch and diagnostics share a stable read of the same right slot, after TAE 33.
+static wm6::Item RightSnapshot(UP actor) noexcept {
+ wm6::Item item{};
+ const UP eq=Ptr(actor+0x670);int slot=-1,weapon=-1,again=-1;
+ if(!eq||!Read(eq+8,&slot,sizeof(slot))||slot<0||slot>2)return item;
+ if(!Read(eq+0x9c+4u*(2u*static_cast<unsigned>(slot)+1u),&weapon,sizeof(weapon)))return item;
+ if(!Read(eq+8,&again,sizeof(again))||again!=slot||Ptr(actor+0x670)!=eq)return item;
+ return {weapon,slot,wm6::Field(weapon,2),wm6::Field(weapon,3)};
+}
+#ifdef EXECUTOR_BRIDGE_SELFTEST
+static unsigned summaries=0,flickers=0;
+static char lastSummary[1152]{};
+#endif
+static int SwitchQuery(UP actor,int query) noexcept {
+ if(!actor||roleOf(actor)!=1)return 0;
+ if(query==9917||query==9918){
+  AcquireSRWLockShared(&wm6::lock);
+  const int saved=(wm6::active.actor==actor&&wm6::active.fire)?wm6::active.after.id:-1;
+  ReleaseSRWLockShared(&wm6::lock);
+  const int id=saved>0?saved:RightSnapshot(actor).id;
+  return query==9917?autoheavy::Lookup(id,2):autoheavy::Lookup(id,1)/100;
+ }
+ char line[1152]{};
+ const wm6::Item item=(query>=9920&&query<=9925)?RightSnapshot(actor):wm6::Item{};
+ const int result=wm6::Note(actor,query,item,nowMs(),line);
+ if(line[0]){
+#ifdef EXECUTOR_BRIDGE_SELFTEST
+  ++summaries;strcpy_s(lastSummary,line);
+#else
+  gameplay_host::Log(FIX_MODULE_ID,line);
+#endif
+ }
+ return result;
+}
+// Local beast-script identity. HKS represents numbers as floats, so read one 16-bit word per call.
+// Reserve 0 for an unavailable handle. No change to actor memory or to network packets.
+static int BeastKeyWord(int query, UP actor) noexcept {
+ std::uint64_t handle{};
+ if (!actor || !Read(actor+8,&handle,sizeof(handle)) || !handle || handle==~std::uint64_t{}) return 0;
+ return 1+int((handle >> (16u*unsigned(query-9980))) & 0xffffu);
+}
 static int __fastcall Dispatch(int query,void* lua,void* actor) noexcept {
+ if(query>=9980 && query<=9983)return BeastKeyWord(query,reinterpret_cast<UP>(actor));
+ if(query==9917||query==9918||(query>=9920&&query<=9928)||(query>=9930&&query<=9938)||
+    (query>=9941&&query<=9949)||(query>=9950&&query<=9955)||(query>=9960&&query<=9969)||
+    (query>=9971&&query<=9979))return SwitchQuery(reinterpret_cast<UP>(actor),query);
  if(query==9901){const int role=CurrentRole(reinterpret_cast<UP>(actor));const LONG bit=1<<(role+1);const LONG was=InterlockedOr(&roleMask,bit);
   if(!(was&bit)){char line[192]{};sprintf_s(line,"{\"query\":9901,\"actor\":\"0x%llx\",\"role\":%d,\"actorMemoryWrites\":false}\r\n",static_cast<unsigned long long>(reinterpret_cast<UP>(actor)),role);Log(line);}return role;}
  if(query==9902)return Roundtable();
  const int result=original?original(query,lua,actor):0;
- if(query==1112&&throwReady)ThrowWatch(reinterpret_cast<UP>(actor),result);
+ if(query==1112){
+  if(throwReady)ThrowWatch(reinterpret_cast<UP>(actor),result);
+  char line[1000];
+  if(copy_watch::Watch(reinterpret_cast<UP>(actor),nowMs(),line,sizeof(line))){
+#ifdef EXECUTOR_BRIDGE_SELFTEST
+   ++flickers;strcpy_s(lastSummary,line);
+#else
+   gameplay_host::Log(FIX_MODULE_ID,line);
+#endif
+  }
+ }
  return result;
 }
 static bool Match(UP rva,const unsigned char* bytes,size_t n) noexcept {unsigned char got[64]{};return n<=sizeof(got)&&Read(base+rva,got,n)&&std::memcmp(got,bytes,n)==0;}
@@ -128,7 +190,7 @@ static bool SwapSlot(UP slot,void* expected,void* replacement) noexcept {
  __try {return InterlockedCompareExchangePointer(reinterpret_cast<void* volatile*>(slot),replacement,expected)==expected;}
  __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
-static DWORD WINAPI Install(void*) {
+[[maybe_unused]] static DWORD WINAPI Install(void*) {
  wchar_t path[32768]{};if(GetModuleFileNameW(self,path,32768)){auto slash=wcsrchr(path,L'\\');if(slash){swprintf_s(slash+1,32768-static_cast<size_t>(slash+1-path),L"ExecutorMindBridge-%lu.jsonl",GetCurrentProcessId());trace=CreateFileW(path,GENERIC_WRITE,FILE_SHARE_READ,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);}}
  base=reinterpret_cast<UP>(GetModuleHandleW(nullptr));if(!Guard()){Log("{\"event\":\"abi_guard_failed\"}\r\n");return 0;}
  original=reinterpret_cast<Backend>(base+0x408030);
@@ -138,7 +200,7 @@ static DWORD WINAPI Install(void*) {
  for(unsigned n=0;n<144000&&!stopping;++n){
   const UP manager=Ptr(base+0x3c1d3d8),callback=manager?Ptr(manager+0x10):0;
   if(callback==base+0x408030){
-   if(manager==Ptr(base+0x3c1d3d8)&&SwapSlot(manager+0x10,reinterpret_cast<void*>(callback),reinterpret_cast<void*>(&Dispatch))){Log("{\"event\":\"env_extension_installed\",\"queries\":[9901,9902]}\r\n");Sleep(250);continue;}
+   if(manager==Ptr(base+0x3c1d3d8)&&SwapSlot(manager+0x10,reinterpret_cast<void*>(callback),reinterpret_cast<void*>(&Dispatch))){Log("{\"event\":\"env_extension_installed\",\"queries\":[9901,9902,9917,9918]}\r\n");Sleep(250);continue;}
   }
   Sleep(callback==reinterpret_cast<UP>(&Dispatch)?250:25);
  }
@@ -182,6 +244,37 @@ int main(){
  roleOf=[](UP)->int{return fakeRole;};
  nowMs=[]()->ULONGLONG{return fakeNow;};
  void* const a=reinterpret_cast<void*>(actorAt);
+
+ {alignas(16) unsigned char hPlayer[0x700]{},eq[0x200]{};
+  *reinterpret_cast<UP*>(hPlayer+0x670)=reinterpret_cast<UP>(eq);
+  int& equipSlot=*reinterpret_cast<int*>(eq+8);int& selected=*reinterpret_cast<int*>(eq+0x9c+4*3);
+  equipSlot=1;
+  for(const auto& r:autoheavy::variants){selected=r[0]*100+9;assert(Dispatch(9917,nullptr,hPlayer)==r[2]);assert(Dispatch(9918,nullptr,hPlayer)==r[1]/100);}
+  for(int j=0;j<80;++j){
+   fakeNow=1000; selected=j%2?8510000:2510000;Dispatch(9920,nullptr,hPlayer);
+   selected=5090000;fakeNow+=100;
+   assert(Dispatch(9923,nullptr,hPlayer)==27&&Dispatch(9926,nullptr,hPlayer)==169);
+   assert(Dispatch(9927,nullptr,hPlayer)==50900);
+   Dispatch(9930,nullptr,hPlayer);Dispatch(9941,nullptr,hPlayer);Dispatch(9951,nullptr,hPlayer);
+   Dispatch(9971,nullptr,hPlayer);
+   wm6::Hit(hPlayer,117801140,147000140);wm6::Wave(hPlayer,9790034,false);wm6::Wave(hPlayer,9795014,true);
+   fakeNow+=780;Dispatch(9960,nullptr,hPlayer);
+   assert(strstr(lastSummary,"MeleeCatalyst_ExactRoute_2")&&strstr(lastSummary,"wave=9790034")&&
+          strstr(lastSummary,"reason=node-exit")&&strstr(lastSummary,"after_fire_ms=780")&&
+          strstr(lastSummary,"from_grip=1H")&&strstr(lastSummary,"to=5090000"));
+  }
+  assert(summaries==80);puts("WM6_SWITCH_SUMMARIES_PASS count=80");puts(lastSummary);
+  selected=4051809;assert(Dispatch(9918,nullptr,hPlayer)==40500);
+  selected=4050310;assert(Dispatch(9918,nullptr,hPlayer)==0);
+  selected=3550001;assert(Dispatch(9918,nullptr,hPlayer)==35500);
+  selected=2000000;assert(Dispatch(9918,nullptr,hPlayer)==0);
+  selected=3100000;assert(Dispatch(9917,nullptr,hPlayer)==3);
+  selected=3550000;assert(Dispatch(9917,nullptr,hPlayer)==0);
+  selected=12201800;assert(Dispatch(9917,nullptr,hPlayer)==3);
+  fakeRole=0;assert(Dispatch(9918,nullptr,hPlayer)==0);assert(Dispatch(9917,nullptr,hPlayer)==0);fakeRole=1;
+  equipSlot=3;assert(Dispatch(9917,nullptr,hPlayer)==0);equipSlot=0;assert(Dispatch(9917,nullptr,hPlayer)==0);
+  assert(Dispatch(9917,nullptr,nullptr)==0);puts("WM_HEAVY_HANDS_PASS");
+ }
  assert(NodeOf(actorAt)==nodeAt);
  // Guard failed: 1112 forwards untouched.
  setNode(1,0,-1);for(fakeNow=0;fakeNow<=2000;fakeNow+=100)assert(Dispatch(1112,nullptr,a)==1);assert(node.raw[0x168]==0);
@@ -200,6 +293,19 @@ int main(){
  node.raw[0x168]=0x10;setNode(0,0,-1);fakeNow=41030;assert(Dispatch(1112,nullptr,a)==0&&!pendingNode);
  // Other queries never reach the watch.
  setNode(1,0,-1);for(fakeNow=50000;fakeNow<=52000;fakeNow+=100)Dispatch(1116,nullptr,a);assert(node.raw[0x168]==0x10&&resets==1);
+ // Copy watch: a blade that comes and goes every frame is reported once, with the changes; play by hand never is.
+ {alignas(16) unsigned char copy[0x700]{},eq[0x200]{},list[0x20]{},blade[0x80]{};
+  const auto put=[](unsigned char* at,UP v){std::memcpy(at,&v,8);};
+  put(copy+0x670,reinterpret_cast<UP>(eq));put(copy+0x190,reinterpret_cast<UP>(list));*reinterpret_cast<int*>(blade+8)=707060;
+  int& grip=*reinterpret_cast<int*>(eq);int& right=*reinterpret_cast<int*>(eq+8);*reinterpret_cast<int*>(eq+0x9c+4*3)=9000000;right=1;grip=1;
+  flickers=0;const auto frame=[&](bool out){put(list+8,out?reinterpret_cast<UP>(blade):0);fakeNow+=16;Dispatch(1112,nullptr,copy);};
+  fakeNow=100000;for(int i=0;i<4000;++i){if(i%20==0)grip=grip==1?3:1;frame(i/300%2!=0);}assert(!flickers); // grip 3 times a second, blade every 5 s
+  put(list+8,reinterpret_cast<UP>(blade));for(int i=0;i<40;++i)frame(true);assert(!flickers);
+  for(int i=0;i<200;++i)frame(i%2!=0);assert(flickers==1&&strstr(lastSummary,"COPY_FLICKER")&&strstr(lastSummary,"|16:")&&strstr(lastSummary,",9000000,"));puts(lastSummary);
+  for(int i=0;i<400;++i)frame(i%2!=0);assert(flickers==2); // at most one line in 5 s
+  LARGE_INTEGER f{},t0{},t1{};QueryPerformanceFrequency(&f);QueryPerformanceCounter(&t0);char line[1000];
+  for(int i=0;i<200000;++i)(void)copy_watch::Watch(reinterpret_cast<UP>(copy),fakeNow,line,sizeof(line));QueryPerformanceCounter(&t1);
+  printf("COPY_WATCH_PASS ns_per_call=%.0f\n",double(t1.QuadPart-t0.QuadPart)*1e9/double(f.QuadPart)/200000);}
  // Unreadable actor: no crash, result forwarded.
  original=[](int,void*,void*)->int{return 1;};assert(Dispatch(1112,nullptr,reinterpret_cast<void*>(3))==1);
  puts("BRIDGE_PASS: local/controlled/peer/unavailable, built-in forwarding, stuck-throw reset (shape, 1 s window, peer/registered/in-progress untouched, clear); gameplay pending");

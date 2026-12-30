@@ -101,7 +101,7 @@ inline UP Abi() noexcept {
 }
 template<class T>void Put(U8* b,std::size_t offset,T value) noexcept {memcpy(b+offset,&value,sizeof(value));}
 // An EnemyIns-free player-type invader: cc=1 with a CharaInit profile (SmallbaseInvationNpcParam sets and the new designs).
-// +0xc0 is the MSB part that owns the character (request +0x30 in 0x3e3db0), not a player: with one set, the data module
+
 // ctor 0x427fb0 reads its part tables at +0x708+cat*16 (0xe3d910 / 0xe3d6c0). On a PlayerIns that is +0x710 near-death,
 // +0x714 gauge, +0x730 level: downed or dead, it reads as a table and 0xe3d6ec faults on 0x4000001 (阿梓房: a
 // teammate down, every copy after it faulted and the shared slots went off). Null = the creator's own path: name number
@@ -184,7 +184,7 @@ inline Reading InspectActor(UP world,UP actor) noexcept {
  r.local=actor==LocalPlayer();
  if(t.vtable==imageBase+PlayerVtable){t.profile=Read<UP>(actor+0x5a0);if(!t.profile||(r.local?t.profile!=LocalData():t.profile==LocalData()))return r;}
  t.model=0xffffffffu;Fn<void*(__fastcall*)(void*,U32*)>(ModelRva)(reinterpret_cast<void*>(actor),&t.model);if(t.model==0xffffffffu||t.model>99999)return r;
- t.npc=Read<U32>(actor+0x70);r.hp=Read<U32>(t.battle+0x140);r.maximumHp=Read<U32>(t.battle+0x144);
+ t.npc=Read<U32>(actor+0x68);r.hp=Read<U32>(t.battle+0x140);r.maximumHp=Read<U32>(t.battle+0x144);
  r.point=CurrentPoint(actor);if(!Finite(r.point)||!r.maximumHp||r.maximumHp>100000000||r.hp>r.maximumHp)return r;
  r.aiKnown=ReadAi(t,r.aiEnabled);
  if(t.behavior){const UP helper=t.behavior+0x1800;const U32 requested=Read<U32>(helper+0x24);if(ActionObserved(t,requested))r.currentAction=requested;}
@@ -208,8 +208,12 @@ inline bool Action(const Identity& t,U32 id) noexcept {
 inline int ActionIndex(UP behavior,U32 id) noexcept {return Fn<int(__fastcall*)(void*,const U32*)>(ActionIndexRva)(reinterpret_cast<void*>(behavior),&id);}
 // The marker warp (context 0x3c3c60, submit 0x3c1e30; mode 1/1 places on the request frame). The first float is how long
 // the controller holds the character: 0.001 s ([[native-warp-lock-duration]]).
-inline bool WarpTo(const Identity& t,const Position& at,const Position& rotation) noexcept {
- const UP control=Read<UP>(t.controller+0xd0);if(!control||Read<U8>(control+0x68)||(Read<U8>(t.actor+0x551)&1))return false;
+// `hold`: for a character we place on every frame. The controller update (0x3c2100) that places it also keeps +0x68 set
+// for the rest of that frame, so a caller that waits for it gets in on every second frame only, and on the others gravity,
+// the clip's root motion and the native turn move the character (the storm hawk's constant twitch). With hold the
+// new request replaces the placed one; a request that has not been placed yet (+0x6a) is simply updated.
+inline bool WarpTo(const Identity& t,const Position& at,const Position& rotation,bool hold=false) noexcept {
+ const UP control=Read<UP>(t.controller+0xd0);if(!control||(!hold&&Read<U8>(control+0x68))||(Read<U8>(t.actor+0x551)&1))return false;
  alignas(16) Position r=rotation,target{at.x,at.y,at.z,1.0F};
  alignas(16) U8 context[0x40]{};
  Fn<void*(__fastcall*)(void*,const Position*,const Position*,U32,U32,float,float)>(WarpContextRva)(context,&target,&r,1,1,0.001F,1.0F);
@@ -217,6 +221,10 @@ inline bool WarpTo(const Identity& t,const Position& at,const Position& rotation
  return Read<U8>(control+0x6a)!=0;
 }
 inline UP Create(UP world,const U8* init) noexcept {return Fn<UP(__fastcall*)(void*,const void*)>(CreatorRva)(reinterpret_cast<void*>(world),init);}
+// The NpcParam row a character was made from: ChrIns+0x68, written once by the base ctor (0x3c61c5) from the create
+// request (+0x40). +0x70 is the character type, 5 for everything the creator makes, never the row.
+inline constexpr UP NpcRowOffset=0x68;
+inline U32 NpcRow(UP chr) noexcept {return Read<U32>(chr+NpcRowOffset);}
 // The character's data module (slot 0 of [chr+0x1b8], BattleVtable; HP at +0x140): +0x60 the MSB part it was made for
 // (create request +0xc0, null since: Fill), +0x78 the object of the block it was made in (looked up only with a
 // part: null for ours), +0x80 that block's id (0x3cXXZZLL on the field, the request's map). Its ctor (0x427fb0, store at
@@ -256,6 +264,32 @@ inline bool Place(UP chr,const Position& at) noexcept {
  if(!chr||!Finite(at))return false;
  __try{auto* f=reinterpret_cast<volatile float*>(chr+0x80);f[0]=at.x;f[1]=at.y;f[2]=at.z;return f[0]==at.x&&f[1]==at.y&&f[2]==at.z;}
  __except(EXCEPTION_EXECUTE_HANDLER){return false;}
+}
+// The AI's home ( 布莱泽 follow): ChrIns+0x90 position, +0xa0 rotation, apart from the placement point above. The AI
+// interface's initial position getter 0x290f30 reads it; the native setter 0x3d7190 (Lua ResetInitialPosition) writes the two,
+// +0x1fa bit 0 (changed) and +0xc0 = [+0x40], then tells the room when +0x1f6 bit 2 is set. MoveHome is the same writes
+// without the packet: only the machine that runs the AI needs it. The floating origin's 0x3d7af0 moves it with +0x80.
+inline constexpr UP HomeGetRva=0x290f30,HomeSetRva=0x3d71bd;
+inline constexpr U8 HomeGet[]={0x48,0x8b,0x49,0x08,0x48,0x8b,0xc2,0x0f,0x28,0x81,0x90,0,0,0};   // rcx=[rcx+8] ; movaps xmm0,[rcx+90]
+inline constexpr U8 HomeSet[]={0x0f,0x11,0x81,0x90,0,0,0,0x41,0x0f,0x28,0x00,0x0f,0x11,0x81,0xa0,0,0,0,0x80,0x89,0xfa,0x01,0,0,0x01,
+ 0x8b,0x41,0x40,0x89,0x81,0xc0,0,0,0};   // [rcx+90]=pos ; [rcx+a0]=rot ; [rcx+1fa]|=1 ; [rcx+c0]=[rcx+40]
+inline bool HomeAbi() noexcept {
+ __try{return Same(HomeGetRva,HomeGet,sizeof HomeGet)&&Same(HomeSetRva,HomeSet,sizeof HomeSet);}__except(EXCEPTION_EXECUTE_HANDLER){return false;}
+}
+inline Position Home(UP chr) noexcept {
+ Position p{NAN,NAN,NAN,1.0F};
+ __try{p.x=Read<float>(chr+0x90,NAN);p.y=Read<float>(chr+0x94,NAN);p.z=Read<float>(chr+0x98,NAN);}__except(EXCEPTION_EXECUTE_HANDLER){p.x=NAN;}
+ return p;
+}
+inline bool MoveHome(UP chr,const Position& at,float yaw) noexcept {
+ if(!chr||!Finite(at)||!std::isfinite(yaw))return false;
+ __try{
+  auto* f=reinterpret_cast<volatile float*>(chr+0x90);
+  f[0]=at.x;f[1]=at.y;f[2]=at.z;f[3]=1.0F;f[4]=0.0F;f[5]=yaw;f[6]=0.0F;f[7]=0.0F;
+  *reinterpret_cast<volatile U8*>(chr+0x1fa)|=1;
+  *reinterpret_cast<volatile U32*>(chr+0xc0)=*reinterpret_cast<const volatile U32*>(chr+0x40);
+  return f[0]==at.x&&f[1]==at.y&&f[2]==at.z;
+ }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 // Native delete (WorldChrMan, chr), as the game removes a red phantom's ReplayGhostIns: off the debug list and its
 // character set, +0x1f3 |= 0x20, freed later by the deferred delete queue. Only a character that still resolves by its

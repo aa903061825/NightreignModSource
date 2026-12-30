@@ -116,11 +116,16 @@ inline int RunEmbers(int layers, int stage) { int e = 5; for (int s = 0; s < std
 // each other. Siblings of an exclusive set (a 技艺's forms) shut each other: while one of them, or anything under it,
 // holds points, the others stay closed. The 绝招 node (and a branch's info node) is lit from the start and holds the 绝招 in use; a node that only
 // works with some 绝招 (kUltNeed) stays closed under the others.
-inline constexpr int kTreeVersion = 52;   // 按节点名迁移旧存档，tree-46 用 kFromPrev，tree-51 用 kFromLast。装备选项按索引保存，新选项追加到末尾。
-
-// 多选项用两位保存数量，读取 tree-23 存档时将选中位扩展为数量 1。
-
-inline constexpr int kPresets = 5;        // per hero (3 → 5)
+inline constexpr int kTreeVersion = 71;   // kFrom70 maps builds saved before wall jumps became part of the ultimate.
+                                          // 28: 追踪者 飞索 (改# split); tree-27 test saves move by node name (kFromLast)
+                                          // 29: + 铁之眼 毒矢、致命洞察 (28 never shipped: kFromLast still maps tree-27 saves)
+                                          // 30: r66 + 技艺次数 (追踪者／铁之眼)、绝境桩击、女爵 长幕／连演／轻步; kFromLast maps tree-29 (v4) saves
+// (was 24)   // r33: 多选 options keep a count (2 bits each); tree-23 saves are widened on load
+// (was 23)   // r32: 送葬者 祷告 hangs on 行囊 (祷告／战技 slots swapped); r29: generic trunk
+//   // r24: 送葬者 燃血 / 速战 / 最后一程 / 乘势 / 孤注一掷 added, 3 绝招 hubs (slots moved)
+// (was 15)   // r12: 送葬者's 通用 slots moved behind the map's
+// (was 14)   // saved beside the builds; another layout's builds are dropped
+inline constexpr int kPresets = 5;        // per hero (3 → 5, )
 
 using Rank = uint64_t;   // a node's level; a 自选 node keeps its picked options as bits
 // a 多选 option (the 出击 carry items) is taken up to kCountMax times;
@@ -135,6 +140,8 @@ inline int LowBit(uint64_t v) { int k = 0; if (!v) return -1; while (!((v >> k) 
 inline int Taken(const Choice& c, Rank v, int k) { return c.kind == Pick::Multi ? CountAt(v, k) : int((v >> k) & 1); }
 // several options at once (多选 with counts, or Set: each once, one bit per option like 单选)
 inline bool IsMany(const Choice& c) { return c.kind == Pick::Multi || c.kind == Pick::Set; }
+//  潜在能力倾向: a set whose every option is free shows no price and no points left
+inline bool IsFree(const Choice& c) { if (c.kind != Pick::Set) return false; for (int k = 0; k < c.count; ++k) if (c.opts[k].cost) return false; return true; }
 inline int TakenAll(const Choice& c, Rank v) { int t = 0; for (int k = 0; k < c.count; ++k) t += Taken(c, v, k); return t; }
 inline int SetSize(int s) { return kSetStart[s] - kSetStart[s - 1]; }
 inline int SetMember(int s, int k) { return kSetList[kSetStart[s - 1] + k]; }
@@ -191,7 +198,7 @@ inline bool UltOk(const Build& b, int id) { const uint32_t n = kUltNeed[id]; ret
 inline bool FormOk(const Build& b, int id) { const uint32_t n = kFormNeed[id]; return !n || ((n >> b.Form(kSlotHero[id])) & 1); }
 // The node works with the 能力 in use.
 inline bool PassOk(const Build& b, int id) { const uint32_t n = kPassNeed[id]; return !n || ((n >> b.Pass(kSlotHero[id])) & 1); }
-//The first 绝招 a node works with (for "换成「X」才能点").
+//The first 绝招 a node works with  .
 inline int UltNeeded(int id) { return kUltNeed[id] ? LowBit(kUltNeed[id]) : -1; }
 inline int MaxRank(const Def& d) { return d.ranks; }
 // Points a node holds at rank r.
@@ -642,7 +649,8 @@ inline bool ValidShape(const Build& b, int h) {
         } else if (b.v[j] > Rank(MaxRank(d))) return false;
         if (!IsPickRoot(j) && (!Reachable(b, j) || BlockedBy(b, j) >= 0)) return false;
     }
-    return true;
+    // Shared builds can predate the extra grease rows. The local save loader already prunes overflow.
+    return CarryUsed(b) <= CarryRoom(b);
 }
 inline bool Valid(const Progress& p, int h) { return ValidShape(p.build[h], h) && BuildSpent(h, p.build[h]) <= p.Level(); }
 

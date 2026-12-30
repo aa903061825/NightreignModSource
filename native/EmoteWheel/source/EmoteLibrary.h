@@ -27,7 +27,7 @@ bool Scan();
 // Stickers shown in the wheel: built-in first, then custom, each by file name.
 std::vector<Info> Wheel();
 bool Lookup(const Hash& hash, Info& out);
-bool Has(const Hash& hash);
+bool Has(const Hash& hash, bool* builtin = nullptr);
 // Ensure the sticker is decoded soon (no-op if ready/failed/unknown).
 void Request(const Hash& hash);
 // Drop decoded pixels once uploaded to the GPU (keeps size/timing metadata).

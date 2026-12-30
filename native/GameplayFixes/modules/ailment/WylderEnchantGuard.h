@@ -18,10 +18,15 @@ inline bool Pointer(UP p) noexcept {
 // c0000.hks MaleniaRelicUpdateUltimateEnchant, whose list cannot hold ids past 2^24 such as 99016023).
 // 12003019/12003020 = 追踪者的磨砺大剑 恩赐大剑火焰强化: c0000.hks NRGreatswordIntrinsicUpdate puts it on
 // whichever hand used a skill, e.g. Ironeye's bow, and replaced its Dragonbolt grease).
+// 1267008/1267009 = the purple followup fire out of 狼袭 ; stronger than 7020002/7020004, so it may replace those.
 inline std::uint16_t Category(int incoming) noexcept {
     return incoming == 7020002 || incoming == 7170102 || incoming == 3148 || incoming == 3158 ||
-                   incoming == 3183 || incoming == 3198 || incoming == 3318 || incoming == 12003019 ? 162
-         : incoming == 7020004 || incoming == 7170107 || incoming == 12003020 ? 163 : 0;
+                   incoming == 3183 || incoming == 3198 || incoming == 3318 || incoming == 12003019 ||
+                   incoming == 1267008 ? 162
+         : incoming == 7020004 || incoming == 7170107 || incoming == 12003020 || incoming == 1267009 ? 163 : 0;
+}
+inline bool Replaces(int incoming, int active) noexcept {
+    return (incoming == 1267008 && active == 7020002) || (incoming == 1267009 && active == 7020004);
 }
 template<class Reader>
 Decision Inspect(UP actor, int incoming, Reader read) noexcept {
@@ -46,7 +51,7 @@ Decision Inspect(UP actor, int incoming, Reader read) noexcept {
             !read(node + 0x38, &next, sizeof(next))) return Decision::Unavailable;
         // Suppressed but live enchants are retained too: replacing one would
         // destroy a legitimate native effect rather than refresh Wylder's buff.
-        if (id != incoming && (flags & kRetired) == 0) {
+        if (id != incoming && !Replaces(incoming, id) && (flags & kRetired) == 0) {
             if (!Pointer(param)) return Decision::Unavailable;
             std::uint16_t activeCategory = 0;
             if (!read(param + 0x13e, &activeCategory, sizeof(activeCategory)))

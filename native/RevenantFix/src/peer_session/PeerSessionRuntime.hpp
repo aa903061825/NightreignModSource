@@ -18,6 +18,9 @@ struct LegacyApi {
 // One-way SNM lane repair (LaneRepair.hpp). Call about every 100 ms on the
 // thread that calls Tick, after the hook is installed.
 void FastTick(uint64_t local_steam_id, const LegacyApi* legacy);
+// Teammates this process has sent to through the hooked interface (LaneSlot order, stable).
+constexpr uint32_t kPeerSlots = 16;
+uint32_t KnownPeers(uint64_t* out, uint32_t capacity);
 #ifdef PEER_SESSION_FIXTURE
 void TickForTesting(void*, bool, LogSink, bool duplicate = false);
 void SetLaneRepairForTesting(bool repair);

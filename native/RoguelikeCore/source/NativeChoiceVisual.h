@@ -50,7 +50,10 @@ bool MarkLocalRewardVisual() {
  const bool selection=IsPrivateSelectableGroup(privateGroup.manager,root);
  if(selection){AcquireSRWLockExclusive(&native_choice_visual::lock);native_choice_visual::tags[native_choice_visual::cursor++%native_choice_visual::tags.size()]=tag;ReleaseSRWLockExclusive(&native_choice_visual::lock);}
  const auto flags=Read<std::uint16_t>(root+0xca);
- const bool result=(selection?native_choice_visual::orb:native_choice_visual::original)(reinterpret_cast<void*>(root));
+ // The group is already committed. A draw failure must not replay the factory.
+ bool result=false;
+ __try {result=(selection?native_choice_visual::orb:native_choice_visual::original)(reinterpret_cast<void*>(root));}
+ __except(EXCEPTION_EXECUTE_HANDLER){Log("LOCAL_NATIVE_DROP_FAULT|lot=%u|no_replay",tag.lot);return false;}
  Log("LOCAL_NATIVE_DROP|record=%u|lot=%u|selection=%u|draw=%u|owner_flags_preserved=%u|native_content_rarity=1",tag.identity,tag.lot,selection?1u:0u,result?1u:0u,Read<std::uint16_t>(root+0xca)==flags?1:0);
  lastLocalChoiceRendered=result||Read<UP>(root+0xF0)!=0;return lastLocalChoiceRendered;
 }

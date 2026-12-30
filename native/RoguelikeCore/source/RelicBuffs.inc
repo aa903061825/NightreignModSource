@@ -8,11 +8,11 @@
 //   我方人物陷入濒死时     NF-ally-down-buff     本机上的队友角色血量从大于 0 变成 0 → 挂一层（每名队友一次，与赐福交互后重置）
 //  潜在能力 等级降低时，提升攻击力（卡 8972230）：持有卡且等级低于本局到过的最高等级（eng::run.highest）→ 挂 8972231，回到最高等级就撤
 // 行号见 RelicCatalog.generated.h（kBubble* / kSelfBuff* / kFlask* / kAllyDownRow）。
-//
+
 // RelicSystem.h 通过 Compute 选出各效果的最高品阶，以 NF-item-support 是否装备决定援护。
 // Tick 在游戏线程定期更新增益，Frame 每帧捕捉短暂的喝瓶标记。
 // 回到圆桌时调用 Off，角色变更时调用 Reset。
-//
+
 // 赐福交互 = 原生赐福对话脚本（m00 t000001000，esd/grace）每次按交互键都设旗 kGraceFlag，Core 读到就清（升不升级都算）。
 // 赐福交互不会清掉标记。NR 赐福不走篝火恢复，EMEVD 里仅一个头目事件使用 BonfirelikeRecovery。
 // 标记挂上和消失时写入 RELIC_GRACE 日志。
@@ -84,6 +84,8 @@ inline void GraceOff(UP chr) noexcept {
     markOn = false; level = -1;
 }
 
+//  FB-6b42dc1e: nothing else takes the flag down. Last in the tick: 命运武器 and general_v1 have read it.
+inline void SpendGrace() noexcept { if (shop::FlagOn(relic_cat::kGraceFlag)) shop::WriteFlag(relic_cat::kGraceFlag, 1, 0); }
 // the effect node of each id on chr (0 = not on); the same walk as Present()
 inline bool Nodes(UP chr, const U32* ids, U32 n, UP* out) noexcept {
     for (U32 i = 0; i < n; ++i) out[i] = 0;
@@ -303,7 +305,8 @@ inline void LevelDown(UP chr, UP data, bool held) noexcept {
 inline void Tick(UP chr, UP data, U8 bubbleG, U8 flaskG, U8 allyG, bool aid, std::uint64_t now) noexcept {
     const char* grace = nullptr;
     if (bubbleG || allyG) grace = Grace(chr, data, now);
-    else if (markOn) GraceOff(chr);
+    else if (markOn || Has(chr,8974007u)) GraceOff(chr);
+    else SpendGrace();
     Bubble(chr, bubbleG, grace, now);
     AllyDown(chr, allyG, grace, now);
     SelfBuff(chr);

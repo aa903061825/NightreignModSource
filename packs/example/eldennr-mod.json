@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "demo-one",
+  "name": "示例作者包",
+  "version": "1.0.0",
+  "components": [
+    { "id": "content", "name": "内容", "kind": "content", "relativeRoot": "content", "required": false, "order": 0 },
+    { "id": "example", "name": "词条", "kind": "native", "relativeRoot": "Example.dll", "required": false, "order": 1 }
+  ],
+  "incompatibleWith": []
+}

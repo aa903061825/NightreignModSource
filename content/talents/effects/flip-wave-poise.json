@@ -1,0 +1,7 @@
+{
+  "params": [
+    {"table":"AtkParam_Pc","id":1267060,"set":{"atkSuperArmorCorrection":30}},
+    {"table":"AtkParam_Pc","id":1267061,"set":{"atkSuperArmorCorrection":40}},
+    {"table":"AtkParam_Pc","id":1267062,"set":{"atkSuperArmorCorrection":60}}
+  ]
+}

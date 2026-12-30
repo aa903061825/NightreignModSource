@@ -2,16 +2,20 @@
 #include "ResolveHitObserverPolicy.h"
 #include "UndertakerSpellBleed.h"
 #include "UndertakerBurstScale.h"
+#include "RecluseChaseFp.h"
 
 // Scale the native, fully calculated settlement packet. The observer scopes
 // retain it through native notifications and restore bytes on every exit path.
 //  指巫女 / 协力 (AbilityBatch10.inc): a teammate's hit on a downed, around the settlement
 namespace relic_sys{namespace ab10{bool RescueBefore(UP module,UP attacker,UP hit,float& saved) noexcept;void RescueAfter(UP hit,float saved) noexcept;}}
+namespace relic_sys{namespace eng{inline int StrongKind(void* dead) noexcept;}}   // RelicEngine.inc, for CritVital.inc
+namespace sinner_native{inline bool ApplyFrom(UP chr,U32 effect,UP source) noexcept;}   // SinnerNative.h, for CritVital.inc
+namespace relic_sys{inline bool Present(UP chr,const U32* ids,U32 n,U8* out,bool* nearDeath,bool activeOnly) noexcept;}   // RelicSystem.h, for CopyStep
 namespace ironeye_triple {
 using Victim=resolve_observer_policy::Victim;
 constexpr std::uint64_t ShotWindow=2000;
 struct PacketPatch {UP hit{};std::array<int,7> before{};bool active{};};
-struct Frame {const void* stackBase{};Frame* parent{};UP module{},attacker{},hit{};PacketPatch patch{};};
+struct Frame {const void* stackBase{};Frame* parent{};UP module{},attacker{},hit{};PacketPatch patch{};bool swordHandled{},echoHandled{};};
 struct Target {UP player{},data{},actor{},handle{},health{};U32 map{};std::uint64_t first{};std::array<unsigned,3> hits{};};
 inline std::array<Target,128> targets{};
 inline SRWLOCK targetLock=SRWLOCK_INIT;
@@ -103,6 +107,8 @@ inline bool ScaleBurst(UP module,UP attacker,UP hit) noexcept {
  const UP player=LocalPlayer(),data=LocalData();
  if(!player||attacker!=player||!data)return false;
  const auto scale=ut_burst::Find(domain,attack,data,player);if(!scale.permille)return false;
+ const int fp=recluse_chase::HitFp(attack,Now());   // 隐士 元素追击: +2 % per focus point of the spell that released it
+ const unsigned permille=recluse_chase::Apply(scale.permille,fp);
  if(!ReadVictim(module).valid)return false;
  std::array<int,7> values{};
  __try{memcpy(values.data(),reinterpret_cast<const void*>(hit+0x280),sizeof(values));}
@@ -112,23 +118,39 @@ inline bool ScaleBurst(UP module,UP attacker,UP hit) noexcept {
  for(const auto index:fields)if(values[index]<0||values[index]>100000000)return false;
  frame->patch={hit,values,true};
  const int before=values[0];
- for(const auto index:fields)values[index]=static_cast<int>(static_cast<std::int64_t>(values[index])*scale.permille/1000);
+ for(const auto index:fields)values[index]=static_cast<int>(static_cast<std::int64_t>(values[index])*permille/1000);
  __try{memcpy(reinterpret_cast<void*>(hit+0x280),values.data(),sizeof(values));}
  __except(EXCEPTION_EXECUTE_HANDLER){frame->patch={};return false;}
- if(burstReports.fetch_add(1)<400)Log("UT_BURST_STAT_SCALE|kind=%s|attack=%u|stat_a=%d|stat_b=%d|permille=%u|hp_before=%d|hp_after=%d",
-  scale.name,attack,scale.s0,scale.s1,scale.permille,before,values[0]);
+ if(burstReports.fetch_add(1)<400)Log("UT_BURST_STAT_SCALE|kind=%s|attack=%u|stat_a=%d|stat_b=%d|fp=%d|permille=%u|hp_before=%d|hp_after=%d",
+  scale.name,attack,scale.s0,scale.s1,fp,permille,before,values[0]);
  return true;
 }
 //a copy row of 射手大师 / 升级！大饼超进化！ / 多重咏唱 fired by the local player deals
-// 25 / 37 / 49 % of its source (stages 1-2 / 3-4 / 5; the rows deal 25 or 30 %, quest::CopyScale; same packet fields and
+// its share of its source (by the step, 25 / 25 / 37.5 / 50 %; the rows deal 25 or 30 %, quest::CopyScale; same packet fields and
 // restore-on-exit frame as above; the copy rows meet neither id set above)
+// 弹幕大师's step for the copies of one family, as GF MultiShot ActiveSlot counts it: the highest step held, one more for the family's own old card, 4 at most
+inline U32 CopyStep(UP player,U32 line) noexcept {
+ const U32 ids[]={quest_master::Tiers[0],quest_master::Tiers[1],quest_master::Tiers[2],quest_master::Tiers[3],line};U8 has[5]{};
+ if(!relic_sys::Present(player,ids,5,has,nullptr,true))return 0;
+ U32 n=4;while(n&&!has[n-1])--n;
+ return n+has[4]<4?n+has[4]:4;
+}
+//  王狼合体: a head's bite and fire are settled at the head's share and the beast's growth (BeastKing.inc Scale)
+}
+namespace beast_ride { bool HitScale(unsigned attack, unsigned& num, unsigned& den) noexcept; void HitSeen(std::uintptr_t module, std::uintptr_t hit) noexcept; }
+namespace ironeye_triple {
 inline std::atomic<unsigned> copyReports{};
 inline bool ScaleCopy(UP module,UP attacker,UP hit) noexcept {
  auto* frame=OwnerFrame(module,attacker,hit);if(!frame||frame->patch.active)return false;
  const U32 attack=Read<U32>(hit+0x40),domain=Read<U32>(hit+0x44,~0u);
  if(domain!=1)return false;
- U32 num=0,den=1;if(!quest::CopyScale(attack,num,den)||!den)return false;
+ const bool shot=::echo_release::OwnShot(attack),extra=::echo_release::ExtraShot(attack);
+ U32 num=0,den=1;const bool king=::beast_ride::HitScale(attack,num,den);
+ const U32 line=king?0:extra?quest_master::Lines[1]:quest::CopyLine(attack);if(!king&&!shot&&!line)return false;
  const UP player=LocalPlayer();if(!player||attacker!=player||!ReadVictim(module).valid)return false;
+ const U32 step=line?CopyStep(player,line):0;
+ if(king);else if(shot){if(!::echo_release::ShotScale(attack,num,den))return false;if(extra){num*=quest_boost::Permille(step);den*=1000u;}}
+ else if(!quest::CopyScale(attack,step,num,den))return false;
  std::array<int,7> values{};
  __try{memcpy(values.data(),reinterpret_cast<const void*>(hit+0x280),sizeof(values));}
  __except(EXCEPTION_EXECUTE_HANDLER){return false;}
@@ -140,7 +162,7 @@ inline bool ScaleCopy(UP module,UP attacker,UP hit) noexcept {
  for(const auto index:fields)values[index]=static_cast<int>(static_cast<std::int64_t>(values[index])*num/den);
  __try{memcpy(reinterpret_cast<void*>(hit+0x280),values.data(),sizeof(values));}
  __except(EXCEPTION_EXECUTE_HANDLER){frame->patch={};return false;}
- if(copyReports.fetch_add(1)<48)Log("QUEST_COPY_HIT|attack=%u|scale=%u/%u|hp_before=%d|hp_after=%d",attack,num,den,before,values[0]);
+ if(copyReports.fetch_add(1)<48)Log("QUEST_COPY_HIT|attack=%u|step=%u|scale=%u/%u|hp_before=%d|hp_after=%d",attack,step,num,den,before,values[0]);
  return true;
 }
 // The local Undertaker's 绝招 hits as settled (飞行 700000450 /
@@ -152,6 +174,12 @@ inline void UltHitLog(UP module,UP attacker,UP hit) noexcept {
  if(domain!=1||(attack!=700000450&&attack!=700000460))return;
  const int hp=Read<int>(hit+0x280,-1);
  if(ultLines.fetch_add(1)<64)Log("UT_ULT_HIT|attack=%u|victim=%p|hp=%d",attack,reinterpret_cast<void*>(Read<UP>(module+8)),hp);
+}
+// 大狗嚼嚼嚼 蓄力发射: what its blow was worth as settled (log only, 64 lines)
+inline std::atomic<unsigned> launchLines{};
+inline void LaunchHitLog(UP module,UP hit) noexcept {
+ if(!hit||Read<U32>(hit+0x40)!=8975108u)return;
+ if(launchLines.fetch_add(1)<64)Log("BEAST_LAUNCH_HIT|domain=%u|victim=%p|hp=%d",Read<U32>(hit+0x44,~0u),reinterpret_cast<void*>(Read<UP>(module+8)),Read<int>(hit+0x280,-1));
 }
 //  Recluse latent abilities: 7A (8972244, +30% Magic Cocktail) and Quest: Path of the Witch (8972245, +0.1%/stack up to +50% on Sorceries/Incantations/Cocktails).
 inline std::atomic<unsigned> recluseLatentReports{};
@@ -178,13 +206,33 @@ inline bool ScaleRecluseLatent(UP module,UP attacker,UP hit) noexcept {
  if(recluseLatentReports.fetch_add(1)<64)Log("RECLUSE_LATENT_DAMAGE_SCALE|attack=%u|scale=%u/%u|hp_before=%d|hp_after=%d",attack,num,den,before,values[0]);
  return true;
 }
+#include "BlindEcho.inc"
+#include "DrawSwordHit.inc"
+#include "CritVital.inc"   //  致命一击 max HP share
 inline void __fastcall Settlement(UP module,UP attacker,UP hit,bool a4,bool a5,bool a6) {
- UltHitLog(module,attacker,hit);
+ if(::echo_release::IsStrike(attacker,hit)){   // 残影释放: worth what the repeated hit was worth, no bonus on top, nobody counts it
+  PacketPatch own{};(void)Rewrite(hit,::echo_release::StrikeAmount(module),own);
+  __try{
+  if(pack_v1::active.load())pack_v1::HitCall(original,module,attacker,hit,a4,a5,a6);
+  else original(module,attacker,hit,a4,a5,a6);
+ }__finally{Restore(own);}
+  return;
+ }
+ UltHitLog(module,attacker,hit);LaunchHitLog(module,hit);
  if(!Scale(module,attacker,hit)&&!ScaleBurst(module,attacker,hit))(void)ScaleCopy(module,attacker,hit);
+ ::beast_ride::HitSeen(module,hit);
  (void)ScaleRecluseLatent(module,attacker,hit);
  ut_spell_bleed::Probe(module,attacker,hit);   // NightCurse: diagnostics only. SpEffect handles spell bleed.
  float rescue=0.f;const bool rescued=relic_sys::ab10::RescueBefore(module,attacker,hit,rescue);
- original(module,attacker,hit,a4,a5,a6);
+ PacketPatch loose{};Echo(module,attacker,hit,loose);   // 重影斩, before the sword card so its share counts there too
+ auto sword=sword_hit::PrepareHit(module,attacker,hit);
+ if(const int total=crit_vital::Add(module,attacker,hit,loose);total&&sword.amount)sword.amount=(std::min)(ReadVictim(module).hp,U32(total));   // last: no other bonus touches it
+ if(auto* f=OwnerFrame(module,attacker,hit);!f||!f->echoHandled){if(f)f->echoHandled=true;::echo_release::Record(module,attacker,hit);}   // with every bonus above
+ __try{
+  if(pack_v1::active.load())pack_v1::HitCall(original,module,attacker,hit,a4,a5,a6);
+  else original(module,attacker,hit,a4,a5,a6);
+ }__finally{Restore(loose);}
+ draw_sword::Record(sword);
  if(rescued)relic_sys::ab10::RescueAfter(hit,rescue);
 }
 inline bool Prepare(U8* memory,UP start,std::vector<Patch>& patches) {

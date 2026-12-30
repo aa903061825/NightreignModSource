@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup>
+    <Reference Include="SoulsFormats" HintPath="$(MSBuildThisFileDirectory)lib\SoulsFormats.dll" />
+    <Reference Include="ZstdNet" HintPath="$(MSBuildThisFileDirectory)lib\ZstdNet.dll" />
+    <None Include="$(MSBuildThisFileDirectory)lib\x64\libzstd.dll" Link="libzstd.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

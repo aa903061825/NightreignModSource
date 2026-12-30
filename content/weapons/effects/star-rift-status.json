@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"AtkParam_Pc","id":15050387,"set":{"spEffectId0":6903,"statusAilmentAtkPowerCorrectRate":100,"statusAilmentAtkPowerCorrectRate_byPoint":100,"spEffectAtkPowerCorrectRate_byPoint":100}},
+    {"table":"AtkParam_Pc","id":15050388,"set":{"spEffectId0":6903,"statusAilmentAtkPowerCorrectRate":100,"statusAilmentAtkPowerCorrectRate_byPoint":100,"spEffectAtkPowerCorrectRate_byPoint":100}}
+  ]
+}

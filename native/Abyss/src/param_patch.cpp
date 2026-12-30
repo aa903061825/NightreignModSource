@@ -1,5 +1,6 @@
 #include <windows.h>
 #include "param_patch.h"
+#include "pack_bridge.h"
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
@@ -74,6 +75,52 @@ static const char* TableType(int t) {
     return t == kShopLineup ? "SHOP_LINEUP_PARAM" : t == kSystemCommon ? "GAME_SYSTEM_COMMON_PARAM_ST" : t == kNpcThink ? "NPC_THINK_PARAM_ST" : kManagedParamType[t];
 }
 static size_t TableRowSize(int t) { return t == kShopLineup ? 64 : t == kSystemCommon ? 1200 : t == kNpcThink ? 228 : kManagedParamRowSize[t]; }
+// +0x88 -> +0x80 -> +0x80 = the table (accessor 0xE9E680, reader 0xE7DDEB). The index of a table is checked by its name in
+// the game's own list (0x39B3C40, 16 bytes each: wide name, index), so another game build is noticed and not misread.
+// Until now the tables were searched in memory by their looks. The regulation is loaded more than once, an old copy stays
+// readable for the rest of the session, and pages that are not resident are skipped, so the search could take a table the
+static constexpr uintptr_t kRepoSlotRva = 0x3C28880, kRepoNamesRva = 0x39B3C40;
+static constexpr int kRepoIndex[] = {0x0F, 0xF4, 0xF8, 0xC2, 0x14, 0xF7, 0x1D, 0x92, 0x09};
+static_assert(std::size(kRepoIndex) == size_t(kLastTable) + 1);
+static const char* TableName(int t) {
+    return t == kShopLineup ? "ShopLineupParam" : t == kSystemCommon ? "GameSystemCommonParam" : t == kNpcThink ? "NpcThinkParam" : kManagedParamNames[t];
+}
+static bool RepoNamesMatch(uintptr_t image) {
+    __try {
+        for (int t = 0; t <= kLastTable; ++t) {
+            const auto entry = image + kRepoNamesRva + uintptr_t(kRepoIndex[t]) * 16;
+            const auto* wide = *reinterpret_cast<const wchar_t* const*>(entry);
+            if (*reinterpret_cast<const uint32_t*>(entry + 8) != uint32_t(kRepoIndex[t]) || !wide) return false;
+            const char* name = TableName(t);
+            size_t i = 0;
+            for (; name[i]; ++i) if (wide[i] != wchar_t(name[i])) return false;
+            if (wide[i]) return false;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+// Null: the regulation is not loaded (or was dropped).
+static uint8_t* ReadRepo(uintptr_t image, int index) {
+    __try {
+        const auto repo = *reinterpret_cast<const uintptr_t*>(image + kRepoSlotRva);
+        if (!repo) return nullptr;
+        const auto entry = repo + uintptr_t(index) * 0x48;
+        if (!*reinterpret_cast<const uint32_t*>(entry + 0x80)) return nullptr;
+        const auto resource = *reinterpret_cast<const uintptr_t*>(entry + 0x88);
+        const auto holder = resource ? *reinterpret_cast<const uintptr_t*>(resource + 0x80) : 0;
+        return holder ? *reinterpret_cast<uint8_t* const*>(holder + 0x80) : nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+}
+bool ParamPatcher::NativeTable(int t, uint8_t*& base) {
+    base = nullptr;
+    static const auto image = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    static const bool usable = RepoNamesMatch(image);
+    if (!usable || t < 0 || t > kLastTable) return false;
+    base = ReadRepo(image, kRepoIndex[t]);
+    return true;
+}
+bool (*ParamPatcher::nativeLookup)(int, uint8_t*&) = ParamPatcher::NativeTable;
+
 static bool ParseParam(uint8_t* p, size_t available, int t, ParsedParam& out) {
     __try {
         if (!p || t < 0 || t > kLastTable || available < 0x58) return false;
@@ -236,6 +283,71 @@ bool ParamPatcher::AdoptTable(int param, uint8_t* base, size_t size) {
     return true;
 }
 
+bool ParamPatcher::BuildNative(int param, Table& out) {
+    uint8_t* base = nullptr;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!nativeLookup(param, base) || !base || !VirtualQuery(base, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
+        !Readable(mbi.Protect)) return false;
+    return BuildTable(param, base, size_t(uintptr_t(mbi.BaseAddress) + mbi.RegionSize - uintptr_t(base)), out) && CheckTable(param, out);
+}
+// False: the game reads this table somewhere else now.
+static bool StillNative(int t, const uint8_t* base) {
+    uint8_t* now = nullptr;
+    return !ParamPatcher::nativeLookup(t, now) || now == base;
+}
+bool ParamPatcher::AdoptNative() {
+    if (activeTableCount_ != kManagedParamCount || !NativeUsable()) return false;
+    for (int t = 0; t < kManagedParamCount; ++t) {
+        if (tables_[t].live && StillNative(t, tables_[t].base)) continue;
+        Table fresh;
+        if (!BuildNative(t, fresh)) { located_ = false; return false; }
+        tables_[t] = std::move(fresh);
+        if (!Recover(t)) { tables_[t] = {}; located_ = false; return false; }
+    }
+    located_ = true;
+    return true;
+}
+static bool LockWithin(std::recursive_mutex& mutex, unsigned waitMs);
+bool ParamPatcher::FollowMoved(unsigned waitMs) {
+    if (!LockWithin(mutex_, waitMs)) return false;
+    std::lock_guard<std::recursive_mutex> lock(mutex_, std::adopt_lock);
+    if (!NativeUsable()) return false;
+    RecoverOptional();
+    if (!located_) return false;
+    bool moved = false;
+    for (int t = 0; t < activeTableCount_ && !moved; ++t) {
+        uint8_t* now = nullptr;
+        moved = nativeLookup(t, now) && now && now != tables_[t].base;   // null: between two loads, look again
+    }
+    const bool wanted[kOptionalTables] = {curseShopMissing_, curseSystemMissing_, curseThinkMissing_};
+    for (int i = 0; i < kOptionalTables && !moved && applied_ && curse_.on; ++i) {
+        const int t = kManagedParamCount + i;
+        uint8_t* now = nullptr;
+        if (nativeLookup(t, now) && now) moved = tables_[t].base ? now != tables_[t].base : wanted[i] && now != optionalSeen_[i];
+    }
+    if (!moved) return false;
+    const bool written = applied_;
+    const Layers layers = appliedLayers_;
+    // Locate may have completed between two waves, before the host's next
+    // Prepared tick. Only ResumePrepared is allowed to authorize that write.
+    const uint64_t request = written ? preparedRequest_ : interruptedRequest_;
+    RefreshTables();
+    RestoreOwned();
+    const bool clean = !lastConflicts_;   // a row another owner changed stays theirs: no second strength on top of ours
+    const bool ok = AdoptNative() && CaptureBaseline();
+    located_ = ok;
+    const auto pending = curse_;
+    if (written) curse_ = appliedCurse_;
+    if (request && clean && (!written || !ok)) interruptedRequest_ = request;
+    const bool again = ok && written && clean && Apply(layers, appliedLater_, request);
+    curse_ = pending;
+    char text[256];
+    snprintf(text, sizeof text, "PARAM tables moved: SpEffect=%p Correct=%p; adopted=%d; were applied=%d; applied again=%d; ",
+        tables_[kSpEffect].base, tables_[kChaosCorrect].base, ok ? 1 : 0, written ? 1 : 0, again ? 1 : 0);
+    report_ = text + report_;
+    return true;
+}
+
 bool ParamPatcher::CheckTable(int t, Table& tb) {
     tb.live = tb.writable = false;
     if (!tb.base) return false;
@@ -254,7 +366,56 @@ bool ParamPatcher::CheckTable(int t, Table& tb) {
     return exists;
 }
 
+void ParamPatcher::Detach(int t) {
+    if (backups_.empty()) return;
+    auto& tb = tables_[t];
+    Detached old;
+    for (auto& entry : backups_) if (entry.param == t) old.rows.push_back(std::move(entry));
+    if (old.rows.empty()) return;
+    old.base = uintptr_t(tb.base);
+    old.directory = std::move(tb.identity);
+    auto& slots = detached_[t];
+    if (slots[0].base) slots[1] = std::move(slots[0]);
+    slots[0] = std::move(old);
+}
+
+// A previously patched copy may return after its curse was turned off.
+// Do not replace a tracked table or its journal to clean up a different copy.
+void ParamPatcher::RecoverOptional() {
+    for (int t = kManagedParamCount; t <= kLastTable; ++t) {
+        const auto& saved = detached_[t];
+        if (!saved[0].base && !saved[1].base) continue;
+        uint8_t* now = nullptr;
+        if (!nativeLookup(t, now) || !now || now == tables_[t].base ||
+            (uintptr_t(now) != saved[0].base && uintptr_t(now) != saved[1].base)) continue;
+        Table fresh;
+        if (BuildNative(t, fresh) && fresh.base == now) Recover(t, fresh);
+    }
+}
+
+bool ParamPatcher::Recover(int t, const Table& tb) {
+    if (!tb.live || !tb.base) return true;
+    for (auto& saved : detached_[t]) {
+        if (saved.base != uintptr_t(tb.base)) continue;
+        if (saved.directory != tb.identity) { saved = {}; continue; }
+        uint8_t* current = nullptr;
+        if (!tb.writable || !nativeLookup(t, current) || current != tb.base ||
+            !EqualBytes(current, tb.identity.data(), tb.identity.size())) return false;
+        for (const auto& row : saved.rows) {
+            const size_t off = uintptr_t(row.at) - saved.base;
+            if (off < tb.firstData || off >= tb.dataEnd || row.written.size() > tb.dataEnd - off) return false;
+            // A reused address with fresh data and third-party changes are not our writes.
+            auto* at = current + off;
+            if (EqualBytes(at, row.written.data(), row.written.size()) &&
+                !CopyBytes(at, row.bytes.data(), row.bytes.size())) return false;
+        }
+        saved = {};
+    }
+    return true;
+}
+
 bool ParamPatcher::RefreshTables() {
+    RecoverOptional();
     lastQueries_ = 0;
     bool all = true;
     for (int i = 0; i < activeTableCount_ + kOptionalTables; ++i) {
@@ -264,7 +425,9 @@ bool ParamPatcher::RefreshTables() {
         auto& tb = tables_[t];
         if (optional && !tb.base) continue;
         if (tb.base) ++lastQueries_;
-        if (!CheckTable(t, tb)) { tb = {}; if (!optional) all = false; }
+        const bool moved = tb.base && !StillNative(t, tb.base);
+        if (moved) Detach(t);
+        if (moved || !CheckTable(t, tb)) { tb = {}; if (!optional) all = false; }
     }
     located_ = all;
     if (!all) baseline_.ready = false;
@@ -286,9 +449,16 @@ bool ParamPatcher::Locate() {
     }
     bool have[kManagedParamCount]{};
     int found = 0;
-    for (int t = 0; t < kManagedParamCount; ++t) if ((have[t] = CheckTable(t, known[t]))) ++found;
+    for (int t = 0; t < kManagedParamCount; ++t) {
+        have[t] = StillNative(t, known[t].base) && CheckTable(t, known[t]);
+        if (!have[t]) known[t].live = false;
+        else ++found;
+    }
     Table fresh[kManagedParamCount];
-    const auto regions = ReadableRegions();
+    const bool native = NativeUsable();
+    if (native) for (int t = 0; t < kManagedParamCount; ++t)
+        if (!have[t] && BuildNative(t, fresh[t])) { have[t] = true; ++found; }
+    const auto regions = native ? std::vector<Region>{} : ReadableRegions();
     auto scan = [&](uint8_t* begin, uint8_t* end, uint8_t* limit, bool residentOnly) {
         bool need[kManagedParamCount];
         for (int t = 0; t < kManagedParamCount; ++t) need[t] = !have[t];
@@ -309,7 +479,7 @@ bool ParamPatcher::Locate() {
     // finds a part, and reading then would page in up to ~0.5 GB of heap for nothing.
     size_t windowRead = 0;
     static std::atomic<uintptr_t> seenLo{0}, seenHi{0}, readLo{0}, readHi{0};
-    if (found && found < kManagedParamCount) {
+    if (!native && found && found < kManagedParamCount) {
         uintptr_t lo = UINTPTR_MAX, hi = 0;
         for (int t = 0; t < kManagedParamCount; ++t) {
             const auto* b = known[t].live ? known[t].base : fresh[t].base;
@@ -331,7 +501,7 @@ bool ParamPatcher::Locate() {
         seenLo = 0; seenHi = 0;
     }
     for (int t = 0; t < kManagedParamCount; ++t)
-        if (fresh[t].base && !CheckTable(t, fresh[t])) { fresh[t] = {}; have[t] = false; --found; }
+        if (fresh[t].base && !(StillNative(t, fresh[t].base) && CheckTable(t, fresh[t]))) { fresh[t] = {}; have[t] = false; --found; }
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (applied_) return located_;   // applied while the scan ran: its tables stand
     bool all = true;
@@ -339,7 +509,10 @@ bool ParamPatcher::Locate() {
         auto& tb = tables_[t];
         if (tb.base == known[t].base) {   // a table another path (Restore, ...) replaced meanwhile stays as it is
             if (known[t].live) { tb.live = true; tb.writable = known[t].writable; }
-            else tb = std::move(fresh[t]);
+            else {
+                tb = std::move(fresh[t]);
+                if (!Recover(t)) tb = {};
+            }
         }
         if (!tb.base || !tb.live) all = false;
     }
@@ -348,11 +521,19 @@ bool ParamPatcher::Locate() {
     located_ = ok;
     char text[384];
     snprintf(text, sizeof text, "dynamic PARAM locate %d/%d; SpEffect=%p rows=%d; Correct=%p rows=%d; anchors=%s; "
-        "resident %zu MiB, skipped %zu MiB, window %zu MiB",
+        "%s; resident %zu MiB, skipped %zu MiB, window %zu MiB",
         found, kManagedParamCount, tables_[kSpEffect].base, tables_[kSpEffect].rows,
         tables_[kChaosCorrect].base, tables_[kChaosCorrect].rows, ok ? "valid" : "pending",
-        runs.read >> 20, runs.skipped >> 20, windowRead >> 20);
+        native ? "source=repository" : "source=scan", runs.read >> 20, runs.skipped >> 20, windowRead >> 20);
     report_ = text;
+    if (native && !all) {   // which ones: not loaded yet, or a regulation of another version
+        for (int t = 0; t < kManagedParamCount; ++t) if (!tables_[t].live) {
+            uint8_t* at = nullptr;
+            nativeLookup(t, at);
+            snprintf(text, sizeof text, "; %s %s", TableName(t), at ? "refused" : "not loaded");
+            report_ += text;
+        }
+    }
     return ok;
 }
 
@@ -377,6 +558,14 @@ static uint8_t* ScanOptional(uint8_t* begin, uint8_t* end, uint8_t* limit, bool 
 // An optional 深渊 table: one scan the first time a run needs it, newest allocations first. Resident pages first
 // (see ResidentRuns), then the window around the managed tables (the regulation's tables are loaded together).
 bool ParamPatcher::LocateOptional(int table) {
+    if (NativeUsable()) {
+        Table fresh;
+        nativeLookup(table, optionalSeen_[table - kManagedParamCount]);
+        if (!BuildNative(table, fresh)) return false;
+        tables_[table] = std::move(fresh);
+        if (!Recover(table)) { tables_[table] = {}; return false; }
+        return true;
+    }
     const auto regions = ReadableRegions();
     bool adopted = false;
     ResidentRuns runs;
@@ -465,19 +654,21 @@ bool ParamPatcher::Write(int param, uint8_t* at, const void* src, size_t n) {
 // The author's whole-row journal and last-write comparison are retained. Retired
 // allocations and rows changed by another owner are never restored blindly.
 void ParamPatcher::RestoreOwned() {
-    size_t restored = 0, skipped = 0;
+    preparedRequest_ = interruptedRequest_ = 0;
+    size_t restored = 0, skipped = 0, retired = 0;
     for (auto it = backups_.rbegin(); it != backups_.rend(); ++it) {
         const auto& tb = tables_[it->param];
-        if (!tb.live || !tb.writable || !EqualBytes(tb.base, tb.identity.data(), 0x40) || !EqualBytes(it->at, it->written.data(), it->written.size()) ||
+        if (!tb.live) { ++retired; continue; }   // the game reads another table now: nothing of ours is in it
+        if (!tb.writable || !EqualBytes(tb.base, tb.identity.data(), 0x40) || !EqualBytes(it->at, it->written.data(), it->written.size()) ||
             !CopyBytes(it->at, it->bytes.data(), it->bytes.size())) { ++skipped; continue; }
         ++restored;
     }
     backups_.clear(); backupIndex_.clear();
-    lastSkipped_ = skipped;
+    lastSkipped_ = skipped + retired; lastConflicts_ = skipped;
     applied_ = false; actual_.ready = false; murkActive_ = false; phase2Writes_ = 0;
     char text[192];
     snprintf(text, sizeof text, "param restore: %zu rows restored, %zu retired/changed rows skipped; %zu memory queries",
-        restored, skipped, lastQueries_);
+        restored, lastSkipped_, lastQueries_);
     report_ = text;
 }
 void ParamPatcher::Restore() {
@@ -521,14 +712,27 @@ bool ParamPatcher::CaptureBaseline() {
     return true;
 }
 
-bool ParamPatcher::Apply(const Layers& layers, bool laterDay) {
+bool ParamPatcher::ResumePrepared(uint64_t departure, const Layers& layers, const abyss_curse::Spec& curse) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (!departure || interruptedRequest_ != departure || !located_ || applied_ || appliedLater_ ||
+        layers != appliedLayers_ || !(curse == appliedCurse_) || !(curse == curse_) || !NativeUsable()) return false;
+    for (int t = 0; t < kManagedParamCount; ++t) {
+        uint8_t* live = nullptr;
+        if (!nativeLookup(t, live) || !live) return false;
+    }
+    return Apply(layers, false, departure);
+}
+
+bool ParamPatcher::Apply(const Layers& layers, bool laterDay, uint64_t departure) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     const bool runMurkProbe = applied_.load() ? murkActive_.load() : murkRequested_.load();
     lastWrites_ = 0;
     if (!ValidLayers(layers)) { report_ = "refused: layer count outside tuning cap"; return false; }
-    if (!RefreshTables()) { RestoreOwned(); report_ += "; locate fresh PARAM allocations"; return false; }
-    RestoreOwned();
-    if (lastSkipped_) { report_ += "; refused rearm after an external row change"; return false; }
+    if (!RefreshTables()) {
+        RestoreOwned();
+        if (!AdoptNative()) { report_ += "; locate fresh PARAM allocations"; return false; }
+    } else RestoreOwned();
+    if (lastConflicts_) { report_ += "; refused rearm after an external row change"; return false; }
     for (int t = 0; t < activeTableCount_; ++t) if (!tables_[t].writable) { report_ = "refused: PARAM table not writable"; return false; }
     if (!CaptureBaseline()) { report_ = "refused: invalid runtime representative baseline"; return false; }
 
@@ -618,12 +822,19 @@ bool ParamPatcher::Apply(const Layers& layers, bool laterDay) {
         memcpy(bytes.data() + field.offset, &f, sizeof f);
         return true;
     };
+    const auto* packHost=pack_bridge::Active();
     for (const auto& [target, owner] : owners) {
         Planned item{sp.Row(target), std::vector<uint8_t>(sp.rowSize), sourceRows.at(owner.source)};
         if (!item.at || !CopyBytes(item.before.data(), item.at, sp.rowSize)) { report_ = "target row retired"; return false; }
         // 深渊: the 深夜 row of the curse level and the class curses replace 永夜's 深夜 3 source.
-        if (curse_.on && (!CurseSource(owner.ids, item.bytes) || !CurseScale(item.bytes, owner.group, laterDay))) {
+        if (curse_.on && (!CurseSource(owner.group, owner.ids, item.bytes) || !CurseScale(item.bytes, owner.group, laterDay))) {
             report_ = "refused: 深渊 strength row missing or overflowing"; return false;
+        }
+        if(packHost&&kHealthField.offset+sizeof(float)<=item.bytes.size()){
+            float rate{};
+            memcpy(&rate,item.bytes.data()+kHealthField.offset,sizeof rate);
+            rate=pack_bridge::Enemy(packHost,owner.group,laterDay,curse_.on,curse_.Total(),curse_.Push(),curse_.Strength(),rate);
+            memcpy(item.bytes.data()+kHealthField.offset,&rate,sizeof rate);
         }
         // 坚韧: toughnessDamageCutRate only reaches the flinch toughness; break poise (SA)
         // takes saReceiveDamageRate, the same field native depth and co-op scaling use.
@@ -669,6 +880,8 @@ bool ParamPatcher::Apply(const Layers& layers, bool laterDay) {
     actual_ = ReadStats(baseline_.sourceRow);
     if (!actual_.ready) { RestoreOwned(); report_ += "; actual field readback failed"; return false; }
     applied_ = true;
+    appliedLayers_ = layers; appliedLater_ = laterDay; appliedCurse_ = curse_;
+    preparedRequest_ = laterDay ? 0 : departure;
     uint16_t redBase = 0, redInput = 0;
     size_t chainInputs = 0;
     if (activeTableCount_ == kManagedParamCount) {
@@ -749,6 +962,23 @@ static bool LockWithin(std::recursive_mutex& mutex, unsigned waitMs) {
         if (GetTickCount64() - start >= waitMs) return false;
         Sleep(1);
     }
+}
+
+ParamPatcher::NativeApply ParamPatcher::PrepareWorld(bool proven, const Layers& layers, const abyss_curse::Spec& curse,
+                                                      bool laterDay, unsigned waitMs, std::string& detail) {
+    detail.clear();
+    if (!LockWithin(mutex_, waitMs)) return NativeApply::Busy;
+    std::lock_guard<std::recursive_mutex> lock(mutex_, std::adopt_lock);
+    // Different curses can have identical DerivedLayers. A pending SetCurse has not yet changed the live rows.
+    const bool match = applied_ && appliedLayers_ == layers && appliedCurse_ == curse && appliedLater_ == laterDay;
+    if (!proven || match) {
+        if (FollowMoved(0)) detail = report_;
+        if (applied_) return NativeApply::Already;
+        if (!proven) return NativeApply::Unproven;
+    }
+    const auto result = ApplyForWorldGeneration(layers, curse, laterDay, 0);
+    detail = report_;
+    return result;
 }
 
 ParamPatcher::NativeApply ParamPatcher::ApplyForWorldGeneration(const Layers& layers, const abyss_curse::Spec& curse, bool laterDay, unsigned waitMs) {

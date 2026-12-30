@@ -11,7 +11,9 @@ inline constexpr U32 Magic = 0x31444c42u, Max = 6;
 inline constexpr U8 Version = 2;
 enum : U8 { Hello = 1, Want, State, View };
 enum : U8 { Launched = 1, Dead = 2, Fading = 4, NoPoint = 8, Offered = 16 };
-inline constexpr Id HelloMs = 1500, SilentMs = 6000, RequestMs = 2500, RetryMs = 350;
+inline constexpr Id HelloMs = 1500, SilentMs = 6000, RequestMs = 2500, RetryMs = 350, ProxyWarpMs = 250;
+inline constexpr Id AsleepMs = 600;   // room owner: an offered one still switched off here this long is given back to the caster
+inline constexpr float ProxyWarpM = 10.0F;
 
 // Each timestamp makes a round trip to its origin. echo = client's Hello, stamp = owner's State.
 // epoch changes at Off, world / player replacement, or room / owner change.
@@ -95,6 +97,7 @@ struct Actor {
     U32 slot{S::NoSlot}, level{}, request{}, alias{}, group{};
     bool proxy{}, observed{};
     Id offerUntil{};    // room owner only: no combat or third-party copies before the caster has a proxy
+    Pos shown{}; Id shownAt{};   // copy only: where it stood from our placement point, to see the owner's warp
 };
 struct Room {
     UP world{}, player{};
@@ -109,6 +112,7 @@ struct Room {
     Actor actors[Max]{};
 };
 inline Room room{};
+inline Trail trails[Max]{};   // room owner only, by room.actors slot: ground a teammate caster stood on (our own is blaidd::trail)
 inline U32 requestSeq{};
 inline bool Team() noexcept { return C::party.count > 1 || C::Client() || ab10::InRoom(); }
 inline bool InSession(const C::PartyV1& p) noexcept {
@@ -147,11 +151,15 @@ inline bool OwnEntry(const Peer& p, const Entry& e, Id now) noexcept {
     }
     return p.accepted && p.accepted == e.request;
 }
+// this read the row from +0x70 (the character type), so every shared Blaidd was refused and deleted on the frame
+// he was made, and each caster fell back to one only he could see (2.8.2 beta7 owner logs: 40 of 40).
+inline bool His(UP chr, U32 alias, U32 group, U32 slot) noexcept {
+    return Read<UP>(chr) == imageBase + N::EnemyVtable && N::NpcRow(chr) == kNpc &&
+        Read<U32>(chr+0x78) == alias && Read<U32>(chr+0x7c) == S::High(group, slot);
+}
 inline bool Ours(const Actor& a) noexcept {
     const auto& u = a.u;
-    return u.actor && u.world == N::World() && C::Resolves(u.world, u.actor, u.handle) &&
-        Read<UP>(u.actor) == imageBase + N::EnemyVtable && Read<U32>(u.actor+0x70) == kNpc &&
-        Read<U32>(u.actor+0x78) == a.alias && Read<U32>(u.actor+0x7c) == S::High(a.group, a.slot);
+    return u.actor && u.world == N::World() && C::Resolves(u.world, u.actor, u.handle) && His(u.actor, a.alias, a.group, a.slot);
 }
 // Native deletion is deferred. Retry a refused queue operation, never touch a later occupant.
 inline Actor retiring[S::Slots]{};
@@ -242,6 +250,7 @@ inline bool Receive(Id from, const U8* data, U32 size, ULONGLONG now) noexcept {
         for (auto& a : room.actors) if (a.u.actor && !a.proxy && a.u.number == m.number && a.slot == m.slot && Ours(a)) {
             if (a.offerUntil) {
                 if (from != a.caster || now >= a.offerUntil || p->accepted != a.request) return true;
+                if (!N::ReadActor(room.world,a.u.actor).aiKnown) return true;   // switched off here: the caster asks again (RetryMs)
                 a.offerUntil = 0; a.u.born = p->last = now; room.dirty = true;
                 Log("AB10_BLAIDD_COMMIT|caster=%llu|seq=%u|n=%u|slot=%u",from,a.request,a.u.number,a.slot);
             }
@@ -302,15 +311,17 @@ inline bool Create(Actor& a, const Entry& e, U32 map, Pos at, Pos home, Id now) 
     Fill(init,map,at,e.yaw,placed ? player : 0);
     const UP chr = S::Construct(init,e.slot,e.number,&Delete);
     if (!chr) { Log("AB10_BLAIDD_SPAWN_REJECT|n=%u|slot=%u|host=%u|route=%s|part_count=%d",e.number,unsigned(e.slot),unsigned(room.host),placed ? "f6" : "bare",count); return false; }
-    a = Actor{}; a.proxy = !room.host; a.slot = e.slot; a.level = e.level; a.caster = e.caster; a.request = e.request;
+    a = Actor{}; trails[&a-room.actors] = Trail{}; a.proxy = !room.host; a.slot = e.slot; a.level = e.level; a.caster = e.caster; a.request = e.request;
     a.alias = S::rt.alias; a.group = S::rt.group;
     auto& u = a.u; u.actor = chr; u.world = room.world; u.handle = Read<Id>(chr+8); u.number = e.number;
     u.born = now; u.map = map; u.asked = at; u.placed = placed; a.trackAt = now;
     UP held{};
-    if (!Ours(a) || (!placed && !N::Detach(chr,held)) || (a.proxy && !N::Place(chr,home))) {
+    const char* why = !Ours(a) ? "identity" : !placed && !N::Detach(chr,held) ? "detach" : a.proxy && !N::Place(chr,home) ? "home" : nullptr;
+    if (why) {
+        const U32 type = Read<U32>(chr+0x70), row = N::NpcRow(chr), low = Read<U32>(chr+0x78), high = Read<U32>(chr+0x7c);
         if (Read<UP>(chr) == imageBase + N::EnemyVtable) (void)Delete(u.world,chr,u.handle);
         else (void)N::Delete(u.world,chr,u.handle);
-        Log("AB10_BLAIDD_SPAWN_REJECT|n=%u|slot=%u|why=identity_detach_or_home",e.number,a.slot);
+        Log("AB10_BLAIDD_SPAWN_REJECT|n=%u|slot=%u|why=%s|row=%u|type=%u|id=%08x:%08x|want=%08x:%08x",e.number,a.slot,why,row,type,low,high,a.alias,S::High(a.group,a.slot));
         a = Actor{}; return false;
     }
     Log("AB10_BLAIDD_%s|n=%u|caster=%llu|req=%u|slot=%u|id=%08x:%08x|owner=%llu|route=%s|map=%08x|block=%u|level=%u|age=%u|part_count=%d|at=%.2f,%.2f,%.2f",
@@ -371,8 +382,8 @@ inline void Summon(Peer& p, Id now) noexcept {
     const Pos aim = From(r.point,m.goal);
     const bool match = t.actor && Near(t.point,aim.x,aim.y,aim.z,5.0F);
     const Pos goal = match ? t.point : aim;
-    // Attach refuses a nonempty group for the entire world. Wait for deferred solo deletes.
-    if ((!S::rt.attached || S::rt.world != room.world) && S::Inspect(room.world).occupied) return;
+    // This PC's own characters in the group don't matter (the parked clones of an 执行者 with 影切 kept every cast waiting).
+    if ((!S::rt.attached || S::rt.world != room.world) && S::Shared(S::Inspect(room.world))) return;
     if (!C::AttachOwner(room.world)) { Expire(p,"attach",now); return; }
     // Reuse only this summoner's own vacant slot after the 60 s cooldown. One new slot per
     // cast would exhaust the 76 never-used slots (shared with 罪人) in a six-player run.
@@ -433,6 +444,7 @@ inline void OwnerActor(Actor& a, Id now) noexcept {
     if (a.offerUntil) {
         if (now >= a.offerUntil || !C::Member(a.caster)) { Release(a,"offer_expired"); return; }
         const auto waiting = N::ReadActor(room.world,u.actor);
+        if (waiting.valid && !waiting.aiKnown && now-u.born >= AsleepMs) { Release(a,"asleep"); return; }
         if (waiting.valid && waiting.aiKnown && waiting.aiEnabled) (void)N::Ai(waiting.identity,false);
         return;
     }
@@ -455,8 +467,12 @@ inline void OwnerActor(Actor& a, Id now) noexcept {
     if (u.dead) return;
     const UP caster = Character(a.caster,now);
     if (caster) {
-        const Pos pos = N::CurrentPoint(caster);
-        if (N::Finite(pos) && !Near(pos,r.point.x,r.point.y,r.point.z,kFarM)) { Recall(a,"far",now); return; }
+        const bool own = caster == room.player;
+        Trail& walked = own ? trail : trails[&a-room.actors];
+        if (!own) Remember(walked,caster,now);
+        const Went went = Follow(u,walked,caster,r,now);
+        if (went == Went::Lost) { Recall(a,"far",now); return; }
+        if (went == Went::Warped) { room.dirty = true; (void)S::Publish(a.slot); }
     }
     if (now-u.born < kActWindowMs && !u.faced && !u.target) {
         const Pos home = N::Placement(u.actor);
@@ -530,7 +546,7 @@ inline void ClientSend(Id now) noexcept {
         }
         if (!listed) {
             Release(*copy,"offer_withdrawn");
-            room.retry = now+RequestMs;
+            Expire(*p,"offer_withdrawn",now); return;   // the owner will not run him: ours at once
         }
         else {
             if (!(listed->flags & Offered) || !Fresh(now,room.received,SilentMs)) {
@@ -596,6 +612,19 @@ inline void ProxyEffects(Actor& a, const N::Reading& r) noexcept {
     Log("AB10_BLAIDD_PROXY_BUFF|n=%u|slot=%u|look=%u|frost=%u|level=%u|on=%u|fx_in=%u|summon=%u|hp=%u/%u",
         u.number,a.slot,unsigned(look),unsigned(frost),a.level,unsigned(level),unsigned(fx),unsigned(N::HasEffect(u.actor,kSummon)),r.hp,r.maximumHp);
 }
+// The owner warped him to his summoner: the native transform sync moves the copy, the entrance effect is ours to repeat.
+// Measured from our placement point, which a recenter moves with him.
+inline void ProxyWarp(Actor& a, const N::Reading& r, Id now) noexcept {
+    const Pos base = N::Placement(room.player);
+    if (!N::Finite(base) || !N::Finite(r.point)) return;
+    const Pos at = Point(Relative(r.point,base));
+    const bool jumped = a.u.buffed && Fresh(now,a.shownAt,ProxyWarpMs) && Flat(at,a.shown) > ProxyWarpM;
+    if (jumped) {
+        N::ApplyHere(a.u.actor,kFxIn);
+        Log("AB10_BLAIDD_PROXY_WARP|n=%u|slot=%u|moved=%.1f",a.u.number,a.slot,double(Flat(at,a.shown)));
+    }
+    a.shown = at; a.shownAt = now;
+}
 inline void ProxyActor(Actor& a, const Pos& here, bool settled, Id now) noexcept {
     auto& u = a.u;
     if (!Ours(a)) { Release(a,"lost"); return; }
@@ -631,6 +660,7 @@ inline void ProxyActor(Actor& a, const Pos& here, bool settled, Id now) noexcept
         if (C::Off(home,N::Placement(u.actor))) (void)N::Place(u.actor,home);
     }
     if (!(e->flags & (Dead | Offered))) ProxyEffects(a,r);
+    ProxyWarp(a,r,now);
     if (a.viewAt && now >= a.viewAt && settled) {
         PublishView(a); a.viewAt = (e->flags & Offered) ? now+RetryMs : 0;
     }
@@ -664,7 +694,7 @@ inline void Client(Id now) noexcept {
         float dist{}, rise{};
         if (!I::Apart(at,here,dist,rise) || !CanMake(e.flags,dist,rise)) continue;
         const auto view = S::Inspect(room.world);
-        if (!view.valid || view.group != m.group || !S::Free(view,e.slot) || (view.occupied && !S::rt.attached)) continue;
+        if (!view.valid || view.group != m.group || !S::Free(view,e.slot) || (!S::rt.attached && S::Shared(view))) continue;
         auto* a = FreeActor();
         if (!a || !C::AttachCopy(room.world,m.alias)) continue;
         if (!Create(*a,e,map,at,home,now)) { p->makeAfter = now+C::MakeBackoffMs; continue; }

@@ -235,6 +235,69 @@ static void FriendFlicker() {   // the inviter drops off the friends list for un
     Check(b.Read().stage == CardStage::None && RowFor(a.Read(), 2) && RowFor(a.Read(), 2)->state == PeerState::InRoom, "already in the room: no card, inviter sees them in");
 }
 
+// ---- real Steam (abyss_lan_board.h): two games, each with its run folder, and launchers that carry lan-say.txt to the
+// other side's lan-room.txt. Nobody here is anybody's Steam friend.
+static std::string Text(const std::wstring& path) { std::string s; return abyss_lan_board::Board::Load(path, s) ? s : std::string("<none>"); }
+static void Put(const std::wstring& path, const std::string& text) {
+    const HANDLE h = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr); DWORD n{};
+    Check(h != INVALID_HANDLE_VALUE && WriteFile(h, text.data(), DWORD(text.size()), &n, nullptr), "test file written"); CloseHandle(h);
+}
+static void BoardRooms() {
+    namespace lb = abyss_lan_board; std::vector<lb::Row> r;
+    // the launcher's own text (LanInviteFileTests has the same line)
+    const std::string good = "EldenNR-LanRoom 1 1761300000123\n76561199000000002\tL1|109775240999999999|76561199000000002|76561199000000001:7\t\n76561199000000001\t\tY1|76561199000000002|7|1\n";
+    Check(lb::ParseRoom(good, 1761300000123 + 15000, r) == lb::Read::Ok && r.size() == 2 && r[0].id == 76561199000000002ull && r[1].reply == "Y1|76561199000000002|7|1" && r[1].invite.empty(), "room file");
+    Invite inv; Check(DecodeInvite(r[0].invite, inv) && SerialFor(inv, 76561199000000001ull) == 7, "its invitation decodes");
+    Check(lb::ParseRoom(good, 1761300000123 + 15001, r) == lb::Read::Stale && r.empty(), "a closed launcher's file is stale");
+    Check(lb::ParseRoom("EldenNR-LanRoom 1 5\n", 5, r) == lb::Read::Ok && r.empty(), "nobody else in the room");
+    for (const char* s : {"x", "\n", "EldenNR-LanRoom 1 \n", "EldenNR-LanRoom 1 5", "EldenNR-LanRoom 1 5\n1\t\n", "EldenNR-LanRoom 1 5\n0\t\t\n", "EldenNR-LanRoom 1 5\nx\t\t\n", "EldenNR-LanRoom 1 5\n1\t\t\t\n", "EldenNR-LanRoom 2 5\n"})
+        Check(lb::ParseRoom(s, 5, r) == lb::Read::Bad && r.empty(), "a broken room file lists nobody");
+    std::string many = "EldenNR-LanRoom 1 5\n"; for (int i = 0; i < 17; ++i) many += "9\t\t\n"; Check(lb::ParseRoom(many, 5, r) == lb::Read::Bad, "too many rows");
+
+    wchar_t temp[MAX_PATH]{}; GetTempPathW(MAX_PATH, temp);
+    const std::wstring base = std::wstring(temp) + L"abyss-lan-board-" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(base.c_str(), nullptr);
+    Lan lan; lan.names = {{11, "Host"}, {12, "Guest"}}; End he{&lan, 11}, ge{&lan, 12};
+    lb::Board hb, gb; hb.root = base + L"\\h"; gb.root = base + L"\\g"; hb.log = gb.log = TestLog;
+    CreateDirectoryW(hb.root.c_str(), nullptr); CreateDirectoryW(gb.root.c_str(), nullptr);
+    auto end = [](End& e) { auto a = Endpoint(e); a.friendCount = &lb::Count; a.friendAt = &lb::At; a.presence = &lb::Presence; a.setPresence = &lb::SetPresence; return a; };
+    Net host, guest; host.Attach(end(he), FakeBridge(), TestLog, true); guest.Attach(end(ge), FakeBridge(), TestLog, true);
+    AtHall(he, 100, 11); AtHall(ge, 200, 12); he.bridge.st.backend = ge.bridge.st.backend = 2;
+    Party hp = Room(100, 11, 11, {11}), gp = Room(200, 12, 12, {12}); std::uint64_t now = 90000; logs.clear();
+    auto games = [&](int steps) { for (int i = 0; i < steps; ++i) { cur = &he; lb::here = &hb; host.Tick(now, hp); cur = &ge; lb::here = &gb; guest.Tick(now, gp); cur = nullptr; now += 250; } lb::here = &lb::board; };
+    auto carry = [&](const lb::Board& from, Id id, const lb::Board& to) {
+        const auto say = Split(Text(from.root + lb::SayName), '\n'); Check(say.size() == 4 && say[0] == lb::SayMagic, "a whole say file");
+        Put(to.root + lb::RoomName, lb::RoomMagic + std::to_string(lb::UnixMs()) + "\n" + std::to_string(id) + "\t" + say[1] + "\t" + say[2] + "\n");
+    };
+    auto launchers = [&] { carry(hb, 11, gb); carry(gb, 12, hb); };
+    games(1); Check(Text(hb.root + lb::SayName) == "EldenNR-LanSay 1\n\n\n" && host.Read().lan && host.Read().count == 0, "says it can be invited; nobody listed yet");
+    launchers(); games(1);
+    auto h = host.Read(); Check(h.ready && h.count == 1 && RowFor(h, 12) && RowFor(h, 12)->state == PeerState::Online && RowFor(h, 12)->name == "Guest" && lan.writes == 0, "the teammate is listed, Steam's rich presence is not used");
+    host.Invite(12); games(1); launchers(); games(1);
+    auto g = guest.Read(); Check(g.stage == CardStage::Invited && g.from == 11 && g.fromName == "Host", "the invitation arrives");
+    guest.Accept(); games(1); Check(ge.bridge.joins.size() == 1 && ge.bridge.joins[0] == std::make_pair(Id(100), Id(11)), "accept joins the host's room");
+    launchers(); games(1); Check(RowFor(host.Read(), 12)->state == PeerState::Joining, "the answer arrives");
+    AtHall(ge, 100, 11); ge.bridge.st.backend = 2; ge.bridge.st.joinState = 7; gp = Room(100, 11, 12, {11, 12}); hp = Room(100, 11, 11, {11, 12}); games(2);
+    Check(guest.Read().stage == CardStage::Joined && RowFor(host.Read(), 12)->state == PeerState::InRoom && host.Read().roomCount == 2, "in the room");
+    Check(Text(hb.root + lb::SayName) == "EldenNR-LanSay 1\n\n\n", "the invitation is withdrawn");
+    Put(hb.root + lb::RoomName, lb::RoomMagic + std::to_string(lb::UnixMs() - 16000) + "\n12\t\t\n"); games(1);
+    Check(host.Read().lan && host.Read().count == 0 && Logged("ABYSS_LAN_BOARD|room=stale") == 1, "launcher closed: the list empties");
+    // the launcher holding the file open does not lose a record
+    lb::here = &hb; const HANDLE held = CreateFileW((hb.root + lb::SayName).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    Check(!lb::SetPresence(nullptr, InviteKey, "later") && hb.unsaid, "refused while held"); CloseHandle(held);
+    lb::Count(nullptr, 4); Check(Text(hb.root + lb::SayName) == "EldenNR-LanSay 1\nlater\n\n" && !hb.unsaid, "written on the next step"); lb::here = &lb::board;
+    // the emulator's backend behind a real-Steam launch turns it off
+    he.bridge.st.backend = 1; games(1); Check(!host.Read().lan, "another backend: off");
+    for (const auto& b : {hb.root, gb.root}) { for (const wchar_t* f : {lb::SayName, lb::RoomName, lb::SayTemp}) DeleteFileW((b + f).c_str()); RemoveDirectoryW(b.c_str()); }
+    RemoveDirectoryW(base.c_str());
+
+    SetEnvironmentVariableW(L"ELDENNR_LAN_MODE", L"steam"); SetEnvironmentVariableW(L"ELDENNR_LAN_RUN_ROOT", L"C:\\run"); SetEnvironmentVariableW(L"ELDENNR_STEAM_LAN", nullptr);
+    Check(!Net::LanLaunch(), "an ordinary Steam game: Steam's own invite window");
+    SetEnvironmentVariableW(L"ELDENNR_STEAM_LAN", L"1"); Check(Net::LanLaunch(), "a launcher room on real Steam");
+    SetEnvironmentVariableW(L"ELDENNR_LAN_MODE", L"esl"); Check(Net::LanLaunch() && !lb::Launched(), "the emulator as before");
+    for (const wchar_t* v : {L"ELDENNR_LAN_MODE", L"ELDENNR_LAN_RUN_ROOT", L"ELDENNR_STEAM_LAN"}) SetEnvironmentVariableW(v, nullptr);
+}
+
 // ---- the game's own 邀请成员 (abyss_lan_native_invite.h): slots from the flat wrappers, then fake
 // emulator interfaces whose vtables get the hooks, called the way the game calls them.
 namespace fake_native {
@@ -319,6 +382,7 @@ int main(int argc, char** argv) {
         Codec();
         Invitations();
         FriendFlicker();
+        BoardRooms();
         NativeInvite(steamApi.empty() ? nullptr : steamApi.c_str());
     } catch (const std::exception& e) {
         std::cerr << "FAIL after " << checks << " checks: " << e.what() << "\n";

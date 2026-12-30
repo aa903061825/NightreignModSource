@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":8972197,"set":{"physicsAttackRate":1.11,"magicAttackRate":1.11,"fireAttackRate":1.11,"thunderAttackRate":1.11,"darkAttackRate":1.11}},
+    {"table":"PermanentBuffParam","id":8972197,"set":{"numericValue":11}}
+  ]
+}

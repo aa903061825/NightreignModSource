@@ -1,0 +1,22 @@
+{
+  "text": [
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8974004,0,"大幅降低血量上限，提升专注值上限与消耗，持续恢复专注值\n专注值会承担90%的伤害，耗尽时受到的伤害暂时增加",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8974004,0,"大幅降低ＨＰ上限，提升ＦＰ上限與消耗，並持續恢復ＦＰ\nＦＰ會承擔90%的傷害，耗盡時受到的傷害暫時增加",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8974004,0,"Halves max HP, raises max FP and FP costs, restores FP\nFP absorbs 90% of damage taken. Briefly vulnerable when FP runs out",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8974004,0,"最大HPが半減し、最大FPと消費FPが増え、FPが徐々に回復する\n被ダメージの90%をFPで肩代わりし、FPが尽きると短時間被ダメージが増える",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/korkr/item_dlc01.msgbnd.dcx",8974004,0,"최대 HP가 크게 줄지만 최대 FP와 소비 FP가 늘고 FP를 지속적으로 회복한다\n받는 대미지의 90%를 FP로 대신하며 FP가 바닥나면 잠시 받는 대미지가 증가한다",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/deude/item_dlc01.msgbnd.dcx",8974004,0,"Senkt max. LP stark, erhöht max. FP und FP-Kosten und regeneriert allmählich FP\nFP fangen 90% des Schadens ab. Ohne FP kurzzeitig verwundbarer",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/frafr/item_dlc01.msgbnd.dcx",8974004,0,"Réduit fortement les PV max., augmente les PC max. et les coûts en PC et régénère les PC\nLes PC absorbent 90% des dégâts. Vulnérabilité temporaire quand ils s'épuisent",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/itait/item_dlc01.msgbnd.dcx",8974004,0,"Riduce molto i PV massimi, aumenta i PA massimi e i costi in PA e rigenera i PA\nI PA assorbono il 90% dei danni. Esaurirli rende vulnerabili per breve tempo",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/polpl/item_dlc01.msgbnd.dcx",8974004,0,"Znacznie obniża maks. PŻ, ale zwiększa maks. PS i koszty PS oraz stopniowo odnawia PS\nPS pochłaniają 90% obrażeń. Wyczerpanie PS na krótko zwiększa otrzymywane obrażenia",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/porbr/item_dlc01.msgbnd.dcx",8974004,0,"Reduz muito os PV máximos, aumenta os PF máximos e os custos de PF e recupera PF aos poucos\nPF absorvem 90% do dano. Esgotá-los causa vulnerabilidade temporária",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/rusru/item_dlc01.msgbnd.dcx",8974004,0,"Сильно снижает макс. ОЗ, повышает макс. ОК и расход ОК и постепенно восстанавливает ОК\nОК поглощают 90% урона. Когда они иссякают, вы ненадолго становитесь уязвимее",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/spaar/item_dlc01.msgbnd.dcx",8974004,0,"Reduce mucho los PS máx., aumenta los PC máx. y el costo de PC y regenera PC\nLos PC absorben el 90% del daño. Al agotarse, sufres más daño brevemente",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/spaes/item_dlc01.msgbnd.dcx",8974004,0,"Reduce mucho los PS máx., aumenta los PC máx. y el coste de PC y regenera PC\nLos PC absorben el 90% del daño. Al agotarse, sufres más daño brevemente",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/thath/item_dlc01.msgbnd.dcx",8974004,0,"ลด HP สูงสุดอย่างมาก แต่เพิ่ม FP สูงสุดและ FP ที่ใช้ และค่อย ๆ ฟื้น FP\nใช้ FP รับความเสียหาย 90% แทน เมื่อ FP หมดจะรับความเสียหายเพิ่มชั่วคราว",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/araae/item_dlc01.msgbnd.dcx",8974004,0,"ﻳﺨﻔﺾ ﺍﻟﺼﺤﺔ ﺍﻟﻘﺼﻮﻯ ﻛﺜﻴﺮﺍ ﻭﻳﺰﻳﺪ ﺍﻟﺘﺮﻛﻴﺰ ﺍﻟﺄﻗﺼﻰ ﻭﺍﺳﺘﻬﻠﺎﻙ ﺍﻟﺘﺮﻛﻴﺰ ﻭﻳﺴﺘﻌﻴﺪ ﺍﻟﺘﺮﻛﻴﺰ ﺗﺪﺭﻳﺠﻴﺎ\nﻳﺘﺤﻤﻞ ﺍﻟﺘﺮﻛﻴﺰ 90% ﻣﻦ ﺍﻟﻀﺮﺭ ﻭﻋﻨﺪ ﻧﻔﺎﺩﻩ ﻳﺰﺩﺍﺩ ﺍﻟﻀﺮﺭ ﺍﻟﻤﺘﻠﻘﻰ ﻣﺆﻗﺘﺎ",[20,24,50,52,53,410,412,414,420,421]]
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":8974004,"set":{"maxHpRate":0.5,"maxMpRate":2,"changeMpRate":-1,"changeMpPoint":0,"artsConsumptionRate":1.5,"magicConsumptionRate":1.5,"shamanConsumptionRate":1.5,"miracleConsumptionRate":1.5,"goodsConsumptionRate":1.5}}
+  ]
+}

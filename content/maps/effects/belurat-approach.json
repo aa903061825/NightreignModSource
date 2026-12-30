@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"WorldMapPointParam","id":165584008,"set":{"gridXNo":42,"gridZNo":36,"posX":21.15,"posY":163.6,"posZ":114.47}},
+    {"table":"WorldMapPointParam","id":165584020,"set":{"gridXNo":42,"gridZNo":36,"posX":21.15,"posY":163.6,"posZ":114.47}}
+  ]
+}

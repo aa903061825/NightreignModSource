@@ -35,6 +35,11 @@ Code ScopedClientRewardGate(UP accepted,UP rejected,const ClientDuplicateSlots& 
  c.bytes({0xA8,0x01});auto online=c.jcc(0x85);
  c.bytes({0x83,0xFE,0xFF});auto valid=c.jcc(0x85);c.absolute(rejected);
  c.label(online,c.b.size());c.bytes({0x83,0xFE,0xFF});auto invalid=c.jcc(0x84);
+ // Alone, but NRSC still in the room it left (mode 0x41 all run: no orbs from sinners, bosses, camps; FB-66202247). The game's own session
+ // tells: state 0 = nobody else, 3 host, 6 client. Nobody can make a second copy then, so the players 4..6 check below does not count either.
+ c.bytes({0x41,0x53,0x49,0xBB});c.u64(slots.session);c.bytes({0x4D,0x8B,0x1B,0x4D,0x85,0xDB});auto noSession=c.jcc(0x84);
+ c.bytes({0x41,0x83,0x7B,0x0C,0x00});auto inSession=c.jcc(0x85);c.bytes({0x41,0x5B});c.absolute(accepted);
+ c.label(noSession,c.b.size());c.label(inSession,c.b.size());c.bytes({0x41,0x5B});
  c.bytes({0x83,0xE0,0x24});auto client=c.jcc(0x84);
  std::vector<std::size_t> keep;
  c.bytes({0x41,0x52,0x41,0x53,0x49,0xBB});c.u64(reinterpret_cast<UP>(&recipientScope));

@@ -1,8 +1,11 @@
 #include "peer_session/PeerSessionRuntime.hpp"
 #include "expedition_solo.hpp"
 #include "network_tools.hpp"
+#include "pair_relink.hpp"
+#include "stale_match.hpp"
 #include "lan_party.hpp"
 #include "coop_guard.hpp"
+#include "steam_lan_route.hpp"
 
 namespace revenantfix::internal {
 
@@ -73,6 +76,8 @@ int __fastcall HookNativeEventPairRead(
         record_pair, static_cast<unsigned>(event_id), out_payload, payload_size);
     return 0;
   }
+  if (result > 0 && uint32_t(result) <= payload_size && (event_id == 0x94 || event_id == 0x96))
+    stale_match::Receive(record_pair,event_id,out_payload,result,direct_caller_rva);
   if (result > 0 && event_id == 0x94 && out_payload != nullptr &&
       payload_size == kBhrcNativeEvent94MaxPayloadSize) {
     CaptureBhrcMigratableNativeEvent94(
@@ -92,7 +97,6 @@ int __fastcall HookNativeEventPairRead(
   // The active old-member FriendJoin belongs to the saved-descriptor /
   // previous-session owner. Letting the generic state-7 reader take its
   // one-shot candidate would recreate the lobby GuestReady/Matching owner
-  // before the cancel -> idle -> previous-session adapter handoff can run.
   const BhrcExpeditionProbeAttempt probe = SnapshotBhrcExpeditionProbe();
   if (BhrcProbeForbidsGenericState7Event94(probe)) {
     return 0;
@@ -616,8 +620,13 @@ const char* RevenantFixSteamControlPacketTypeName(uint16_t type) {
       return "coop_guard_report";
     case kRevenantFixSteamControlPacketTypeCoopGuardVote:
       return "coop_guard_vote";
+    case pair_relink::packet_type: return "native_pair_relink";
     case kRevenantFixSteamControlPacketTypeCoopGuardHello:
       return "coop_guard_hello";
+    case kRevenantFixSteamControlPacketTypeCoopGuardRoom:
+      return "coop_guard_room";
+    case kRevenantFixSteamControlPacketTypeCoopGuardTree:
+      return "coop_guard_tree";
     default:
       return "unknown";
   }
@@ -849,7 +858,14 @@ void HandleBhrcSteamLobbyEnter(const SteamLobbyEnterLite& entered) {
              lobby == preflight.master_lobby_id) {
     role = "returning_A";
   }
+  Log("STEAM_JOIN_DIAG enter_context tickMs=%llu nonce=%08x generation=%u trigger=%u stage=%s role=%s response=%u probeA=%u probeB=%u preflightA=%u preflightB=%u commit=%llu",
+      GetTickCount64(),probe.request_nonce,probe.client_generation,unsigned(probe.trigger),
+      BhrcExpeditionProbeStageName(probe.stage),role,unsigned(entered.enter_response),
+      unsigned(lobby && lobby==probe.master_lobby_id),unsigned(lobby && lobby==probe.expedition_lobby_id),
+      unsigned(lobby && lobby==preflight.master_lobby_id),unsigned(lobby && lobby==preflight.persisted_expedition_lobby_id),
+      authority.commit_seq);
   const uint32_t response = entered.enter_response;
+  ObserveLanPartyLobbyEnter(lobby,response);
   if (response == 1) {
     Log(
         "BHRC steam_lobby_enter lobby=%016llx role=%s response=%u result=%s locked=%d permissions=%08x masterA=%016llx probeB=%016llx probeStage=%s preflightB=%016llx authorityB=%016llx",
@@ -1786,8 +1802,9 @@ bool ProcessRevenantFixSteamControlPacket(
     return false;
   }
 
-  // An opted-out peer consumes these without recording traffic, learning peers or replying.
-  if (IsCoopGuardPacket(packet->type) && !CoopGuardEnabled()) return true;
+  // The owner's rule must reach the normal sender/target/active-peer checks even while off.
+  if (packet->type != kRevenantFixSteamControlPacketTypeCoopGuardRoom &&
+      IsCoopGuardPacket(packet->type) && !CoopGuardEnabled()) return true;
 
   const uint64_t header_steam_id = packet->sender_steam_id;
   const bool diagnostic_packet =
@@ -1853,6 +1870,10 @@ bool ProcessRevenantFixSteamControlPacket(
         static_cast<unsigned long long>(packet->target_steam_id),
         RevenantFixSteamControlPacketTypeName(packet->type),
         channel);
+    return true;
+  }
+  if (packet->type == pair_relink::packet_type) {
+    pair_relink::Receive(sender, payload, payload_size, false);
     return true;
   }
   if (preactive_probe_request) {
@@ -2150,6 +2171,7 @@ void __fastcall HookNrscNativeEvent94Fanout(
     void* arg3,
     void* arg4,
     const void* serialized_vector) {
+  stale_match::Fanout(team_state,serialized_vector);
   bool original_ok = false;
   __try {
     g_nrsc_native_event_94_fanout(
@@ -2211,6 +2233,7 @@ void __fastcall HookNrscLobbyMemberEvent(void* context, uint64_t* event_data) {
     event_type = ReadU32(event_data + 3, 0xffffffffu);
   }
 
+  if (event_type & (2u|8u|16u)) ObserveLanPartyMember(lobby_id,steam_id,event_type);
   if (event_type & 1) expedition_solo::Traffic("lobby_enter");
   const char* tag = DescribeNrscLobbyEvent(event_type);
   CaptureNrscLobbyEventState(tag, context, lobby_id, steam_id);
@@ -2836,6 +2859,7 @@ DWORD WINAPI RevenantFixSteamControlThread(void*) {
       continue;
     }
 
+    TickSteamLan();
     ProcessBhrcStartupP2PReceives();
     AdvanceBhrcStartupHostPreflight();
     {

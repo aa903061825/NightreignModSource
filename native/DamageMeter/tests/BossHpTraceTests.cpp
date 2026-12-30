@@ -117,7 +117,37 @@ static void FormatEdges() {
     CHECK(longest > 0 && longest < 470);
 }
 
+static void ScaleObservation() {
+    Rig normal;
+    for (unsigned i=0;i<240;++i) normal.At(0,Elite(1000+250*i));
+    CHECK(normal.lines.size()==2);
+    CHECK(SessionSize(0x10000,0x105a0)==6 && SessionSize(20,21)==-1 && SessionSize(50,40)==-1);
+    Rig multi;
+    auto six=Elite(1000); six.members=6; six.SeeRate(2147418851,6.0f);
+    for (unsigned i=0;i<240;++i) { six.now=1000+250*i; multi.At(0,six); }
+    CHECK(multi.lines.size()==2);
+    auto missing=Elite(62000); missing.members=6; multi.At(0,missing);
+    CHECK(multi.Has(2,"BOSS_SCALE") && multi.Has(2,"members=6 rows=0 row=0 tier=-1"));
+    Rig party; six.now=1000; party.At(0,six);
+    for(unsigned i=0;i<500;++i) { six.now+=250; six.members=5+int(i%2); party.At(0,six); }
+    CHECK(party.lines.size()==14 && party.t.Lines()==2);
+    Rig hidden;
+    auto wrong=Elite(2000); wrong.members=6;
+    for(int i=0;i<15;++i) wrong.SeeRate(i,1.2f);
+    wrong.SeeRate(2147418848,3.0f);
+    hidden.At(0,wrong);
+    CHECK(hidden.Has(1,"members=6 rows=1 row=2147418848 tier=3 rate=3.0000"));
+    Rig churn;
+    for(unsigned i=0;i<80;++i) { wrong.handle++; churn.At(0,wrong); }
+    CHECK(churn.lines.size()==92);
+    Rig capped;
+    auto hit=Elite(1000); hit.maximum=hit.hp=524287; hit.bar=1846228;
+    capped.At(0,hit);
+    CHECK(capped.Has(1,"BOSS_SCALE") && capped.Has(1,"aboveCap=1"));
+}
+
 int main() {
+    ScaleObservation();
     NewBarWritesEverything();
     SettleOnceThenQuiet();
     MaxChangeWaitsForGap();

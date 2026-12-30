@@ -26,6 +26,7 @@ void Initialize(U64 imageBase);
 // total/lane：本机此刻的累计和所在场（Boss 血条名字 ID，0 = 小怪），定下来的那份发给队友、也给本机记账（Samples）
 void Tick(U64 now,const Counters& total,std::uint32_t lane,const Counters& baseline,bool fighting,U64 fightAge);
 std::uint32_t PublishedLane() noexcept;
+U64 PublishRevision() noexcept;   // 每发布一次本机累计加一
 // 这次出征的 Steam 房间（RevenantFix 重连桥）；重连回同一次出征时不变。读不到为 0
 U64 Expedition() noexcept;
 U64 Self() noexcept;
@@ -55,15 +56,22 @@ TeamCounts Team() noexcept;
 bool Link(U64 id,link::Reading& out) noexcept;
 // 全队暂停／暂停缩圈（DmPause.h，kind = pause::World／pause::Shrink），都在工作线程调：本机按了暂停／继续（和现在一样返回 false）；
 // 离开出征时本机不再停（不告诉别人）；当前状态；队友的改动（含暂停的人离队后自动继续）取一次；作者名字（队友名单里找，找不到为空）
-bool PauseSet(bool paused,U64 now,int kind = pause::World) noexcept;
+bool PauseSet(bool paused,U64 now,int kind = pause::World,std::uint8_t reason = pause::Pressed) noexcept;
+// 缩圈速度：改成这个档位（DmShrinkSpeed.h，0 = 原速）；和现在一样返回 false
+bool SpeedSet(int value,U64 now,std::uint8_t reason = pause::Pressed) noexcept;
+// Before net::Tick: isolate shrink and speed while loading or outside the field.
+bool RingField(bool field,bool table,U64 now) noexcept;
 bool PauseLeave(U64 now,int kind = pause::World) noexcept;
 pause::State PauseState(int kind = pause::World) noexcept;
 bool TakePauseChanged(int kind = pause::World) noexcept;
 void PauseAuthor(U64 author,char* name,std::size_t size) noexcept;
 struct PauseCounts { U64 tx = 0, rx = 0; };
 PauseCounts PauseStats(int kind = pause::World) noexcept;
-// 暂停缩圈该不该由本机替无缝联机按 F4：1 = 本机是房主或单人，0 = 别人是房主，-1 = 说不准
+// 1 房主或单人，0 队员，-1 未知
 int ShrinkRole() noexcept;
+// 缩圈的房间规则（DmPause.h RuleTracker）：own = 本机的「允许调整缩圈」。工作线程每拍调；房主身份每秒查一次。
+// 本机是房主（且有队友）时 Tick 把本局有效规则发给队友，队员收房主的；联机出征中锁定
+pause::Rule ShrinkRule(bool own,bool atRoundtable,bool inMission,U64 now) noexcept;
 // 渲染线程只取一次后台判定；0=没有，1=目标不在，2=目标仍在。
 int TakeLanBackendNotice() noexcept;
 // 游戏 HUD 上的角色句柄 → 队友（Steam ID、名字）；不是已认出的队友返回 false

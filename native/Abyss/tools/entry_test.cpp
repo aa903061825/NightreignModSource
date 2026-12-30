@@ -230,6 +230,41 @@ static void TestCommittedNativeEncounter(const std::filesystem::path& raw){
 int wmain(int argc,wchar_t** argv){
     gDeepNightAvailable=[]{return fixtureDeepNight;};gSeamlessLoaded=[]{return fixtureSeamless;};
     try{
+        if(argc==2&&!wcscmp(argv[1],L"--odds-departure")){
+            // Production PollOdds, OddsUI, party transition and a private talk-flag bank.
+            Block bank(128);
+            auto set=[&](int f){const int b=f-7000;bank.p[b/8]|=uint8_t(1u<<(b%8));};
+            for(int i=0;i<abyss::kBeaconCount;++i)
+                if((abyss::kBeaconPattern>>(abyss::kBeaconCount-1-i))&1)set(abyss::kBeaconFirst+i);
+            set(abyss::kHubFlag);
+            Check(gFlags.AttachForTest(bank.Span(),0,false),"odds offline bank");
+            gCore.ready=true;gFrameNo=100;PollOdds();
+            auto request=[](){
+                Check(gFlags.SetTalk(npc_talk::kFlagOddsClosed,false)&&gFlags.SetTalk(npc_talk::kFlagOddsOpen,true),"odds talk request");
+                PollOdds();
+                Check(gFlags.Get(npc_talk::kFlagOddsOpen)==0,"request not consumed");
+            };
+            auto closed=[](){return !gCore.od.Visible()&&gFlags.Get(npc_talk::kFlagOddsClosed)==1;};
+            request();Check(gCore.od.Visible()&&gCreditsOwnsInput,"open at hub");
+            PollOdds();Check(gCore.od.Visible(),"closed while only waiting for other members");
+            const auto odds=gCore.od.terrain.on;
+            gPartyVeilHold=gCore.ui.StartPartyDeparture(76);
+            Check(gPartyVeilHold,"party handoff not started");
+            PollOdds();
+            std::cout<<"ODDS_HANDOFF|visible="<<gCore.od.Visible()<<"|closedFlag="<<gFlags.Get(npc_talk::kFlagOddsClosed)<<std::endl;
+            Check(closed(),"odds page held the party handoff");
+            Check(gCore.od.terrain.on==odds,"odds silently changed");
+            request();Check(closed(),"late talk reopened over departure");
+            gCore.ui.EndPartyHold();gPartyVeilHold=false;gCore.ui.DepartureLeft();
+            request();Check(gCore.od.Visible(),"odds blocked after cancellation");
+            gHeroSelect.run=3;gHeroSelect.lastFrame=gFrameNo;
+            Check(ScreenShown(gHeroSelect),"fixture hero select");
+            PollOdds();Check(closed(),"selection behind full-screen odds");
+            request();Check(closed(),"late talk replaced selection");
+            gFrameNo+=10;request();Check(gCore.od.Visible(),"stale selection blocked odds");
+            Check(sentKeys.empty(),"synthetic input");
+            std::cout<<"ODDS_DEPARTURE_PASS|checks="<<checks<<"|no_game"<<std::endl;return 0;
+        }
         if(argc==3&&(!wcscmp(argv[1],L"--rejoin-gap")||!wcscmp(argv[1],L"--rejoin-quit"))){
             TestRejoinGap(argv[2],!wcscmp(argv[1],L"--rejoin-gap"));return 0;
         }

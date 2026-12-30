@@ -127,7 +127,10 @@ function Apply-Binders {
             if($runtimeMembers.Count){
                 if($exactId-and@($runtimeMembers|Where-Object ID -ne $id).Count){Conflict $task $unit $id @($runtimeMembers|ForEach-Object ID) $spec.acceptedSha256 'EXACT_FXR_SLOT_CONTRACT_CONFLICT';continue}
                 if($slotRange-and@($runtimeMembers|Where-Object {$_.ID-lt$slotMinimum-or$_.ID-gt$slotMaximum}).Count){Conflict $task $unit $slotRange @($runtimeMembers|ForEach-Object ID) $spec.acceptedSha256 'EXISTING_NAMED_MEMBER_OUTSIDE_STORAGE_SLOT_RANGE';continue}
-                if(@($runtimeMembers|Where-Object {(HashBytes $_.Bytes)-cne$spec.acceptedSha256}).Count-eq0){
+                # Same bytes, but the request also corrects the storage flags (beforeFlags): leave that to Apply-BinderMember. Otherwise this
+                # counted as reused and PASSed with 69 of 148 flags unchanged.
+                $flagsPending=$null-ne(Value $spec 'beforeFlags')-and@($runtimeMembers|Where-Object {[int]$_.Flags-ne[int](Value $spec 'memberFlags' -1)}).Count
+                if(-not$flagsPending-and@($runtimeMembers|Where-Object {(HashBytes $_.Bytes)-cne$spec.acceptedSha256}).Count-eq0){
                     $script:reused++;$script:resolutions.Add(@{componentId=$task.componentId;unit=$unit;resolution='IDENTICAL_FXR_RUNTIME_DEFINITION_REUSED';runtimeId=$fxrIdentity.runtimeId;leaf=$fxrIdentity.leaf;members=@($runtimeMembers|ForEach-Object {@{id=$_.ID;name=$_.Name;sha256=(HashBytes $_.Bytes)}})});continue
                 }
                 if($runtimeMembers.Count-ne1){Conflict $task $unit 'one writable runtime definition' @($runtimeMembers|ForEach-Object {@{id=$_.ID;name=$_.Name;sha256=(HashBytes $_.Bytes)}}) $spec.acceptedSha256 'AMBIGUOUS_TOUCHED_FXR_RUNTIME_DEFINITIONS';continue}

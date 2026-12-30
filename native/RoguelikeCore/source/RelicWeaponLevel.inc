@@ -1,4 +1,4 @@
-//遗物大改: weapons above a player's own level cap (方案 A: 「达到等级上限即可使用」). A weapon's use level is
+//遗物大改: weapons above a player's own level cap  . A weapon's use level is
 // EquipParamWeapon +0xE0 (s16 throwAtkRate: 白 1 / 蓝 3 / 紫 7 / 金 10); 苦行 caps at 7, so 金色 weapons never worked. Now a use
 // level above the player's cap counts as the cap (苦行 Lv7 uses 金色; below 7 it still fails, as a 紫色 one would).
 // Static RE, exe 9545e873: The game compares PlayerGameData +0x10C
@@ -10,7 +10,7 @@
 //  0x1408F5A4F the 「需要等级 N」 message: N = the lowered number (the local player's; the message is the local player's)
 // Who: a table of PlayerGameData* -> cap, rebuilt on the game thread every 250 ms in a run: this player when its run has an
 // engine (eng::on, eng::Cap) and each teammate here whose 核心遗物 works in this room (peers mates + copies, Works() as for
-// our own). Every machine lowers the same players, so none disagrees about a teammate. Caps >= 10 change nothing: left out.
+// our own). Every machine lowers the same players, so none disagrees about a teammate. 一掷千金: lower just the unlocked band (<=7 after 3 spins, all after 6).
 namespace wlv {
 inline constexpr int kTop = 10;   // 金色: the highest use level
 inline constexpr UP MeetsRva = 0xEA8FE0, AtkRva = 0x6D00E9, AtkBack = 0x6D00F2, RepelRva = 0x6CF582, RepelFail = 0x6CF666,
@@ -27,15 +27,22 @@ inline constexpr U8 RowRead[] = {0x0F, 0xBF, 0x80, 0xE0, 0x00, 0x00, 0x00};     
 // Core near page after RelicItems' group stub (..0xFB80), checked zero
 inline constexpr UP MeetsRelay = 0xFB80, AtkStub = 0xFB90, RepelStub = 0xFBD0, MsgStub = 0xFC20, NearEnd = 0xFC50;
 
-struct Ent { volatile UP data; volatile int cap; int pad; };
+struct Limit { int cap{0}, through{0}; };
+struct Ent { volatile UP data; Limit limit; };
+static_assert(sizeof(Ent) == 16 && offsetof(Ent, limit) == 8 && offsetof(Limit, through) == 4);
 inline Ent table[9]{};               // [8] stays zero: the stubs stop at the first empty one
-inline volatile int localCap = 0;    // the message's (0: none)
+inline Limit local{};                // the message's (through 0: none)
+inline Limit Rule(int e, U8 stage) noexcept {
+    if (e == eng::Gamble) return {0, stage == 2 ? 32767 : stage == 1 ? 7 : 0};
+    return eng::Cap(e) < kTop ? Limit{eng::Cap(e), 32767} : Limit{};
+}
+inline int Required(Limit l, int req) noexcept { return req <= l.through ? std::min(req, l.cap) : req; }
 inline std::atomic<bool> meetsOn{}, atkOn{}, repelOn{}, msgOn{};
 inline std::atomic<U32> lowered{};
 inline std::uint64_t at = 0; inline U32 sig = 0;
 
 inline int Need(UP data, int req) noexcept {
-    for (const Ent& e : table) { const UP d = e.data; if (!d) break; if (d == data) return std::min(req, static_cast<int>(e.cap)); }
+    for (const Ent& e : table) { const UP d = e.data; if (!d) break; if (d == data) return Required(e.limit, req); }
     return req;
 }
 // 0x140EA8FE0(wrapper, data) as the game has it, with the lowered use level
@@ -49,16 +56,20 @@ inline bool __fastcall MeetsHook(UP w, UP data) noexcept {
         Log("RELIC_WEAPON_LEVEL|meets|level=%d|row=%d|now=%d", lv, req, need);
     return lv >= need;
 }
-// eax = the row's use level, rdi = the PlayerGameData: eax = min(eax, its cap) when the table has it (rcx kept)
+// Keep the existing stub boundaries. Signed s16 requirement is already sign-extended.
 inline void Lower(Code& c) noexcept {
-    c.bytes({0x51});                                           // push rcx
-    c.bytes({0x48, 0xB9}); c.u64(reinterpret_cast<UP>(table));  // mov rcx, table
-    c.bytes({0x48, 0x83, 0x39, 0x00, 0x74, 0x15});             // L: cmp qword ptr [rcx],0 ; je D
-    c.bytes({0x48, 0x39, 0x39, 0x75, 0x0A});                   // cmp [rcx],rdi ; jne N
-    c.bytes({0x3B, 0x41, 0x08, 0x7E, 0x0B});                   // cmp eax,[rcx+8] ; jle D
-    c.bytes({0x8B, 0x41, 0x08, 0xEB, 0x06});                   // mov eax,[rcx+8] ; jmp D
-    c.bytes({0x48, 0x83, 0xC1, 0x10, 0xEB, 0xE5});             // N: add rcx,10h ; jmp L
-    c.bytes({0x59});                                           // D: pop rcx
+    c.bytes({0x51, 0x48, 0xB9}); c.u64(reinterpret_cast<UP>(table)); // push rcx ; mov rcx,table
+    c.bytes({0x48, 0x83, 0x39, 0x00, 0x74, 0x17});                 // L: end -> D
+    c.bytes({0x48, 0x39, 0x39, 0x74, 0x06});                       // cmp [rcx],rdi ; je hit
+    c.bytes({0x48, 0x83, 0xC1, 0x10, 0xEB, 0xEF});                 // next ; jmp L
+    c.bytes({0x3B, 0x41, 0x0C, 0x7F, 0x07});                       // hit: req > through -> D
+    c.bytes({0x3B, 0x41, 0x08, 0x0F, 0x4F, 0x41, 0x08});           // eax = min(eax,cap)
+    c.bytes({0x59});                                               // D: pop rcx
+}
+inline void LowerMessage(Code& c) noexcept {
+    c.bytes({0x51, 0x48, 0xB9}); c.u64(reinterpret_cast<UP>(&local));
+    c.bytes({0x3B, 0x79, 0x04, 0x7F, 0x05});  // cmp edi,[rcx+4] ; jg done
+    c.bytes({0x3B, 0x39, 0x0F, 0x4F, 0x39, 0x59});  // edi = min(edi,[rcx]) ; done: pop rcx
 }
 inline void Prepare(U8* memory, UP start, std::vector<Patch>& patches) noexcept {
     bool clean = true; for (UP i = MeetsRelay; i < NearEnd; ++i) clean &= memory[i] == 0;
@@ -90,9 +101,7 @@ inline void Prepare(U8* memory, UP start, std::vector<Patch>& patches) noexcept 
     }
     if (ExactGuard(MsgRva, MsgBytes, sizeof MsgBytes)) {
         Code c; c.bytes({0x0F, 0xBF, 0xB8, 0xE0, 0x00, 0x00, 0x00});               // movsx edi,word ptr [rax+0E0h]
-        c.bytes({0x51, 0x48, 0xB9}); c.u64(reinterpret_cast<UP>(&localCap));       // push rcx ; mov rcx, &localCap
-        c.bytes({0x83, 0x39, 0x00, 0x74, 0x06, 0x3B, 0x39, 0x7E, 0x02, 0x8B, 0x39}); // cmp dword ptr [rcx],0 ; je D ; cmp edi,[rcx] ; jle D ; mov edi,[rcx]
-        c.bytes({0x59}); c.absolute(imageBase + MsgBack);                           // D: pop rcx
+        LowerMessage(c); c.absolute(imageBase + MsgBack);
         if (c.b.size() <= NearEnd - MsgStub) {
             memcpy(memory + MsgStub, c.b.data(), c.b.size());
             auto p = JumpPatch(imageBase + MsgRva, MsgBytes, sizeof MsgBytes, start + MsgStub);
@@ -105,11 +114,12 @@ inline void Prepare(U8* memory, UP start, std::vector<Patch>& patches) noexcept 
 inline void Refresh(UP chr, bool inRun, std::uint64_t now) noexcept {
     if (!meetsOn.load(std::memory_order_relaxed) && !atkOn.load(std::memory_order_relaxed)) return;
     if (now - at < 250) return; at = now;
-    UP data[8]{}; int cap[8]{}; int n = 0, mine = 0;
+    UP data[8]{}; Limit limits[8]{}, mine{}; int n = 0;
     if (inRun) {
-        if (chr && eng::on.load(std::memory_order_acquire) && eng::cur.e >= 0 && eng::Cap(eng::cur.e) < kTop) {
+        if (chr && eng::on.load(std::memory_order_acquire) && eng::cur.e >= 0) {
             const UP d = Read<UP>(chr + 0x5A0);
-            if (d) { mine = eng::Cap(eng::cur.e); data[n] = d; cap[n++] = mine; }
+            const Limit own = Rule(eng::cur.e, peers::WeaponStage(::lottery::runSpins.load()));
+            if (d && own.through) { mine = own; data[n] = d; limits[n++] = mine; }
         }
         const UP world = sinner_native::World();
         AcquireSRWLockShared(&peers::lock);
@@ -117,23 +127,26 @@ inline void Refresh(UP chr, bool inRun, std::uint64_t now) noexcept {
             const relic_api::Peer& p = peers::mates[i].p;
             if (!((p.has >> kCoreSlot) & 1)) continue;
             Rec r = p.rec[kCoreSlot];
-            if (!r.core || r.engine >= kCoreEngines || eng::Cap(r.engine) >= kTop) continue;
+            if (!r.core || r.engine >= kCoreEngines) continue;
+            const auto& mate = peers::mates[i];
+            const Limit other = Rule(r.engine, mate.run && mate.run == peers::s.run ? mate.weaponStage : 0);
+            if (!other.through) continue;
             if ((p.bad >> kCoreSlot) & 1) r.flags = static_cast<U8>(r.flags | relic_api::FlagBad);
             if (!Works(r)) continue;
             UP actor = 0;
             for (const auto& c : peers::copies) if (c.steam == p.steam && peers::Here(world, c)) actor = c.actor;
             const UP d = actor ? Read<UP>(actor + 0x5A0) : 0;
-            if (d) { data[n] = d; cap[n++] = eng::Cap(r.engine); }
+            if (d) { data[n] = d; limits[n++] = other; }
         }
         ReleaseSRWLockShared(&peers::lock);
     }
     U32 h = 2166136261u;
-    for (int i = 0; i < n; ++i) h = (h ^ static_cast<U32>(data[i] ^ (data[i] >> 32)) ^ static_cast<U32>(cap[i])) * 16777619u;
-    if (h == sig && localCap == mine) return;
+    for (int i = 0; i < n; ++i) h = (h ^ static_cast<U32>(data[i] ^ (data[i] >> 32)) ^ static_cast<U32>(limits[i].cap) ^ (static_cast<U32>(limits[i].through) << 16)) * 16777619u;
+    if (h == sig && local.cap == mine.cap && local.through == mine.through) return;
     sig = h;
     for (int i = n; i < 8; ++i) table[i].data = 0;        // the end first: a stub reading now stops early, never at a stale one
-    for (int i = n - 1; i >= 0; --i) { table[i].cap = cap[i]; table[i].data = data[i]; }
-    localCap = mine;
-    Log("RELIC_WEAPON_LEVEL|players=%d|own_cap=%d", n, mine);
+    for (int i = n - 1; i >= 0; --i) { table[i].limit = limits[i]; table[i].data = data[i]; }
+    local = mine;
+    Log("RELIC_WEAPON_LEVEL|players=%d|own_cap=%d|through=%d", n, mine.cap, mine.through);
 }
 } // namespace wlv

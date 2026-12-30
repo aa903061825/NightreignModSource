@@ -8,6 +8,9 @@
 #include "yongye_ui.h"
 #include "tree_share.h"
 #include "name_text.h"
+#include "favor_text.h"
+#include "ability_values.h"   //  记录's numbers
+#include "must_room.h"
 #include <algorithm>
 #include <array>
 #include <map>
@@ -490,13 +493,17 @@ void FogChip(float x, float y, float w, float h, bool on, bool hov, float a) {
 std::string Clip(ImFont* f, float px, const char* src, float w) {
     const std::string shown = abyss_i18n::Tr(src); const char* s = shown.c_str();   //  i18n: cut the text that is drawn
     if (TextW(f, px, s) <= w) return s;
-    static const char* const log = getenv("ABYSS_CLIP_LOG");   // preview checks: every text cut short, once
-    if (log) {
+    static const std::string log = [] {
+        char* path=nullptr;size_t n{};
+        if(_dupenv_s(&path,&n,"ABYSS_CLIP_LOG")||!path)return std::string{};
+        std::string value(path);free(path);return value;
+    }();   // preview checks: every text cut short, once
+    if (!log.empty()) {
         static std::vector<std::string> seen;
         if (std::find(seen.begin(), seen.end(), s) == seen.end()) {
             seen.push_back(s);
             FILE* fp = nullptr;
-            if (!fopen_s(&fp, log, "ab") && fp) { fprintf(fp, "%.0f %.0f %.0f %s\n", px, TextW(f, px, s), w, s); fclose(fp); }
+            if (!fopen_s(&fp, log.c_str(), "ab") && fp) { fprintf(fp, "%.0f %.0f %.0f %s\n", px, TextW(f, px, s), w, s); fclose(fp); }
         }
     }
     std::string out;
@@ -657,10 +664,13 @@ bool QueryHit(const char* text, const std::vector<std::string>& words) {
     return true;
 }
 
-struct PickRow { int effect; int header; };   // header >= 0: a group title; effect -2: 不设条件, -3: 全选
-bool gPickAll = false;   //a 全选 row (every line shown); 排除 has none (its caps)
-// q (搜索): only the lines with every word of it, no 不设条件 row
-// colour / only: 颜色 (-1 任意; a colour keeps its 特色 and every number, as on 图鉴) and 类别 (-1 全部, else a kGroupHead)
+struct PickRow { int effect; int header; };   // header >= 0: a group title (kStarHead: 收藏); effect -2: 不设条件, -3: 全选
+bool gPickAll = false;   //  a 全选 row (every line shown); 排除 has none (its caps)
+const std::vector<int>* gPickStar = nullptr;   //  收藏: the starred lines (PickLayoutFor sets it for the list up)
+constexpr int kStarHead = 5;                   //  the 收藏 group's title (past kGroupHead)
+// q ( 搜索): only the lines with every word of it, no 不设条件 row
+// colour / only : 颜色 (-1 任意; a colour keeps its 特色 and every number, as on 图鉴) and 类别 (-1 全部, else a kGroupHead)
+//  收藏: the starred lines it shows go first, in a group of their own (in the groups' order), and not again in theirs
 std::vector<PickRow> PickRows(const std::vector<int>& held, bool drawn, const std::vector<int>* by, const std::string& q = {}, int colour = -1, int only = -1) {
     std::vector<PickRow> rows;
     const auto words = QueryWords(q);
@@ -668,20 +678,34 @@ std::vector<PickRow> PickRows(const std::vector<int>& held, bool drawn, const st
     if (gPickAll) rows.push_back({-3, -1});
     const Group order[5] = {Group::Func, Group::Attack, Group::Defense, Group::Stats, Group::Other};
     const int head[5] = {4, 0, 1, 2, 3};
+    auto shows = [&](int e, int k) {
+        const Effect& f = kEffects[e];
+        if (!f.pick || f.kind == Kind::Tune || GroupOf(f.kind) != order[k]) return false;
+        if (!f.pool && (drawn || e >= int(held.size()) || held[e] <= 0)) return false;
+        if (colour >= 0 && f.slot == 0 && f.colour != colour) return false;
+        return QueryHit(f.text, words);
+    };
+    auto starred = [&](int e) { return gPickStar && std::find(gPickStar->begin(), gPickStar->end(), e) != gPickStar->end(); };
+    auto sortHeld = [&](size_t at) {
+        if (by) std::stable_sort(rows.begin() + at + 1, rows.end(), [&](const PickRow& a, const PickRow& b) { return (*by)[a.effect] > (*by)[b.effect]; });
+    };
+    if (gPickStar && !gPickStar->empty()) {
+        const size_t at = rows.size();
+        rows.push_back({-1, kStarHead});
+        for (int k = 0; k < 5; ++k) {
+            if (only >= 0 && head[k] != only) continue;
+            for (int e = 0; e < eCount; ++e) if (starred(e) && shows(e, k)) rows.push_back({e, -1});
+        }
+        if (rows.size() == at + 1) rows.pop_back();
+        else sortHeld(at);
+    }
     for (int k = 0; k < 5; ++k) {
         if (only >= 0 && head[k] != only) continue;
         const size_t at = rows.size();
         rows.push_back({-1, head[k]});
-        for (int e = 0; e < eCount; ++e) {
-            const Effect& f = kEffects[e];
-            if (!f.pick || f.kind == Kind::Tune || GroupOf(f.kind) != order[k]) continue;
-            if (!f.pool && (drawn || e >= int(held.size()) || held[e] <= 0)) continue;
-            if (colour >= 0 && f.slot == 0 && f.colour != colour) continue;
-            if (!QueryHit(f.text, words)) continue;
-            rows.push_back({e, -1});
-        }
+        for (int e = 0; e < eCount; ++e) if (shows(e, k) && !starred(e)) rows.push_back({e, -1});
         if (rows.size() == at + 1) { rows.pop_back(); continue; }
-        if (by) std::stable_sort(rows.begin() + at + 1, rows.end(), [&](const PickRow& a, const PickRow& b) { return (*by)[a.effect] > (*by)[b.effect]; });
+        sortHeld(at);
     }
     if (!rows.empty() && rows.back().effect == -3) rows.pop_back();   // no line found: no 全选
     return rows;
@@ -708,9 +732,9 @@ float PickGroupY() { return kPickY + 128 + gPickCombo; }
 float PickListY() { return kPickY + 162 + gPickCombo; }
 int PickVisible() { return int((kPickH - 36 - (PickListY() - kPickY)) / kPickRowH); }
 constexpr int kBanList = 5, kComboMax = 5;   // RelicUI::kBanPick, RelicUI::kCombos (static_assert in AutoTidy)
-void PickLayoutFor(int ck) { gPickCombo = ck == 3 || ck == 4 ? kPickComboH : 0; gPickAll = ck != kBanList; }
+void PickLayoutFor(int ck, const std::vector<int>* star) { gPickCombo = ck == 3 || ck == 4 ? kPickComboH : 0; gPickAll = ck != kBanList; gPickStar = star; }
 constexpr int kPickGroup[6] = {-1, 4, 0, 1, 2, 3};   // 全部 特色 攻击力 减伤率 能力值 其他 (kGroupHead index)
-void PickColourChip(int c, float* x, float* w) { *x = kPickX + 28 + (c < 0 ? 0 : 70 + 14 + c * 106); *w = c < 0 ? 70 : 92; }
+void PickColourChip(int c, float* x, float* w) { *x = kPickX + 28 + (c < 0 ? 0 : 70 + 14 + c * 106); *w = c < 0 ? 70.f : 92.f; }
 float PickGroupChip(ImFont* body, int i, float* w) {   // returns x
     float x = kPickX + 28;
     for (int j = 0; j <= i; ++j) {
@@ -735,19 +759,19 @@ float PickComboChip(ImFont* body, int i, int n, int at, float* w) {   // returns
     *w = width(i);
     return x;
 }
-//  必须: a chip in a line's row, left of 持有 (ticked lines, and the line under the keys / the mouse)
-constexpr float kMustW = 64, kMustH = 30, kMustX = kPickX + kPickW - 40 - 56 - kMustW;
+//  收藏: a line's star, left of 持有 (starred lines, and the line under the keys / the mouse)
+constexpr float kStarCx = kPickX + kPickW - 40 - 66, kStarR = 9;
+bool StarHit(ImVec2 m, float cy) { return Hit(m, kStarCx - 15, cy - 20, 38, 40); }   // up to 必须's
+//  必须: a chip in a line's row, left of the star (ticked lines, and the line under the keys / the mouse)
+constexpr float kMustW = 64, kMustH = 30, kMustX = kStarCx - 22 - kMustW;
 bool MustChipHit(ImVec2 m, float cy) { return Hit(m, kMustX - 6, cy - kMustH * .5f - 4, kMustW + 12, kMustH + 8); }
 //no more than a relic carries, one 特色 and two 数值 (3 in all; val[2] is a 核心遗物's
 // 调律 only): 0 room, 1 a 特色 already, 2 two 数值 already, 3 three already (a line of neither slot)
 constexpr int kMustMax = 3;
-const char* const kMustFull[4] = {"", "一件遗物只有一条特色。", "一件遗物只有两条数值。", "必须最多 3 条。"};
-int MustRoom(const std::vector<int>& mu, int e) {
-    int same = 0;
-    for (int x : mu) same += kEffects[x].slot == kEffects[e].slot;
-    if (kEffects[e].slot == 0 && same >= 1) return 1;
-    if (kEffects[e].slot == 1 && same >= 2) return 2;
-    return int(mu.size()) >= kMustMax ? 3 : 0;
+const char* const kMustFull[5] = {"", "一件遗物只有一条特色。", "一件遗物只有两条数值。", "必须最多 3 条。", "抽不到这种组合。"};
+int MustRoom(const std::vector<int>& mu, int e, bool drawn) {
+    static_assert(kMustMax == must_room::kMax);
+    return must_room::Check(mu, e, [](int x) { const Effect& f = kEffects[x]; const auto* l = f.line >= 0 ? &relic_cat_ui::kLine[f.line] : nullptr; return must_room::Line{f.slot, l ? int(l->slots) : 0, l && l->budget}; }, drawn);
 }
 bool FontHas(ImFont* f, const std::string& s) {   // every character of s is in the page's font (else: a Windows strip)
     for (const char* p = s.c_str(); *p;) {
@@ -939,7 +963,7 @@ std::vector<std::string> WrapEven(ImFont* f, float px, const char* s, float cw, 
 float DirRowY() { return kDirY + 84; }
 void DirChip(int c, float* x, float* w) {
     *x = kDirX + kDirLabelW + (c < 0 ? 0 : 62 + 10 + c * 90);
-    *w = c < 0 ? 62 : 80;
+    *w = c < 0 ? 62.f : 80.f;
 }
 float BanRowY() { return DirRowY() + kDirRowH; }   //  定向's 排除
 float AutoRowY(int k) { return kAutoY + 84 + k * kDirRowH; }   // 自动标记: 0 喜爱 1 卖出
@@ -1142,6 +1166,7 @@ bool RelicUI::Sync(bool force) {
     sigils_ = h.sigils;
     legalMine_ = uint8_t(h.legal & 3); legalRoom_ = uint8_t(h.legal >> 2 & 3);
     legalFollow_ = (h.legal & relic_api::LegalFollow) != 0; legalHold_ = (h.legal & relic_api::LegalHold) != 0;
+    guardRoom_ = h.guardRoom; guardFollow_ = (h.guardFlags & relic_api::LegalFollow) != 0; guardHold_ = (h.guardFlags & relic_api::LegalHold) != 0;
     shopOn_ = h.inRun && h.shopOn; shopFree_ = h.shopFree; shopPaid_ = h.shopPaid != 0;
     unlocked_ = std::clamp<int>(h.unlocked, 1, kGrades); misses_ = h.misses;
     if (h.price > 0) gPrice = h.price;
@@ -1225,9 +1250,10 @@ void RelicUI::Pump(int bestCleared, int runMode, int runLevel) {
     };
     if (bestCleared > sentCleared_ && send(relic_api::OpCleared, bestCleared, 0)) sentCleared_ = bestCleared;
     if ((h.legal & 3) != OffBits()) send(relic_api::OpLegal, OffBits(), 0);   // 设置's two switches (Core forgets them per session)
+    if (h.guard != GuardSent()) send(relic_api::OpGuard, GuardSent(), 0);    //  防误卖, the same way
     if (!h.inRun && (runMode != sentMode_ || runLevel != sentLevel_) && send(relic_api::OpRunInfo, runMode, runLevel)) { sentMode_ = runMode; sentLevel_ = runLevel; }
     pSettleSeq_ = h.inRun ? 0 : h.settleSeq; pSettleN_ = h.inRun ? 0 : h.settleN;
-    if (h.inRun && !wasInRun_) { runSettleSeq_ = h.settleSeq; resultSent_ = false; resultAt_ = 0; teamSeen_ = relicWait_ = false; kudos_.clear(); }
+    if (h.inRun && !wasInRun_) { runSettleSeq_ = h.settleSeq; resultSent_ = false; resultAt_ = 0; teamSeen_ = relicWait_ = kudosOff_ = false; kudos_.clear(); }
     if (!h.inRun && !sellLater_.empty() && !visible_) SellLater();   //  back at the hub: what 获得的遗物 marked 卖出
     wasInRun_ = h.inRun != 0;
     if (h.inRun && resultAt_ && !resultSent_ && send(relic_api::OpResult, 0, 0)) resultSent_ = true;
@@ -1237,6 +1263,13 @@ void RelicUI::Pump(int bestCleared, int runMode, int runLevel) {
         for (uint32_t i = 0; i < treeN_; ++i) q.uid[i] = treeAe_[i];
         if (reinterpret_cast<relic_api::Request>(request_)(&q) == relic_api::Ok) treeDirty_ = false;
     }
+    if (deckDirty_) {
+        relic_api::Req q{};
+        q.size = sizeof q; q.op = relic_api::OpDeck; q.a = deckHero_; q.n = uint32_t(std::min(deck_.size(), std::size(q.uid)));
+        std::copy_n(deck_.begin(), q.n, q.uid);
+        const auto r = reinterpret_cast<relic_api::Request>(request_)(&q);
+        if (r == relic_api::Ok || r == relic_api::Bad) deckDirty_ = false;   // Bad: a Core without it
+    }
     if (startAsk_ && !treeDirty_) { startAsk_ = false; if (!h.inRun) send(relic_api::OpStart, 0, 0); }   // once; a run loads them anyway
     settleDue_ = h.inRun && h.settleSeq != runSettleSeq_ && h.settleN > 0;
     settleIn_ = h.inRun && h.settleSeq != runSettleSeq_;   //  settled, relics or none (Core bumps settleSeq either way)
@@ -1244,11 +1277,16 @@ void RelicUI::Pump(int bestCleared, int runMode, int runLevel) {
     relic_record::Tick();   // 战绩: the records the DM copies out
     SetCoreHero(h.hero < kHeroCount ? h.hero : coreRaw_);
     ShareTree();
+    if (!h.inRun || select_) return;
 }
 void RelicUI::SetTree(int hero, const uint32_t* ae, uint32_t n) {
     n = std::min<uint32_t>(n, 64);
     if (hero == treeHero_ && n == treeN_ && !memcmp(ae, treeAe_, n * sizeof(uint32_t))) return;
     treeHero_ = hero; treeN_ = n; memcpy(treeAe_, ae, n * sizeof(uint32_t)); treeDirty_ = true;
+}
+void RelicUI::SetDeck(int hero, const std::vector<uint32_t>& goods) {
+    if (hero == deckHero_ && goods == deck_) return;
+    deckHero_ = hero; deck_ = goods; deckDirty_ = true;
 }
 void RelicUI::AtResult() { resultAt_ = GetTickCount64(); }
 bool RelicUI::WantSettle() const {   // 设置 结算动画 off: 获得的遗物 alone
@@ -1956,6 +1994,13 @@ std::string RelicUI::DrawListText(int k) const {   // settings.ini's [Relic] dra
     const Combo& c = FirstCombo(k - DrawFav);
     return LinesText(c.lines, &c.must);
 }
+std::string RelicUI::StarText() const { return LinesText(star_); }   //  [Relic] line_star
+void RelicUI::StarLine(int e) {
+    if (e < 0 || e >= eCount) return;
+    const auto it = std::find(star_.begin(), star_.end(), e);
+    if (it != star_.end()) { star_.erase(it); Emit(AbyssUiCue::Cancel); }
+    else { star_.push_back(e); Emit(AbyssUiCue::Navigate); }
+}
 std::string RelicUI::DrawMoreText(int k) const {   //  auto_fav_more / auto_sell_more: the 组合 after the first, need|lines;...
     if (k == DrawBan) return {};
     const Combo* first = &FirstCombo(k - DrawFav);
@@ -2027,14 +2072,16 @@ void RelicUI::ReadDraw() {
                 if (fid != relic_cat_ui::kLine[l].fid) continue;
                 const int nv = relic_cat_ui::kLine[l].nvar ? relic_cat_ui::kLine[l].nvar : 1;
                 const int e = var >= 0 && var < nv ? gLineBase[l] + var : -1;
-                const bool fits = e >= 0 && e < eCount && kEffects[e].pool && !Holds(v, e) &&
-                                  (k == DrawBan ? BanFits(e) : kEffects[e].pick && !AutoHolds(DrawSell - k, e));
+                const bool fits = e >= 0 && e < eCount && !Holds(v, e) &&
+                                  (k < 0 ? kEffects[e].pick && kEffects[e].kind != Kind::Tune   //  收藏: any line the list can show
+                                         : kEffects[e].pool && (k == DrawBan ? BanFits(e) : kEffects[e].pick && !AutoHolds(DrawSell - k, e)));
                 if (fits) v.push_back(e);
-                if (fits && must && one.back() == '!' && !MustRoom(*must, e)) must->push_back(e);   //  必须
+                if (fits && must && one.back() == '!' && !MustRoom(*must, e, false)) must->push_back(e);   //  必须; a kept pair no draw gives stays: without it the list would mark more
                 break;
             }
         }
     };
+    if (!starText_.empty()) { star_.clear(); parse(-1, starText_, star_); }   //  收藏 (nothing kept: as it is)
     for (int k = 0; k < kDrawLists; ++k) {
         const std::string& text = drawText_[k];
         if (k == DrawBan) {
@@ -2130,6 +2177,37 @@ std::string RelicUI::DebugDrawRoundTrip() {
     check("drops_stale_and_shared", !AutoAny(1) && same(auto_[0], was[0]) && ban_ == banWas);
     ban_ = banWas; auto_[0] = was[0]; auto_[1] = was[1]; autoAt_[0] = autoAt_[1] = 0;
     TakeDrawChanged();
+    out += ok ? "PASS\n" : "FAIL\n";
+    return out;
+}
+//  preview --relic-star-roundtrip: 收藏 through settings.ini's text and back; a line gone from the catalog drops out, a
+// line out of the pool stays (筛选 lists held ones); a read is no change, a star moved is one. 收藏 is put back after.
+std::string RelicUI::DebugStarRoundTrip() {
+    const std::vector<int> starWas = star_;
+    if (star_.empty()) {   // none given: a 〈…〉 variant past the first, a line out of the pool, then pool lines
+        auto usable = [](int e) { const Effect& f = kEffects[e]; return f.pick && f.kind != Kind::Tune && f.line >= 0; };
+        for (int e = 1; e < eCount; ++e) if (usable(e) && kEffects[e].pool && e > gLineBase[kEffects[e].line]) { star_.push_back(e); break; }
+        for (int e = 1; e < eCount; ++e) if (usable(e) && !kEffects[e].pool) { star_.push_back(e); break; }
+        for (int e = 1; e < eCount && star_.size() < 5; ++e) if (usable(e) && kEffects[e].pool && !Holds(star_, e)) star_.push_back(e);
+    }
+    const std::vector<int> given = star_;
+    std::string out;
+    bool ok = true;
+    auto check = [&](const char* what, bool good) { out += what; out += good ? "=ok\n" : "=FAIL\n"; ok = ok && good; };
+    starText_ = StarText();
+    out += StarKey(); out += '='; out += starText_; out += '\n';
+    check("star_set", given.size() >= 2 && !starText_.empty());
+    star_.clear(); drawRead_ = false; ReadDraw();
+    check("roundtrip", star_ == given);
+    check("read_is_no_change", !TakeDrawChanged());
+    StarLine(given[0]);
+    check("unstar_is_change", TakeDrawChanged() && !Holds(star_, given[0]) && starText_ == StarText());
+    check("then_quiet", !TakeDrawChanged());
+    StarLine(given[0]); TakeDrawChanged();   // back, at the end now
+    check("star_again", star_.size() == given.size() && star_.back() == given[0]);
+    starText_ = LinesText(given) + ",zz_gone:0"; star_.clear(); drawRead_ = false; ReadDraw();
+    check("drops_stale", star_ == given);
+    star_ = starWas; TakeDrawChanged();
     out += ok ? "PASS\n" : "FAIL\n";
     return out;
 }
@@ -2331,10 +2409,10 @@ void RelicUI::Frame(const UiInput& raw, float dt, ImDrawList* dl, ImVec2 screen)
 // ============================================================ input
 // toolbar (筛选 排序 卖出 / 卖出: 取消 全选 卖出), the chips, and their keys
 bool RelicUI::InputToolbar(const UiInput& in, ImVec2 m) {
-    Act acts[4]; float ax[4], aw[4];
+    Act acts[5]; float ax[5], aw[5];
     const int na = ToolActs(acts, ax, aw);
     auto hit = [&](int k) { return in.click && k < na && Hit(m, ax[k], kBtnY, aw[k], kBtnH); };
-    enum { kSellKeep = 0, kSellCancel = 1, kSellAll = 2, kSellGo = 3, kFilter = 0, kSort = 1, kSell = 2, kClean = 3 };
+    enum { kSellKeep = 0, kSellCancel = 1, kSellAll = 2, kSellGo = 3, kFilter = 0, kSort = 1, kSell = 2, kExport = 3, kClean = 4 };
     enum { kFavCancel = 0, kFavAll = 1, kFavOff = 2, kFavOn = 3 };   //  卖出's 喜爱 side
     auto chooseAll = [&]() {
         int can = 0;
@@ -2382,6 +2460,7 @@ bool RelicUI::InputToolbar(const UiInput& in, ImVec2 m) {
         if (hit(kFilter) || in.commit) { filterOpen_ = true; filterRow_ = 0; filterCol_ = 0; Emit(AbyssUiCue::PanelOpen); return true; }
         if (hit(kSort) || in.second) { sort_ = (sort_ + 1) % 4; scroll_ = 0; Refresh(); Emit(AbyssUiCue::Navigate); return true; }
         if (hit(kSell) || in.del) { sellMode_ = true; favPick_ = false; boxOn_ = false; lastPick_ = -1; keyFrom_ = -1; if (in.del) keysOnGrid_ = true; chosen_.assign(relics_.size(), 0); Emit(AbyssUiCue::PanelOpen); return true; }
+        if (hit(kExport)) { Export(); return true; }
         if (hit(kClean)) { ChooseBad(); return true; }
         if (in.click && Hit(m, kFavX, kFavY, kFavW, kFavH)) { ToggleFav(DetailIdx()); return true; }
         if (in.veto) { ToggleFav(hover_ >= 0 ? hover_ : DetailIdx()); return true; }   // else the one the detail box shows (the keys' socket too)
@@ -2991,7 +3070,7 @@ int RelicUI::HeldStep(const UiInput& in) {
 }
 //  搜索: the query moved. the keys on the first line ticked (else the first line): 不设条件 drops them all
 void RelicUI::PickRequery() {
-    PickLayoutFor(condPick_);
+    PickLayoutFor(condPick_, &star_);
     const auto cnt = PickCounts(condPick_);
     const auto rows = PickRows(HeldCounts(), condPick_ >= 3, pickByHeld_ ? &cnt : nullptr, pickQuery_, pickColour_, pickGroup_);
     const auto& mine = PickList(condPick_);
@@ -3010,7 +3089,7 @@ bool RelicUI::InputPick(const UiInput& in0, ImVec2 m) {
     const int ck = condPick_;
     const bool autoK = ck == 3 || ck == 4;   // 抽取's 自动标记: a line can't be in both
     const bool drawK = ck >= 3;              // 抽取's lists (自动标记, 排除): only lines a 抽取 can roll
-    PickLayoutFor(ck);
+    PickLayoutFor(ck, &star_);
     auto close = [&]() { condPick_ = -1; if (autoK) AutoTidy(ck - 3); };
     //  搜索: a click in the box types (its ×: clears); typing, the letters go into the query and only the arrow keys,
     // Enter (决定 the line under the keys) and Esc (stop typing) keep their jobs; the mouse works as ever. A pad can't type.
@@ -3141,16 +3220,40 @@ bool RelicUI::InputPick(const UiInput& in0, ImVec2 m) {
         auto& mu = PickMust(ck);
         scroll_ = 0;
         if (Holds(mu, e)) { mu.erase(std::find(mu.begin(), mu.end(), e)); Emit(AbyssUiCue::Cancel); return; }
-        if (const int no = MustRoom(mu, e)) { Toast(kMustFull[no], true); Emit(AbyssUiCue::LayerLimit); return; }
+        if (const int no = MustRoom(mu, e, autoK)) { Toast(kMustFull[no], true); Emit(AbyssUiCue::LayerLimit); return; }
         if (!Holds(v, e)) v.push_back(e);
         mu.push_back(e);
         Emit(AbyssUiCue::Navigate);
+    };
+    //  收藏 on / off: the line moves to / from the 收藏 group. Below the top the lines in view stay where they are (the
+    // first other one keeps its place); the keys stay at the same place (the next line comes under them)
+    auto star = [&](int row) {
+        if (row < 0 || row >= int(rows.size()) || rows[row].effect < 0) return;
+        const int e = rows[row].effect, at = pickRow_ - pickScroll_;
+        int anchor = -1, off = 0;
+        for (int i = pickScroll_; i < std::min(int(rows.size()), pickScroll_ + visible); ++i)
+            if (rows[i].effect >= 0 && rows[i].effect != e) { anchor = rows[i].effect; off = i - pickScroll_; break; }
+        StarLine(e);
+        const auto r2 = PickRows(HeldCounts(), drawK, pickByHeld_ ? &cnt : nullptr, pickQuery_, pickColour_, pickGroup_);
+        const int max2 = std::max(0, int(r2.size()) - visible);
+        if (pickScroll_ > 0 && anchor >= 0)
+            for (int i = 0; i < int(r2.size()); ++i) if (r2[i].header < 0 && r2[i].effect == anchor) { pickScroll_ = std::clamp(i - off, 0, max2); break; }
+        pickScroll_ = std::min(pickScroll_, max2);
+        if (r2.empty()) { pickRow_ = 0; return; }
+        int r = std::clamp(pickScroll_ + at, 0, int(r2.size()) - 1);
+        for (int d : {1, -1}) {   // a title there: the next line, else the one before
+            int s = r;
+            while (s >= 0 && s < int(r2.size()) && r2[s].effect == -1) s += d;
+            if (s >= 0 && s < int(r2.size())) { r = s; break; }
+        }
+        pickRow_ = r;
     };
     if (in.wheel) pickScroll_ = std::clamp(pickScroll_ - in.wheel * 2, 0, maxScroll);
     for (int k = 0; k < visible && pickScroll_ + k < int(rows.size()); ++k) {
         const float y = PickListY() + k * kPickRowH;
         if (Hit(m, kPickX + 20, y, kPickW - 40, kPickRowH) && rows[pickScroll_ + k].effect != -1) {
             if (in.mouseMoved) pickRow_ = pickScroll_ + k;
+            if (in.click && rows[pickScroll_ + k].effect >= 0 && StarHit(m, y + kPickRowH * .5f)) { star(pickScroll_ + k); return true; }
             if (in.click && ck != kBanPick && rows[pickScroll_ + k].effect >= 0 && MustChipHit(m, y + kPickRowH * .5f)) { must(pickScroll_ + k); return true; }
             if (in.click) { choose(pickScroll_ + k); return true; }
         }
@@ -3170,6 +3273,7 @@ bool RelicUI::InputPick(const UiInput& in0, ImVec2 m) {
     pickScroll_ = std::min(pickScroll_, maxScroll);
     if (in.confirm) choose(pickRow_);
     if (in.veto) must(pickRow_);   // V / pad View
+    if (in.info) star(pickRow_);   //  I / pad R3 收藏
     if (in.back || in.rclick || (in.click && !Hit(m, kPickX, kPickY, kPickW, kPickH))) { close(); Emit(AbyssUiCue::Cancel); }
     return true;
 }
@@ -3483,6 +3587,7 @@ float RelicUI::SetLines(const Relic& r, float cx, float fy, float vy, float ia, 
         y += 10;
         y = words(WrapEven(body_, 20, en.boon, kSetCardW), {}, y, Alpha(C_TEXT, ia), 0);
         if (en.boon2) y = words(WrapEven(body_, 20, en.boon2, kSetCardW), {}, y + 6, Alpha(C_TEXT, ia), 0);
+        if (en.boon3) y = words(WrapEven(body_, 20, en.boon3, kSetCardW), {}, y + 6, Alpha(C_TEXT, ia), 0);
         if (en.bane) y = words(WrapEven(body_, 20, en.bane, kSetCardW), {}, y + 6, Col(kBaneRgb, ia), 0);
         return y - 12;
     }
@@ -3682,17 +3787,22 @@ void RelicUI::DrawFooter(float a) {
     else if (recastOpen_) t = pad ? "方向键 选择　A 重铸　B 取消" : "方向键 选择　Enter 重铸　Q 取消";
     else if (PlanTab()) t = PlanKeys(pad);
     else if (condPick_ >= 0 && pickTyping_) t = "↑ ↓ 选择　Enter 选择／取消　Esc 结束输入";   //  搜索
-    else if (condPick_ == kBanPick) t = pad ? "↑ ↓ 选择　LB / RB 颜色　LT / RT 类别　A 选择／取消　Y 排序　B 返回" : "点击 / Enter 选择／取消　[ ] 颜色　Z / C 类别　R 排序　Q 返回";   //  排除: no 条数
+    else if (condPick_ == kBanPick) {   //  排除: no 条数;  I / pad R3 收藏
+        static std::string k;
+        k = pad ? "↑ ↓ 选择　LB / RB 颜色　LT / RT 类别　A 选择／取消　R3 收藏　Y 排序　B 返回"
+                : std::string("点击 / Enter 选择／取消　") + KeyName(binds_[BindInfo]) + " 收藏　[ ] 颜色　Z / C 类别　R 排序　Q 返回";
+        t = k.c_str();
+    }
     else if (condPick_ == 3 || condPick_ == 4) {   //  组合: X / pad X
         static std::string k;
-        k = pad ? "↑ ↓ 选择　← → 条数　X 组合　LB / RB 颜色　LT / RT 类别　A 选择／取消　View 必须　Y 排序　B 返回"
-                : std::string("点击 / Enter 选择／取消　") + KeyName(binds_[BindFav]) + " 必须　← → 条数　" + KeyName(binds_[BindSort]) + " 组合　[ ] 颜色　Z / C 类别　R 排序　Q 返回";
+        k = pad ? "↑ ↓ 选择　← → 条数　X 组合　LB / RB 颜色　LT / RT 类别　A 选择／取消　View 必须　R3 收藏　Y 排序　B 返回"
+                : std::string("点击 / Enter 选择／取消　") + KeyName(binds_[BindFav]) + " 必须　" + KeyName(binds_[BindInfo]) + " 收藏　← → 条数　" + KeyName(binds_[BindSort]) + " 组合　[ ] 颜色　Z / C 类别　R 排序　Q 返回";
         t = k.c_str();
     }
     else if (condPick_ >= 0) {   //  V / pad View 必须
         static std::string k;
-        k = pad ? "↑ ↓ 选择　← → 条数　LB / RB 颜色　LT / RT 类别　A 选择／取消　View 必须　Y 排序　B 返回"
-                : std::string("点击 / Enter 选择／取消　") + KeyName(binds_[BindFav]) + " 必须　← → 条数　[ ] 颜色　Z / C 类别　R 排序　Q 返回";
+        k = pad ? "↑ ↓ 选择　← → 条数　LB / RB 颜色　LT / RT 类别　A 选择／取消　View 必须　R3 收藏　Y 排序　B 返回"
+                : std::string("点击 / Enter 选择／取消　") + KeyName(binds_[BindFav]) + " 必须　" + KeyName(binds_[BindInfo]) + " 收藏　← → 条数　[ ] 颜色　Z / C 类别　R 排序　Q 返回";
         t = k.c_str();
     }
     else if (filterOpen_) t = pad ? "方向键 选择　A 决定　Y 重置　B 关闭" : "点击 / Enter 决定　R 重置　F / Q 关闭";
@@ -3711,7 +3821,12 @@ void RelicUI::DrawFooter(float a) {
     else if (tab_ == 4 && capture_ >= 0) t = pad ? "按下按键　B 取消" : "按下按键　Q 取消";
     else if (tab_ == 4) t = pad ? "↑ ↓ 选择　A 更改　B 返回" : "点击 / Enter 更改　↑ ↓ 选择　Q 返回";
     else if (tab_ == 3 && lineTyping_) t = "↑ ↓ 选择　Enter 查看　Esc 结束输入";   //  搜索
-    else if (tab_ == 3) t = pad ?"LB / RB 颜色　← → 类别　↑ ↓ 选择　A 查看　B 返回" : "[ ] 颜色　← → 类别　↑ ↓ 选择　Enter 查看　Q 返回";
+    else if (tab_ == 3) {   //  I / pad R3 收藏
+        static std::string k;
+        k = pad ? "LB / RB 颜色　← → 类别　↑ ↓ 选择　A 查看　R3 收藏　B 返回"
+                : std::string("[ ] 颜色　← → 类别　↑ ↓ 选择　Enter 查看　") + KeyName(binds_[BindInfo]) + " 收藏　Q 返回";
+        t = k.c_str();
+    }
     else if (lineFocus_ >= 0 && tab_ < 2) t = pad ? "↑ ↓ 选择词条　R3 / B 返回" : "↑ ↓ 选择词条　I / Q 返回";
     else if (tab_ == 0 && vesselNaming_ >= 0) t = "Enter 确定　Esc 取消";   //  改名
     else if (tab_ == 0 && planSaving_) t = PlanSaveKeys(pad);   //  保存为方案
@@ -3844,7 +3959,7 @@ void RelicUI::DrawSlot(int s, const SlotView& v, float a) {   // the frame of wh
     } else {   // an empty socket: a dark well, its rule, a diamond
         Rect(x, y, x + w, y + h, Tint(8, 8, 16, (vacated ? .5f : .72f) * a));
         Bezel(x, y, w, h, core ? Col(kCoreGold, .35f * a) : Tint(255, 255, 255, .22f * a));
-        Diamond(x + w * .5f, y + h * .5f, core ? 9 : 7, core ? Col(kCoreGold, .45f * a) : Tint(214, 208, 194, .3f * a));
+        Diamond(x + w * .5f, y + h * .5f, core ? 9.f : 7.f, core ? Col(kCoreGold, .45f * a) : Tint(214, 208, 194, .3f * a));
     }
     const bool keyed = keysLead_ && hovered, target = !PlanTab() && s == TargetSocket();   // the keys' cursor (DrawSockets), where it would go
     if (preview) LitFrame(x - 2, y - 2, w + 4, h + 4, Col(kViolet, pulse * a));   // a drag
@@ -3896,9 +4011,11 @@ void RelicUI::DrawTotals(float a) {
     const bool same = r0 && r1 && r0->core == r1->core;
     if (r1) items.push_back({kEngines[r1->core].boon, "", 0, 0, 2, 5, same || !cmp ? 0 : 1});
     if (r1 && kEngines[r1->core].boon2) items.push_back({kEngines[r1->core].boon2, "", 0, 0, 2, 5, same || !cmp ? 0 : 1});
+    if (r1 && kEngines[r1->core].boon3) items.push_back({kEngines[r1->core].boon3, "", 0, 0, 2, 5, same || !cmp ? 0 : 1});
     if (r1 && kEngines[r1->core].bane) items.push_back({kEngines[r1->core].bane, "", 0, 0, 2, 5, same || !cmp ? 0 : 5});
     if (r0 && !same && cmp && r0 != r1) items.push_back({kEngines[r0->core].boon, "", 0, 0, 2, 5, 2});
     if (r0 && !same && cmp && r0 != r1 && kEngines[r0->core].boon2) items.push_back({kEngines[r0->core].boon2, "", 0, 0, 2, 5, 2});
+    if (r0 && !same && cmp && r0 != r1 && kEngines[r0->core].boon3) items.push_back({kEngines[r0->core].boon3, "", 0, 0, 2, 5, 2});
     auto has = [](const Relic* r, int e) { return r && (r->val[0] == e || r->val[1] == e || r->val[2] == e); };
     if (r1) for (int e : r1->val) {
         if (e < 0) continue;
@@ -4194,7 +4311,8 @@ int RelicUI::ToolActs(Act* o, float* x, float* w) const {
         o[n++] = {GFilter, "筛选", pad ? PadKey("Start") : KeyName(binds_[BindFilter]), filter_.Any(), C_GOLD};
         o[n++] = {GSort, kSortName[sort_], pad ? PadKey("X") : KeyName(binds_[BindSort]), false, C_GOLD};
         o[n++] = {kPickGlyph, "多选", pad ? PadKey("Y") : KeyName(binds_[BindSell]), false, C_GOLD};   //  卖出 → 多选 (卖出｜喜爱 inside)
-        if (BadSellable()) o[n++] = {-1, "清理非常规", pad ? PadKey("L3") : nullptr, false, C_COST};   // every 非常规 that can be sold, to the 卖出 check
+        o[n++] = {-1, "导出", nullptr, false, C_GOLD};   //  (relic_export.inc)
+        if (BadSellable()) o[n++] = {-1, "清理非常规", pad ? PadKey("L3") : nullptr, false, C_COST};   // v40: every 非常规 that can be sold, to the 卖出 check
     }
     // the gaps give way when the actions would run into the title (long pad names: OPTIONS)
     float total = 0;
@@ -4265,7 +4383,7 @@ void RelicUI::DrawPickTitle(float a) {   // 卖出's title: 卖出｜喜爱 and 
     }
 }
 void RelicUI::DrawToolbarRest(float a) {   // the actions and the chips under them
-    Act acts[4]; float ax[4], aw[4];
+    Act acts[5]; float ax[5], aw[5];
     const int na = ToolActs(acts, ax, aw);
     for (int i = 0; i < na; ++i) Action(bold_, ax[i], kBtnY, kBtnH, acts[i].glyph, acts[i].label, acts[i].key, mouse_, a, acts[i].on, acts[i].col);
     const auto chips = Chips(filter_, FitColor(), body_);
@@ -4398,6 +4516,7 @@ float RelicUI::DrawLines(const Relic& r, float x, float y, float w, float a, flo
         const EngineDef& en = kEngines[r.core];
         row(-1, Col(kCoreGold, a), en.boon, Alpha(C_TEXT, a), "", 0);
         if (en.boon2) row(-1, Col(kCoreGold, a), en.boon2, Alpha(C_TEXT, a), "", 0);
+        if (en.boon3) row(-1, Col(kCoreGold, a), en.boon3, Alpha(C_TEXT, a), "", 0);
         if (en.bane) row(-1, Col(kBaneRgb, a), en.bane, Col(kBaneRgb, a), "", 0);
         for (int e : r.val) if (e >= 0) row(e, Col(kCoreGold, .8f * a), kEffects[e].text, Alpha(C_TEXT, a), ValueText(e, r.grade), gv);
         return yy - y;
@@ -4433,7 +4552,7 @@ void RelicUI::DrawDetail(float a) {
         if (lineFocus_ < 0 && Hit(mouse_, lx, ly + rows[k] * lh, lw, lh)) Rect(lx - 12, ly + rows[k] * lh + 1, lx + lw + 12, ly + (rows[k] + 1) * lh - 1, Tint(120, 132, 200, .12f * a));
     if (r.IsCore()) {   // up to five rows (固有效果, its cost, three 调律): closer; the 调律's numbers stop short of 喜爱
         const EngineDef& en = kEngines[r.core];   // six with 少年得志's second 固有效果: closer still
-        const int nr = 1 + int(en.boon2 != nullptr) + int(en.bane != nullptr) + int(r.val[0] >= 0) + int(r.val[1] >= 0) + int(r.val[2] >= 0);
+        const int nr = 1 + int(en.boon2 != nullptr) + int(en.boon3 != nullptr) + int(en.bane != nullptr) + int(r.val[0] >= 0) + int(r.val[1] >= 0) + int(r.val[2] >= 0);
         DrawLines(r, lx, nr > 5 ? y + 96 : y + 100, lw, a, 20, nr > 5 ? 24.f : 28.f, kFavX - 8 - lx);
     }
     else DrawLines(r, lx, ly, lw, a, 21);
@@ -4510,7 +4629,7 @@ void RelicUI::DrawUpgrade(float a) {
     for (int gr = 1; gr < kGrades; ++gr) {   // links
         const bool done = have(gr + 1), go = !anim && gr + 1 > r.grade && gr + 1 <= target_;
         Line(NodeX(gr) + kNodeR, kNodeY, NodeX(gr + 1) - kNodeR, kNodeY,
-             done ? Col(GradeRgb(gr + 1), .7f * a) : go ? Col(kViolet, (.6f + .3f * std::sin(time_ * 4)) * a) : Tint(120, 112, 160, .3f * a), go ? 3 : 2);
+             done ? Col(GradeRgb(gr + 1), .7f * a) : go ? Col(kViolet, (.6f + .3f * std::sin(time_ * 4)) * a) : Tint(120, 112, 160, .3f * a), go ? 3.f : 2.f);
     }
     if (hit && t < reachAt(r.grade)) {   // the run: light along the link it's on
         const float u = (t - kUpHit) / .12f;
@@ -5068,7 +5187,7 @@ void RelicUI::EnterView() {
     // 选角: the build as it was, when it is none of the presets (the first card, 当前, takes it back after a preset)
     heroMoved_ = false;
     treeKeep_.reset(); treeKeepHero_ = -1;
-    if (select_ && yy_ && yy_->PresetOf(coreHero_) < 0) { treeKeep_ = std::make_shared<yongye::Build>(yy_->progress.build[coreHero_]); treeKeepHero_ = coreHero_; }
+    if (select_ && yy_ && yy_->PresetOf(coreHero_) < 0) { treeKeep_ = std::make_shared<yongye::Build>(yy_->progress.build[coreHero_]); deckKeep_ = yy_->deckOut[coreHero_]; treeKeepHero_ = coreHero_; }
     PollPeers(true);
     if (Picking()) { pickFocus_ = std::max(0, PickOn()); viewRow_ = -1; }   // 选角: on the cards
     tabFrom_ = ViewTabX(member_); tabT_ = 1;
@@ -5082,7 +5201,7 @@ void RelicUI::SetCoreHero(int core) {
 void RelicUI::ViewHeroMoved() {
     heroMoved_ = false;
     treeKeep_.reset(); treeKeepHero_ = -1;
-    if (select_ && yy_ && yy_->PresetOf(coreHero_) < 0) { treeKeep_ = std::make_shared<yongye::Build>(yy_->progress.build[coreHero_]); treeKeepHero_ = coreHero_; }
+    if (select_ && yy_ && yy_->PresetOf(coreHero_) < 0) { treeKeep_ = std::make_shared<yongye::Build>(yy_->progress.build[coreHero_]); deckKeep_ = yy_->deckOut[coreHero_]; treeKeepHero_ = coreHero_; }
     PollPeers(true);
     pickHover_ = -1;
     if (Picking()) { pickFocus_ = std::max(0, PickOn()); viewRow_ = -1; }
@@ -5312,7 +5431,7 @@ void RelicUI::InputView(const UiInput& in, ImVec2 m) {
         if (in.click) for (int t = 0; t < 3; ++t) if (viewTabW_[t] > 0 && Hit(m, viewTabX_[t] - 8, kViewPeerY - 26, viewTabW_[t] + 16, 52)) tabTo = t;
         if (tabTo != viewTab_) { ViewPage(tabTo); return; }
     }
-    // the players: [ ] (LB / RB) or a click on an emblem; ← → too while no cards take them (on your own 选角 row
+
     // ← → always move along the cards, wherever the focus is; 记录: ← → are its tabs)
     int step = int(in.coarseRight) - int(in.coarseLeft) + (Picking() || viewTab_ == 2 ? 0 : int(in.right) - int(in.left));
     if (in.click)
@@ -5374,7 +5493,7 @@ float RelicUI::OffW(int k) const {   // with the pad its key in front (X left, Y
     return key + TextW(bold_, 26, (legalRoom_ >> k) & 1 ? "开启" : "关闭") + 14 + TextW(body_, 20, kOffName[k]);
 }
 // this player's switch k (bit 0 非常规遗物失效, bit 1 自制遗物失效): the 设置 one (the ini keeps it), to Core at once.
-// (「只跟随房主生效」「局内锁定」): the room's are the owner's (a member can't move them here) and fixed in a run
+//  the room's are the owner's (a member can't move them here) and fixed in a run
 // (Core legalHold). No Sync here: the 查看 page has a teammate's relics swapped in while it reads input.
 void RelicUI::ToggleOff(int k) {
     if (OffLocked()) { Toast(legalHold_ ? "出击中无法变更。" : "由房主设置", true); Emit(AbyssUiCue::LayerLimit); return; }
@@ -5408,7 +5527,7 @@ void RelicUI::DrawViewShade(float a) {
     g.dl->AddRectFilledMultiColor({x0, 0}, {x1, bottom}, c0, c1, c1, c0);
     g.dl->AddRectFilled({x1, 0}, {right, bottom}, c1);
 }
-// the players: emblems in rings (gold = shown; a mark = something fails the check / 自制), the shown one's name, hero, 等级
+
 void RelicUI::DrawViewHeader(float a) {
     const int n = int(party_.size());
     const float target = ViewTabX(member_), rx = tabFrom_ + (target - tabFrom_) * Ease(tabT_ / .18f);
@@ -5485,16 +5604,20 @@ void RelicUI::DrawViewList(float a) {
         if (r.IsCore()) {
             const EngineDef& en = kEngines[r.core];
             const ImU32 gv = Col(Mix({236, 232, 222}, GradeRgb(r.grade), .5f), la);
-            const int nt = r.IsBlank() ? (en.boon2 ? 3 : 2) : int(r.val[0] >= 0) + int(r.val[1] >= 0) + int(r.val[2] >= 0);
+            if (r.IsBlank()) {   // no 调律: its 固有效果 (up to three lines) and cost
+                const char* ts[4]{}; int nt = 0;
+                for (const char* t : {en.boon, en.boon2, en.boon3, en.bane}) if (t) ts[nt++] = t;
+                const float px = nt > 3 ? 17.f : 19.f;
+                for (int i = 0; i < nt; ++i) {
+                    const float ly = nt > 3 ? y + 38 + i * 18 : nt > 2 ? y + 42 + i * 23 : y + 46 + i * 26;
+                    TextMid(body_, px, tx, ly, ts[i] != en.bane ? Alpha(C_TEXT, .9f * la) : Col(kBaneRgb, la), Clip(body_, px, ts[i], tw).c_str());
+                }
+                continue;
+            }
+            const int nt = int(r.val[0] >= 0) + int(r.val[1] >= 0) + int(r.val[2] >= 0);
             for (int i = 0; i < 3; ++i) {
                 const float ly = nt > 2 ? y + 42 + i * 23 : y + 46 + i * 26;
                 const int e = r.val[i];
-                if (r.IsBlank()) {   // no 调律: its 固有效果 (two lines for 少年得志) and cost
-                    const char* const ts[3] = {en.boon, en.boon2 ? en.boon2 : en.bane, en.boon2 ? en.bane : nullptr};
-                    const char* t = ts[i];
-                    if (t) TextMid(body_, 19, tx, ly, t != en.bane ? Alpha(C_TEXT, .9f * la) : Col(kBaneRgb, la), Clip(body_, 19, t, tw).c_str());
-                    continue;
-                }
                 if (e < 0) continue;
                 const std::string v = ValueText(e, r.grade);
                 const std::string t = Clip(body_, 19, kEffects[e].text, tw - TextW(bold_, 19, v.c_str()) - 12);
@@ -5507,7 +5630,7 @@ void RelicUI::DrawViewList(float a) {
 // the foot: 刷新商品 (in a run with the shop open) on the left, the room's switches on the right (click: this player's), the keys
 void RelicUI::DrawViewFoot(float a) {
     Rule(kViewX, kViewFootY - 14, kViewW, .6f * a);
-    if (viewTab_ == 2) {   // 记录: only the keys (the players: [ ] here, ← → are its tabs)
+    if (viewTab_ == 2) {
         const char* t = party_.size() > 1 ? (padHints_ ? "← → 分类　↑ ↓ 滚动　LB / RB 切换玩家　B 返回" : "← → 分类　↑ ↓ 滚动　[ ] 切换玩家　Q 返回")
                                           : (padHints_ ? "← → 分类　↑ ↓ 滚动　B 返回" : "← → 分类　↑ ↓ 滚动　Q 返回");
         Text(body_, 20, kViewX, kViewFootY + 52, Alpha(C_TEXT, .7f * a), padHints_ ? PadLine(t).c_str() : Keys(t).c_str());
@@ -5558,7 +5681,7 @@ void RelicUI::DrawCore(float a0) {
         else TextMid(bold_, 24, x, cy, Col(kCoreGold, a0), "核心遗物");
         g.dl->AddRectFilledMultiColor(g.P(x, kBarY + kBarH - 2), g.P(x + w, kBarY + kBarH), Col(kCoreGold, .55f * a0), Col(kCoreGold, 0),
                                       Col(kCoreGold, 0), Col(kCoreGold, .55f * a0));
-        Act acts[4]; float ax[4], aw[4];
+        Act acts[5]; float ax[5], aw[5];
         const int na = ToolActs(acts, ax, aw);
         for (int i = 0; i < na; ++i) Action(bold_, ax[i], kBtnY, kBtnH, acts[i].glyph, acts[i].label, acts[i].key, mouse_, a0, acts[i].on, acts[i].col);
     }
@@ -5598,10 +5721,11 @@ void RelicUI::DrawCore(float a0) {
     const float a = a0;
     const EngineDef& en = kEngines[coreEngine_];
     const bool three = en.boon2 && en.bane;   //  少年得志: a second 固有效果 line
-    const float step = three ? 28.f : 32.f;
-    float ey = three ? 484.f : 492.f;
-    TextMid(body_, 20, x + 4, three ? 452.f : 456.f, Alpha(C_DIM, a), "固有效果");
-    for (const char* t : {en.boon, en.boon2}) {
+    const bool four = three && en.boon3;      //  一掷千金: a third one
+    const float step = four ? 26.f : three ? 28.f : 32.f;
+    float ey = four ? 475.f : three ? 484.f : 492.f;
+    TextMid(body_, 20, x + 4, four ? 447.f : three ? 452.f : 456.f, Alpha(C_DIM, a), "固有效果");
+    for (const char* t : {en.boon, en.boon2, en.boon3}) {
         if (!t) continue;
         Diamond(x + 10, ey, 5, Col(kCoreGold, a));
         TextMid(body_, 22, x + 26, ey, Alpha(C_TEXT, a), t);
@@ -5611,9 +5735,9 @@ void RelicUI::DrawCore(float a0) {
         Diamond(x + 10, ey, 5, Col(kBaneRgb, a));
         TextMid(body_, 22, x + 26, ey, Col(kBaneRgb, a), en.bane);
     }
-    Rule(x, three ? 560.f : 556.f, w, .6f * a);
+    Rule(x, four ? 570.f : three ? 560.f : 556.f, w, .6f * a);
     const auto copies = CoreCopies(coreEngine_);
-    TextMid(body_, 20, x + 4, three ? 580.f : 578.f, Alpha(C_DIM, a), "持有");
+    TextMid(body_, 20, x + 4, four ? 584.f : three ? 580.f : 578.f, Alpha(C_DIM, a), "持有");
     for (int i = 0; i < kCopyRows && coreScroll_ + i < int(copies.size()); ++i) {
         const int idx = copies[coreScroll_ + i];
         const Relic& r = relics_[idx];
@@ -5637,12 +5761,12 @@ void RelicUI::DrawCore(float a0) {
             Bezel(x, ry, w, rh, Col(Mix(kCoreGold, {255, 255, 255}, .3f), (.8f + .15f * std::sin(time_ * 3)) * a0));
         }
         if (worn) Rect(x, ry + 5, x + 3, ry + rh - 5, Col(kCoreGold, ra));
-        DrawCoreIcon(r.core, x + 42, cy, 62, ra);
-        // 品阶 over 装备中 in a column by the icon; the 调律 from lx; 喜爱 at the end (a star to click, V / View)
-        const float cx = x + 110, lx = x + 160, ty = r.IsBlank() ? cy : cy + 14;
+        const bool longTune = r.core == kAscetic && nri::English() && !r.IsBlank();   // 471 px for the 464 px stamina line
+        DrawCoreIcon(r.core, x + (longTune ? 34.f : 42.f), cy, longTune ? 56.f : 62.f, ra);
+        const float cx = x + (longTune ? 100.f : 110.f), lx = x + (longTune ? 144.f : 160.f), ty = r.IsBlank() ? cy : cy + 14;
         if (!r.IsBlank()) DrawGradeBadge(r.grade, cx, worn ? cy - 13 : cy, ra, 22);
         if (worn) TextMid(bold_, 20, cx, ty, Col(kCoreGold, ra), "装备中", .5f);
-        if (!r.IsBlank()) DrawRelicLines(r, lx, ry, kCopyFavX - 28 - lx, ra, rh);
+        if (!r.IsBlank()) DrawRelicLines(r, lx, ry, kCopyFavX - (longTune ? 24.f : 28.f) - lx, ra, rh);
         else TextMid(body_, 21, lx, cy, Alpha(C_DIM, ra), kEngines[r.core].item);
         if (!r.IsBlank() && !picked) {
             const bool sh = !sellMode_ && Hit(mouse_, kCopyFavX - 24, ry, 48, rh);
@@ -5735,7 +5859,7 @@ void RelicUI::DrawPick(float a) {
     const int ck = pickLast_;
     const bool autoK = ck == 3 || ck == 4;   // 抽取's 自动标记 喜爱 / 卖出
     const bool banK = ck == kBanPick;        //  抽取's 排除
-    PickLayoutFor(ck);
+    PickLayoutFor(ck, &star_);
     Rect(kPickX - 14, kPickY - 14, kPickX + kPickW + 14, kPickY + kPickH + 14, Tint(4, 4, 12, .86f * k));
     MistPanel(kPickX, kPickY, kPickW, kPickH, k, {170, 140, 255}, time_, 2.3f);
     const std::vector<int> count = PickCounts(ck);   // shared with the input (按持有排序)
@@ -5821,6 +5945,13 @@ void RelicUI::DrawPick(float a) {
     for (int i = 0; i < visible && pickScroll_ + i < int(rows.size()); ++i) {
         const PickRow& pr = rows[pickScroll_ + i];
         const float y = PickListY() + i * kPickRowH, cy = y + kPickRowH * .5f;
+        if (pr.header == kStarHead) {   //  收藏
+            Star(kPickX + 34, cy + 3, 8, Col(kCoreGold, k));
+            TextMid(bold_, 21, kPickX + 48, cy + 4, Col(kCoreGold, k), "收藏");
+            const float hw = TextW(bold_, 21, "收藏");
+            Rule(kPickX + 48 + hw + 16, cy + 4, kPickW - 140 - hw, .5f * k);
+            continue;
+        }
         if (pr.header >= 0) {
             Diamond(kPickX + 34, cy + 4, 5, Col(kGroupRgb[pr.header], k));
             TextMid(bold_, 21, kPickX + 48, cy + 4, Col(kGroupRgb[pr.header], k), kGroupHead[pr.header]);
@@ -5854,7 +5985,15 @@ void RelicUI::DrawPick(float a) {
         const bool rowHov = Hit(mouse_, kPickX + 20, y, kPickW - 40, kPickRowH);
         const bool mOn = !banK && cur && Holds(PickMust(ck), pr.effect);
         const bool must = !banK && !theirs && (mOn || focus || rowHov);
-        const std::string text = must ? Clip(body_, 22, f.text, kMustX - 16 - (kPickX + 100)) : std::string(f.text);
+        //  收藏: lit when starred; off, only on the line under the keys / the mouse
+        const bool starred = Holds(star_, pr.effect), starShown = starred || focus || rowHov;
+        if (starShown) {
+            const bool sHov = rowHov && StarHit(mouse_, cy);
+            if (starred) Star(kStarCx, cy, sHov ? kStarR + 1 : kStarR, Col(kCoreGold, k));
+            else Star(kStarCx, cy, kStarR, Alpha(sHov ? C_TEXT : C_DIM, (sHov ? 1.f : .7f) * k));
+        }
+        const std::string text = must ? Clip(body_, 22, f.text, kMustX - 16 - (kPickX + 100))
+                               : starShown ? Clip(body_, 22, f.text, kStarCx - kStarR - 16 - (kPickX + 100)) : std::string(f.text);
         if (must) {
             const bool mHov = rowHov && MustChipHit(mouse_, cy);
             if (mOn || mHov) FogChip(kMustX, cy - kMustH * .5f, kMustW, kMustH, mOn, mHov, k);
@@ -5980,32 +6119,47 @@ float LineGroupChip(ImFont* body, int i, float* w) {   // returns x
     }
     return x;
 }
-void LineColourChip(int c, float* x, float* w) { *x = kLnX + (c < 0 ? 0 : 70 + 14 + c * 106); *w = c < 0 ? 70 : 92; }
-struct LnRow { int e; int head; };   // e > 0 a line, e <= -10 the engine -10 - e; head >= 0 a title (kGroupHead, 5 核心遗物, 6 不再出现)
-const char* LnHead(int h) { return h == 5 ? "核心遗物" : h == 6 ? "不再出现" : kGroupHead[h]; }
+void LineColourChip(int c, float* x, float* w) { *x = kLnX + (c < 0 ? 0 : 70 + 14 + c * 106); *w = c < 0 ? 70.f : 92.f; }
+//  收藏: a line's star, left of 持有 (as the line list's)
+constexpr float kLnStarCx = kLnX + kLnW - 44 - 66;
+bool LnStarHit(ImVec2 m, float cy) { return Hit(m, kLnStarCx - 20, cy - 20, 40, 40); }
+struct LnRow { int e; int head; };   // e > 0 a line, e <= -10 the engine -10 - e; head >= 0 a title (kGroupHead, 5 核心遗物, 6 不再出现, 7 收藏)
+constexpr int kLnStarHead = 7;
+const char* LnHead(int h) { return h == 5 ? "核心遗物" : h == 6 ? "不再出现" : h == kLnStarHead ? "收藏" : kGroupHead[h]; }
 // what a 抽取 can roll (a colour: only its 特色, the numbers come on any colour), the engines, then lines no longer
 // drawn that the player still holds
 // q (搜索): only what has every word of it (an engine: its name, relic, 固有效果 or cost)
 constexpr float kLnQX = kLnX + 540, kLnQW = kLnW - 540, kLnQY = kLnColourY - 20, kLnQH = 40;   // the box, right of the colours
 bool EngineHit(int k, const std::vector<std::string>& words) {
     const EngineDef& d = kEngines[k];
-    const std::string all = std::string(d.name) + "\n" + d.item + "\n" + d.boon + "\n" + (d.bane ? d.bane : "") + "\n" + (d.boon2 ? d.boon2 : "");
+    const std::string all = std::string(d.name) + "\n" + d.item + "\n" + d.boon + "\n" + (d.bane ? d.bane : "") + "\n" + (d.boon2 ? d.boon2 : "") + "\n" + (d.boon3 ? d.boon3 : "");
     return QueryHit(all.c_str(), words);
 }
-std::vector<LnRow> LineRows(int colour, int only, const std::vector<int>& held, const std::string& q = {}) {
+//  收藏 (star: the line list's): the starred lines it shows go first in a group of their own, not again in theirs
+std::vector<LnRow> LineRows(int colour, int only, const std::vector<int>& held, const std::string& q = {}, const std::vector<int>* star = nullptr) {
     std::vector<LnRow> rows;
     const Group order[5] = {Group::Func, Group::Attack, Group::Defense, Group::Stats, Group::Other};
     const int head[5] = {4, 0, 1, 2, 3};
     const auto words = QueryWords(q);
     auto fits = [&](const Effect& f) { return (colour < 0 || f.slot != 0 || f.colour == colour) && QueryHit(f.text, words); };
+    auto starred = [&](int e) { return star && std::find(star->begin(), star->end(), e) != star->end(); };
+    auto inGroup = [&](int e, int k) { const Effect& f = kEffects[e]; return f.pool && f.kind != Kind::Tune && GroupOf(f.kind) == order[k] && fits(f); };
+    auto gone = [&](int e) { const Effect& f = kEffects[e]; return e < int(held.size()) && !f.pool && f.custom < 0 && f.kind != Kind::Tune && held[e] > 0 && fits(f); };
+    if (star && !star->empty()) {
+        const size_t at = rows.size();
+        rows.push_back({-1, kLnStarHead});
+        for (int k = 0; k < 5; ++k) {
+            if (only >= 0 && head[k] != only) continue;
+            for (int e = 1; e < eCount; ++e) if (starred(e) && inGroup(e, k)) rows.push_back({e, -1});
+        }
+        if (only < 0) for (int e = 1; e < eCount; ++e) if (starred(e) && gone(e)) rows.push_back({e, -1});
+        if (rows.size() == at + 1) rows.pop_back();
+    }
     for (int k = 0; k < 5; ++k) {
         if (only >= 0 && head[k] != only) continue;
         const size_t at = rows.size();
         rows.push_back({-1, head[k]});
-        for (int e = 1; e < eCount; ++e) {
-            const Effect& f = kEffects[e];
-            if (f.pool && f.kind != Kind::Tune && GroupOf(f.kind) == order[k] && fits(f)) rows.push_back({e, -1});
-        }
+        for (int e = 1; e < eCount; ++e) if (inGroup(e, k) && !starred(e)) rows.push_back({e, -1});
         if (rows.size() == at + 1) rows.pop_back();
     }
     if ((only < 0 && colour < 0) || only == 5) {
@@ -6017,10 +6171,7 @@ std::vector<LnRow> LineRows(int colour, int only, const std::vector<int>& held, 
     if (only < 0) {
         const size_t at = rows.size();
         rows.push_back({-1, 6});
-        for (int e = 1; e < eCount && e < int(held.size()); ++e) {
-            const Effect& f = kEffects[e];
-            if (!f.pool && f.custom < 0 && f.kind != Kind::Tune && held[e] > 0 && fits(f)) rows.push_back({e, -1});
-        }
+        for (int e = 1; e < eCount; ++e) if (gone(e) && !starred(e)) rows.push_back({e, -1});
         if (rows.size() == at + 1) rows.pop_back();
     }
     return rows;
@@ -6053,13 +6204,13 @@ std::vector<int> RelicUI::HeldCounts() const {   // relics holding each line (a 
     return n;
 }
 void RelicUI::LinesReset() {
-    const auto rows = LineRows(poolColour_, poolGroup_, HeldCounts(), lineQuery_);
+    const auto rows = LineRows(poolColour_, poolGroup_, HeldCounts(), lineQuery_, &star_);
     lineScroll_ = 0; lineRow_ = -1; lineHover_ = -1;
     for (int i = 0; i < int(rows.size()); ++i) if (rows[i].head < 0) { lineRow_ = i; break; }
 }
 void RelicUI::DebugLineRow(int k) {
     LinesReset();
-    const auto rows = LineRows(poolColour_, poolGroup_, HeldCounts(), lineQuery_);
+    const auto rows = LineRows(poolColour_, poolGroup_, HeldCounts(), lineQuery_, &star_);
     for (int i = 0, n = 0; i < int(rows.size()); ++i) if (rows[i].head < 0 && n++ == k) { lineRow_ = i; break; }
     lineScroll_ = std::clamp(lineRow_ - kLnRows / 2, 0, std::max(0, int(rows.size()) - kLnRows));
 }
@@ -6086,7 +6237,7 @@ void RelicUI::InputLines(const UiInput& in0, ImVec2 m) {
         if (TypeInto(in0, lineQuery_, lineTyping_, in)) LinesReset();
         if (!lineTyping_) return;
     } else if (in0.arrowUp && !in0.padActive) {
-        const auto rows = LineRows(poolColour_, poolGroup_, HeldCounts(), lineQuery_);
+        const auto rows = LineRows(poolColour_, poolGroup_, HeldCounts(), lineQuery_, &star_);
         int top = int(rows.size());
         for (int i = 0; i < int(rows.size()); ++i) if (rows[i].head < 0) { top = i; break; }
         if (lineRow_ <= top) { lineTyping_ = true; Emit(AbyssUiCue::Navigate); return; }
@@ -6102,16 +6253,43 @@ void RelicUI::InputLines(const UiInput& in0, ImVec2 m) {
     if (in.coarseLeft || in.coarseRight) c = (c + 1 + (in.coarseRight ? 1 : -1) + 5) % 5 - 1;
     if (in.left || in.right) gg = (gg + (in.right ? 1 : -1) + kLineGroups) % kLineGroups;
     if (c != poolColour_ || gg != gi) { poolColour_ = c; poolGroup_ = kLineGroup[gg]; LinesReset(); Emit(AbyssUiCue::Navigate); return; }
-    const auto rows = LineRows(poolColour_, poolGroup_, held, lineQuery_);
+    const auto rows = LineRows(poolColour_, poolGroup_, held, lineQuery_, &star_);
     if (lineRow_ >= int(rows.size()) || (lineRow_ >= 0 && rows[size_t(lineRow_)].head >= 0) || (lineRow_ < 0 && !rows.empty())) LinesReset();
     const int n = int(rows.size()), maxScroll = std::max(0, n - kLnRows);
+    //  收藏 on / off: the line moves to / from the 收藏 group; below the top the lines in view stay where they are. The
+    // chosen line stays chosen (a click on another row's star); with the keys the choice keeps its place (the next line comes)
+    auto star = [&](int k, bool keys) {
+        if (k < 0 || k >= n || rows[size_t(k)].e <= 0) return;
+        const int e = rows[size_t(k)].e, at = lineRow_ - lineScroll_;
+        const int chosen = lineRow_ >= 0 && lineRow_ < n ? rows[size_t(lineRow_)].e : 0;
+        int anchor = 0, off = 0;
+        for (int i = lineScroll_; i < std::min(n, lineScroll_ + kLnRows); ++i)
+            if (rows[size_t(i)].head < 0 && rows[size_t(i)].e != e) { anchor = rows[size_t(i)].e; off = i - lineScroll_; break; }
+        StarLine(e);
+        const auto r2 = LineRows(poolColour_, poolGroup_, held, lineQuery_, &star_);
+        const int n2 = int(r2.size()), max2 = std::max(0, n2 - kLnRows);
+        if (lineScroll_ > 0 && anchor)
+            for (int i = 0; i < n2; ++i) if (r2[size_t(i)].head < 0 && r2[size_t(i)].e == anchor) { lineScroll_ = std::clamp(i - off, 0, max2); break; }
+        lineScroll_ = std::min(lineScroll_, max2);
+        lineHover_ = -1;
+        if (!keys) { for (int i = 0; i < n2; ++i) if (r2[size_t(i)].head < 0 && r2[size_t(i)].e == chosen) { lineRow_ = i; return; } }
+        int r = std::clamp(lineScroll_ + at, 0, std::max(0, n2 - 1));
+        for (int d : {1, -1}) {   // a title there: the next line, else the one before
+            int s = r;
+            while (s >= 0 && s < n2 && r2[size_t(s)].head >= 0) s += d;
+            if (s >= 0 && s < n2) { r = s; break; }
+        }
+        lineRow_ = n2 ? r : -1;
+    };
     lineHover_ = -1;
     for (int i = 0; i < kLnRows && lineScroll_ + i < n; ++i) {
         const int k = lineScroll_ + i;
         if (rows[size_t(k)].head >= 0 || !Hit(m, kLnX, kLnListY + i * kLnRowH, kLnW, kLnRowH)) continue;
         lineHover_ = k;
+        if (in.click && rows[size_t(k)].e > 0 && LnStarHit(m, kLnListY + i * kLnRowH + kLnRowH * .5f)) { star(k, false); return; }
         if (in.click && lineRow_ != k) { lineRow_ = k; Emit(AbyssUiCue::Navigate); }
     }
+    if (in.info && !lineTyping_) { star(lineRow_, true); return; }   // I / pad R3
     if (in.wheel) lineScroll_ = std::clamp(lineScroll_ - in.wheel * 2, 0, maxScroll);
     const int rep = lineTyping_ ? 0 : HeldStep(in0);
     if ((in.up || in.down || rep) && lineRow_ >= 0) {
@@ -6136,27 +6314,28 @@ float RelicUI::LineCard(int e, int hl, float x, float y, float w, float a, bool 
     if (e <= 0 || e >= eCount) return 0;
     const Effect& f = kEffects[e];
     const relic_cat_ui::Line* L = f.line >= 0 ? &relic_cat_ui::kLine[f.line] : nullptr;
-    const float tp = big ? 26.f : 21.f, px = 20.f, rh = big ? 36.f : 30.f, lw0 = big ? 140.f : 100.f;
+    const float S = uitext::scale;   // 字号: the card's height is measured, so its lines part as they grow
+    const float tp = big ? 26.f : 21.f, px = 20.f, rh = (big ? 36.f : 30.f) * (1 + (S - 1) * .8f), lw0 = big ? 140.f : 100.f;
     float lw = lw0;   // the name column fits the card's longest row name (up to +50)
     if (f.fmt) {
-        auto fit = [&](const char* s) { if (s) lw = std::max(lw, std::min(TextW(body_, px, s) + 12, lw0 + 50)); };
+        auto fit = [&](const char* s) { if (s) lw = std::max(lw, std::min(TextW(body_, px, s) + 12, (lw0 + 50) * S)); };
         fit(L && L->label ? L->label : (f.tag && *f.tag && strcmp(f.tag, f.text)) ? f.tag : "数值");
         if (f.kind == Kind::Stat && f.tag2) fit(f.tag2);
         for (unsigned i = 0; i < relic_cat_ui::kExtras; ++i) if (relic_cat_ui::kExtra[i].line == f.line) fit(relic_cat_ui::kExtra[i].label);
     }
     const float cw = (w - lw) / kGrades;
     float yy = y;
-    for (const auto& s : Wrap(bold_, tp, f.text, w)) { if (draw) Text(bold_, tp, x, yy, f.bane ? Col(kBaneRgb, a) : Alpha(C_TEXT, a), s.c_str()); yy += tp + 10; }
+    for (const auto& s : Wrap(bold_, tp, f.text, w)) { if (draw) Text(bold_, tp, x, yy, f.bane ? Col(kBaneRgb, a) : Alpha(C_TEXT, a), s.c_str()); yy += tp * S + 10; }
     if (f.custom >= 0) {   // 自制: one of the game's lines, its ID (an unnamed one is said by it already)
         if (!*relic_custom::kRow[f.custom].name) return yy - y;
         if (draw) {
             char id[24]; sprintf_s(id, "ID %u", relic_custom::kRow[f.custom].ae);
-            TextMid(body_, px, x, yy + px * .5f + 2, Alpha(C_DIM, .8f * a), id);
+            TextMid(body_, px, x, yy + px * S * .5f + 2, Alpha(C_DIM, .8f * a), id);
         }
-        return yy + px + 6 - y;
+        return yy + px * S + 6 - y;
     }
     {   // colour, kind
-        const float cy = yy + px * .5f + 2;
+        const float cy = yy + px * S * .5f + 2;
         float xx = x;
         if (f.colour >= 0 && f.colour < 4) {
             if (draw) {
@@ -6171,7 +6350,7 @@ float RelicUI::LineCard(int e, int hl, float x, float y, float w, float a, bool 
             TextMid(body_, px, xx, cy, Col(kGroupRgb[gi], a), kind);
             if (!f.pool) TextMid(body_, px, xx + TextW(body_, px, kind) + 18, cy, Alpha(C_DIM, .8f * a), "不再出现");
         }
-        yy += px + (big ? 22 : 16);
+        yy += px * S + (big ? 22 : 16);
     }
     // 品阶 and the numbers at each
     int extras = 0;
@@ -6243,10 +6422,11 @@ float RelicUI::LineCard(int e, int hl, float x, float y, float w, float a, bool 
     }
     if (L && L->desc) {
         yy += big ? 18 : 10;
-        for (const char* p = L->desc; *p;) {
+        const char* whole = abyss_i18n::Exact(L->desc);   // the table has the whole text, not its lines
+        for (const char* p = whole ? whole : L->desc; *p;) {
             const char* q = strchr(p, '\n');
             const std::string para = q ? std::string(p, q) : std::string(p);
-            for (const auto& s : Wrap(body_, px, para.c_str(), w)) { if (draw) Text(body_, px, x, yy, Alpha(C_TEXT, .92f * a), s.c_str()); yy += px + 11; }
+            for (const auto& s : Wrap(body_, px, para.c_str(), w)) { if (draw) Text(body_, px, x, yy, Alpha(C_TEXT, .92f * a), s.c_str()); yy += px * S + 11; }
             if (!q) break;
             p = q + 1;
         }
@@ -6272,6 +6452,7 @@ float RelicUI::EngineCard(int k, float x, float y, float w, float a) {
     };
     para(kCoreGold, en.boon, Alpha(C_TEXT, a), 21);
     if (en.boon2) para(kCoreGold, en.boon2, Alpha(C_TEXT, a), 21);
+    if (en.boon3) para(kCoreGold, en.boon3, Alpha(C_TEXT, a), 21);
     if (en.bane) para(kBaneRgb, en.bane, Col(kBaneRgb, a), 21);
     yy += 14;
     Rect(x, yy, x + w, yy + 1, Tint(200, 190, 235, .14f * a));
@@ -6284,7 +6465,7 @@ float RelicUI::EngineCard(int k, float x, float y, float w, float a) {
 }
 void RelicUI::DrawLinesPage(float a) {
     const auto held = HeldCounts();
-    const auto rows = LineRows(poolColour_, poolGroup_, held, lineQuery_);
+    const auto rows = LineRows(poolColour_, poolGroup_, held, lineQuery_, &star_);
     auto chip = [&](float x, float cy, float w, bool on, Rgb cc) {
         const float y = cy - 18, h = 36;
         const bool hov = Hit(mouse_, x, y, w, h);
@@ -6316,8 +6497,9 @@ void RelicUI::DrawLinesPage(float a) {
         const LnRow& rw = rows[size_t(k)];
         const float y = kLnListY + i * kLnRowH, cy = y + kLnRowH * .5f;
         if (rw.head >= 0) {
-            const Rgb hc = rw.head == 5 ? kCoreGold : rw.head == 6 ? Rgb{160, 156, 170} : kGroupRgb[rw.head];
-            Diamond(kLnX + 8, cy + 4, 5, Col(hc, a));
+            const Rgb hc = rw.head == 5 || rw.head == kLnStarHead ? kCoreGold : rw.head == 6 ? Rgb{160, 156, 170} : kGroupRgb[rw.head];
+            if (rw.head == kLnStarHead) Star(kLnX + 8, cy + 3, 8, Col(hc, a));   //  收藏
+            else Diamond(kLnX + 8, cy + 4, 5, Col(hc, a));
             TextMid(bold_, 21, kLnX + 22, cy + 4, Col(hc, a), LnHead(rw.head));
             const float hw = TextW(bold_, 21, LnHead(rw.head));
             Rule(kLnX + 22 + hw + 16, cy + 4, kLnW - 40 - hw, .5f * a);
@@ -6339,7 +6521,14 @@ void RelicUI::DrawLinesPage(float a) {
             const bool banned = Holds(ban_, rw.e);   //  抽取's 排除: its mark instead of the colour
             if (banned) { const ImU32 mc = Alpha(C_COST, .9f * a); Ring(kLnX + 34, cy, 7, mc, 1.5f); Line(kLnX + 29.5f, cy + 4.5f, kLnX + 38.5f, cy - 4.5f, mc, 1.5f); }
             else Diamond(kLnX + 34, cy, 5, Col(dc, .95f * a));
-            QueryText(body_, 21, kLnX + 52, cy, Clip(body_, 21, f.text, kLnW - 52 - 110).c_str(), words,
+            //  收藏: lit when starred; off, only on the chosen line and the one under the mouse
+            const bool starred = Holds(star_, rw.e), starShown = starred || sel || hov;
+            if (starShown) {
+                const bool sHov = hov && LnStarHit(mouse_, cy);
+                if (starred) Star(kLnStarCx, cy, sHov ? 10.f : 9.f, Col(kCoreGold, a));
+                else Star(kLnStarCx, cy, 9, Alpha(sHov ? C_TEXT : C_DIM, (sHov ? 1.f : .7f) * a));
+            }
+            QueryText(body_, 21, kLnX + 52, cy, Clip(body_, 21, f.text, kLnW - 52 - 110 - (starShown ? 24 : 0)).c_str(), words,
                       banned ? Alpha(C_COST, (sel || hov ? 1.f : .8f) * a) : f.bane ? Col(kBaneRgb, a) : sel || hov ? Alpha(C_TEXT, a) : Col({214, 208, 194}, a), Alpha(C_GOLD, a));
             have = held[size_t(rw.e)];
         }
@@ -6376,16 +6565,16 @@ void RelicUI::DrawTips(float a) {
     const int key = sum ? 1000000 + tipSum_ : tipLine_;
     if (key != tipPrev_) { tipPrev_ = key; tipT_ = 0; } else tipT_ += dt_;
     if (dragIdx_ >= 0) return;
-    const float pad = kTipPad;
+    const float pad = kTipPad, tw = kTipW * uitext::scale;   // 字号: the card widens with its text (the 品阶 columns keep apart)
     if ((tipLine_ > 0 || sum) && (tipT_ > .2f || tipKey_ || debugMouse_.x >= 0)) {
-        const float k = debugMouse_.x >= 0 ? 1.f : tipKey_ ? Clamp01(tipT_ / .1f) : Clamp01((tipT_ - .2f) / .12f), iw = kTipW - 2 * pad;
+        const float k = debugMouse_.x >= 0 ? 1.f : tipKey_ ? Clamp01(tipT_ / .1f) : Clamp01((tipT_ - .2f) / .12f), iw = tw - 2 * pad;
         const float h = (sum ? SumCard(0, 0, iw, 1, false) : LineCard(tipLine_, tipGrade_, 0, 0, iw, 1, false, false)) + 2 * pad;
         const ImVec4& r = tipAt_;   // beside the line it is about, on the page's open side
-        float x = r.x + r.z * .5f > kW * .5f ? r.x - 32 - kTipW : r.x + r.z + 32;
-        x = std::clamp(x, 16.f, kW - 16 - kTipW);
+        float x = r.x + r.z * .5f > kW * .5f ? r.x - 32 - tw : r.x + r.z + 32;
+        x = std::clamp(x, 16.f, kW - 16 - tw);
         const float y = std::clamp(r.y + r.w * .5f - 60, 16.f, kFooterY - 14 - h);   // above the key hints
-        Rect(x + 6, y + 6, x + kTipW - 6, y + h - 6, Tint(6, 6, 14, .94f * k * a));
-        Panel(x, y, kTipW, h, k * a, 1);
+        Rect(x + 6, y + 6, x + tw - 6, y + h - 6, Tint(6, 6, 14, .94f * k * a));
+        Panel(x, y, tw, h, k * a, 1);
         if (sum) SumCard(x + pad, y + pad, iw, k * a, true);
         else LineCard(tipLine_, tipGrade_, x + pad, y + pad, iw, k * a, false, true);
     }
@@ -6431,29 +6620,30 @@ constexpr float kKbKeyW = 150, kKbKeyH = 38, kKbResetW = 180, kKbResetH = 46, kK
 constexpr float kKbChipW = 130, kKbChipGap = 14;
 constexpr float kKbPadX = kKbX + kKbW - 30 - kKbChipW, kKbKeyX = kKbPadX - kKbChipGap - kKbChipW;   // 键盘 | 手柄
 constexpr int kKbOpen = RelicUI::BindFilter;   // 快捷键: the rows before it
-constexpr int kKbNet = RelicUI::kBinds, kKbText = kKbNet + 2, kKbOther = kKbText + 1, kKbSettle = kKbOther + 2, kKbGuide = kKbSettle + 1, kKbReset = kKbGuide + 1;
-constexpr int kKbRows = kKbReset + 1;   // the keys, 联机 ×2, 字号, 其他 ×2, 结算动画, 新手引导, 恢复默认
-const char* const kBindName[RelicUI::kBinds] = {"遗物", "任务", "本局诅咒", "邀请", "记录", "筛选", "排序", "喜爱", "多选", "详情"};   // 卖出 → 多选
+constexpr int kKbNet = RelicUI::kBinds, kKbGuard = kKbNet + 2, kKbGuardSec = kKbGuard + 1, kKbText = kKbGuardSec + 1, kKbTips = kKbText + 1, kKbOther = kKbTips + 1, kKbSettle = kKbOther + 2, kKbGuide = kKbSettle + 1, kKbReset = kKbGuide + 1;
+constexpr int kKbRows = kKbReset + 1;   // the keys, 联机 ×4 ( 防误卖 / 锁定时间), 字号, 加载提示 , 其他 ×2, 结算动画 , 新手引导 , 恢复默认
+const char* const kBindName[RelicUI::kBinds] = {"遗物", "任务", "本局诅咒", "邀请", "记录", "筛选", "排序", "喜爱", "多选", "详情"};   //  卖出 → 多选
 const int kBindDefault[RelicUI::kBinds] = {VK_OEM_3, 'J', 'K', VK_F9, 'L', 'F', 'X', 'V', VK_DELETE, 'I'};
 const unsigned short kPadDefault[RelicUI::kPadBinds] = {padname::kStart, padname::kX, padname::kView, padname::kY, padname::kR3};
 constexpr unsigned short kPadRole[RelicUI::kPadBinds] = {padname::kStart, padname::kX, padname::kView, padname::kY, padname::kR3};   // what each row's button did
 constexpr unsigned short kPadDpad = 0x000F;
 const char* const kPrefName[RelicUI::kPrefs] = {"跳过抽取动画", "获得遗物提示", "禁用自制遗物", "禁用非常规遗物"};
 const bool kPrefDefault[RelicUI::kPrefs] = {false, true, false, false};
+const char* const kGuardName[4] = {"全部", "蓝色以上", "紫色以上", "金色"};   //  防误卖: the lowest rarity that waits
 int KbPref(int r) {   // the right column's switches: 联机's two, 字号, 其他's two
     return r == kKbNet ? RelicUI::PrefOffMade : r == kKbNet + 1 ? RelicUI::PrefOffOdd : r == kKbOther ? RelicUI::PrefSkip : r == kKbOther + 1 ? RelicUI::PrefHint : -1;
 }
 bool KbRight(int r) { return r >= kKbNet; }
 bool KbPadRow(int r) { return r >= kKbOpen && r < RelicUI::kBinds; }
 float KbBindHeadY() { return kKbListY + kKbOpen * kKbRowH + 30; }   // 遗物界面
-float KbShowHeadY() { return kKbListY + 2 * kKbRowH + 30; }          // 显示, under 联机
-float KbOtherHeadY() { return KbShowHeadY() + 38 + kKbRowH + 30; }   // 其他, under 字号
+float KbShowHeadY() { return kKbListY + (kKbText - kKbNet) * kKbRowH + 30; }   // 显示, under 联机
+float KbOtherHeadY() { return KbShowHeadY() + 38 + 2 * kKbRowH + 30; }   // 其他, under 字号 and 加载提示
 float KbRowX(int r) { return KbRight(r) ? kKb2X : kKbX; }
 float KbRowY(int r) {
     if (r < kKbOpen) return kKbListY + r * kKbRowH;
     if (r < RelicUI::kBinds) return KbBindHeadY() + 38 + (r - kKbOpen) * kKbRowH;
     if (r < kKbText) return kKbListY + (r - kKbNet) * kKbRowH;
-    if (r == kKbText) return KbShowHeadY() + 38;
+    if (r < kKbOther) return KbShowHeadY() + 38 + (r - kKbText) * kKbRowH;   // 字号, 加载提示
     return KbOtherHeadY() + 38 + (r - kKbOther) * kKbRowH;
 }
 float KbResetY() { return KbRowY(kKbGuide) + kKbRowH + 26; }
@@ -6510,6 +6700,28 @@ unsigned short RelicUI::PadPhys(unsigned short xbox) const {
     unsigned short left = padname::kMovable;   // 清理非常规: the button no row took
     for (unsigned short p : padBinds_) left &= static_cast<unsigned short>(~p);
     return left ? static_cast<unsigned short>(left & (~left + 1)) : padname::kL3;
+}
+uint8_t RelicUI::GuardFix(int g) {
+    const int s = (g >> 2) & 15;
+    const bool ok = s == 3 || s == 5 || s == 10 || s == 15;
+    return uint8_t((g & (relic_api::kGuardOn | 3)) | (ok ? s : relic_api::GuardSeconds(relic_api::kGuardDefault)) << 2);
+}
+//  防误卖: 关 → 全部 → 蓝色以上 → 紫色以上 → 金色 → 关 (the rarity stays while off); 锁定时间 3 → 5 → 10 → 15 → 3 (only while on)
+void RelicUI::GuardStep(int r, int dir) {
+    if (GuardLocked()) { Toast(guardFollow_ ? "由房主设置" : "出击中无法变更。", true); Emit(AbyssUiCue::LayerLimit); return; }
+    const bool on = (guard_ & relic_api::kGuardOn) != 0;
+    if (r == 0) {
+        int k = on ? 1 + relic_api::GuardRarity(guard_) : 0;   // 0 关, 1..4 全部..金色
+        k = (k + dir + 5) % 5;
+        guard_ = uint8_t((guard_ & ~(relic_api::kGuardOn | 3)) | (k ? relic_api::kGuardOn | (k - 1) : relic_api::GuardRarity(guard_)));
+    } else {
+        if (!on) { Emit(AbyssUiCue::LayerLimit); return; }
+        int i = 1;
+        for (int j = 0; j < 4; ++j) if (kGuardSecs[j] == relic_api::GuardSeconds(guard_)) i = j;
+        i = (i + dir + 4) % 4;
+        guard_ = uint8_t((guard_ & ~(15 << 2)) | kGuardSecs[i] << 2);
+    }
+    Emit(AbyssUiCue::Navigate);
 }
 const char* RelicUI::PrefKey(int o) {
     static const char* const k[kPrefs] = {"skip_anim", "settle_hint", "off_made", "off_odd"};
@@ -6585,6 +6797,7 @@ void RelicUI::InputSettings(const UiInput& in, ImVec2 m) {
         const int k = std::clamp(setRow_ + (in.down ? 1 : -1), 0, kKbRows - 1);
         if (k != setRow_) { setRow_ = k; Emit(AbyssUiCue::Navigate); }
     }
+    if ((setRow_ == kKbGuard || setRow_ == kKbGuardSec) && (in.left || in.right)) { GuardStep(setRow_ - kKbGuard, in.right ? 1 : -1); return; }
     if (setRow_ == kKbText && (in.left || in.right)) {   // 字号: ← → step, a press on the track drags
         const int p0 = uitext::pct;
         uitext::Step(in.right ? 1 : -1);
@@ -6598,6 +6811,7 @@ void RelicUI::InputSettings(const UiInput& in, ImVec2 m) {
             capture_ = act; capturePad_ = KbPadRow(act) && (in.click ? setHoverPad_ : padHints_);
             Emit(AbyssUiCue::PanelOpen);
         } else if (const int o = KbPref(act); o >= 0) {
+            if (PrefLocked(o)) { Toast(legalFollow_ ? "由房主设置" : "出击中无法变更。", true); Emit(AbyssUiCue::LayerLimit); return; }
             if (o == PrefSkip) skipShow_ = !skipShow_;
             else if (o == PrefHint) hintOn_ = !hintOn_;
             else if (o == PrefOffMade) offMade_ = !offMade_;
@@ -6610,6 +6824,10 @@ void RelicUI::InputSettings(const UiInput& in, ImVec2 m) {
                 uitext::Set(textcorner::PctAt(m.x, kTextTx0, kTextTx1));
                 if (uitext::pct != p0) Emit(AbyssUiCue::Navigate);
             }
+        } else if (act == kKbGuard || act == kKbGuardSec) {   //  防误卖 / 锁定时间: the next one
+            GuardStep(act - kKbGuard, 1);
+        } else if (act == kKbTips) {   //  加载提示
+            tipsOn_ = !tipsOn_; Emit(AbyssUiCue::Navigate);
         } else if (act == kKbSettle) {
             settleMode_ ^= 1; Emit(AbyssUiCue::Navigate);
         } else if (act == kKbGuide) {   //  新手引导 重看: this page's now (over 装备), the 天赋树's on its next opening
@@ -6619,8 +6837,8 @@ void RelicUI::InputSettings(const UiInput& in, ImVec2 m) {
             for (int b = 0; b < kBinds; ++b) { bindsChanged_ |= binds_[b] != kBindDefault[b]; binds_[b] = kBindDefault[b]; }
             for (int i = 0; i < kPadBinds; ++i) { bindsChanged_ |= padBinds_[i] != kPadDefault[i]; padBinds_[i] = kPadDefault[i]; }
             skipShow_ = kPrefDefault[PrefSkip]; hintOn_ = kPrefDefault[PrefHint];
-            offMade_ = kPrefDefault[PrefOffMade]; offOdd_ = kPrefDefault[PrefOffOdd]; settleMode_ = 1;
-            uitext::Set(uitext::kMin);
+            offMade_ = kPrefDefault[PrefOffMade]; offOdd_ = kPrefDefault[PrefOffOdd]; settleMode_ = 1; guard_ = relic_api::kGuardDefault;
+            tipsOn_ = true; uitext::Set(uitext::kMin);
             Toast("已恢复默认。"); Emit(AbyssUiCue::Confirm);
         }
         return;
@@ -6659,8 +6877,9 @@ void RelicUI::DrawSettings(float a) {
         const int o = KbPref(r);
         if (o < 0) continue;
         const float cy = row(r), kx = kKb2X + kKbW - 30 - kKbKeyW;
-        const bool on = PrefOn(o);
+        const bool on = PrefShown(o);   // the room's while locked
         TextMid(body_, 22, kKb2X + 40, cy, Alpha(C_TEXT, a), kPrefName[o]);
+        if (PrefLocked(o) && legalFollow_) TextMid(body_, 18, kx - 14, cy, Alpha(C_DIM, a), "房主", 1.f);
         FogChip(kx, cy - kKbKeyH * .5f, kKbKeyW, kKbKeyH, on, r == setHover_ || r == setRow_, a);
         TextMid(bold_, 22, kx + kKbKeyW * .5f, cy, Alpha(on ? C_TEXT : C_DIM, a), on ? "开" : "关", .5f);
     }
@@ -6668,6 +6887,30 @@ void RelicUI::DrawSettings(float a) {
         TextMid(body_, 22, kKb2X + 40, cy, Alpha(C_TEXT, a), "字号");
         textcorner::Slider(kTextTx0, kTextTx1, cy, textDrag_ || kKbText == setHover_ || kKbText == setRow_, a);
         textcorner::Value(bold_, 22, kKb2X + kKbW - 30 - kKbKeyW * .5f, cy, a, .5f);
+    }
+    {   const uint8_t g = GuardShown();   //  防误卖 / 锁定时间;  the room's (GuardShown)
+        const bool on = (g & relic_api::kGuardOn) != 0, locked = GuardLocked();
+        for (int k = 0; k < 2; ++k) {
+            const int r = kKbGuard + k;
+            const float cy = row(r), kx = kKb2X + kKbW - 30 - kKbKeyW;
+            const bool hot = r == setHover_ || r == setRow_, live = k == 0 || on;
+            TextMid(body_, 22, kKb2X + 40, cy, Alpha(live ? C_TEXT : C_DIM, a), k ? "锁定时间" : "防误卖");
+            if (k == 0 && guardFollow_) TextMid(body_, 18, kx - 14, cy, Alpha(C_DIM, a), "房主", 1.f);   // the owner's
+            FogChip(kx, cy - kKbKeyH * .5f, kKbKeyW, kKbKeyH, k == 0 && on, hot, a);
+            char sec[16]; snprintf(sec, sizeof sec, "%d 秒", relic_api::GuardSeconds(g));
+            const char* t = k ? sec : on ? kGuardName[relic_api::GuardRarity(g)] : "关";
+            TextMid(bold_, 22, kx + kKbKeyW * .5f, cy, Alpha(live && (k || on) ? C_TEXT : C_DIM, a), t, .5f);
+            if (hot && live && !locked) {   // ← → step it
+                const unsigned c = Alpha(C_GOLD, .8f * a);
+                Arrow(kx + 16, cy, 7, false, c);
+                Arrow(kx + kKbKeyW - 16, cy, 7, true, c);
+            }
+        }
+    }
+    {   const float cy = row(kKbTips), kx = kKb2X + kKbW - 30 - kKbKeyW;   //  加载提示
+        TextMid(body_, 22, kKb2X + 40, cy, Alpha(C_TEXT, a), "加载提示");
+        FogChip(kx, cy - kKbKeyH * .5f, kKbKeyW, kKbKeyH, tipsOn_, kKbTips == setHover_ || kKbTips == setRow_, a);
+        TextMid(bold_, 22, kx + kKbKeyW * .5f, cy, Alpha(tipsOn_ ? C_TEXT : C_DIM, a), tipsOn_ ? "开" : "关", .5f);
     }
     {   const float cy = row(kKbSettle), kx = kKb2X + kKbW - 30 - kKbKeyW;   //  结算动画
         const bool on = settleMode_ == 0;
@@ -6691,5 +6934,6 @@ void RelicUI::DrawSettings(float a) {
 #include "relic_record.h"
 
 #include "relic_plan.inc"   //  方案
-#include "relic_view_record.inc"   // 记录: 查看's 记录 page
+#include "relic_export.inc"   //  导出
+#include "relic_view_record.inc"   //  记录 v2: 查看's 记录 page
 #include "relic_settle.inc"   //  远征结算: 战绩 before 获得的遗物

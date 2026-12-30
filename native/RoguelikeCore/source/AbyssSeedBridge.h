@@ -4,6 +4,7 @@
 namespace abyss_core_bridge {
 struct SeedState {
     U32 epoch{};
+    std::uint64_t emptySerial{}, nextInspect{}; // first read preceded the final rejoin inventory
     bool preparePending{}, prepared{}, grantPending{}, granted{}, endPending{}, ended{}, failed{}, usePending{}, busy{};
 };
 inline SeedState seed;
@@ -60,12 +61,40 @@ extern "C" __declspec(dllexport) U32 __cdecl EldenNR_AbyssSeedV1(U32 action, U32
 static void TickAbyssSeed(UP data, UP player, U32 role) {
     using namespace abyss_core_bridge;
     AcquireSRWLockShared(&lock); const auto pending = seed; ReleaseSRWLockShared(&lock);
-    if (!pending.epoch || (pending.failed && !pending.endPending) || pending.ended ||
-        (!pending.preparePending && !pending.grantPending && !pending.endPending)) return;
+    const bool inspectLate = pending.failed && pending.emptySerial && !pending.endPending && !pending.granted;
+    if (!pending.epoch || pending.ended ||
+        (!inspectLate && !pending.preparePending && !pending.grantPending && !pending.endPending)) return;
+    if (inspectLate && GetTickCount64() < pending.nextInspect) return;
     if (!data || !player || data != LocalData() || player != LocalPlayer() || role != LocalSlot(data) ||
         !ready.load(std::memory_order_acquire) || readyData.load() != data ||
         stone.stage != StoneStage::Idle || stoneRequests.load()) return;
     abyss_opening_abi::Receipt receipt{};
+    if (inspectLate) {
+        // A rejoin can present the live inventory before its unspent seed has been restored.
+        // Never run another grant, issue an orb, or retry a failed debit here.
+        const auto now = GetTickCount64();
+        AcquireSRWLockExclusive(&lock);
+        const bool current = seed.epoch == pending.epoch && seed.emptySerial == pending.emptySerial &&
+            !seed.ended && !seed.endPending && !seed.busy && runContext.epoch == pending.epoch &&
+            runContext.tier >= 2 && ContextMatches(runContext,data,player,role,now);
+        if (seed.epoch == pending.epoch) seed.nextInspect = now + 500;
+        ReleaseSRWLockExclusive(&lock);
+        if (!current || Count(data,abyss::kGoldenSeedGoods) != 1 ||
+            !ReadNativeOpening(data,player,receipt,false) || receipt.serial != pending.emptySerial ||
+            receipt.tier < 2 || receipt.seedIndex < 0 || receipt.seedCount != 1) return;
+        using namespace abyss_opening_abi;
+        constexpr U32 proof = CleanupVerified | SeedAttempted | SeedDelivered;
+        if ((receipt.flags & proof) != proof) return;
+        AcquireSRWLockExclusive(&lock);
+        if (seed.epoch == pending.epoch && seed.emptySerial == receipt.serial && seed.failed && !seed.granted &&
+            !seed.ended && !seed.endPending && !seed.busy && runContext.epoch == pending.epoch &&
+            runContext.tier >= 2 && ContextMatches(runContext,data,player,role,GetTickCount64())) {
+            seed.emptySerial = 0; seed.failed = false; seed.granted = true;
+            Log("ABYSS_SEED_LATE_READBACK|run=%u|same_receipt=1|read_only=1", pending.epoch);
+        }
+        ReleaseSRWLockExclusive(&lock);
+        return;
+    }
     const bool native=ReadNativeOpening(data,player,receipt);
     // A missing receipt cannot be repaired by adding quantity later. Retain the
     // request for diagnostics; the opening callback never replays this ticket.
@@ -78,7 +107,13 @@ static void TickAbyssSeed(UP data, UP player, U32 role) {
     if(seed.epoch!=pending.epoch||seed.busy||seed.preparePending!=pending.preparePending||
        seed.grantPending!=pending.grantPending||seed.endPending!=pending.endPending){ReleaseSRWLockExclusive(&lock);return;}
     if(pending.preparePending){seed.preparePending=false;seed.prepared=true;}
-    if(pending.grantPending){seed.grantPending=false;seed.granted=complete;seed.failed=!complete;}
+    if(pending.grantPending){
+        seed.grantPending=false;seed.granted=complete;seed.failed=!complete;
+        using namespace abyss_opening_abi;
+        constexpr U32 proof = CleanupVerified | SeedAttempted | SeedDelivered;
+        seed.emptySerial = !complete && !count && !receipt.seedCount &&
+            (receipt.flags & proof) == (CleanupVerified | SeedAttempted) ? receipt.serial : 0;
+    }
     if(pending.endPending){seed.endPending=false;seed.ended=true;seed.usePending=false;}
     ReleaseSRWLockExclusive(&lock);
     Log("%s|run=%u|native_serial=%llu|goods=%u|slot=%u|count=%d|complete=%u|no_inventory_mutation|opening_carry_receipt_not_quantity",

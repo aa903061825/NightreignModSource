@@ -18,6 +18,7 @@ static class Program
         public Pin? Compendium { get; set; }
         public float[] ExpectedUp { get; set; } = [];
         public float[] ExpectedForward { get; set; } = [];
+        public bool AllowYaw { get; set; }
     }
     public sealed class MotionSamples
     {
@@ -33,6 +34,7 @@ static class Program
         public Pin Registry { get; set; } = new();
         public Pin Samples { get; set; } = new();
         public Pin? Skeleton { get; set; }
+        public Pin? SkeletonCompendium { get; set; }
         public string SkeletonName { get; set; } = "";
         public List<Bone>? Bones { get; set; }
         public MotionRequest? ExtractedMotion { get; set; }
@@ -122,7 +124,7 @@ static class Program
         Check(p.Samples); Check(p.NativeReference); if (p.Compendium != null) Check(p.Compendium);
         var m = JsonSerializer.Deserialize<MotionSamples>(File.ReadAllText(p.Samples.Path), Json)!;
         Need(m.Schema == "EldenNR.SampledPlanarReferenceMotion.v1" && m.CoordinateSpace == "NATIVE_ACTOR_MODEL" && m.Frames == s.Frames && m.Duration == s.Duration && m.Samples.Count == s.Frames, "Motion timing/space differs from pose");
-        Need(m.Samples.All(v => v.Length == 4 && v.All(float.IsFinite) && v[1] == 0 && v[3] == 0) && m.Samples[0].All(v => v == 0), "Explicit zero-origin planar XYZ/yaw samples required");
+        Need(m.Samples.All(v => v.Length == 4 && v.All(float.IsFinite) && v[1] == 0 && (p.AllowYaw || v[3] == 0)) && m.Samples[0].All(v => v == 0), "Explicit zero-origin planar XYZ/yaw samples required");
         var source = new HavokBinarySerializer(registry);
         if (p.Compendium != null) source.LoadCompendium(p.Compendium.Path);
         var native = source.ReadAllObjects(p.NativeReference.Path).OfType<hkaDefaultAnimatedReferenceFrame>().Single();
@@ -184,7 +186,12 @@ static class Program
             Need(s.BoneIndices.Count > 0 && s.BoneIndices.Distinct().Count() == s.BoneIndices.Count && s.Transforms.Count == s.Frames * s.BoneIndices.Count, "Invalid sample binding/count");
             var registry = HavokTypeRegistry.Load(p.Registry.Path);
             hkaSkeleton skeleton;
-            if (p.Skeleton != null) skeleton = new HavokBinarySerializer(registry).ReadAllObjects(p.Skeleton.Path).OfType<hkaSkeleton>().Single();
+            if (p.Skeleton != null)
+            {
+                var skeletonReader = new HavokBinarySerializer(registry);
+                if (p.SkeletonCompendium != null) { Check(p.SkeletonCompendium); skeletonReader.LoadCompendium(p.SkeletonCompendium.Path); }
+                skeleton = skeletonReader.ReadAllObjects(p.Skeleton.Path).OfType<hkaSkeleton>().Single();
+            }
             else
             {
                 var bones = p.Bones!;

@@ -474,6 +474,8 @@ void RelicUI::InputPlan(const UiInput& in, ImVec2 m) {
     }
     if (in.wheel && Hit(m, kListX, kPlListY, kListW, kPlRowsShown * (kPlRowH + kPlRowGap)))
         planScroll_ = std::clamp(planScroll_ - in.wheel, 0, std::max(0, int(rows.size()) - kPlRowsShown));
+    if (in.wheel && sumMax_ > 0 && Hit(m, kLeftX, kSumY + 46, kLeftW + 24, sumBottom_ - kSumY - 46))
+        sumScroll_ = std::clamp(sumScroll_ - in.wheel * 64.f, 0.f, sumMax_);
     for (int k = 0; k < kPlRowsShown && planScroll_ + k < int(rows.size()); ++k) {
         const float y = kPlListY + k * (kPlRowH + kPlRowGap);
         if (!Hit(m, kListX, y, kListW, kPlRowH)) continue;
@@ -679,7 +681,7 @@ int RelicUI::PlanLineRow(const plan::PRelic& pr, int s, int i) const {
     int row = 0;
     for (int j = 0; j < 3; ++j) {
         int e = -1;
-        if (s == kCore) { if (pr.rec.tune[j] >= 0) e = TuneEffect(pr.rec.tune[j], pr.rec.step[j]); }
+        if (s == kCore) { if (pr.rec.tune[j] >= 0) e = PlanTune(pr.rec.tune[j], pr.rec.step[j]); }
         else if (pr.rec.line[j] >= 0) e = LineEffect(pr.rec.line[j], pr.rec.var[j]);
         if (e < 0) continue;
         if (j == i) return row;
@@ -706,7 +708,7 @@ int RelicUI::DrawPlanLines(const plan::PRelic& pr, int s, const plan::Fill* f, f
         std::string v;
         if (core) {
             if (pr.rec.tune[i] < 0) continue;
-            e = TuneEffect(pr.rec.tune[i], pr.rec.step[i]);
+            e = PlanTune(pr.rec.tune[i], pr.rec.step[i]);
             if (e >= 0 && kEffects[e].fmt) v = Fmt(kEffects[e].fmt, kEffects[e].v[0]);
         } else {
             if (pr.rec.line[i] < 0) continue;
@@ -1130,7 +1132,7 @@ void RelicUI::DrawPlanToTip(float a, int s, float cx, float top) {
     const plan::Fill& f = PlanToFill();
     int rows = 0;
     for (int i = 0; i < 3; ++i) rows += core ? pr.rec.tune[i] >= 0 : pr.rec.line[i] >= 0;
-    const float w = 760, h = 104 + std::max(rows, 1) * 42 + 66;
+    const float w = 760, h = float(104 + std::max(rows, 1) * 42 + 66);
     const float x = std::clamp(cx - w * .5f, kToX + 16, kToX + kToW - 16 - w), y = top;
     Rect(x + 6, y + 6, x + w - 6, y + h - 6, Tint(6, 6, 14, .96f * a));
     Panel(x, y, w, h, a, 1);

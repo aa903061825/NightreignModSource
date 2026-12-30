@@ -22,8 +22,20 @@ struct Sample {
     std::array<Effect,kEffects> effects{};
     std::size_t count = 0, total = 0;           // 列出的、带倍率（maxHpRate ≠ 1）的效果总数
     float product = 1.0f;                       // 所有带倍率效果的 maxHpRate 连乘
+    // At observation time only, not necessarily the roster when nrsc initialized the body.
+    int members = -1, coopId = 0, coopRows = 0;
+    float coopRate = 0;
+    void SeeRate(int id,float rate) noexcept {
+        // nrsc generates five consecutive rows per correction class, including rate=1.
+        if (id < 0x7fff0000 || id >= 0x7fff1000) return;
+        if (++coopRows == 1) { coopId=id; coopRate=rate; }
+    }
     bool effectsValid = false;                  // 效果链表完整走完
 };
+inline int SessionSize(std::uint64_t first,std::uint64_t last) noexcept {
+    if (!first || last < first || last-first > 32*0xf0 || (last-first)%0xf0) return -1;
+    return static_cast<int>((last-first)/0xf0);
+}
 inline std::uint64_t Signature(const Sample& s) noexcept {
     std::uint64_t h = 0xcbf29ce484222325ull;
     auto mix = [&h](std::uint64_t v) { h = (h ^ v) * 0x100000001b3ull; };
@@ -61,6 +73,12 @@ public:
         auto& t = slots_[slot];
         const std::uint64_t signature = Signature(s);
         const char* reason = nullptr;
+        const int rows = s.effectsValid ? s.coopRows : -1;
+        const int tier = rows == 1 ? (s.coopId - 0x7fff0000) % 5 + 2 : -1;
+        const bool above = s.maximum == 524287 && s.bar > 524287;
+        const bool mismatch = s.members >= 0 && rows >= 0 &&
+            ((s.members >= 2 && tier != s.members) || (s.members < 2 && rows > 0));
+        const bool low = s.hp && s.hp < s.maximum/4 && t.handle != s.handle;
         if (t.handle != s.handle) {
             t = {}; t.handle = s.handle; t.firstAt = s.now; reason = "new";
         } else {
@@ -69,19 +87,45 @@ public:
             if (t.pending && s.now - t.lastAt >= kGapMs) reason = t.pending;
             else if (!t.settled && s.now - t.firstAt >= kSettleMs && s.now - t.lastAt >= kGapMs) reason = "settle";
         }
-        if (!reason) return;
+        if (!reason) {
+            ObserveScale(t,slot,s,rows,tier,above,mismatch,low,sink);
+            return;
+        }
         if (reason[0] == 's' || s.now - t.firstAt >= kSettleMs) t.settled = true;
         t.maximum = s.maximum; t.signature = signature; t.lastAt = s.now; t.pending = nullptr;
         if (lines_ >= kLinesPerProcess) return;
         if (++lines_ == kLinesPerProcess) { sink("BOSS_HP_LIMIT lines=600 (rest of this process not logged)"); return; }
         char line[480];
         if (Format(line,sizeof line,slot,reason,s) > 0) sink(static_cast<const char*>(line));
+        ObserveScale(t,slot,s,rows,tier,above,mismatch,low,sink);
     }
     unsigned Lines() const noexcept { return lines_; }
     // 这条血条已经记过（读效果链表半路失败时，记过的就等下一拍重读，没记过的照样先记一行 eff=?）
     bool Knows(unsigned slot,std::uint64_t handle) const noexcept { return slot < kSlots && handle && slots_[slot].handle == handle; }
 private:
-    struct Slot { std::uint64_t handle = 0, signature = 0, firstAt = 0, lastAt = 0; std::uint32_t maximum = 0; const char* pending = nullptr; bool settled = false; };
+    unsigned scaleLines_=0;
+    struct Slot {
+        bool alert=false, above=false;
+        int lastSize=-1;
+        std::uint64_t lastSignature=0;
+        std::uint64_t handle = 0, signature = 0, firstAt = 0, lastAt = 0; std::uint32_t maximum = 0; const char* pending = nullptr; bool settled = false; };
+    template<class Sink>
+    void ObserveScale(Slot& t,unsigned slot,const Sample& s,int rows,int tier,
+                      bool above,bool mismatch,bool low,Sink& sink) noexcept {
+        // Independent of the existing BOSS_HP signature and line allowance.
+        std::uint32_t bits=0;
+        std::memcpy(&bits,&s.coopRate,sizeof bits);
+        const auto signature=(std::uint64_t(unsigned(rows))<<48) ^ (std::uint64_t(unsigned(s.coopId))<<32) ^ bits;
+        if (!above && !mismatch && !low) { t.alert=false; return; }
+        if (scaleLines_ >= 12 || (t.alert && t.lastSignature == signature && t.lastSize == s.members && t.above == above)) return;
+        ++scaleLines_; t.alert=true; t.lastSignature=signature; t.lastSize=s.members; t.above=above;
+        char line[320];
+        std::snprintf(line,sizeof line,
+            "BOSS_SCALE slot=%u lane=%u handle=%llx members=%d rows=%d row=%d tier=%d rate=%.4f aboveCap=%u lowOpen=%u hp=%u max=%u bar=%d",
+            slot,s.lane,static_cast<unsigned long long>(s.handle),s.members,rows,rows==1?s.coopId:0,tier,
+            rows==1?double(s.coopRate):0.,unsigned(above),unsigned(low),s.hp,s.maximum,s.bar);
+        sink(static_cast<const char*>(line));
+    }
     std::array<Slot,kSlots> slots_{};
     unsigned lines_ = 0;
 };

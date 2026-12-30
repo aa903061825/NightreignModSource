@@ -1,6 +1,8 @@
 #include "ModuleHost.h"
 #include "HookOwnership.h"
+#include "AsyncFiles.h"
 #include "../modules/teamrole/TeamRoleDraw.h"
+#include "../modules/aspectguard/AspectGuard.h"
 #include <cwchar>
 #include <iterator>
 BOOL WINAPI FixEntry_ailment(HINSTANCE,DWORD,LPVOID);
@@ -18,6 +20,14 @@ BOOL WINAPI FixEntry_arrowoffset(HINSTANCE,DWORD,LPVOID);
 BOOL WINAPI FixEntry_dodge(HINSTANCE,DWORD,LPVOID);
 BOOL WINAPI FixEntry_weaponpopup(HINSTANCE,DWORD,LPVOID);
 BOOL WINAPI FixEntry_castguard(HINSTANCE,DWORD,LPVOID);
+BOOL WINAPI FixEntry_accumdecay(HINSTANCE,DWORD,LPVOID);
+BOOL WINAPI FixEntry_ancientstone(HINSTANCE,DWORD,LPVOID);
+BOOL WINAPI FixEntry_instantdodge(HINSTANCE,DWORD,LPVOID);
+BOOL WINAPI FixEntry_jamaisvu(HINSTANCE,DWORD,LPVOID);
+BOOL WINAPI FixEntry_scholarlink(HINSTANCE,DWORD,LPVOID);
+BOOL WINAPI FixEntry_downedthrow(HINSTANCE,DWORD,LPVOID);
+BOOL WINAPI FixEntry_hudbar(HINSTANCE,DWORD,LPVOID);
+BOOL WINAPI FixEntry_heroenchant(HINSTANCE,DWORD,LPVOID);
 namespace {
 using Entry=BOOL(WINAPI*)(HINSTANCE,DWORD,LPVOID);
 struct Module {unsigned owner;const wchar_t* key;Entry entry;};
@@ -37,7 +47,16 @@ constexpr Module modules[]={
     {gameplay_hooks::Dodge,L"dodge",FixEntry_dodge},
     {gameplay_hooks::WeaponPopup,L"weaponpopup",FixEntry_weaponpopup},
     {gameplay_hooks::CastGuard,L"castguard",FixEntry_castguard},
-    {gameplay_hooks::TeamRoleDraw,L"teamrole",team_role_draw::Entry}
+    {gameplay_hooks::TeamRoleDraw,L"teamrole",team_role_draw::Entry},
+    {gameplay_hooks::AccumDecay,L"accumdecay",FixEntry_accumdecay},
+    {gameplay_hooks::AspectGuard,L"aspectguard",aspect_guard::Entry},
+    {gameplay_hooks::AncientStone,L"ancientstone",FixEntry_ancientstone},
+    {gameplay_hooks::InstantDodge,L"instantdodge",FixEntry_instantdodge},
+    {gameplay_hooks::JamaisVu,L"jamaisvu",FixEntry_jamaisvu},
+    {gameplay_hooks::ScholarLink,L"scholarlink",FixEntry_scholarlink},
+    {gameplay_hooks::DownedThrow,L"downedthrow",FixEntry_downedthrow},
+    {gameplay_hooks::HudBar,L"hudbar",FixEntry_hudbar},
+    {gameplay_hooks::HeroEnchant,L"heroenchant",FixEntry_heroenchant}
 };
 static_assert(std::size(modules)==gameplay_hooks::ModuleCount);
 // PROCESS_ATTACH is serialized by the loader. Keep the long-path scratch buffer
@@ -60,7 +79,7 @@ BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID reserved) {
                 reinterpret_cast<LPCWSTR>(&DllMain),&pinned)){
             gameplay_host::Log(gameplay_hooks::ModuleCount,"PIN_FAILED",GetLastError());return FALSE;
         }
-        gameplay_host::Log(gameplay_hooks::ModuleCount,"ATTACH_PINNED|module_count=16|entity_first=1");
+        gameplay_host::Log(gameplay_hooks::ModuleCount,"ATTACH_PINNED|module_count=23|entity_first=1");
         auto& ini=iniPath;const DWORD n=GetModuleFileNameW(instance,ini,static_cast<DWORD>(std::size(ini)));
         wchar_t* slash=n&&n<std::size(ini)?wcsrchr(ini,L'\\'):nullptr;
         const bool havePath=slash&&wcscpy_s(slash+1,std::size(ini)-static_cast<size_t>(slash+1-ini),L"NightreignGameplayFixes.ini")==0;
@@ -71,8 +90,9 @@ BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID reserved) {
             attached[module.owner]=Invoke(module,instance,reason,reserved)!=FALSE;
         }
         // A rejected module never prevents unrelated modules from loading.
-        gameplay_host::Log(gameplay_hooks::ModuleCount,"ATTACH_COMPLETE|module_count=16");
+        gameplay_host::Log(gameplay_hooks::ModuleCount,"ATTACH_COMPLETE|module_count=23");
     }else if(reason==DLL_PROCESS_DETACH){
+        async_files::Finish();
         for(const auto& module:modules){
             if(attached[module.owner]&&(module.owner==gameplay_hooks::MindBridge||module.owner==gameplay_hooks::Entity))
                 (void)Invoke(module,instance,reason,reserved);

@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"NpcParam","id":59600088,"set":{"disableInitializeDead":0}},
+    {"table":"NpcParam","id":98525014,"set":{"disableInitializeDead":0}}
+  ]
+}

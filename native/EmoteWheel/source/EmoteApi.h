@@ -10,7 +10,7 @@ using Choice = protocol::Choice; // native gesture and/or sticker (SHA-256 of th
 using Hash = protocol::Hash;
 struct Member { std::uint64_t id=0,actor=0,handle=0; bool local=false; char name[96]{}; };
 struct Popup { Member member{}; Choice choice{}; std::uint64_t serial=0,receivedAt=0,expiresAt=0; bool remote=false; };
-enum class SubmitFailure : std::uint32_t { None, RosterUnavailable, Cooldown, GestureUnavailable, InvalidChoice, StickerUnavailable };
+enum class SubmitFailure : std::uint32_t { None, RosterUnavailable, Cooldown, GestureUnavailable, InvalidChoice, StickerUnavailable, Muted };
 struct Snapshot {
     bool transportReady=false,rosterReady=false,gestureReady=false;
     SubmitFailure lastSubmitFailure=SubmitFailure::None;

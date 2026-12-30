@@ -2,6 +2,7 @@
 // Included in reward_eligibility after the virtual inclusion policy.
 namespace once {
 inline U32 Unique(U32 flag) noexcept {
+ if(const auto* p=pack_v1::Flag(flag))return (p->v.flags&ENR_REPEAT)?0:p->v.item;
  if(const auto* r=FindRule(flag))return r->ownedEffect==r->item&&personal_tier::Family(r->item)<0?r->item:0;
  if(flag==19539904u)return 8410000;
  if(flag==energyFlag)return energyCard;
@@ -17,7 +18,13 @@ inline U32 Unique(U32 flag) noexcept {
  return recluse_latent::CardForFlag(flag);
 }
 inline bool IsUnique(U32 id) noexcept {
+ if(const auto* p=pack_v1::Item(id))return !(p->v.flags&ENR_REPEAT);
+ if(id==morgottRule.item)return true;
+ if(id==8974102u)return true;
+ if(id-8975100u<8u)return heroPlayerRules[id-8975100u].item==id;
  if(!id)return false;
+ if((id>=8974001u&&id<=8974012u)||id==8974014u||(id-8974029u<11u))return true;
+ if(id==draw_sword::Card||id==fate_weapon::Card||id==tarnished_fate::Card||id==craftsmanCard||id==goughCard||id==clawCard)return true;
  for(auto& r:rules)if(r.item==id&&r.ownedEffect==id&&personal_tier::Family(id)<0)return true;
  for(U32 f=19530075;f<=19530095;++f)if(Unique(f)==id)return true;
  for(U32 f=19530170;f<=19530174;++f)if(Unique(f)==id)return true;
@@ -50,7 +57,8 @@ inline void Block(U32 flag) noexcept {
   cap=Cap(item);
   if(item==TalismanScarab&&TransmutationLot(generationLot))cap=0;
  }
- const bool owned=item!=quest_master::Card&&Has(recipient,cap?cap:item);
+ const auto* external=pack_v1::Item(item);
+ const bool owned=external?PackHeld(recipient,*external):Has(recipient,cap?cap:item);
  const bool waiting=!owned&&!cap&&pending_rewards::Holds(item);
  if(!owned&&!waiting)return;
  ++blocks;

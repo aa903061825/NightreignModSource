@@ -1,0 +1,15 @@
+{
+  "text": [
+    ["msg/engus/item_dlc01.msgbnd.dcx",12900000,0,"Nightfarer's Greatbow",[11]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",12900000,0,"Enormous greatbow larger than any man. Can not be drawn with any ordinary level of strength, but the force of its shots is extraordinary.\n\nA greatbow can only fire great arrows.",[25]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",12900000,0,"夜渡りの大弓",[11]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",12900000,0,"人よりも大きい、並外れて巨大な弓\n尋常な力では、引き絞ることなどできないが\nその威力は正に桁外れだ\n\n大弓では、大矢だけを使用できる\n",[25]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",12900000,0,"渡夜者的大弓",[11]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",12900000,0,"比人身还大，不同一般的巨大弓。\n用一般的力气无法拉开此弓，\n但如果可以，攻击威力超群。\n\n大弓只能搭配大箭使用。",[25]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",12900000,0,"渡夜者的大弓",[11]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",12900000,0,"比人身還大，不同一般的巨大弓。\n用一般的力氣無法拉開此弓，\n但如果可以，攻擊威力超群。\n\n大弓只能搭配大箭使用。",[25]]
+  ],
+  "params": [
+    {"table":"EquipParamWeapon","id":12900000,"copy":12750000,"set":{"originEquipWep":12900000,"originEquipWep1":12900000,"originEquipWep2":12900000,"originEquipWep3":12900000,"originEquipWep4":12900000,"originEquipWep5":12900000,"originEquipWep6":12900000,"originEquipWep7":12900000,"originEquipWep8":12900000,"originEquipWep9":12900000,"originEquipWep10":12900000,"originEquipWep11":12900000,"originEquipWep12":12900000,"originEquipWep13":12900000,"originEquipWep14":12900000,"originEquipWep15":12900000,"isHeroPointCorrect":0,"originEquipWep16":12900000,"originEquipWep17":12900000,"originEquipWep18":12900000,"originEquipWep19":12900000,"originEquipWep20":12900000,"originEquipWep21":12900000,"originEquipWep22":12900000,"originEquipWep23":12900000,"originEquipWep24":12900000,"originEquipWep25":12900000},"name":"出击额外武器 大弓"}
+  ]
+}

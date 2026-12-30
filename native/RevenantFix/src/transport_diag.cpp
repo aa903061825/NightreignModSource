@@ -248,6 +248,18 @@ void InstallSite(size_t slot, uintptr_t call, uintptr_t callee, void* hook, cons
 
 }  // namespace
 
+int Link(const BhrcNativeExpeditionAuthorityState& a, uint64_t peer, int& sequence) {
+  sequence = -1;
+  __try {
+    Sample sample;
+    const int n = FindExisting(a, peer, sample);
+    if (!n) return 0;
+    if (n != 1 || sample.state != 6 || sample.close || sample.base < 0) return -1;
+    sequence = sample.base;
+    return 1;
+  } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+}
+
 void Install() {
   if (!g_config.enable_logging || !g_game_base) return;
   constexpr uint8_t close_frame[] = {0x48,0x89,0x5c,0x24,0x10,0x57,0x48,0x83,0xec,0x30};

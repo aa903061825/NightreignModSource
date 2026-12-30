@@ -4,6 +4,7 @@
 #include "IroneyePoisonBurst.h"
 #include "IroneyeTripleDamage.h"
 
+namespace beast_ride { unsigned HitBeforeHook(std::uintptr_t module) noexcept; void HitAfterHook(std::uintptr_t module, unsigned was) noexcept; }   // 兽背庇护: what a sheltered rider still loses
 // Included by RewardModule.cpp after the unchanged, reproduced core source.
 // No MinHook, external DLL, meter queue, network message or HP write is used.
 namespace resolve_observer {
@@ -42,11 +43,16 @@ inline policy::Owner ReadOwner() noexcept {
     else {owner.body=owner.player;owner.bodyHandle=owner.playerHandle;}
     owner.valid=true;return owner;
 }
-inline policy::Victim ReadVictim(Address module) noexcept {
+inline policy::Victim ReadVictim(Address module,bool hawkInvader=false) noexcept {
     policy::Victim victim{};Address vt{},registry{},owner{};
     if(!Pointer(module)||!SafeRead(module+8,victim.actor)||!Pointer(victim.actor)||
-       !SafeRead(victim.actor,vt)||vt!=base+0x2C18120||
-       !SafeRead(victim.actor+8,victim.handle)||!victim.handle)return victim;
+       !SafeRead(victim.actor,vt))return victim;
+    if(hawkInvader){
+        unsigned npc{};
+        if(vt!=base+sinner_native::PlayerVtable||
+           !SafeRead(victim.actor+sinner_native::NpcRowOffset,npc)||!sinner_blight::IsSinner(npc))return victim;
+    }else if(vt!=base+0x2C18120)return victim;
+    if(!SafeRead(victim.actor+8,victim.handle)||!victim.handle||(hawkInvader&&victim.handle==~Address{}))return victim;
     victim.enemy=true;
     if(!SafeRead(victim.actor+0x1B8,registry)||!Pointer(registry)||
        !SafeRead(registry,victim.data)||!Pointer(victim.data)||
@@ -69,32 +75,84 @@ inline void Notify(Address player,unsigned attack,unsigned domain,unsigned flags
 #endif
     resolve_hit::Observe(player,attack,domain,flags,at);
 }
-inline void Complete(policy::Evidence& evidence,Address module,std::uint64_t at,const ironeye_poison::Context& poison,const recluse_tree::HitResidueSnap& recluseSnap) noexcept {
+// The local player (or its body) was hit by an enemy character.
+inline bool HitOnMe(Address module,const policy::Evidence& evidence) noexcept {
+    Address victim{},vt{};
+    return evidence.ownerBefore.valid&&Pointer(module)&&SafeRead(module+8,victim)&&
+        (victim==evidence.ownerBefore.player||victim==evidence.ownerBefore.body)&&
+        Pointer(evidence.attacker)&&SafeRead(evidence.attacker,vt)&&vt==base+0x2C18120;
+}
+inline void Complete(policy::Evidence& evidence,Address module,std::uint64_t at,const ironeye_poison::Context& poison,const recluse_tree::HitResidueSnap& recluseSnap,const style::Gauges& gauges) noexcept {
     evidence.after=ReadVictim(module);evidence.ownerAfter=ReadOwner();
     evidence.hitReadable=Pointer(evidence.hitData)&&
         SafeRead(evidence.hitData+0x40,evidence.attack)&&SafeRead(evidence.hitData+0x44,evidence.domain);
     recluse_tree::OnDamageAfter(recluseSnap,evidence.attacker,evidence.before.hp,evidence.after.hp,evidence.hitReadable?evidence.attack:0u,at);
     ironeye_poison::Complete(poison,evidence,at);
     const auto decision=policy::Decide(evidence);
+    if(decision.eligible&&evidence.attacker==decision.player)relic_sys::morgott::Observe(evidence,at);
+    if(decision.eligible&&evidence.attacker==decision.player)relic_sys::hero_a::Hit(evidence,at);
     if(decision.eligible)Notify(decision.player,evidence.attack,evidence.domain,decision.flags,at);
+    if(decision.eligible||HitOnMe(module,evidence))fate_weapon::Fight(at);   // 命运武器: the fighting clock
     if(decision.eligible)quest::Observe(evidence.attack,evidence.domain,evidence.before.hp,evidence.after.hp);   // 任务: kills and bow hits
-    if(decision.eligible){std::uint8_t tf=0;if(Pointer(evidence.hitData)&&SafeRead(evidence.hitData+0x121,tf)&&tf==2u)quest::jiahao::OnCritHit(decision.player,evidence.attack,at);}
+    if(decision.eligible){std::uint8_t tf=0;const bool crit=Pointer(evidence.hitData)&&SafeRead(evidence.hitData+0x121,tf)&&tf==2u;
+        if(crit)quest::jiahao::OnCritHit(decision.player,evidence.attack,at);
+        style::Hit(gauges,evidence.after.actor,evidence.attack,evidence.domain,evidence.before.hp-evidence.after.hp,crit,at);}   //  潜在能力倾向
     if(decision.eligible)recluse_latent::ObserveHit(decision.player,evidence.after.actor,evidence.after.handle,evidence.attack,evidence.domain,at);
+}
+// The echo's own hit (EchoRelease.h): a kill still counts for the board, nothing else sees it.
+inline void EchoDone(policy::Evidence& evidence,Address module) noexcept {
+    evidence.after=ReadVictim(module);evidence.ownerAfter=ReadOwner();
+    evidence.hitReadable=Pointer(evidence.hitData)&&SafeRead(evidence.hitData+0x40,evidence.attack)&&SafeRead(evidence.hitData+0x44,evidence.domain);
+    if(policy::Decide(evidence).eligible)quest::Observe(evidence.attack,evidence.domain,evidence.before.hp,evidence.after.hp);
 }
 inline void Invoke(Apply original,Address module,Address attacker,Address hitData) {
     // Trivial stack objects permit SEH finally without swallowing native faults.
     policy::Evidence evidence{};const auto at=GetTickCount64();
-    const bool armed=active.load(std::memory_order_acquire);
-    if(armed){evidence.before=ReadVictim(module);evidence.ownerBefore=ReadOwner();
+    const bool on=active.load(std::memory_order_acquire),echo=on&&::echo_release::Own(attacker,hitData),armed=on&&!echo;
+    if(on&&relic_sys::jump_cards::Negate(module,attacker,hitData))return;   // 鸦山的庇护: this attack does nothing at all to the player
+    if(on){evidence.before=ReadVictim(module);evidence.ownerBefore=ReadOwner();
         evidence.attacker=attacker;evidence.hitData=hitData;}
+    // Only the hawk and charged-stake Sense see the extra victim. Keep generic hit evidence unchanged.
+    const bool hawkOwner=armed&&evidence.ownerBefore.valid&&attacker==evidence.ownerBefore.player;
+    const bool invader=hawkOwner&&!evidence.before.valid&&evidence.before.actor&&
+        evidence.before.actor!=attacker&&evidence.before.actor!=evidence.ownerBefore.body;
+    const auto hawkBefore=invader?ReadVictim(module,true):evidence.before;
+    const auto hawk=hawkOwner&&hawkBefore.valid?
+        relic_sys::hawk::Capture(attacker,hawkBefore.actor,invader):relic_sys::hawk::Snap{};
+    if(armed&&evidence.ownerBefore.valid&&evidence.ownerBefore.player==evidence.before.actor)
+        blind_sword::Incoming(evidence.before.actor,attacker,at);
+    const auto stance=armed&&evidence.before.enemy&&attacker&&attacker==evidence.ownerBefore.player?
+        relic_sys::general_v1::Before(attacker,evidence.before.actor):relic_sys::general_v1::Poise{};
     const auto poison=armed?ironeye_poison::Capture(attacker,hitData):ironeye_poison::Context{};
+    const auto stake=armed&&evidence.before.enemy&&attacker&&attacker==evidence.ownerBefore.player?
+        relic_sys::hero_a::StakeBefore(attacker,evidence.before.actor,hitData):relic_sys::hero_a::Stance{};
     recluse_tree::HitResidueSnap recluseSnap{};
     if(armed)recluse_tree::OnDamageBefore(recluseSnap,module,attacker);
+    const auto gauges=armed&&evidence.before.enemy?style::Before(evidence.ownerBefore.player,evidence.before.actor):style::Gauges{};
+    const unsigned rider=armed?beast_ride::HitBeforeHook(module):0u;
     ironeye_triple::Frame frame{};ironeye_triple::Enter(frame,module,attacker,hitData);
     __try {original(module,attacker,hitData);evidence.returnedNormally=true;}
     __finally {
+        if(echo&&evidence.returnedNormally&&!AbnormalTermination())EchoDone(evidence,module);
         if(armed)recluse_tree::OnDamageLeave(recluseSnap);
-        if(armed&&evidence.returnedNormally&&!AbnormalTermination())Complete(evidence,module,at,poison,recluseSnap);
+        if(rider&&evidence.returnedNormally&&!AbnormalTermination())beast_ride::HitAfterHook(module,rider);
+        if(armed&&evidence.returnedNormally&&!AbnormalTermination())Complete(evidence,module,at,poison,recluseSnap,gauges);
+        const bool senseInvader=invader&&hawkBefore.valid&&evidence.hitReadable&&evidence.domain==1&&
+            evidence.attack==relic_sys::hero_a::ChargedStake;
+        if((hawk.valid||senseInvader)&&evidence.returnedNormally&&!AbnormalTermination()){
+            auto strike=evidence;
+            if(invader){strike.before=hawkBefore;strike.after=ReadVictim(module,true);}
+            if(senseInvader&&policy::Decide(strike).eligible)
+                relic_sys::hero_a::Hit(strike,at,true); // No card crit/kill credit for player-type victims.
+            if(hawk.valid&&relic_sys::hawk::Contact(strike,Read<int>(hitData+0x280)))
+                relic_sys::hawk::Hit(attacker,at,strike.attack,strike.domain,hawk);
+        }
+        if(stake.slot&&evidence.returnedNormally&&!AbnormalTermination())relic_sys::hero_a::StakeAfter(attacker,evidence.before.actor,stake);
+        if(armed && evidence.returnedNormally && !AbnormalTermination() && policy::Decide(evidence).eligible){
+            const bool damaged=evidence.after.hp<evidence.before.hp || Read<int>(hitData+0x280)>0;
+            relic_sys::general_v1::Contact(attacker,evidence.before.actor,stance,evidence.attack,evidence.domain,damaged,at);
+            relic_sys::jump_cards::Hit(attacker,evidence.attack,evidence.domain,damaged,evidence.before.actor,hitData);
+        }
         ironeye_triple::Exit(frame);
     }
 }

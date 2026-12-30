@@ -1,0 +1,13 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":1263505,"set":{"magicConsumptionRate":1,"shamanConsumptionRate":1,"miracleConsumptionRate":1,"consumeStaminaRate":0.85},"rename":"夜咒 隐士树 元素追击 满4层精力消耗 -15%"},
+    {"table":"AtkParam_Pc","id":1263502,"set":{"subCategory2":110}},
+    {"table":"AtkParam_Pc","id":1263503,"set":{"subCategory2":110}},
+    {"table":"AtkParam_Pc","id":1263508,"set":{"subCategory2":110}},
+    {"table":"AtkParam_Pc","id":1263509,"set":{"subCategory2":110}},
+    {"table":"Bullet","id":1263518,"set":{"atkId_Bullet":79991}},
+    {"table":"Bullet","id":1263525,"set":{"atkId_Bullet":79991}},
+    {"table":"Bullet","id":1263526,"set":{"atkId_Bullet":79991}},
+    {"table":"Bullet","id":1263527,"set":{"atkId_Bullet":79991}}
+  ]
+}

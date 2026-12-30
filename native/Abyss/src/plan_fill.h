@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <vector>
 #include "plan_code.h"
+#include "tune_rank.h"
 
 namespace plan {
 
@@ -28,7 +29,8 @@ inline float LineValue(int line, int grade) {
 inline float TuneValue(int t, int step) {
     if (t < 0 || t >= int(relic_cat_ui::kTunes)) return 0;
     const auto& T = relic_cat_ui::kTune[t];
-    return std::fabs(T.lo + T.step * float(std::max(step, 0)));
+    const int top = T.step > 0 ? int(std::lround((T.hi - T.lo) / T.step)) : 0;
+    return std::fabs(T.lo + T.step * float(std::max(tune_rank::Read(t, step, top), 0)));
 }
 struct Want { int socket, row, line, var; float w, value; };
 // lines of the picked relics against the planned ones: the heaviest planned line takes the best line still free
@@ -39,13 +41,14 @@ inline float Match(const std::vector<Want>& want, const std::vector<const relic_
     if (ratio) ratio->assign(want.size(), 0.f);
     for (size_t k = 0; k < want.size(); ++k) {
         const Want& w = want[k];
-        int best = -1; float bestR = 0;
+        int best = -1; float bestR = 0, bestV = 0;
         for (size_t r = 0; r < set.size(); ++r)
             for (int i = 0; i < 3; ++i) {
                 if (used[r * 3 + i] || set[r]->line[i] != w.line || set[r]->var[i] != w.var) continue;
                 const float v = LineValue(w.line, set[r]->grade);
                 const float q = w.value > 0 ? std::min(1.f, v / w.value) : 1.f;
-                if (q > bestR + 1e-4f) { bestR = q; best = int(r * 3 + i); }
+                // of two that are enough the lower one: the same line may be planned a second time, higher
+                if (q > bestR + 1e-4f || (best >= 0 && q > bestR - 1e-4f && v < bestV)) { bestR = q; bestV = v; best = int(r * 3 + i); }
             }
         if (best < 0) continue;
         used[best] = 1;
@@ -82,8 +85,8 @@ inline Fill Solve(const Plan& p, const std::vector<relic_api::Rec>& owned, const
     auto tie = [&](const relic_api::Rec* r) { return r->grade * .001f + (kept(*r) ? .0005f : 0.f); };
     std::vector<const relic_api::Rec*> set;
     const int room = [&] { int n = 0; for (int s = 0; s < kCoreSocket; ++s) n += p.relic[s].on; return n; }();
-    if (!want.empty()) {
-        for (int k = 0; k < room; ++k) {
+    auto complete = [&] {
+        while (int(set.size()) < room) {
             const float base = Match(want, set);
             const relic_api::Rec* best = nullptr; float gain = 1e-4f;
             for (const auto* r : pool) {
@@ -109,6 +112,56 @@ inline Fill Solve(const Plan& p, const std::vector<relic_api::Rec>& owned, const
                 }
             if (!better) break;
         }
+    };
+    auto needs = [&](int s) { int n = 0; for (int i = 0; i < 3; ++i) n += p.relic[s].on && p.relic[s].rec.line[i] >= 0 && p.relic[s].imp[i]; return n; };
+    auto holds = [&](const relic_api::Rec& r, const PRelic& w) {   // every line that relic of the plan asks for, in any order
+        int order[3] = {0, 1, 2};
+        do {
+            bool all = r.grade >= w.rec.grade;
+            for (int i = 0; i < 3; ++i)
+                all = all && (w.rec.line[i] < 0 || !w.imp[i] || (r.line[order[i]] == w.rec.line[i] && r.var[order[i]] == w.rec.var[i]));
+            if (all) return true;
+        } while (std::next_permutation(order, order + 3));
+        return false;
+    };
+    auto copy = [&](const relic_api::Rec& r, const PRelic& w) {   // that very relic: 品阶 and all three lines, in any order
+        if (r.grade != w.rec.grade) return false;
+        int order[3] = {0, 1, 2};
+        do {
+            bool all = true;
+            for (int i = 0; i < 3; ++i) all = all && r.line[order[i]] == w.rec.line[i] && (w.rec.line[i] < 0 || r.var[order[i]] == w.rec.var[i]);
+            if (all) return true;
+        } while (std::next_permutation(order, order + 3));
+        return false;
+    };
+    const relic_api::Rec* mine[kCoreSocket] = {};   // the relic that stands for each planned one
+    if (!want.empty()) {
+        // Copies of the planned relics, then ones of the same 品阶 with the lines asked for, then the lowest higher ones: a higher
+        // one taken too early is missing where the plan needs it. Those that ask for most choose first.
+        bool have[kCoreSocket] = {};
+        for (int pass = 0; pass < 3; ++pass)
+            for (int n = 3; n > 0; --n)
+                for (int s = 0; s < kCoreSocket; ++s) {
+                    if (have[s] || needs(s) != n) continue;
+                    const auto& w = p.relic[s];
+                    const relic_api::Rec* best = nullptr;
+                    for (const auto* r : pool) {
+                        if (pass == 0 ? !copy(*r, w) : !holds(*r, w) || (pass == 1 && r->grade != w.rec.grade)) continue;
+                        if (std::find(set.begin(), set.end(), r) != set.end()) continue;
+                        if (!best || r->grade < best->grade || (r->grade == best->grade && kept(*r) && !kept(*best))) best = r;
+                    }
+                    if (best) { set.push_back(best); have[s] = true; mine[s] = best; }
+                }
+        float all = 0;
+        for (const Want& w : want) all += w.w;
+        if (Match(want, set) < all - 1e-4f) {   // something is missing: the best of both ways, the planned relics when they are alike
+            std::vector<const relic_api::Rec*> first;
+            first.swap(set);
+            complete();
+            first.swap(set);
+            if (!set.empty()) complete();
+            if (set.empty() || Match(want, set) < Match(want, first) - 1e-4f) set.swap(first);
+        }
     }
     std::vector<int> got; std::vector<float> ratio;
     Match(want, set, &got, &ratio);
@@ -121,6 +174,8 @@ inline Fill Solve(const Plan& p, const std::vector<relic_api::Rec>& owned, const
     //one that holds no planned line goes nowhere, its socket keeps what it has
     std::vector<char> placed(set.size(), 0), useful(set.size(), 0);
     for (size_t k = 0; k < want.size(); ++k) if (got[k] >= 0) useful[size_t(got[k])] = 1;
+    for (int s = 0; s < kCoreSocket; ++s)   // the planned ones stay in their places, whatever line of theirs was counted where
+        for (size_t r = 0; mine[s] && r < set.size(); ++r) if (set[r] == mine[s]) { placed[r] = 1; f.uid[s] = mine[s]->uid; }
     for (int pass = 0; pass < 2; ++pass)
         for (int s = 0; s < kCoreSocket; ++s) {
             if (!p.relic[s].on || f.uid[s]) continue;

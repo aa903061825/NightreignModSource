@@ -17,6 +17,7 @@
 #include "TerrainAbi.generated.h"
 #include "AffixTiers.generated.h"
 #include "AffixCurses.generated.h"
+#include "fate_forge_api.h"
 namespace terrain {
 using U8=unsigned char;using U32=std::uint32_t;using U64=std::uint64_t;using UP=std::uintptr_t;
 using Raw=std::array<U8,0x48>;
@@ -24,14 +25,15 @@ using Effect=terrain_catalog::Effect;
 HMODULE selfModule{};UP image{};
 std::atomic<bool> active{};
 SRWLOCK logLock=SRWLOCK_INIT,sourceLock=SRWLOCK_INIT;
-struct Token {UP view{},cookie{},player{},data{};U64 serial{};};
+struct Token {UP view{},cookie{},player{},data{};U64 serial{};bool fate{};}; // fate: opened by the 命运武器 card (FateForge.inc)
 Token source{};thread_local Token openingSource{};std::atomic<U64> sequence{};
 // bump: ordinary reinforcement raises each laddered affix by `steps` tiers instead of rerolling.
 // Payload at instance+0x18: +8 three normal AttachEffect slots, +0x1e curse bits, +0x30 three Deep of Night
 // slots (EquipParamCustomWeapon attachEffectTableId_4..6; a red weapon's curse lives there). Native 6A2950/6C12F0.
 inline constexpr std::size_t NormalSlots=8,DeepSlots=0x30;
 struct Selection {UP player{},data{};U64 serial{},seed{};const terrain_catalog::Weapon* base{};U32 handle{},oldWeapon{},newWeapon{},steps{};std::array<U32,3> effects{},deep{};
- U32 upgraded{},moved{},rolled{},curses{};bool reroll{},filled{true},armed{},written{},bump{};};
+ U32 upgraded{},moved{},rolled{},curses{};bool reroll{},filled{true},armed{},written{},bump{};
+ bool fate{},promote{},red{};U32 grade{};}; // grade = native 0..3 before the change (red weapons included), red = curse marker
 thread_local Selection* selected{};
 using OpenFn=void(__fastcall*)(void*);
 using CommitFn=void(__fastcall*)(void*,void*);
@@ -85,10 +87,12 @@ bool AnnotatedForge(UP reader) noexcept {
   const int type=Read<int>(arg+8,-1);return IsSourceTag(n,type,Read<U32>(arg),Read<float>(arg));
  }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
+void ForgetFateMenu() noexcept;
 void __fastcall OpenHook(void* state,void* esdReader) {
  const bool tagged=active.load(std::memory_order_acquire)&&AnnotatedForge(reinterpret_cast<UP>(esdReader));
  // Do not hold locks across game calls. Forward the native open exactly once.
  AcquireSRWLockExclusive(&sourceLock);source={};ReleaseSRWLockExclusive(&sourceLock);
+ ForgetFateMenu(); // a map forge never inherits the card's menu
  struct OpeningScope {Token previous;explicit OpeningScope(bool allow):previous(openingSource){openingSource=allow?Token{0,0,LocalPlayer(),LocalData(),1}:Token{};}~OpeningScope(){openingSource=previous;}};
  {OpeningScope opening(tagged);originalOpen(state);}
  Token candidate{};
@@ -114,13 +118,16 @@ U64 Next(U64& seed) noexcept {seed+=0x9e3779b97f4a7c15ull;U64 x=seed;x=(x^(x>>30
 // Identity affixes (poison/madness skin gloves) stay in their normal slot; the other slots reroll around them.
 const Effect* KeptAffix(U32 id) noexcept {for(const auto& e:terrain_catalog::Kept)if(static_cast<U32>(e.id)==id)return &e;return nullptr;}
 using Kept3=std::array<const Effect*,3>;
-bool Choose(const terrain_catalog::Weapon& weapon,U64 seed,std::array<U32,3>& result,const Kept3& kept={}) noexcept {
+// Untiered triggers that only the red (cursed) weapon tables roll: 命运武器 leaves them out of ordinary weapons below gold.
+inline constexpr std::array<U32,16> RedOnly={8880000u,8880200u,8880300u,8881000u,8881200u,8881500u,8882100u,8882500u,8883000u,8883100u,8883200u,8883400u,8884200u,8884300u,8885100u,8885200u};
+bool IsRedOnly(U32 id) noexcept {return std::binary_search(RedOnly.begin(),RedOnly.end(),id);}
+bool Choose(const terrain_catalog::Weapon& weapon,U64 seed,std::array<U32,3>& result,const Kept3& kept={},bool ordinaryOnly=false) noexcept {
  const Effect& intrinsic=weapon.intrinsic;
  std::array<const Effect*,3> chosen{};
  for(std::size_t n=0;n<3;++n){
   if(kept[n]){chosen[n]=kept[n];result[n]=static_cast<U32>(kept[n]->id);continue;}
   U64 total=0;std::array<bool,terrain_catalog::Golds.size()> eligible{};
-  for(std::size_t i=0;i<eligible.size();++i){const auto& g=terrain_catalog::Golds[i];bool ok=(g.weaponMask&weapon.weaponMask)!=0&&!Conflicts(g.effect,intrinsic);
+  for(std::size_t i=0;i<eligible.size();++i){const auto& g=terrain_catalog::Golds[i];bool ok=(g.weaponMask&weapon.weaponMask)!=0&&!Conflicts(g.effect,intrinsic)&&!(ordinaryOnly&&IsRedOnly(static_cast<U32>(g.effect.id)));
    for(std::size_t k=0;k<3&&ok;++k){if(k==n)continue;const Effect* other=k<n?chosen[k]:kept[k];if(other)ok=!Conflicts(g.effect,*other);}
    eligible[i]=ok;if(ok)total+=g.weight;}
   if(!total)return false;U64 ticket=Next(seed)%total;
@@ -137,6 +144,22 @@ U32 TierLookup(const auto& table,U32 id) noexcept {
 // Affixes outside the generated ladders (curses, triggers, intrinsic-style rows) map to themselves.
 U32 TierUp(U32 id,U32 steps) noexcept {for(U32 n=0;n<steps;++n){const U32 up=TierLookup(affix_tiers::Next,id);if(up==id)break;id=up;}return id;}
 U32 GoldTier(U32 id) noexcept {return TierLookup(affix_tiers::Gold,id);}
+// The rung of an affix's own ladder that belongs to weapon quality 0..3 (four rungs: one each; three: blue, purple, gold).
+U32 LadderRoot(U32 id) noexcept {
+ for(U32 n=0;n<4;++n){U32 below=id;for(const auto& p:affix_tiers::Next)if(p.to==id&&p.from!=id){below=p.from;break;}if(below==id)break;id=below;}
+ return id;
+}
+U32 TierFor(U32 id,U32 quality) noexcept {
+ if(quality>=3u)return GoldTier(id);
+ const U32 root=LadderRoot(id);U32 rungs=1;for(U32 x=root,up=TierUp(x,1);up!=x&&rungs<5u;x=up,up=TierUp(x,1))++rungs;
+ return rungs==1u?id:TierUp(root,quality+rungs>4u?quality+rungs-4u:0u);
+}
+// Never lowers: an affix already above the quality's rung stays.
+U32 AtLeastTier(U32 id,U32 quality) noexcept {
+ const U32 want=TierFor(id,quality);
+ for(U32 x=want,n=0;n<4u;++n){if(x==id)return id;const U32 up=TierUp(x,1);if(up==x)break;x=up;}
+ return want;
+}
 bool BumpSlots(const U8* traits,U32 steps,std::array<U32,3>& out) noexcept {
  bool changed=false;
  for(std::size_t i=0;i<3;++i){U32 id{};memcpy(&id,traits+4*i,4);out[i]=TierUp(id,steps);changed|=out[i]!=id;}
@@ -193,27 +216,30 @@ const Effect* Semantics(U32 id,Effect& scratch) noexcept {
 }
 // upgraded: normal slots kept in place; moved: normal slots now holding a former Deep of Night positive; rolled: new picks.
 struct Upgrade {std::array<U32,3> effects{};U32 upgraded{},moved{},rolled{},curses{};bool reroll{},filled{};};
-Upgrade PlanUpgrade(const terrain_catalog::Weapon& weapon,U64 seed,const U8* raw) noexcept {
- Upgrade u{};std::array<Effect,6> scratch{};Kept3 kept{};std::array<U32,3> normal{},deep{};
+// quality 3 = the volcano (everything gold). 命运武器 keeps the weapon's quality: kept and new affixes take that quality's
+// tier, and only a gold weapon full of gold affixes rerolls.
+Upgrade PlanUpgrade(const terrain_catalog::Weapon& weapon,U64 seed,const U8* raw,U32 quality=3u,bool ordinaryOnly=false) noexcept {
+ Upgrade u{};std::array<Effect,6> scratch{};Kept3 kept{};std::array<U32,3> normal{},deep{},own{};
  for(std::size_t i=0;i<3;++i){memcpy(&normal[i],raw+NormalSlots+4*i,4);memcpy(&deep[i],raw+DeepSlots+4*i,4);}
  for(const U32 id:normal)if(IsCurse(id))++u.curses;
  for(const U32 id:deep)if(IsCurse(id))++u.curses;
- for(std::size_t i=0;i<3;++i)kept[i]=KeptAffix(normal[i]); // identity affixes first: a clashing affix yields to them
- u.reroll=TopTier(normal[0])&&TopTier(normal[1])&&TopTier(normal[2]);
+ for(std::size_t i=0;i<3;++i){kept[i]=KeptAffix(normal[i]);own[i]=normal[i];} // identity affixes first: a clashing affix yields to them
+ u.reroll=quality>=3u&&TopTier(normal[0])&&TopTier(normal[1])&&TopTier(normal[2]);
  if(!u.reroll){
   // A clash (two tiers of one affix would become two equal gold rows) drops the later one.
   auto admit=[&](U32 id,std::size_t slot,Effect& s){const Effect* e=Semantics(id,s);
-   for(std::size_t k=0;k<3;++k)if(kept[k]&&Conflicts(*e,*kept[k]))return false;kept[slot]=e;return true;};
+   for(std::size_t k=0;k<3;++k)if(kept[k]&&Conflicts(*e,*kept[k]))return false;kept[slot]=e;own[slot]=id;return true;};
   for(std::size_t i=0;i<3;++i)if(!kept[i]&&!EmptySlot(normal[i])&&!IsCurse(normal[i])&&admit(normal[i],i,scratch[i]))u.upgraded|=1u<<i;
   for(std::size_t d=0;d<3;++d){
    if(EmptySlot(deep[d])||IsCurse(deep[d]))continue;
    for(std::size_t i=0;i<3;++i)if(!kept[i]){if(admit(deep[d],i,scratch[3+d]))u.moved|=1u<<i;break;}
   }
  }
- std::array<U32,3> picked{};u.filled=Choose(weapon,seed,picked,kept);
+ std::array<U32,3> picked{};u.filled=Choose(weapon,seed,picked,kept,ordinaryOnly);
  for(std::size_t i=0;i<3;++i){
-  if(kept[i])u.effects[i]=GoldTier(static_cast<U32>(kept[i]->id));
-  else if(u.filled){u.effects[i]=GoldTier(picked[i]);u.rolled|=1u<<i;}
+  // `kept` is the gold-pool row; below gold the weapon's own affix (own) decides the tier.
+  if(kept[i])u.effects[i]=quality>=3u?GoldTier(static_cast<U32>(kept[i]->id)):AtLeastTier(own[i],quality);
+  else if(u.filled){u.effects[i]=TierFor(picked[i],quality);u.rolled|=1u<<i;}
   else u.effects[i]=NoDeep[i]; // nothing fits: leave the slot empty rather than refuse the upgrade
  }
  return u;
@@ -232,6 +258,7 @@ bool WriteSelected(UP instance,const Raw& before,const Raw& after) noexcept {
   *reinterpret_cast<U8*>(instance+0x36)=before[0x1e];}__except(EXCEPTION_EXECUTE_HANDLER){}
  return false;
 }
+#include "FateForge.inc"
 // Anvil plans are armed before the native next-level item exists; the refresh supplies it.
 bool AcceptNew(Selection& s,U32 newWeapon) noexcept {
  if(!s.bump||s.newWeapon)return newWeapon==s.newWeapon;
@@ -284,7 +311,10 @@ void __fastcall ChangeHook(void* wrapper,const U32* packedNew) {
     &&Read<U32>(reinterpret_cast<UP>(wrapper),0xffffffffu)==s->handle&&packedNew&&AcceptNew(*s,Read<U32>(reinterpret_cast<UP>(packedNew),0xffffffffu))){
   instance=Read<UP>(reinterpret_cast<UP>(wrapper)+8);
   if(instance&&Read<U32>(instance+0xc,0xffffffffu)==s->oldWeapon&&CopyRead(before.data(),instance+0x18,before.size())){
-   if(!s->bump){
+   if(s->fate){
+    after=FateResult(*s,before);wrote=WriteSelected(instance,before,after);s->written=wrote;
+   }
+   else if(!s->bump){
     if(s->base){
      const Upgrade u=PlanUpgrade(*s->base,s->seed,before.data());
      s->effects=u.effects;s->deep=NoDeep;s->upgraded=u.upgraded;s->moved=u.moved;s->rolled=u.rolled;s->curses=u.curses;s->reroll=u.reroll;s->filled=u.filled;
@@ -310,9 +340,10 @@ void __fastcall ChangeHook(void* wrapper,const U32* packedNew) {
   const bool verified=Read<U32>(instance+0xc,0xffffffffu)==s->newWeapon
    &&Read<U32>(instance+0x20)==s->effects[0]&&Read<U32>(instance+0x24)==s->effects[1]&&Read<U32>(instance+0x28)==s->effects[2]
    &&Read<U32>(instance+0x48)==s->deep[0]&&Read<U32>(instance+0x4c)==s->deep[1]&&Read<U32>(instance+0x50)==s->deep[2]
-   &&(Read<U8>(instance+0x36)&3u)==(s->bump?(after[0x1e]&3u):0u);
-  Log("%s|serial=%llu|old=%u|new=%u|handle=%u|traits=%u,%u,%u|deep=%d,%d,%d|reroll_all=%u|upgraded=%x|deep_moved=%x|rolled=%x|curses_removed=%u|fill_ok=%u|verified=%u|passive_ctrl=%u|passive_slots=%x|passive_reattached=%x|native_rebuild_after_write=1|inherent_untouched=1",s->bump?"TIER_BUMP":"FORGE_INSTANCE",s->serial,s->oldWeapon,s->newWeapon,s->handle,s->effects[0],s->effects[1],s->effects[2],static_cast<int>(s->deep[0]),static_cast<int>(s->deep[1]),static_cast<int>(s->deep[2]),static_cast<U32>(s->reroll),s->upgraded,s->moved,s->rolled,s->curses,static_cast<U32>(s->filled),static_cast<U32>(verified),static_cast<U32>(passives.found),passives.detached,passives.reattached);
+   &&(Read<U8>(instance+0x36)&3u)==(after[0x1e]&3u); // cleared by the volcano; a tier bump and 命运武器 keep it (until red turns gold)
+  Log("%s|serial=%llu|old=%u|new=%u|handle=%u|traits=%u,%u,%u|deep=%d,%d,%d|reroll_all=%u|upgraded=%x|deep_moved=%x|rolled=%x|curses_removed=%u|fill_ok=%u|verified=%u|passive_ctrl=%u|passive_slots=%x|passive_reattached=%x|native_rebuild_after_write=1|inherent_untouched=1",s->fate?(s->promote?"FATE_PROMOTE":"FATE_FORGE"):s->bump?"TIER_BUMP":"FORGE_INSTANCE",s->serial,s->oldWeapon,s->newWeapon,s->handle,s->effects[0],s->effects[1],s->effects[2],static_cast<int>(s->deep[0]),static_cast<int>(s->deep[1]),static_cast<int>(s->deep[2]),static_cast<U32>(s->reroll),s->upgraded,s->moved,s->rolled,s->curses,static_cast<U32>(s->filled),static_cast<U32>(verified),static_cast<U32>(passives.found),passives.detached,passives.reattached);
   if(!verified)active.store(false,std::memory_order_release); // never repeatedly repair a failed ABI
+  else if(s->fate)RecordFate(*s);
  }
 }
 // Native 8019C0 constructs one callback of size 110; its captured UiItem is
@@ -421,7 +452,8 @@ void __fastcall CommitHook(void* oldItem,void* newItem) {
    &&BoundOwner(owned,LocalPlayer(),LocalData(),slot,plan.oldWeapon,plan.handle)
    &&random&&Choose(*newBase,seed,plan.effects);
   plan.seed=seed;plan.base=newBase;
-  for(auto& id:plan.effects)id=GoldTier(id); // catalog holds purple-top rows; gold reforge uses the gold tier
+  if(owned.origin.fate)ArmFate(plan,oldItem,newItem);
+  if(!plan.fate)for(auto& id:plan.effects)id=GoldTier(id); // catalog holds purple-top rows; gold reforge uses the gold tier
   if(!plan.armed)Log("FORGE_REJECT|serial=%llu|reason=bound_selection_owner_or_catalog|old=%u|new=%u|native_unchanged",plan.serial,plan.oldWeapon,plan.newWeapon);
  }
  // Unannotated legendary forge (portable ability etc.): ordinary upgrade, affixes climb with it.
@@ -452,6 +484,7 @@ UP __fastcall AnvilInvokeHook(void* callback,void* a2,void* a3,void* a4) {
  return result;
 }
 #include "TerrainReforgeTargets.inc"
+#include "FateHooks.inc"
 // Transactional, exact-call-site installation. Allocation/logging occurs outside
 // the suspension window. Other Core/Panel DLLs and their 0x98264B hook remain intact.
 inline constexpr std::size_t HookCount=terrain_abi::Calls.size();
@@ -525,7 +558,7 @@ DWORD WINAPI Install(void*) {
  U8* memory=nullptr;const UP start=(image+terrain_abi::ImageSize+0xffffu)&~UP(0xffffu);
  for(UP d=0;d<0x60000000u;d+=0x10000u){memory=static_cast<U8*>(VirtualAlloc(reinterpret_cast<void*>(start+d),0x10000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE));if(memory)break;}
  if(!memory){Log("INSTALL_REJECT|relay_allocation");return 0;}
- const std::array<UP,HookCount> handlers={reinterpret_cast<UP>(&OpenHook),reinterpret_cast<UP>(&CommitHook),reinterpret_cast<UP>(&ChangeHook),reinterpret_cast<UP>(&RequestHook),reinterpret_cast<UP>(&CopyHook),reinterpret_cast<UP>(&CloneHook),reinterpret_cast<UP>(&CleanupHook),reinterpret_cast<UP>(&EligibilityHook),reinterpret_cast<UP>(&EligibilityHook),reinterpret_cast<UP>(&EligibilityHook),reinterpret_cast<UP>(&EligibilityHook),reinterpret_cast<UP>(&GenerateHook),reinterpret_cast<UP>(&GenerateHook)};std::array<Patch,HookCount> patches{};
+ const std::array<UP,HookCount> handlers={reinterpret_cast<UP>(&OpenHook),reinterpret_cast<UP>(&CommitHook),reinterpret_cast<UP>(&ChangeHook),reinterpret_cast<UP>(&RequestHook),reinterpret_cast<UP>(&CopyHook),reinterpret_cast<UP>(&CloneHook),reinterpret_cast<UP>(&CleanupHook),reinterpret_cast<UP>(&EligibilityHook),reinterpret_cast<UP>(&EligibilityHook),reinterpret_cast<UP>(&EligibilityHook),reinterpret_cast<UP>(&EligibilityHook),reinterpret_cast<UP>(&GenerateHook),reinterpret_cast<UP>(&GenerateHook),reinterpret_cast<UP>(&QuotaHook),reinterpret_cast<UP>(&TitleHook)};std::array<Patch,HookCount> patches{};
  for(std::size_t i=0;i<HookCount;++i){const UP relay=reinterpret_cast<UP>(memory+i*32);AbsoluteRelay(memory+i*32,handlers[i],i==0);
   auto& p=patches[i];p.address=image+terrain_abi::Calls[i];p.before=terrain_abi::Before[i];p.after[0]=0xe8;
   const auto delta=static_cast<std::int64_t>(relay)-static_cast<std::int64_t>(p.address+5);
@@ -539,6 +572,8 @@ DWORD WINAPI Install(void*) {
  originalGenerate=reinterpret_cast<GenerateFn>(image+0x8bcb80);
  originalAnvil=reinterpret_cast<AnvilFn>(image+AnvilInvoke);
  originalReinforceable=&NativeReinforceable;
+ originalQuota=reinterpret_cast<QuotaFn>(image+terrain_abi::Destinations[13]);originalTitle=reinterpret_cast<TitleFn>(image+terrain_abi::Destinations[14]);
+ nativeReplace=reinterpret_cast<ReplaceFn>(image+0x1f3500);nativeWrap=reinterpret_cast<WrapFn>(image+0x6a0d50);nativeText=reinterpret_cast<TextFn>(image+0x7b1a00);
  DWORD protection{};if(!VirtualProtect(memory,0x10000,PAGE_EXECUTE_READ,&protection)){VirtualFree(memory,0,MEM_RELEASE);return 0;}FlushInstructionCache(GetCurrentProcess(),memory,HookCount*32);
  bool installed=false,restored=true;
  for(unsigned attempt=0;attempt<20&&!installed;++attempt){Threads threads;
@@ -547,7 +582,7 @@ DWORD WINAPI Install(void*) {
  }
  if(!installed){VirtualFree(memory,0,MEM_RELEASE);Log("INSTALL_REJECT|thread_or_patch_transaction|no_retry_after_startup");return 0;}
  const bool passiveAbi=Read<UP>(image+WepCtrlVtable+0x30)==image+0x512660&&Read<UP>(image+WepCtrlVtable+0x38)==image+0x512e90&&Read<UP>(image+WepCtrlVtable+0x58)==image+0x512920;
- Log("ACTIVE|TerrainFavor-v15|volcano_upgrade_existing=1|max_affixes=3|all_gold_rerolls=1|curse_ids=%zu|weapon_passive_refresh=1|passive_ctrl_native_vtable=%u|deep_slots=1|weapons=%zu|kept_affixes=%zu|guarded_calls=%zu|affix_tier_ladder=%zu|anvil_tier_bump=%u|anvil_vtable_slot=1|mmv_807ca3_untouched=1|gold_red_targets=1|native_positive_triggers=1|clone_lifecycle_bound=1|script_tag=%u|gold_effects=%zu|quota_hook_unchanged=1|current_core_panel_unchanged=1|protections_restored=%u|GAMEPLAY_PENDING",affix_curses::Ids.size(),static_cast<U32>(passiveAbi),terrain_catalog::Weapons.size(),terrain_catalog::Kept.size(),HookCount,affix_tiers::Next.size(),static_cast<U32>(anvilInstalled),terrain_catalog::SourceTag,terrain_catalog::Golds.size(),static_cast<U32>(restored));return 0;
+ Log("ACTIVE|TerrainFavor-v16|fate_weapon=1|volcano_upgrade_existing=1|max_affixes=3|all_gold_rerolls=1|curse_ids=%zu|weapon_passive_refresh=1|passive_ctrl_native_vtable=%u|deep_slots=1|weapons=%zu|kept_affixes=%zu|guarded_calls=%zu|affix_tier_ladder=%zu|anvil_tier_bump=%u|anvil_vtable_slot=1|mmv_807ca3_untouched=1|gold_red_targets=1|native_positive_triggers=1|clone_lifecycle_bound=1|script_tag=%u|gold_effects=%zu|quota_hook_unchanged=1|current_core_panel_unchanged=1|protections_restored=%u|GAMEPLAY_PENDING",affix_curses::Ids.size(),static_cast<U32>(passiveAbi),terrain_catalog::Weapons.size(),terrain_catalog::Kept.size(),HookCount,affix_tiers::Next.size(),static_cast<U32>(anvilInstalled),terrain_catalog::SourceTag,terrain_catalog::Golds.size(),static_cast<U32>(restored));return 0;
 }
 #ifdef TERRAIN_SELFTEST
 int Fixtures() {
@@ -689,7 +724,9 @@ int Fixtures() {
 #ifdef TERRAIN_SELFTEST
 #include "TerrainCloneRegression.inc"
 #include "TerrainReforgeRegression.inc"
-int main(){const int core=terrain::Fixtures();if(core)return core;const int clones=terrain::CloneRegressionFixtures();return clones?clones:terrain::ReforgeRegressionFixtures();}
+#include "FateRegression.inc"
+int main(){const int core=terrain::Fixtures();if(core)return core;const int clones=terrain::CloneRegressionFixtures();if(clones)return clones;const int forge=terrain::ReforgeRegressionFixtures();return forge?forge:terrain::FateRegressionFixtures();}
 #else
+#include "FateExports.inc"
 BOOL APIENTRY DllMain(HMODULE module,DWORD reason,LPVOID){if(reason==DLL_PROCESS_ATTACH){terrain::selfModule=module;DisableThreadLibraryCalls(module);HANDLE t=CreateThread(nullptr,0,terrain::Install,nullptr,0,nullptr);if(t)CloseHandle(t);}return TRUE;}
 #endif

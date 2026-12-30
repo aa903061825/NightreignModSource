@@ -145,6 +145,10 @@ int main() {
         check(ReadPlayerChrSet(set,layout,local,read64,read32,chrs,8)==0,"chrset_absurd_count_none");
         build(layout.setVt,0);
         check(ReadPlayerChrSet(set,layout,local,read64,read32,chrs,8)==0,"chrset_empty_none");
+        bool readable=false;
+        check(ReadPlayerChrSet(set,layout,local,read64,read32,chrs,8,&readable)==0 && readable,"guest_empty_readable");
+        build(0x142000000ull,7);
+        check(ReadPlayerChrSet(set,layout,local,read64,read32,chrs,8,&readable)==0 && !readable,"guest_fault_not_empty");
         check(ReadPlayerChrSet(0,layout,local,read64,read32,chrs,8)==0,"chrset_no_world_none");
         mem.clear();
         check(ReadPlayerChrSet(set,layout,local,read64,read32,chrs,8)==0,"chrset_unmapped_none");

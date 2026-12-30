@@ -23,7 +23,7 @@ struct Snapshot {
     bool counterReady = false;
     bool crimsonForm = false;
     bool glassForm = false;
-    bool recluseReady = false;
+    bool skillReady = false;
 };
 struct Selection { uint8_t category; int32_t iconId; int mode; bool enhanced; };
 class Policy {
@@ -89,7 +89,7 @@ public:
                 result.iconId = ultimateId_;
             }
         }
-        if (slot == Slot::Skill && snapshot.recluseReady) result.enhanced = true;
+        if (slot == Slot::Skill && snapshot.skillReady) result.enhanced = true;
         // Ready is sampled on every call, never latched with mode_. Removing it
         // immediately returns the normal skill image on the next update.
         return result;

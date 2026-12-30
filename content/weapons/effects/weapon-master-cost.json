@@ -1,0 +1,12 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"NRWeaponMasterCost","lines":2,"match":"b5614de377c11078daa44e625a8a3cb282cee68b5d9d2bba3f39138262206abb","edits":[[0,2,["","    return 5 * math.min(NRWeaponMasterChain, 2)"]]]},
+    {"kind":"hunk","name":"NRWeaponMasterFire","lines":2,"match":"460e30a9793629027a96c8be41d5fa71748787bd48603715950bf6ddcb1a2813","edits":[[0,1,["    local fpCost = NRWeaponMasterPay()","    if fpCost > 0 then act(AddSpEffect, 9160000 + fpCost) end"]]]}
+  ],
+  "text": [
+    ["msg/engus/item_dlc01.msgbnd.dcx",8972160,0,"Switching to a right-hand melee weapon triggers an instant special attack.\nIts form varies by attack type; inherits affinities, status ailments, and weapon buffs.\nFirst activation costs no FP; successive activations cost more.",[52]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8972160,0,"右手を近接武器に切り替えた時、即座に特殊攻撃を繰り出す\n形態は攻撃種別によって変化し、属性・状態異常・付加効果を引き継ぐ\n最初の発動はＦＰを消費せず、連続で発動するほど消費が増える",[52]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8972160,0,"右手切换至近战武器时，立即发动特殊攻击\n形态随攻击类型变化，继承属性、状态异常与附魔\n首次发动不消耗专注值，越是连续发动，消耗越多",[52]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8972160,0,"右手切換至近戰武器時，立即發動特殊攻擊\n形態隨攻擊類型變化，繼承屬性、狀態異常與附魔\n首次發動不消耗ＦＰ，越是連續發動，消耗越多",[52]]
+  ]
+}

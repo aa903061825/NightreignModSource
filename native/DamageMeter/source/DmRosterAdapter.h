@@ -6,6 +6,43 @@
 
 namespace dm::roster {
 using U64 = std::uint64_t;
+// Worker-only. Masks index this sample's authenticated list (including the local
+// slot). No persistent identifier or pointer is collected. Counters are DM traffic,
+// not a claim about the game's transport.
+struct LinkSample {
+    unsigned native=0,authenticated=0,unresolved=0,pending=0;
+    unsigned remote=0,actor=0,seen=0,fresh=0;
+    bool Gap() const noexcept {
+        return native!=authenticated || unresolved || remote!=actor || remote!=fresh;
+    }
+    bool Same(const LinkSample& b) const noexcept {
+        return native==b.native && authenticated==b.authenticated && unresolved==b.unresolved &&
+            pending==b.pending && remote==b.remote && actor==b.actor && seen==b.seen && fresh==b.fresh;
+    }
+};
+struct LinkTrace {
+    U64 since=0,at=0;
+    LinkSample previous{};
+    unsigned lines=0;
+    bool reported=false;
+    template<class Sink> void Observe(U64 now,const LinkSample& s,Sink log) noexcept {
+        if (lines>=12) return;
+        if (at && (now<at || now-at>1000)) { since=0; reported=false; }
+        at=now;
+        const bool gap=s.Gap();
+        if (gap) {
+            if (!since) since=now;
+            if (now-since<5000 || (reported && s.Same(previous))) return;
+        } else if (!reported) { since=0; return; }
+        if (reported && gap && now-lastLine<2000) return;
+        log("ROSTER_GAP active=%u ms=%llu native=%u authenticated=%u unresolved=%u pending=%u remote=%u actorMask=%u seen=%u fresh=%u",
+            unsigned(gap),now-since,s.native,s.authenticated,s.unresolved,s.pending,s.remote,s.actor,s.seen,s.fresh);
+        ++lines; previous=s; reported=gap; lastLine=now;
+        if (!gap) since=0;
+    }
+private:
+    U64 lastLine=0;
+};
 constexpr U64 WorldSlotRva = 0x03C0F0A8, PrimaryOffset = 0x174E8, OverrideOffset = 0x174F0;
 constexpr U64 PlayerVtableRva = 0x02C307F8, EnemyVtableRva = 0x02C18120;
 enum class Reason : unsigned {

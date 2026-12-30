@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <MapToolsDir Condition="'$(MapToolsDir)'==''">../../../../tools/EldenNR-MapEnemyPlacementTool/bin/Release/net10.0</MapToolsDir>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  <ServerGarbageCollector>false</ServerGarbageCollector><ConcurrentGarbageCollection>false</ConcurrentGarbageCollection></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(MapToolsDir)\*.dll" Exclude="$(MapToolsDir)\EldenNR-MapEnemyPlacementTool.dll" />
+    <None Include="$(MapToolsDir)\oo2core_9_win64.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(MapToolsDir)\oo2core_9_win64.dll')" />
+  </ItemGroup>
+</Project>

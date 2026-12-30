@@ -2,7 +2,7 @@
 // Generated data. Do not edit.
 #include <cstdint>
 namespace relic_cat {
-inline constexpr unsigned kLines = 139, kAxes = 96, kBase = 89790000, kSpan = 8566;
+inline constexpr unsigned kLines = 139, kAxes = 96, kBase = 89790000, kSpan = 8729;
 enum : std::uint8_t { EffNone, EffNative, EffCond, EffAxis, EffAxisSet, EffRevive, EffHks, EffSortie2101, EffTrigger, EffOutpost, EffItem, EffBubble, EffFlaskBuff, EffAllyDown };
 enum : std::uint8_t { AxSum, AxCopy };
 struct Range { std::uint16_t off, n; };
@@ -145,8 +145,8 @@ inline constexpr std::int32_t kAxVals[] = {
  16,24,30,34,38,46,16,24,30,34,38,46,16,24,30,34,38,46,16,24,30,34,38,46,
  16,24,30,34,38,46,16,24,30,34,38,46,16,24,30,34,38,46,16,24,30,34,38,46,
  16,24,30,34,38,46,16,24,30,34,38,46,16,24,30,34,38,46,16,24,30,34,38,46,
- 16,24,30,34,38,46,30,30,30,12,14,16,18,20,24,12,14,16,18,20,24,10,16,20,
- 24,26,30,12,16,24,28,32,36,16,24,30,34,38,46,12,16,24,28,32,36,16,24,30,
+ 16,24,30,34,38,46,30,30,30,12,14,16,18,20,24,12,14,16,18,20,24,12,16,24,
+ 28,32,36,12,16,24,28,32,36,16,24,30,34,38,46,12,16,24,28,32,36,16,24,30,
  34,38,46,12,16,24,28,32,36,16,24,30,34,38,46,12,16,24,28,32,36,16,24,30,
  34,38,46,12,16,24,28,32,36,16,24,30,34,38,46,12,16,24,28,32,36,16,24,30,
  34,38,46,12,16,24,28,32,36,16,24,30,34,38,46,30,2,4,6,8,10,12,14,16,
@@ -277,7 +277,7 @@ inline constexpr std::int16_t kVal2[] = {
  18,22,26,34,44,52,0,0,0,0,0,0,16,24,30,34,38,46,0,0,0,0,0,0,12,16,24,28,32,36,
  60,64,68,72,80,88,20,22,24,27,30,34,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
- 10,16,20,24,26,30,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+ 12,16,24,28,32,36,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
  14,20,26,30,32,36,0,0,0,0,0,0,0,0,0,0,0,0,3,4,6,7,9,10,40,40,40,40,40,40,
  60,60,60,60,60,60,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
  6,10,14,16,18,20,0,0,0,0,0,0,30,30,30,30,30,30,12,14,16,18,20,24,0,0,0,0,0,0,
@@ -432,8 +432,8 @@ inline constexpr Line kLine[kLines] = {
 // a 调律 value = lo + step x its step index (percent, levels, runes or N, as the catalog says)
 struct Range2 { std::uint32_t base; int lo, hi; };
 struct Tune { std::uint8_t engine, steps; float lo, step; };
-inline constexpr unsigned kTunes = 42;
-inline constexpr Tune kTune[kTunes] = {{0,5,3.0000f,1.0000f},{0,7,3.0000f,1.0000f},{0,2,1.0000f,1.0000f},{0,0,1.0000f,1.0000f},{0,8,2000.0000f,500.0000f},{0,2,10.0000f,1.0000f},{1,8,4.0000f,1.0000f},{1,15,10.0000f,1.0000f},{1,8,4.0000f,1.0000f},{1,15,10.0000f,1.0000f},{1,15,10.0000f,1.0000f},{2,10,10.0000f,1.0000f},{2,10,0.5000f,0.1000f},{2,10,0.5000f,0.1000f},{2,15,10.0000f,1.0000f},{2,10,10.0000f,1.0000f},{3,0,1.0000f,1.0000f},{3,9,6.0000f,1.0000f},{3,7,5.0000f,1.0000f},{3,15,10.0000f,1.0000f},{3,7,3.0000f,1.0000f},{3,5,3.0000f,1.0000f},{4,10,5.0000f,1.0000f},{4,7,3.0000f,1.0000f},{4,2,4.0000f,1.0000f},{4,3,1.0000f,0.5000f},{4,10,0.5000f,0.1000f},{4,5,3.0000f,1.0000f},{3,7,5.0000f,1.0000f},{3,15,10.0000f,1.0000f},{4,5,0.5000f,0.1000f},{4,15,10.0000f,1.0000f},{5,0,2.0000f,1.0000f},{5,7,3.0000f,1.0000f},{5,5,3.0000f,1.0000f},{5,15,25.0000f,1.0000f},{5,10,10.0000f,1.0000f},{6,15,10.0000f,1.0000f},{6,15,10.0000f,1.0000f},{6,10,0.5000f,0.1000f},{6,0,1.0000f,1.0000f},{6,10,5.0000f,1.0000f}};
+inline constexpr unsigned kTunes = 44;
+inline constexpr Tune kTune[kTunes] = {{0,5,3.0000f,1.0000f},{0,7,3.0000f,1.0000f},{0,2,1.0000f,1.0000f},{0,0,1.0000f,1.0000f},{0,8,2000.0000f,500.0000f},{0,2,10.0000f,1.0000f},{1,8,4.0000f,1.0000f},{1,15,10.0000f,1.0000f},{1,8,4.0000f,1.0000f},{1,15,10.0000f,1.0000f},{1,15,10.0000f,1.0000f},{2,10,10.0000f,1.0000f},{2,10,0.5000f,0.1000f},{2,10,0.5000f,0.1000f},{2,10,0.5000f,0.1000f},{2,10,10.0000f,1.0000f},{3,0,1.0000f,1.0000f},{3,10,2.0000f,0.2000f},{3,6,3.0000f,0.5000f},{3,15,10.0000f,1.0000f},{3,7,3.0000f,1.0000f},{3,5,3.0000f,1.0000f},{4,10,0.5000f,0.1000f},{4,7,3.0000f,1.0000f},{4,2,4.0000f,1.0000f},{4,3,1.0000f,0.5000f},{4,10,0.5000f,0.1000f},{4,5,3.0000f,1.0000f},{3,10,2.0000f,0.2000f},{3,10,2.0000f,0.2000f},{4,5,0.5000f,0.1000f},{4,15,15.0000f,1.0000f},{5,0,1.0000f,1.0000f},{5,7,3.0000f,1.0000f},{5,5,3.0000f,1.0000f},{5,15,25.0000f,1.0000f},{5,5,0.5000f,0.1000f},{6,15,10.0000f,1.0000f},{6,7,8.0000f,1.0000f},{6,10,0.5000f,0.1000f},{6,0,1.0000f,1.0000f},{6,10,5.0000f,1.0000f},{5,10,1.0000f,0.1000f},{6,10,1.0000f,0.1000f}};
 // 核心遗物 engines: combined-multiplier rows (row = base + round(x*100) - lo, clamped) and the orb colour tuples
 // (ItemLotParam_enemy orb + (c0*9 + c1*3 + c2)*10, c: 0 blue 1 purple 2 gold)
 inline constexpr Range2 kEngAtk = {89793594u,80,300};
@@ -443,6 +443,10 @@ inline constexpr Range2 kEngSoul = {89794117u,20,250};
 inline constexpr Range2 kEngAtk2 = {89794408u,301,500};
 inline constexpr Range2 kEngHp2 = {89794608u,301,500};
 inline constexpr Range2 kEngHp0 = {89798161u,80,99};
+inline constexpr Range2 kEngStamina = {89798566u,101,140};
+inline constexpr Range2 kEngHeal = {89798606u,101,120};
+inline constexpr Range2 kEngStamina2 = {89798626u,141,237};
+inline constexpr Range2 kEngHeal2 = {89798723u,121,123};
 inline constexpr std::uint32_t kOrbLot = 89797100u;
 // 大量消耗绝招量表时技艺恢复1次: HKS still puts this on when an ult goes off; Core only logs it and gives the charge from its own gauge watch
 inline constexpr std::uint32_t kSkillChargeSentinel = 89798160u;
@@ -484,6 +488,8 @@ inline constexpr std::uint32_t kLowHpDrRow = 89798472u; inline constexpr unsigne
 inline constexpr std::uint32_t kClassStamRow = 89798563u; inline constexpr unsigned kClassStamN = 3, kClassStamVars = 6;
 inline constexpr Range kClassStamSet[kClassStamVars] = {{0,7},{7,5},{12,7},{19,5},{24,5},{29,4}};
 inline constexpr std::uint16_t kClassStamTypes[] = {1,35,37,95,88,39,89,3,15,9,13,92,5,7,16,11,14,93,94,17,19,21,23,24,25,28,29,31,41,51,53,55,56};
+// v74 强化射击 (NF-8340000): less damage falloff over distance, bowDistRate 30/40/50 - Core puts on kShootDistRow + (best grade - 1) / 2
+inline constexpr std::uint32_t kShootDistRow = 89798726u;
 // 〈武器大类〉 regrouped (短兵 刀剑 大剑 斧槌 长柄 弓弩 法器 盾 火把): files / settings.ini keep the old numbers -
 // old 拳爪 3 and 软鞭 4 read as 短兵, old 刀剑 0 as 刀剑, 大剑 is written as 9 (an older build sees 9 as 非常规, never as another class)
 inline constexpr const char* kStoredVarFid[3] = {"NF-7330000","NF-7080000","NF-weapon-find-bias"};

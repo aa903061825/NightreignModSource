@@ -18,6 +18,20 @@ uint32_t MenuCalcFlags(void* calc) {
 }
 
 void TestMenuStatusCalc() {
+  for (int count = 4; count <= 6; ++count) {
+    for (int top = 0; top <= count - 3; ++top) {
+      for (int member = top; member < top + 3; ++member) {
+        const auto win = equip_rows::Resolve(count, count, 30, member, top);
+        const int cell = win.ToCell(member * 10);
+        Check(cell == (member-top)*10 && win.ToMember(cell/10) == member, "equipment focus roundtrip");
+        for (int row = 0; row < 3; ++row)
+          Check(win.ToMember(row) == top + row, "equipment hover follows visible party row");
+      }
+    }
+  }
+  Check(!equip_rows::Resolve(6, 6, 60, 5, 3).count && !equip_rows::Resolve(5, 6, 30, 4, 2).count &&
+        !equip_rows::Resolve(3, 3, 30, 2, 0).count && !equip_rows::Resolve(6, 6, 30, 4, 0).count,
+        "equipment rejects changed layout, transitions and non-scrolled party");
   alignas(16) static uint8_t menu_man[0x8d0]{};
   alignas(16) static uint8_t native_default[0x148]{};
   alignas(16) static uint8_t native_calc[3][0x148]{};

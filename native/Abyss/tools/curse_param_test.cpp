@@ -313,6 +313,53 @@ int wmain(int argc, wchar_t** argv) {
                 "poise not on the full level past 深渊 20");
             patch.Restore();
         }
+        //  圣甲虫 (group 7708): rows of their own in 深渊, the same as 普通 to the byte except the HP past 深渊 20's strength,
+        // where they take a fifth of what 手动强度 adds; without 深渊 (永夜, 深夜) the group reads 普通's rows
+        {
+            auto about = [](double x, double y) { return std::abs(x - y) <= 1e-4 * std::max(1.0, std::abs(y)); };
+            const double cap = shenyuan::kDepth[4].hp * std::pow(1.05, 16);
+            uint32_t seed = 11;
+            auto next = [&](int k) { seed = seed * 1103515245u + 12345u; return int((seed >> 8) % uint32_t(k)); };
+            auto one = [&](const abyss_curse::Spec& spec, bool later, const std::string& name) {
+                patch.SetCurse(spec);
+                Check(patch.Apply(abyss_curse::DerivedLayers(spec.tiers), later), name + ": " + patch.Report());
+                Check(patch.CurseSplits() == 10, name + ": class splits " + std::to_string(patch.CurseSplits()));
+                double hp = 0;
+                for (int d = 0; d < 5; ++d) {
+                    const int rat = target(7700, d), beetle = target(7708, d);
+                    Check(rat == 877001 + d && beetle != rat, name + ": scarabs still share the row");
+                    const uint8_t *a = Row(sp, rat), *b = Row(sp, beetle);
+                    const double x = Get<float>(a, cf::maxHpRate), y = Get<float>(b, cf::maxHpRate);
+                    Check(spec.Strength() <= 20 ? x == y : x > cap && about(y, cap + .2 * (x - cap)), name + ": scarab HP " + std::to_string(y) + " of " + std::to_string(x));
+                    const size_t size = size_t(Row(sp, 877002) - Row(sp, 877001));
+                    for (size_t i = 0; i < size; ++i)
+                        Check(a[i] == b[i] || (i >= cf::maxHpRate.offset && i < cf::maxHpRate.offset + 4), name + ": scarab row differs at " + std::to_string(i));
+                    hp = y;
+                }
+                patch.Restore();
+                for (int d = 0; d < 5; ++d) Check(target(7708, d) == 877001 + d, name + ": scarab group not restored");
+                return hp;
+            };
+            abyss_curse::Spec none{}, full{}, at20{};
+            none.on = full.on = at20.on = true;
+            for (int i = 0; i < shenyuan::kOptionCount; ++i) full.tiers[i] = uint8_t(shenyuan::kOptions[i].tiers);
+            at20.tiers = shenyuan::BraveDraw(20, true, next);
+            for (bool later : {false, true}) {
+                one(none, later, "scarab 深渊 0");
+                for (int push : {0, 1, 5, 7, 10, 20, 30}) {
+                    full.push = at20.push = push;
+                    const double hi = one(full, later, "scarab full board push " + std::to_string(push)), lo = one(at20, later, "scarab 深渊 20 push " + std::to_string(push));
+                    if (push == 0) Check(about(hi, cap) && about(lo, cap), "scarab HP at 深渊 20");
+                    if (push == 30) Check(std::lround(154 * lo) == 1178 && std::lround(213 * lo) == 1630 && std::lround(271 * lo) == 2074, "scarab HP at 深渊 50");
+                }
+            }
+            abyss_curse::Spec off{};
+            patch.SetCurse(off);
+            abyss::Layers layers{}; layers[0] = 50;
+            Check(patch.Apply(layers, false), "scarab 永夜: " + patch.Report());
+            for (int d = 0; d < 5; ++d) Check(target(7708, d) == target(7700, d), "永夜 moved the scarab group");
+            patch.Restore();
+        }
         //  手动强度: from a board at 深渊 20 the player adds levels by hand, to 深渊 50's strength, 100 points each; never
         // in 勇敢举动 or below 深渊 20; the rows' HP / attack follow, poise takes the full level; the packet and the receipt
         // carry it (a run without one keeps its old hash) and a bad one is refused

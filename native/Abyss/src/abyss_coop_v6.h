@@ -51,6 +51,9 @@ inline bool ResumeProof(const Packet& p,const Party& party,const abyss_reconnect
 enum class WorldProof:unsigned {None,NativeB,MasterRoom};
 // Captured with the world candidate in the same pump, including before the client is armed.
 struct WorldLord {Id lobby{},owner{},self{};Lord value{};std::uint64_t advancedAt{};};
+// The arena guard's last answer (abyss_lord_guard.h).
+struct ArenaVerdict {bool wrong=false;Lord room{};unsigned right=0,same=0;std::uint64_t at=0;};
+inline constexpr std::uint64_t ArenaClearMs=20000;
 inline const char* WorldProofName(WorldProof p){return p==WorldProof::NativeB?"native_b":p==WorldProof::MasterRoom?"master_room":"none";}
 inline WorldProof WorldGenerationProof(const Packet& p,bool liveRoom,const abyss_reconnect::Snapshot& t){
  if(!t.self||p.stage!=Stage::Playing||!p.run||!p.token||!p.origin||!p.master||!p.expedition||!p.Member(t.self)||t.savedMaster!=p.master)return WorldProof::None;
@@ -101,7 +104,10 @@ inline std::uint64_t RejoinLimit(const State& s){return s.rejoinRetry?RejoinRetr
 inline bool HoldForRejoin(const State& s,std::uint32_t runToken,std::uint32_t localHostToken,
  bool runConfirmed,std::uint32_t resumedSerial,std::uint64_t heldSince,std::uint64_t now){
  if(!runConfirmed||!runToken||!s.rejoinSerial||s.rejoinSerial==resumedSerial||s.packet.token!=runToken)return false;
- if(s.packet.stage!=Stage::Playing||s.terminal||s.buildMismatch||(!s.fresh&&!s.retained&&!s.rejoinGap))return false;
+ // A stalled room worker may keep an existing wait until its original deadline.
+ // Never start a hold on stale evidence, authorize play or count another exit.
+ if(s.packet.stage!=Stage::Playing||s.terminal||s.buildMismatch||
+    (!s.fresh&&!s.retained&&!s.rejoinGap&&!(heldSince&&s.delayedNativeRejoin)))return false;
  if(localHostToken&&localHostToken!=runToken)return false; // a new session of this player's own
  if(s.party.Valid()&&s.party.lobby!=s.packet.master&&s.party.lobby!=s.packet.expedition)return false;
  if(s.party.Valid()&&s.party.self==s.party.owner&&s.packet.rosterCount+s.packet.lateCount<2)return false; // nobody carries a solo run on
@@ -138,6 +144,9 @@ class Runtime {
  // Nightlord (abyss_native_lord.h): this machine's run token<<32 | everdark<<8 | lord, set by the game side;
  // the room owner's, read from LordKey. Guarded by mutex_ except lordLocal_.
  std::atomic<std::uint64_t> lordLocal_{0};Lord lordOwner_{};Id lordOwnerId_{},lordLobby_{},lordMaster_{};std::uint64_t lordSent_{},lordAt_{};
+ // Arena guard: valid<<18 | standing<<17 | everdark<<8 | lord, set by the game side; the text sent, and since when the verdict is off.
+ std::atomic<std::uint32_t> arenaLocal_{0};std::array<Id,3> arenaRooms_{};std::string arenaSent_{};std::uint64_t arenaOffAt_{};
+ Lord roomLord_{};ArenaVerdict arena_{}; // worldMutex_
  // The run a world generated now would belong to (read on the game thread; never under mutex_).
  std::mutex worldMutex_;Packet world_{};bool worldLiveRoom_{};WorldLord worldLord_{};Packet roomSeen_{};std::uint64_t roomAdvancedAt_{};
  P2pMirror p2p_{};SteamP2p steamP2p_{};std::uint64_t p2pSettingsLogged_{},p2pStatsAt_{};std::array<std::uint64_t,6> p2pAckLogged_{};
@@ -257,6 +266,45 @@ class Runtime {
    log_("ABYSS_NIGHTLORD_OWNER|lobby=%llu|owner=%llu|token=%u|lord=%u|everdark=%u",party.lobby,party.owner,l.token,unsigned(l.lord),unsigned(l.everdark));
   lordOwner_=l;
  }
+ // The nightlord of the run being played in this room: the owner's LordKey, only while the same room publishes that
+ // very run as Playing. The owner reads its own room back too: a crashed owner may have come back with no lord.
+ // A returning member whose run never re-attached reads A while the others play in B, so each line goes to both.
+ // A verdict once raised needs ArenaClearMs without grounds before it falls, so a short lobby gap can't let a kill through.
+ void ArenaStep(const Party& party,bool parsed,const Packet& observed,std::uint64_t now){
+  const auto v=arenaLocal_.load();const bool inArena=(v>>18&1)!=0;
+  Lord room{};
+  if(party.Valid()&&parsed&&observed.stage==Stage::Playing&&observed.token){
+   if(party.self!=party.owner)room=lordOwner_;
+   else if(inArena||!lordLocal_.load())(void)DecodeLord(ReadText(api_.data(api_.matchmaking,party.lobby,LordKey)),room);
+   if(room.token!=observed.token)room={};
+  }
+  ArenaVerdict next;next.room=room;next.at=now;
+  const Arena mine{{room.token,std::uint8_t(v&0xff),std::uint8_t(v>>8&0xff)},(v>>17&1)!=0};
+  // Nothing to do in the field, or while the room's run can't be read; leaving an arena takes the line back.
+  if(party.Valid()&&(inArena?room.Valid():!arenaSent_.empty())){
+   const auto text=inArena?EncodeArena(mine):std::string{};
+   std::array<Id,3> rooms{party.lobby};
+   {unsigned k=1;for(const Id r:{observed.master,observed.expedition})if(parsed&&r&&std::find(rooms.begin(),rooms.end(),r)==rooms.end()&&ReadParty(r).self==party.self)rooms[k++]=r;}
+   if(arenaRooms_!=rooms||arenaSent_!=text){
+    for(const Id r:rooms)if(r)api_.setMemberData(api_.matchmaking,r,ArenaKey,text.c_str());arenaRooms_=rooms;arenaSent_=text;
+    if(log_)log_("ABYSS_NIGHTLORD_ARENA|lobby=%llu|also=%llu,%llu|sent=%s|room_lord=%u/%u",rooms[0],rooms[1],rooms[2],text.empty()?"-":text.c_str(),unsigned(room.lord),unsigned(room.everdark));
+   }
+   if(inArena&&!SameLord(mine.lord,room)){
+    std::array<Arena,6> others{};int n=0;
+    for(int i=0;i<party.count&&n<int(others.size());++i)if(const Id m=party.members[i];m&&m!=party.self)
+     for(const Id r:rooms)if(r&&DecodeArena(ReadText(api_.memberData(api_.matchmaking,r,m,ArenaKey)),others[n])&&others[n].lord.token==room.token){++n;break;}
+    next.wrong=WrongArena(room,mine,others.data(),n,next.right,next.same);
+   }
+  }
+  std::lock_guard<std::mutex> l(worldMutex_);
+  roomLord_=room;
+  if(next.wrong||!inArena)arenaOffAt_=0;
+  else if(arena_.wrong){
+   if(!arenaOffAt_)arenaOffAt_=now;
+   if(now-arenaOffAt_<ArenaClearMs){next=arena_;next.at=now;}
+  }
+  arena_=next;
+ }
  static bool SafeTick(Runtime* r,std::uint64_t n)noexcept{__try{r->Pump(n);return true;}__except(EXCEPTION_EXECUTE_HANDLER){return false;}}
  // Pumps of 20 ms or more (each holds mutex_ throughout, so a Read() on the present thread waits as long);
  // the ABYSS_SLOW line (dll_main.cpp) takes them every 10 s. guest 4 Hz hitch.
@@ -282,10 +330,20 @@ public:
  void SetLocalLord(std::uint32_t token,std::uint8_t lord,std::uint8_t everdark){lordLocal_=token&&lord<=9&&everdark<=1?(std::uint64_t(token)<<32|std::uint64_t(everdark)<<8|lord):0;}
  // The room owner's nightlord for this run token, when one was read.
  bool OwnerLord(std::uint32_t token,Lord& out){std::lock_guard<std::mutex> l(mutex_);if(!token||lordOwner_.token!=token||!lordOwner_.Valid())return false;out=lordOwner_;return true;}
+ // What this machine's arena was loaded with (abyss_lord_guard.h); known = false outside an arena.
+ void SetLocalArena(bool known,std::uint8_t lord,std::uint8_t everdark,bool standing){arenaLocal_=known&&lord<=9&&everdark<=1?(1u<<18|(standing?1u<<17:0u)|std::uint32_t(everdark)<<8|lord):0u;}
+ ArenaVerdict ArenaNow(){std::lock_guard<std::mutex> l(worldMutex_);return arena_;}
+ bool RoomLord(Lord& out){std::lock_guard<std::mutex> l(worldMutex_);out=roomLord_;return out.Valid();}
  // Slow pumps (>= 20 ms) since the last call, and the longest in microseconds.
  void TakeSlowPumps(std::uint32_t& count,std::uint32_t& maxUs){count=pumpSlow_.exchange(0);maxUs=pumpSlowMaxUs_.exchange(0);}
  void SeeLobby(Id id){if(!id)return;for(auto& c:candidates_)if(c==id)return;candidates_[nextCandidate_.fetch_add(1)%8]=id;}
- State Read(){std::lock_guard<std::mutex> l(mutex_);auto s=state_;if(s.packet.token==blockRequest_.load()&&s.packet.token){s.fresh=s.retained=s.followed=false;s.terminal=true;}auto n=GetTickCount64();if(n<s.capturedAt||n-s.capturedAt>2000){s.fresh=false;s.allAck=false;s.apiReady=false;s.retained=false;s.nativeLive=false;s.followed=false;s.uncertain=s.suspended=true;}return s;}
+ State Read(){std::lock_guard<std::mutex> l(mutex_);auto s=state_;if(s.packet.token==blockRequest_.load()&&s.packet.token){s.fresh=s.retained=s.followed=false;s.terminal=true;}auto n=GetTickCount64();if(n<s.capturedAt||n-s.capturedAt>2000){
+   // Keep this fact on the returned copy only. A new pump decides on its own evidence.
+   s.agedNativeRun=n>=s.capturedAt&&s.nativeLive&&(s.fresh||s.retained)&&
+    !s.terminal&&!s.buildMismatch&&s.packet.stage==Stage::Playing&&s.packet.Member(s.party.self);
+   s.delayedNativeRejoin=s.rejoinSerial&&s.agedNativeRun;
+   s.fresh=false;s.allAck=false;s.apiReady=false;s.retained=false;s.nativeLive=false;s.followed=false;s.uncertain=s.suspended=true;
+  }return s;}
  // false means unreadable/loading, not a positive hub/end observation.
  void ObserveGame(bool confirmed){if(confirmed)confirmed_=true;}
  void ObserveExpedition(bool day){inExpedition_=day;}
@@ -320,7 +378,7 @@ public:
   nativeStartedToken_=0;host_={};ackWanted_.clear();ackToken_=0;followed_={};nativeProofToken_=0;confirmed_=false;}
  void Block(std::uint32_t token){if(token){blockRequest_=token;nativeStartedToken_=0;}}
  void AttachForTest(const Api& a){api_=a;if(a.registerCallback){a.registerCallback(&entered_,504);a.registerCallback(&updated_,505);a.registerCallback(&changed_,506);}}
- bool ResetForTest(){if(started_)return false;std::lock_guard<std::mutex> l(mutex_);state_={};host_={};ackWanted_.clear();ackToken_=0;api_={};receiver_.Reset();for(auto& c:candidates_)c=0;nextCandidate_=0;sequence_=publishedToken_=roomPulses_=0;publishedStage_=Stage::Off;publishedLobby_=ackLobby_=0;sentAck_.clear();publishAt_=verifiedAt_=0;blockedToken_=0;blockRequest_=0;nativeStartedToken_=0;followed_={};nativeProofToken_=0;presenceToken_=leftSerial_=0;presenceGeneration_=0;present_=false;excludedToken_=missingToken_=0;missingLogged_={};inExpedition_=false;confirmed_=false;depthHost_=0;depthOwner_=depthLobby_=0;depthSent_=0;depthAt_=0;lordLocal_=0;lordOwner_={};lordOwnerId_=lordLobby_=lordMaster_=lordSent_=lordAt_=0;{std::lock_guard<std::mutex> w(worldMutex_);world_={};worldLiveRoom_=false;worldLord_={};}roomSeen_={};roomAdvancedAt_=0;p2p_.Reset();p2pSettingsLogged_=p2pStatsAt_=0;p2pAckLogged_={};pumpSlow_=0;pumpSlowMaxUs_=0;transportSeen_={};transportLogs_=0;transportLogAt_=0;return true;}
+ bool ResetForTest(){if(started_)return false;std::lock_guard<std::mutex> l(mutex_);state_={};host_={};ackWanted_.clear();ackToken_=0;api_={};receiver_.Reset();for(auto& c:candidates_)c=0;nextCandidate_=0;sequence_=publishedToken_=roomPulses_=0;publishedStage_=Stage::Off;publishedLobby_=ackLobby_=0;sentAck_.clear();publishAt_=verifiedAt_=0;blockedToken_=0;blockRequest_=0;nativeStartedToken_=0;followed_={};nativeProofToken_=0;presenceToken_=leftSerial_=0;presenceGeneration_=0;present_=false;excludedToken_=missingToken_=0;missingLogged_={};inExpedition_=false;confirmed_=false;depthHost_=0;depthOwner_=depthLobby_=0;depthSent_=0;depthAt_=0;lordLocal_=0;lordOwner_={};lordOwnerId_=lordLobby_=lordMaster_=lordSent_=lordAt_=0;{std::lock_guard<std::mutex> w(worldMutex_);world_={};worldLiveRoom_=false;worldLord_={};roomLord_={};arena_={};}arenaLocal_=0;arenaRooms_={};arenaSent_.clear();arenaOffAt_=0;roomSeen_={};roomAdvancedAt_=0;p2p_.Reset();p2pSettingsLogged_=p2pStatsAt_=0;p2pAckLogged_={};pumpSlow_=0;pumpSlowMaxUs_=0;transportSeen_={};transportLogs_=0;transportLogAt_=0;return true;}
  void Pump(std::uint64_t now){
   // Steam's delayed self-read and a render-thread Publish/Disarm must be
   // serialized. Never write a snapshot back over the canonical host proposal.
@@ -443,13 +501,13 @@ public:
       m,party.lobby,next.packet.run,next.packet.token,unsigned(next.packet.stage),next.packet.rosterCount,host_.lateCount,party.count);}
    if(host_.token&&host_.token==next.packet.token){next.packet.late=host_.late;next.packet.lateCount=host_.lateCount;}
    const bool newRoomOrRun=party.lobby!=publishedLobby_||next.packet.token!=publishedToken_;
-   if(now>=publishAt_||newRoomOrRun||lateAdded||next.packet.stage!=publishedStage_){roomPulses_=newRoomOrRun?1:roomPulses_+1;publishAt_=now+(roomPulses_<3?1000:3000);publishedLobby_=party.lobby;publishedToken_=next.packet.token;publishedStage_=next.packet.stage;if(++sequence_==0)++sequence_;next.packet.sequence=sequence_;
+   if(now>=publishAt_||newRoomOrRun||lateAdded||next.packet.stage!=publishedStage_){const bool news=newRoomOrRun||lateAdded||next.packet.stage!=publishedStage_||roomPulses_==1;roomPulses_=newRoomOrRun?1:roomPulses_+1;publishAt_=now+(roomPulses_<3?1000:3000);publishedLobby_=party.lobby;publishedToken_=next.packet.token;publishedStage_=next.packet.stage;if(++sequence_==0)++sequence_;next.packet.sequence=sequence_;
     auto publish=[&](Id room){if(!room)return;auto target=ReadParty(room);if(!target.Valid()||target.owner!=party.self)return;auto p=next.packet;p.lobby=room;const auto wire=Encode(p);
      const bool sent=!wire.empty()&&api_.setData(api_.matchmaking,room,SettingsKey,wire.c_str());
      // Only a run with late members writes this key; a stale list names another token and never attaches.
      if(sent&&p.lateCount)api_.setData(api_.matchmaking,room,LateKey,EncodeLate(p).c_str());
      p2p_.SendSettings(api_.p2p,target,party.self,wire,p.lateCount?EncodeLate(p):std::string{});
-     if(log_)log_("ABYSS_COOP_PUBLISH|room=%llu|master=%llu|expedition=%llu|run=%llu|token=%u|sequence=%u|stage=%u|set_ok=%u|self_read_run=%llu|self_read_token=%u|self_read_sequence=%u|self_read_stage=%u",room,p.master,p.expedition,p.run,p.token,p.sequence,unsigned(p.stage),unsigned(sent),parsed?observed.run:0,parsed?observed.token:0,parsed?observed.sequence:0,parsed?unsigned(observed.stage):0);
+     if(log_&&(news||!sent))log_("ABYSS_COOP_PUBLISH|room=%llu|master=%llu|expedition=%llu|run=%llu|token=%u|sequence=%u|stage=%u|set_ok=%u|self_read_run=%llu|self_read_token=%u|self_read_sequence=%u|self_read_stage=%u",room,p.master,p.expedition,p.run,p.token,p.sequence,unsigned(p.stage),unsigned(sent),parsed?observed.run:0,parsed?observed.token:0,parsed?observed.sequence:0,parsed?unsigned(observed.stage):0);
     };publish(party.lobby);if(t.nativeLive){if(next.packet.master!=party.lobby)publish(next.packet.master);if(next.packet.expedition!=party.lobby&&next.packet.expedition!=next.packet.master)publish(next.packet.expedition);}
    }else next.packet.sequence=sequence_;
    next.fresh=next.packet.token&&next.packet.stage!=Stage::Off&&next.packet.token!=blockedToken_;
@@ -531,7 +589,7 @@ public:
   if(next.fresh&&next.followed)verifiedAt_=now;
   if(log_&&next.followed!=old.followed)
    log_("ABYSS_COOP_MEMBER_FOLLOW|edge=%s|self=%llu|owner=%llu|room=%llu|master=%llu|expedition=%llu|run=%llu|token=%u|stage=%u|native_live=%u|resume_proof=%u|fresh=%u|retained=%u",next.followed?"held":"released",next.party.self,next.party.owner,next.party.lobby,next.packet.master,next.packet.expedition,next.packet.run,next.packet.token,unsigned(next.packet.stage),unsigned(next.nativeLive),unsigned(ResumeProof(next.packet,next.party,t)),unsigned(next.fresh),unsigned(next.retained));
-  if(log_&&party.GetRole()==Role::Client&&parsed&&(observed.run!=old.packet.run||observed.sequence!=old.packet.sequence||observed.stage!=old.packet.stage))
+  if(log_&&party.GetRole()==Role::Client&&parsed&&(observed.run!=old.packet.run||observed.token!=old.packet.token||observed.stage!=old.packet.stage))
    log_("ABYSS_COOP_OWNER_READ|room=%llu|master=%llu|expedition=%llu|owner=%llu|self=%llu|run=%llu|token=%u|sequence=%u|stage=%u|build=%s|fresh=%u|retained=%u",party.lobby,observed.master,observed.expedition,observed.owner,party.self,observed.run,observed.token,observed.sequence,unsigned(observed.stage),observed.build.c_str(),unsigned(next.fresh),unsigned(next.retained));
   if((next.fresh||next.retained)&&(!old.fresh&&!old.retained||!SameConfig(old.packet,next.packet)||old.packet.stage!=next.packet.stage||old.packet.expedition!=next.packet.expedition||old.packet.owner!=next.packet.owner))runStore.SaveConfig(next.packet,next.party.self);
   if(log_&&(old.party.lobby!=next.party.lobby||old.party.owner!=next.party.owner||old.party.count!=next.party.count||old.fresh!=next.fresh||old.retained!=next.retained||old.packet.token!=next.packet.token||old.acked!=next.acked||old.packet.stage!=next.packet.stage)){
@@ -552,6 +610,7 @@ public:
   if(log_&&next.buildMismatch&&(!old.buildMismatch||old.peerBuild!=next.peerBuild))log_("ABYSS_COOP_BUILD_MISMATCH|local=%s|peer=%s|role=%s|lobby=%llu|token=%u",LocalBuildId,next.peerBuild.c_str(),RoleName(next.party.GetRole()),next.party.lobby,next.packet.token);
   next.rejoinSerial=presenceToken_&&next.packet.token==presenceToken_?leftSerial_:0;
   LordStep(party,next.packet,t,now);
+  ArenaStep(party,parsed,observed,now);
   // Selection only: WorldGenerationProof against RevenantFix's A/B decides when a world is generated.
   // The same-run tombstone is no conflict here; that proof stands in for ResumeProof's native B.
   {const auto playable=[&](const Packet& p){return p.stage==Stage::Playing&&p.token&&p.token!=blockedToken_&&p.build==LocalBuildId&&

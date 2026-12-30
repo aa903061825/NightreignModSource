@@ -4,7 +4,7 @@
 //    Skipping returns the empty reference the native functions already return when an effect ID is -1 or
 //    allocation fails, so every caller handles it. Teammates: 0 off, 1 thin, 2 heavy, 3 all (nothing a
 //    teammate produces is created, including multi-SFX and trails; matched by the character model there).
-//    Self: 0..2, only own bullets and hit sparks; own character/TAE/aura effects are never hidden.
+//    Self: 0..2, only own bullets and hit sparks. Explicit category hides are independent of these rules.
 //    Own bullets of one id made in the same frame (a multi-shot cast) are hidden or kept together and count once
 //    (Volley section). Player bullets born from another one (HitBulletID / intervalCreateBulletId) follow the
 //    decision on the first of the cast and count nothing (Chain section). Own bullets of one id fired a few frames apart
@@ -17,8 +17,9 @@
 //  * Hide by source: per producer, bullets of the chosen sources (potential abilities and other added effects,
 //    sorceries/incantations, weapon skills, character skills, ultimate arts, thrown items) make no effects at all,
 //    nor do their hits. The Revenant's family has its own switch across all creators.
-// The values come from the damage statistics settings page (SetEffectOptions / SetEffectSources exports; the older
-// SetEffectThrottleLevel still works), otherwise from the [effects] ini; default everything off.
+//  * SetEffectCategories replaces the two global fades and old source masks with per-producer choices for
+//    the seven sources above plus normal attacks, body/weapon and trails. It leaves throttling alone.
+// Older settings pages use SetEffectOptions / SetEffectSources or SetEffectThrottleLevel; otherwise [effects] ini.
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -36,6 +37,9 @@
 #include "MinHook.h"
 
 using namespace effects_abi;
+#ifndef EFFECTS_SELF_TEST
+void WolfOrbEnded(const void* bullet) noexcept;   // homing/LionVolley.cpp
+#endif
 
 namespace {
 // Multi and trace creations carry no id worth throttling: full teammate hide and family use model identity.
@@ -50,7 +54,7 @@ volatile LONG externalSet=0;            // the settings page has spoken; wins ov
 constexpr LONG kMaxFadePct=90;
 constexpr LONG kMateHideAll=3, kMaxMateHide=3, kMaxSelfHide=2;
 struct Settings {
-    // [level][path]; level 0 unused. Own character/TAE/aura effects are never hidden (self PathChr = 0);
+    // [level][path]; level 0 unused. Own character/TAE/aura effects are never throttled (self PathChr = 0);
     // multi/trace rules stay 0 (never throttled at levels 1 and 2).
     Rule mate[3][PathCount]={{},{{400,1},{400,1},{300,1}},{{1000,1},{1000,1},{800,1}}};
     Rule self[3][PathCount]={{},{{500,2},{0,0},{300,2}},{{1000,1},{0,0},{600,1}}};
@@ -417,9 +421,27 @@ bool Thunder(uint64_t owner,int sfx) noexcept {
     return hazard;
 }
 
+// Matrix cell i in the external ABI is category i+1 here. Zero on a tag means legacy global fade.
+enum Source : uint8_t {SourceNone=0,SourcePassive,SourceSpell,SourceArt,SourceSkill,SourceUlt,SourceItem,SourceFamily,SourceCount};
+enum : uint8_t {CategoryNormal=SourceCount,CategoryBody,CategoryTrace,kCategoryCount=CategoryTrace};
+static_assert(SourceFamily==7&&kCategoryCount==10);
+constexpr LONG kHidden=100;
+constexpr LONG CategoryBit(unsigned category) noexcept {return 1L<<(category-1);}
+constexpr LONG kBulletCategories=(CategoryBit(SourceFamily)-1)|CategoryBit(CategoryNormal);
+constexpr LONG kModelCategories=CategoryBit(SourceFamily)|CategoryBit(CategoryBody)|CategoryBit(CategoryTrace);
+// Writers validate a private copy first. A creator / repaint needs just its own cell, never a lock or table copy.
+volatile LONG categoryPct[ProducerCount][kCategoryCount+1]{},categoryMask[ProducerCount]{};
+volatile LONG categoryHidden[ProducerCount][kCategoryCount+1]{},categoryFaded[ProducerCount][kCategoryCount+1]{};
+volatile LONG categoryMode=0;
+struct Style {
+    Producer producer;
+    uint8_t category;
+    Style(Producer p=ProducerOther,uint8_t c=0) noexcept : producer(p),category(c) {}
+};
+
 // ---------------------------------------------------------------- fade: wrapper tags
 // Open addressing, linear probing, backward-shift deletion (no tombstones). Never fuller than kTagLimit.
-struct TagEntry {void* wrapper;uintptr_t vtable;int32_t id;uint32_t producer;};
+struct TagEntry {void* wrapper;uintptr_t vtable;int32_t id;uint16_t producer;uint8_t category;bool counted;};
 constexpr unsigned kTagCapacity=4096, kTagLimit=3072;
 TagEntry tags[kTagCapacity]{};
 volatile LONG tagCount=0;
@@ -478,13 +500,15 @@ int WrapperClass(uintptr_t vtable) noexcept {
     for(int i=0;i<3;++i)if(wrapperVtable[i]&&vtable==wrapperVtable[i])return i;
     return -1;
 }
-bool FadeWanted(Producer producer) noexcept {return producer!=ProducerOther&&fadeReady&&fadePct[producer]>0;}
+LONG FadeValue(unsigned producer,uint8_t category) noexcept {
+    return category?categoryPct[producer][category]:fadePct[producer];
+}
 // Called with each creator's result. Tags a player wrapper whose source has a fade; otherwise makes sure a
 // reused address carries no old tag.
-void Note(void** ref,Producer producer) noexcept {
-    const bool want=FadeWanted(producer);
+void Note(void** ref,Style style) noexcept {
+    const bool want=style.producer!=ProducerOther&&fadeReady&&FadeValue(style.producer,style.category)>0;
     if(!ref||(!want&&tagCount==0))return;
-    TagEntry entry{nullptr,0,0,producer};
+    TagEntry entry{nullptr,0,0,static_cast<uint16_t>(style.producer),style.category,false};
     __try {
         entry.wrapper=*ref;
         if(!entry.wrapper)return;
@@ -497,11 +521,28 @@ void Note(void** ref,Producer producer) noexcept {
     if(WrapperClass(entry.vtable)<0||!TagInsert(entry)){TagErase(entry.wrapper);InterlockedIncrement(&fadeStats[Refused]);return;}
     InterlockedIncrement(&fadeStats[Tagged]);
 }
-// Blending usually multiplies colour by alpha, so each lane gets the square root of the target factor:
-// "60% transparent" lands between 40% (colour x alpha) and 63% (colour or alpha alone) of the brightness.
-void Scale(uint32_t tint,LONG pct,float rgba[4]) noexcept {
-    const float k=pct>0?sqrtf(static_cast<float>(100-pct)/100.f):1.f;
-    for(unsigned i=0;i<4;++i)rgba[i]=static_cast<float>((tint>>(8*i))&0xffu)/255.f*k;
+// Scale emitted RGB once: additive colour and RGB * alpha both retain 50% / 15% at 50 / 85.
+// Preserve native alpha except for an already tagged effect switched to hidden. Legacy fades keep sqrt.
+void Scale(uint32_t tint,LONG pct,bool matrix,float rgba[4]) noexcept {
+    const float remaining=static_cast<float>(100-pct)/100.f;
+    const float rgb=matrix?remaining:sqrtf(remaining);
+    const float alpha=matrix&&pct!=kHidden?1.f:rgb;
+    for(unsigned i=0;i<3;++i)rgba[i]=static_cast<float>((tint>>(8*i))&0xffu)/255.f*rgb;
+    rgba[3]=static_cast<float>(tint>>24)/255.f*alpha;
+}
+// Count a wrapper once, on its first live fade, not per frame or per multi entry.
+void CountFade(const TagEntry& tag) noexcept {
+    AcquireSRWLockExclusive(&tagLock);
+    const int i=TagFind(tag.wrapper);
+    if(i>=0){
+        auto& current=tags[i];
+        if(!current.counted&&current.vtable==tag.vtable&&current.id==tag.id&&
+           current.producer==tag.producer&&current.category==tag.category){
+            current.counted=true;
+            InterlockedIncrement(&categoryFaded[tag.producer][tag.category]);
+        }
+    }
+    ReleaseSRWLockExclusive(&tagLock);
 }
 // false = the address no longer holds the tagged wrapper; the tag must go.
 bool Paint(void* wrapper,const TagEntry& tag) noexcept {
@@ -509,21 +550,26 @@ bool Paint(void* wrapper,const TagEntry& tag) noexcept {
         auto* w=static_cast<uint8_t*>(wrapper);
         if(*reinterpret_cast<uintptr_t*>(w)!=tag.vtable||*reinterpret_cast<int32_t*>(w+kWrapperEffectId)!=tag.id)return false;
         if(*reinterpret_cast<int32_t*>(w+kWrapperState)!=kWrapperLive)return true;   // not created yet / finishing
-        float rgba[4];Scale(*reinterpret_cast<uint32_t*>(w+kWrapperTint),fadePct[tag.producer],rgba);
+        const LONG pct=FadeValue(tag.producer,tag.category);
+        float rgba[4];Scale(*reinterpret_cast<uint32_t*>(w+kWrapperTint),pct,tag.category!=0,rgba);
         if(tag.vtable==wrapperVtable[1]){
             auto* begin=*reinterpret_cast<uint8_t**>(w+kWrapperRef);
             auto* end=*reinterpret_cast<uint8_t**>(w+kWrapperRef+8);
-            if(!begin||end<begin)return true;
+            if(!begin||end<=begin)return true;
             const uintptr_t span=static_cast<uintptr_t>(end-begin);
             if(span%kMultiStride||span/kMultiStride>kMaxMultiRefs)return true;
             for(uint8_t* ref=begin;ref<end;ref+=kMultiStride)setRgba(ref,rgba);
         }else setRgba(w+kWrapperRef,rgba);
         InterlockedIncrement(&fadeStats[Painted]);
+        if(tag.category){
+            if(!pct)TagErase(wrapper); // restored native tint, no more per-frame work
+            else if(pct!=kHidden&&!tag.counted)CountFade(tag);
+        }
         return true;
     } __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 // Replaces the manager's CALL 0x140ED6EA0(W, context): run the native update, then repaint a tagged
-// wrapper with its source's current fade (100% restores the native tint).
+// wrapper with its current fade (0% restores the native tint).
 uintptr_t __fastcall HookUpdate(void* wrapper,void* context,void* r8,void* r9) {
     const uintptr_t result=originalUpdate(wrapper,context,r8,r9);
     if(tagCount>0&&wrapper){
@@ -535,7 +581,81 @@ uintptr_t __fastcall HookUpdate(void* wrapper,void* context,void* r8,void* r9) {
     }
     return result;
 }
+// ---------------------------------------------------------------- own body effects that are already alive
+// Hiding skips creation, so an effect made before the setting changed kept its full light until its state ended (the gold on
+// wrappers are remembered whatever the settings are, and get an ordinary tag when the body cell turns on. The update hook
+// then paints them like any other tagged wrapper, hidden included. The destructor hook forgets them.
+struct BodyEntry {void* wrapper;uintptr_t vtable;int32_t id;};
+constexpr unsigned kBodyMax=64;
+BodyEntry bodies[kBodyMax]{};unsigned bodyNext=0;
+volatile LONG bodyCount=0,bodyAdopted=0;
+SRWLOCK bodyLock=SRWLOCK_INIT;
+bool TagBody(const BodyEntry& e) noexcept {
+    __try {
+        if(*static_cast<uintptr_t*>(e.wrapper)!=e.vtable||
+           *reinterpret_cast<int32_t*>(static_cast<uint8_t*>(e.wrapper)+kWrapperEffectId)!=e.id)return false;
+    } __except(EXCEPTION_EXECUTE_HANDLER){return false;}
+    TagEntry tag{};
+    if(TagGet(e.wrapper,tag))return false;
+    if(!TagInsert({e.wrapper,e.vtable,e.id,static_cast<uint16_t>(ProducerLocal),CategoryBody,false}))return false;
+    InterlockedIncrement(&fadeStats[Tagged]);InterlockedIncrement(&bodyAdopted);
+    return true;
+}
+bool BodyFaded() noexcept {return categoryMode&&categoryPct[ProducerLocal][CategoryBody]>0;}
+void RememberBody(void** ref) noexcept {
+    if(!ref||!fadeReady)return;
+    BodyEntry e{};
+    __try {
+        e.wrapper=*ref;
+        if(!e.wrapper)return;
+        e.vtable=*static_cast<uintptr_t*>(e.wrapper);
+        e.id=*reinterpret_cast<int32_t*>(static_cast<uint8_t*>(e.wrapper)+kWrapperEffectId);
+    } __except(EXCEPTION_EXECUTE_HANDLER){return;}
+    if(WrapperClass(e.vtable)<0)return;
+    AcquireSRWLockExclusive(&bodyLock);
+    int at=-1;
+    for(unsigned i=0;i<kBodyMax;++i){
+        if(bodies[i].wrapper==e.wrapper){at=static_cast<int>(i);break;}
+        if(at<0&&!bodies[i].wrapper)at=static_cast<int>(i);
+    }
+    if(at<0){at=static_cast<int>(bodyNext);bodyNext=(bodyNext+1)%kBodyMax;}   // full: the longest-kept slot goes
+    if(!bodies[at].wrapper)InterlockedIncrement(&bodyCount);
+    bodies[at]=e;
+    // The cell may have turned on between this creation's decision and here.
+    if(BodyFaded())TagBody(e);
+    ReleaseSRWLockExclusive(&bodyLock);
+}
+void ForgetBody(const void* wrapper) noexcept {
+    AcquireSRWLockExclusive(&bodyLock);
+    for(auto& e:bodies)if(e.wrapper==wrapper){e={};InterlockedDecrement(&bodyCount);break;}
+    ReleaseSRWLockExclusive(&bodyLock);
+}
+unsigned AdoptBodies() noexcept {
+    if(!fadeReady||bodyCount<=0||!BodyFaded())return 0;
+    unsigned n=0;
+    AcquireSRWLockExclusive(&bodyLock);
+    for(auto& e:bodies)if(e.wrapper&&TagBody(e))++n;
+    ReleaseSRWLockExclusive(&bodyLock);
+    return n;
+}
+// Every creator's result: own body or not, an old entry at this address belongs to an effect that is gone.
+void Track(void** ref,bool own) noexcept {
+    if(!own&&bodyCount<=0)return;
+    void* wrapper=nullptr;
+    __try {wrapper=ref?*ref:nullptr;} __except(EXCEPTION_EXECUTE_HANDLER){return;}
+    if(!wrapper)return;
+    if(own)RememberBody(ref);else ForgetBody(wrapper);
+}
+bool IsLocal(const void* chr,const void* model) noexcept {
+    __try {
+        const auto* world=*reinterpret_cast<uint8_t* const*>(gameBase+kWorldGlobalRva);
+        const auto* player=world?*reinterpret_cast<const uint8_t* const*>(world+kWorldLocalPlayer):nullptr;
+        if(!player)return false;
+        return chr?chr==player:model&&*reinterpret_cast<const void* const*>(player+kChrModel)==model;
+    } __except(EXCEPTION_EXECUTE_HANDLER){return false;}
+}
 template<int Class> void* __fastcall HookDtor(void* wrapper,unsigned flags) {
+    if(bodyCount>0)ForgetBody(wrapper);
     if(tagCount>0&&TagErase(wrapper))InterlockedIncrement(&fadeStats[Destroyed]);
     return originalDtor[Class](wrapper,flags);
 }
@@ -566,7 +686,7 @@ int EntityKind(void* object) noexcept {
     const auto* vtable=*reinterpret_cast<const uintptr_t* const*>(object);
     return reinterpret_cast<KindFn>(vtable[kEntityKindSlot/sizeof(uintptr_t)])(object);
 }
-// Family is separate from Producer: a kept family effect must never enter player fade, budgets, chains or spells.
+// Family is separate from Producer: no legacy global fade, player budgets, chains or spells.
 volatile LONG familyReady=0,familyEnabled=0;
 // The high dword of a ChrSet handle encodes the index in bits 0..10. Restrict it to the dedicated buddy pool,
 // and check the full handle again at the actual entry. No lookup by appearance, NPC id or team type.
@@ -673,6 +793,10 @@ int ReadId(const int* id) noexcept {
 // ---------------------------------------------------------------- hide by source
 // The settings page's 按来源隐藏: a mask per producer; bit (source-1) set = bullets of that source make no effects
 // (flight, hit, flick) and their hits no sparks. A bullet's source, first match wins:
+//  0. fired by a SpEffect that is no hero's or weapon's own move (kMoveEmitters): potential/other, whatever its damage
+//     tag. On those shots 111/112/122/123 only let the matching damage bonuses apply (黑刀／恶兆王／风暴鹰的盟誓,
+//     庇护, 嘉豪 rewards ... were filed as skills). Known by the behavior id, or without one by a row only they use.
+//     So are the ability bullets fired without a SpEffect (kAbilityRows);
 //  1. its row's own AtkParam_Pc subCategory: 123 ultimate art, 122 character skill, 111/112 weapon skill;
 //  2. the request's BehaviorParam id (TAE and SpEffect shots; every bullet spawned below them keeps it): the tags of
 //     the behavior's bullet, else potential/other when some SpEffectParam row fires it, else none;
@@ -685,28 +809,70 @@ int ReadId(const int* id) noexcept {
 //     without the two ids.
 // The maps are built on the Control thread the first time a mask is on, and again when a table moves; two static
 // buffers alternate. The creator hooks do one row lookup and at most one behavior lookup.
-enum Source : uint8_t {SourceNone=0,SourcePassive,SourceSpell,SourceArt,SourceSkill,SourceUlt,SourceItem,SourceFamily,SourceCount};
 constexpr LONG kSourceAll=(1<<(SourceCount-1))-1;
 constexpr LONG kItemMask=1<<(SourceItem-1),kFamilyMask=1<<(SourceFamily-1);
 static_assert(kItemMask==32&&kFamilyMask==64&&kSourceAll==127);
-constexpr const char* kSourceName[SourceCount]={"none","passive","spell","art","skill","ult","item","family"};
+constexpr const char* kSourceName[kCategoryCount+1]={"none","passive","spell","art","skill","ult","item","family","normal","body","trace"};
 volatile LONG sourceMask[ProducerCount]{};
 volatile LONG itemReady=0;
-void UpdateFamilySwitch() noexcept {
-    InterlockedExchange(&familyEnabled,familyReady>0&&((sourceMask[ProducerLocal]|sourceMask[ProducerTeammate])&kFamilyMask)?1:0);
+// Serialise settings writers (including the install thread). Hooks need only one combined mask when idle.
+SRWLOCK optionsLock=SRWLOCK_INIT;
+struct OptionsLock {
+    OptionsLock() noexcept {AcquireSRWLockExclusive(&optionsLock);}
+    ~OptionsLock(){ReleaseSRWLockExclusive(&optionsLock);}
+};
+volatile LONG activeMask=0;
+void UpdateRoutes() noexcept {
+    LONG mask=categoryMode?(categoryMask[ProducerLocal]|categoryMask[ProducerTeammate]):
+                           (sourceMask[ProducerLocal]|sourceMask[ProducerTeammate]);
+    if(familyReady<=0)mask&=~kFamilyMask;
+    InterlockedExchange(&familyEnabled,(mask&kFamilyMask)?1:0);
+    InterlockedExchange(&activeMask,mask);
 }
 volatile LONG externalSources=0;        // the settings page has sent masks; wins over the ini
 volatile LONG sourceReady=0;            // guards matched; -1 = off (guards or repeated faults)
 volatile LONG sourceHidden[SourceCount]{},sourceKept[SourceCount]{};
-struct RowSource {const uint8_t* row;uint8_t own,graph;};
-struct BehaviorSource {int32_t id;uint8_t source;};
+struct RowSource {const uint8_t* row;uint8_t own,graph,users;};
+struct BehaviorSource {int32_t id;uint8_t source,users;};
+enum : uint8_t {UserAbility=1,UserMove=2};   // who fires a behavior (its SpEffects) or a row (its behaviors, spells)
+// SpEffects that are a hero's or weapon's own move: their shots keep the damage tag. Everything else is potential/other,
+// so a new card needs no entry. A new hero skill or weapon move outside these bands does: `sim_sources.py` lists every
+// tagged emitter with its verdict.
+struct IdBand {int32_t first,last;};
+constexpr IdBand kMoveEmitters[]={
+    {1515,1515},{708000,708099},             // native weapon skill, Scholar's guard skill
+    {1260200,1264999},                       // hero skill trees (溅血, 血海, 琉璃迸裂 below go off on bleeding or being hit)
+    {8490000,8490099},{8974230,8974231},     // colossal swords' blessing waves, Starsplitter's ring
+    {8980200,8982399},                       // legendary weapons' powers
+    {9489700,9489999},                       // Raider's rocks and waves
+    {9777400,9778599},{9791600,9791699},     // Executor's Malenia moves (from 9778600 on: 芦苇的命运's own shots)
+    {12001800,12002099},                     // Black Knife and Devourer
+    {15000000,15000199},                     // Fia
+    {16800000,16800999},                     // ERTE weapons
+    {89100000,89100099},                     // Fia, Guardian
+    {89762404,89762405}};                    // 王者十字 off 阿史米之刃
+// Ability bullets no SpEffect fires (private animations, GameplayFixes, spawned by hand). Names: Bullet row names.
+constexpr IdBand kAbilityRows[]={
+    {8975200,8975200},                       // 执行者 blind swordsman oath
+    {9790000,9790099},{9796500,9796799},     // 武器大师
+    {9792000,9792199},{9794000,9794399},     // 能工巧匠
+    {9795009,9795019},                       // 卡利亚的盟誓
+    {10897242,10897246},{10897900,10897903}, // honed bolts, overhead glintblades
+    {10898610,10898610},                     // jump storm
+    {10999024,10999026},{10999424,10999426}, // 终极形态
+    {89763000,89768699},                     // guard, recovery and counter projectiles
+    {190856000,190856107}};                  // charged-attack effects
+template<size_t N> constexpr bool InBand(const IdBand (&bands)[N],int32_t id) noexcept {
+    for(const IdBand& b:bands)if(id>=b.first&&id<=b.last)return true;
+    return false;
+}
 constexpr unsigned kRowBits=15,kRowSources=1u<<kRowBits,kBehaviorBits=15,kBehaviorSources=1u<<kBehaviorBits;
 constexpr unsigned kRowFill=kRowSources/4*3,kBehaviorFill=kBehaviorSources/4*3,kGraphRows=64;
 struct SourceTables {const uint8_t* atk;const uint8_t* bullet;const uint8_t* behavior;const uint8_t* magic;const uint8_t* spEffect;const uint8_t* goods;};
 constexpr unsigned kMaxThrown=512;
 struct SourceMaps {
     RowSource rows[kRowSources];BehaviorSource behaviors[kBehaviorSources];
-    unsigned rowCount,behaviorCount,own,passiveBehaviors,spellRoots,dropped;SourceTables tables;
+    unsigned rowCount,behaviorCount,own,passiveBehaviors,taggedAbilities,abilityRows,spellRoots,dropped;SourceTables tables;
     int32_t thrown[kMaxThrown];unsigned thrownCount;
 };
 SourceMaps sourceMaps[2]{};
@@ -738,13 +904,17 @@ RowSource* PutRow(SourceMaps& m,const uint8_t* row) noexcept {
     }
     return nullptr;
 }
-uint8_t FindBehavior(const SourceMaps& m,int32_t id) noexcept {
+const BehaviorSource* FindShot(const SourceMaps& m,int32_t id) noexcept {
     for(unsigned i=BehaviorHome(id),n=0;n<kBehaviorSources;i=(i+1)&(kBehaviorSources-1),++n){
         const BehaviorSource& e=m.behaviors[i];
-        if(!e.source)return SourceNone;
-        if(e.id==id)return e.source;
+        if(!e.source)return nullptr;
+        if(e.id==id)return &e;
     }
-    return SourceNone;
+    return nullptr;
+}
+uint8_t FindBehavior(const SourceMaps& m,int32_t id) noexcept {
+    const BehaviorSource* e=FindShot(m,id);
+    return e?e->source:static_cast<uint8_t>(SourceNone);
 }
 // An id already there keeps the higher source.
 void PutBehavior(SourceMaps& m,int32_t id,uint8_t source) noexcept {
@@ -753,7 +923,7 @@ void PutBehavior(SourceMaps& m,int32_t id,uint8_t source) noexcept {
         if(e.source&&e.id==id){if(source>e.source)e.source=source;return;}
         if(!e.source){
             if(m.behaviorCount>=kBehaviorFill){++m.dropped;return;}
-            e={id,source};++m.behaviorCount;return;
+            e={id,source,0};++m.behaviorCount;return;
         }
     }
 }
@@ -772,13 +942,13 @@ const uint8_t* RowById(const uint8_t* t,int32_t id) noexcept {return id>0?ParamR
 uint8_t RowTag(const SourceTables& t,const uint8_t* bullet) noexcept {
     return TagSource(RowById(t.atk,*reinterpret_cast<const int32_t*>(bullet+kRowAtkId)));
 }
-// The root and every row below it (HitBulletID, intervalCreateBulletId; at most kGraphRows) get at least `source`.
-void MarkGraph(SourceMaps& m,const SourceTables& t,const uint8_t* root,uint8_t source) noexcept {
+// The root and every row below it (HitBulletID, intervalCreateBulletId; at most kGraphRows).
+void WalkRows(const SourceTables& t,const uint8_t* root,const auto& visit) noexcept {
     const uint8_t* rows[kGraphRows];unsigned count=0,next=0;
     rows[count++]=root;
     while(next<count){
         const uint8_t* row=rows[next++];
-        if(RowSource* e=PutRow(m,row))if(source>e->graph)e->graph=source;
+        visit(row);
         for(const uintptr_t field:{kRowHitBullet,kRowIntervalBullet}){
             const uint8_t* child=RowById(t.bullet,*reinterpret_cast<const int32_t*>(row+field));
             if(!child||count>=kGraphRows)continue;
@@ -786,6 +956,10 @@ void MarkGraph(SourceMaps& m,const SourceTables& t,const uint8_t* root,uint8_t s
             if(!seen)rows[count++]=child;
         }
     }
+}
+// They all get at least `source`.
+void MarkGraph(SourceMaps& m,const SourceTables& t,const uint8_t* root,uint8_t source) noexcept {
+    WalkRows(t,root,[&](const uint8_t* row){if(RowSource* e=PutRow(m,row))if(source>e->graph)e->graph=source;});
 }
 // Only projectile goods with a throwing animation. Excludes perfumes, branches, reusable tools and flask buffs.
 bool ThrowAnimation(uint8_t anim) noexcept {
@@ -820,9 +994,14 @@ bool IsThrown(const SourceMaps& m,int32_t id) noexcept {
 }
 void BuildSourceMaps(SourceMaps& m,const SourceTables& t) noexcept {
     memset(&m,0,sizeof(m));m.tables=t;
-    // Tagged rows, and everything below them.
+    // Tagged rows, and everything below them. Ability rows stand alone: 能工巧匠's roots share children with real throws.
+    const auto* bulletIndex=ParamIndex(t.bullet);
     for(int i=0,n=ParamCount(t.bullet);i<n;++i){
         const uint8_t* row=ParamRowAt(t.bullet,i);
+        if(row&&InBand(kAbilityRows,*reinterpret_cast<const int32_t*>(bulletIndex+8*static_cast<uintptr_t>(i)))){
+            if(RowSource* e=PutRow(m,row)){e->own=e->graph=SourcePassive;++m.abilityRows;}
+            continue;
+        }
         const uint8_t tag=row?RowTag(t,row):SourceNone;
         if(!tag)continue;
         if(RowSource* e=PutRow(m,row)){e->own=tag;++m.own;}
@@ -833,17 +1012,24 @@ void BuildSourceMaps(SourceMaps& m,const SourceTables& t) noexcept {
     for(int i=0,n=ParamCount(t.behavior);i<n;++i){
         const uint8_t* row=ParamRowAt(t.behavior,i);
         if(!row||row[kBehaviorRefType]!=kRefBullet)continue;
-        const uint8_t* bullet=RowById(t.bullet,*reinterpret_cast<const int32_t*>(row+kBehaviorRefId));
-        const uint8_t tag=bullet?RowTag(t,bullet):SourceNone;
+        const int32_t ref=*reinterpret_cast<const int32_t*>(row+kBehaviorRefId);
+        const uint8_t* bullet=RowById(t.bullet,ref);
+        const uint8_t tag=!bullet?static_cast<uint8_t>(SourceNone):InBand(kAbilityRows,ref)?static_cast<uint8_t>(SourcePassive):RowTag(t,bullet);
         if(tag)PutBehavior(m,*reinterpret_cast<const int32_t*>(behaviorIndex+8*static_cast<uintptr_t>(i)),tag);
     }
-    // Behaviors a SpEffect fires (potential abilities, relics, talents, weapon effects), unless tagged.
+    // Behaviors a SpEffect fires (potential abilities, relics, talents, weapon effects), unless tagged. Who fires them
+    // is kept either way.
+    const auto* spEffectIndex=ParamIndex(t.spEffect);
     for(int i=0,n=ParamCount(t.spEffect);i<n;++i){
         const uint8_t* row=ParamRowAt(t.spEffect,i);
         const int32_t id=row?*reinterpret_cast<const int32_t*>(row+kSpEffectBehavior):-1;
         const uint8_t* behavior=RowById(t.behavior,id);
-        if(!behavior||FindBehavior(m,id)!=SourceNone)continue;
-        PutBehavior(m,id,SourcePassive);++m.passiveBehaviors;
+        if(!behavior)continue;
+        const bool known=FindBehavior(m,id)!=SourceNone;
+        if(!known){PutBehavior(m,id,SourcePassive);++m.passiveBehaviors;}
+        if(auto* e=const_cast<BehaviorSource*>(FindShot(m,id)))
+            e->users|=InBand(kMoveEmitters,*reinterpret_cast<const int32_t*>(spEffectIndex+8*static_cast<uintptr_t>(i)))?UserMove:UserAbility;
+        if(known)continue;
         if(behavior[kBehaviorRefType]!=kRefBullet)continue;
         if(const uint8_t* root=RowById(t.bullet,*reinterpret_cast<const int32_t*>(behavior+kBehaviorRefId)))MarkGraph(m,t,root,SourcePassive);
     }
@@ -860,9 +1046,23 @@ void BuildSourceMaps(SourceMaps& m,const SourceTables& t) noexcept {
                 if(!root)continue;
                 const uint8_t tag=RowTag(t,root);
                 MarkGraph(m,t,root,tag?tag:SourceSpell);++m.spellRoots;
+                WalkRows(t,root,[&](const uint8_t* at){if(RowSource* e=PutRow(m,at))e->users|=UserMove;});
             }
         }
     }
+    // Shots only abilities fire become potential/other. So do the tagged rows nothing else reaches, for a teammate's
+    // bullet that comes without its behavior id. Rows shared with a real move keep the tag.
+    for(BehaviorSource& e:m.behaviors)if(e.users==UserAbility&&e.source!=SourcePassive){e.source=SourcePassive;++m.taggedAbilities;}
+    for(int i=0,n=ParamCount(t.behavior);i<n;++i){
+        const uint8_t* row=ParamRowAt(t.behavior,i);
+        if(!row||row[kBehaviorRefType]!=kRefBullet)continue;
+        const uint8_t* root=RowById(t.bullet,*reinterpret_cast<const int32_t*>(row+kBehaviorRefId));
+        if(!root)continue;
+        const BehaviorSource* e=FindShot(m,*reinterpret_cast<const int32_t*>(behaviorIndex+8*static_cast<uintptr_t>(i)));
+        const uint8_t user=e&&e->users==UserAbility?UserAbility:UserMove;
+        WalkRows(t,root,[&](const uint8_t* at){if(auto* r=const_cast<RowSource*>(FindRow(m,at)))r->users|=user;});
+    }
+    for(RowSource& e:m.rows)if(e.own&&e.own!=SourcePassive&&e.users==UserAbility){e.own=e.graph=SourcePassive;++m.abilityRows;}
     IndexThrown(m,t.goods);
 }
 const uint8_t* ReadGoodsTable(const uint8_t* repo) noexcept {
@@ -885,7 +1085,7 @@ bool ReadSourceTables(SourceTables& t) noexcept {
     } __except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 bool SourceMasksOn() noexcept {return (sourceMask[ProducerLocal]|sourceMask[ProducerTeammate])!=0;}
-bool BulletMasksOn() noexcept {return ((sourceMask[ProducerLocal]|sourceMask[ProducerTeammate])&~kFamilyMask)!=0;}
+bool BulletMasksOn() noexcept {return (activeMask&kBulletCategories)!=0;}
 // Control thread: builds the maps the first time a mask is on, and again when a table moved.
 unsigned sourceBuilds=0,sourceFaults=0;bool sourceWaitLogged=false;
 void RefreshSources() noexcept {
@@ -911,10 +1111,10 @@ void RefreshSources() noexcept {
     int counts[5]{};
     __try {counts[0]=ParamCount(t.bullet);counts[1]=ParamCount(t.atk);counts[2]=ParamCount(t.behavior);counts[3]=ParamCount(t.magic);counts[4]=ParamCount(t.spEffect);}
     __except(EXCEPTION_EXECUTE_HANDLER){}
-    sprintf_s(line,"SOURCES_READY|build=%u|ms=%.1f|rows=%u|own=%u|behaviors=%u|passive_behaviors=%u|spell_roots=%u|dropped=%u"
+    sprintf_s(line,"SOURCES_READY|build=%u|ms=%.1f|rows=%u|own=%u|behaviors=%u|passive_behaviors=%u|tagged_abilities=%u|ability_rows=%u|spell_roots=%u|dropped=%u"
         "|thrown_goods=%u|params=bullet:%d,atk_pc:%d,behavior_pc:%d,magic:%d,speffect:%d",
         ++sourceBuilds,static_cast<double>(QpcUs()-start)/1000.0,next.rowCount,next.own,next.behaviorCount,next.passiveBehaviors,
-        next.spellRoots,next.dropped,next.thrownCount,counts[0],counts[1],counts[2],counts[3],counts[4]);
+        next.taggedAbilities,next.abilityRows,next.spellRoots,next.dropped,next.thrownCount,counts[0],counts[1],counts[2],counts[3],counts[4]);
     ModuleLog(line,0);
 }
 // Control logs the first distinct player shots and family creators. Record both Goods copies to verify splits.
@@ -961,13 +1161,15 @@ void LogSamples() noexcept {
     }
     ReleaseSRWLockShared(&sampleLock);
 }
-uint8_t SourceOf(const SourceMaps& m,const uint8_t* b,Producer producer,bool checkItems=true) noexcept {
+uint8_t SourceOf(const SourceMaps& m,const uint8_t* b,Producer producer,bool checkItems=true,uint8_t unmatched=SourceNone) noexcept {
     __try {
         const uint8_t* row=StateRow(b);
         const RowSource* e=row?FindRow(m,row):nullptr;
-        if(e&&e->own)return e->own;
         const int32_t behavior=*reinterpret_cast<const int32_t*>(b+kBulletBehavior);
-        if(behavior>=0)return FindBehavior(m,behavior);
+        const BehaviorSource* shot=behavior>=0?FindShot(m,behavior):nullptr;
+        if(shot&&shot->users==UserAbility)return SourcePassive;
+        if(e&&e->own)return e->own;
+        if(behavior>=0)return shot?shot->source:unmatched;
         if(*reinterpret_cast<const int32_t*>(b+kBulletMagic)>=0)return SourceSpell;
         if(checkItems&&m.thrownCount){
             int32_t goods=*reinterpret_cast<const int32_t*>(b+kBulletGoods);
@@ -975,7 +1177,7 @@ uint8_t SourceOf(const SourceMaps& m,const uint8_t* b,Producer producer,bool che
             if(goods>=0&&IsThrown(m,goods))return SourceItem;
         }
         if(e&&e->graph)return e->graph;
-        return producer==ProducerLocal&&row?SourcePassive:SourceNone;
+        return producer==ProducerLocal&&row?SourcePassive:unmatched;
     } __except(EXCEPTION_EXECUTE_HANDLER){return SourceNone;}
 }
 // A player's bullet effect (sfx >= 0) or the hit spark of a player's bullet (sfx < 0): true = not created.
@@ -1004,15 +1206,63 @@ bool HiddenFamily(Producer family,Path path,int sfx,void* bullet=nullptr) noexce
     return hide;
 }
 
-// Producers are only resolved while some option is on.
-bool Active() noexcept {
-    return (hideLevel[ProducerLocal]|hideLevel[ProducerTeammate])!=0||
-           (fadeReady&&(fadePct[ProducerLocal]|fadePct[ProducerTeammate])!=0)||
-           familyEnabled||(sourceReady>0&&sourceLive&&BulletMasksOn());
+// A bullet hit uses the very same classification as flight. A missing map or fault must not
+// turn a spell into a normal attack. Melee sparks, body, trails and family require no PARAM lookup.
+uint8_t CategoryOf(Producer producer,Path path,int sfx,void* bullet) noexcept {
+    if(bullet){
+        if(!(categoryMask[producer]&kBulletCategories)||sourceReady<=0)return 0;
+        const SourceMaps* m=sourceLive;
+        if(!m)return 0;
+        const auto* b=static_cast<const uint8_t*>(bullet);
+        const uint8_t category=SourceOf(*m,b,producer,true,CategoryNormal);
+        if(path==PathBullet)Sample(producer,b,sfx,category==CategoryNormal?SourceNone:category);
+        return category;
+    }
+    if(path==PathHit)return CategoryNormal;
+    if(path==PathChr||path==PathMulti)return CategoryBody;
+    return path==PathTrace?CategoryTrace:0;
 }
-// Family needs no PARAM tables and is independent of the bullet source guards.
-bool ModelActive() noexcept {
-    return familyEnabled||hideLevel[ProducerTeammate]==kMateHideAll||(fadeReady&&(fadePct[ProducerLocal]|fadePct[ProducerTeammate])!=0);
+// Select before spending a throttle slot. A family member borrows only the owner's column,
+// never the owner's producer identity for throttle/chain decisions.
+bool SkipCreation(Producer producer,Producer family,uint64_t owner,Path path,int sfx,void* bullet,Style& style) noexcept {
+    if(categoryMode){
+        const Producer column=family!=ProducerOther?family:producer;
+        if(column!=ProducerOther){
+            uint8_t category=SourceFamily;
+            if(family!=ProducerOther)Sample(family,static_cast<const uint8_t*>(bullet),sfx,SourceFamily,path);
+            else category=CategoryOf(column,path,sfx,bullet);
+            if(category){
+                const LONG pct=categoryPct[column][category];
+                if(pct==kHidden){
+                    InterlockedIncrement(&categoryHidden[column][category]);
+                    return true;
+                }
+                if(pct)style={column,category};
+            }
+        }
+    }else{
+        if(HiddenFamily(family,path,sfx,bullet)||HiddenBySource(producer,bullet,path==PathHit?-1:sfx))return true;
+        style={producer};
+    }
+    const uint8_t* row=path==PathBullet&&producer!=ProducerOther&&hideLevel[producer]>0?BulletRow(bullet,sfx):nullptr;
+    return !Allow(producer,owner,path,sfx,row);
+}
+
+// No owner lookup, source work or counter writes with all options off.
+bool Active(Path path=PathCount) noexcept {
+    if((hideLevel[ProducerLocal]|hideLevel[ProducerTeammate])!=0||
+       (fadeReady&&(fadePct[ProducerLocal]|fadePct[ProducerTeammate])!=0))return true;
+    const LONG mask=activeMask;
+    if(!mask)return false;
+    if(mask&kFamilyMask)return true;
+    if(path==PathChr)return (mask&CategoryBit(CategoryBody))!=0;
+    if(path==PathHit&&(mask&CategoryBit(CategoryNormal)))return true;
+    if(path==PathCount&&(mask&(kModelCategories|CategoryBit(CategoryNormal))))return true;
+    return (mask&kBulletCategories)&&sourceReady>0&&sourceLive;
+}
+bool ModelActive(Path path=PathCount) noexcept {
+    const LONG bits=path==PathCount?kModelCategories:kFamilyMask|CategoryBit(path==PathTrace?CategoryTrace:CategoryBody);
+    return (activeMask&bits)||hideLevel[ProducerTeammate]==kMateHideAll||(fadeReady&&(fadePct[ProducerLocal]|fadePct[ProducerTeammate])!=0);
 }
 
 // ---------------------------------------------------------------- 艾德雷 (c7510) strike frame watch
@@ -1101,89 +1351,95 @@ void AdelFrame() noexcept {
 
 // ---------------------------------------------------------------- creator hooks
 void** __fastcall HookBullet(void* bullet,void** out,int* id,void* position,float* rotation) {
-    Producer producer=ProducerOther;
-    if(out&&Active()){
+    Style style;
+    if(out&&Active(PathBullet)){
         const int sfx=ReadId(id);
         uint64_t owner=0;
         if(sfx!=-1){
             Producer family=ProducerOther;
-            producer=ClassifyBullet(bullet,owner,&family);
-            if(HiddenFamily(family,PathBullet,sfx,bullet)){*out=nullptr;return out;}
+            Producer producer=ClassifyBullet(bullet,owner,&family);
             if(producer!=ProducerOther&&Thunder(owner,sfx))producer=ProducerOther;
-            if(HiddenBySource(producer,bullet,sfx)){*out=nullptr;return out;}
-            const uint8_t* row=producer!=ProducerOther&&hideLevel[producer]>0?BulletRow(bullet,sfx):nullptr;
-            if(!Allow(producer,owner,PathBullet,sfx,row)){*out=nullptr;return out;}
+            if(SkipCreation(producer,family,owner,PathBullet,sfx,bullet,style)){*out=nullptr;return out;}
         }
     }
+#ifndef EFFECTS_SELF_TEST
+    if(bullet&&ReadId(id)==1267090)WolfOrbEnded(bullet);   // before a player's own "hide" setting can matter
+#endif
     // BulletSfx creates a character shooter's effect through ChrSfx; the decisions are made here.
     ++bulletDepth;
     void** result=originalBullet(bullet,out,id,position,rotation);
     --bulletDepth;
-    Note(result,producer);
+    Note(result,style);
+    Track(result,false);
     return result;
 }
 void** __fastcall HookChr(void* sfx,void** out,void* chr,int* id,void* group) {
     if(adelReady)AdelNote(chr,ReadId(id));
     if(bulletDepth!=0)return originalChr(sfx,out,chr,id,group);
-    Producer producer=ProducerOther;
-    if(out&&Active()){
+    Style style;
+    if(out&&Active(PathChr)){
         const int effect=ReadId(id);
         uint64_t owner=0;
         if(effect!=-1){
             Producer family=ProducerOther;
-            producer=ClassifyActor(chr,owner,&family);
-            if(HiddenFamily(family,PathChr,effect)||!Allow(producer,owner,PathChr,effect)){*out=nullptr;return out;}
+            const Producer producer=ClassifyActor(chr,owner,&family);
+            if(SkipCreation(producer,family,owner,PathChr,effect,nullptr,style)){*out=nullptr;return out;}
         }
     }
     void** result=originalChr(sfx,out,chr,id,group);
-    Note(result,producer);
+    Note(result,style);
+    Track(result,fadeReady&&IsLocal(chr,nullptr));
     return result;
 }
-bool SkipHit(void* hit,int id,Producer& producer) noexcept {
+bool SkipHit(void* hit,int id,Style& style) noexcept {
     uint64_t owner=0;void* from=nullptr;Producer family=ProducerOther;
-    producer=ClassifyHit(hit,owner,&from,&family);
-    return HiddenFamily(family,PathHit,id,from)||HiddenBySource(producer,from,-1)||!Allow(producer,owner,PathHit,id);
+    const Producer producer=ClassifyHit(hit,owner,&from,&family);
+    return SkipCreation(producer,family,owner,PathHit,id,from,style);
 }
 void __fastcall HookHit(void* sfx,void** out,void* control,int id,void* transform,void* hit) {
-    Producer producer=ProducerOther;
-    if(out&&id>=0&&Active()&&SkipHit(hit,id,producer)){*out=nullptr;return;}
+    Style style;
+    if(out&&id>=0&&Active(PathHit)&&SkipHit(hit,id,style)){*out=nullptr;return;}
     originalHit(sfx,out,control,id,transform,hit);
-    Note(out,producer);
+    Note(out,style);
+    Track(out,false);
 }
 // Optional creators (installed only when their guards match). Skipping writes their native failure result.
+bool SkipModel(void* model,Path path,Style& style) noexcept {
+    Producer family=ProducerOther;
+    const Producer producer=ClassifyModel(model,familyEnabled?&family:nullptr);
+    return SkipCreation(producer,family,0,path,-1,nullptr,style);
+}
 void** __fastcall HookMulti(void* sfx,void** out,void* model,void* ids,unsigned count,void* group,uint8_t isLocal) {
-    Producer producer=ProducerOther;
-    if(out&&ModelActive()){
-        Producer family=ProducerOther;
-        producer=ClassifyModel(model,familyEnabled?&family:nullptr);
-        if(HiddenFamily(family,PathMulti,-1)||!Allow(producer,0,PathMulti,0)){*out=nullptr;return out;}
-    }
+    Style style;
+    if(out&&ModelActive(PathMulti)&&SkipModel(model,PathMulti,style)){*out=nullptr;return out;}
     void** result=originalMulti(sfx,out,model,ids,count,group,isLocal);
-    Note(result,producer);
+    Note(result,style);
+    Track(result,fadeReady&&IsLocal(nullptr,model));
     return result;
 }
 void** __fastcall HookTrace(void* sfx,void** out,void* model,void* ids,unsigned count,void* group) {
-    Producer producer=ProducerOther;
-    if(out&&ModelActive()){
-        Producer family=ProducerOther;
-        producer=ClassifyModel(model,familyEnabled?&family:nullptr);
-        if(HiddenFamily(family,PathTrace,-1)||!Allow(producer,0,PathTrace,0)){*out=nullptr;return out;}
-    }
+    Style style;
+    if(out&&ModelActive(PathTrace)&&SkipModel(model,PathTrace,style)){*out=nullptr;return out;}
     void** result=originalTrace(sfx,out,model,ids,count,group);
-    Note(result,producer);
+    Note(result,style);
+    Track(result,false);
     return result;
 }
 void __fastcall HookHit2(void* sfx,void** out,void* control,int id,void* transform,void* hit) {
-    Producer producer=ProducerOther;
-    if(out&&id>=0&&Active()&&SkipHit(hit,id,producer)){*out=nullptr;return;}
+    Style style;
+    if(out&&id>=0&&Active(PathHit)&&SkipHit(hit,id,style)){*out=nullptr;return;}
     originalHit2(sfx,out,control,id,transform,hit);
-    Note(out,producer);
+    Note(out,style);
+    Track(out,false);
 }
 
 #ifndef EFFECTS_SELF_TEST
 void ModuleLog(const char* event,unsigned long code=0) noexcept {gameplay_host::Log(FIX_MODULE_ID,event,code);}
 #else
-void ModuleLog(const char*,unsigned long=0) noexcept {}
+char lastCategoryLog[1024]{};int categoryLogCount=0;
+void ModuleLog(const char* event,unsigned long=0) noexcept {
+    if(strncmp(event,"CATEGORIES",10)==0){strcpy_s(lastCategoryLog,event);++categoryLogCount;}
+}
 #endif
 
 // ---------------------------------------------------------------- world pause
@@ -1274,6 +1530,7 @@ void ReadSettings() noexcept {
     const DWORD selfPer=Clamp(get(L"self_per_id",2),1,kTimes);
     settings.self[1][PathBullet]={Clamp(get(L"self_window_ms",500),50,5000),selfPer};
     settings.self[1][PathHit]={Clamp(get(L"self_hit_window_ms",300),50,5000),selfPer};
+    OptionsLock lock;
     if(!externalSources){
         InterlockedExchange(&sourceMask[ProducerTeammate],static_cast<LONG>(Clamp(get(L"hide_sources_team",0),0,static_cast<DWORD>(kSourceAll))));
         InterlockedExchange(&sourceMask[ProducerLocal],static_cast<LONG>(Clamp(get(L"hide_sources_self",0),0,static_cast<DWORD>(kSourceAll))));
@@ -1284,6 +1541,50 @@ void ReadSettings() noexcept {
     const int mateHide=static_cast<int>(Clamp(get(L"hide_team",legacy>=1?1:0),0,kMaxMateHide));
     const int selfHide=static_cast<int>(Clamp(get(L"hide_self",legacy>=2?1:0),0,kMaxSelfHide));
     StoreOptions(mateHide,selfHide,static_cast<int>(Clamp(get(L"fade_team",0),0,static_cast<DWORD>(kMaxFadePct))),static_cast<int>(Clamp(get(L"fade_self",0),0,static_cast<DWORD>(kMaxFadePct))));
+}
+
+struct CategoryInput {int values[ProducerCount][kCategoryCount];};
+bool ReadCategories(CategoryInput& input,const int* team,const int* self,int count) noexcept {
+    if(count!=kCategoryCount||!team||!self)return false;
+    __try {
+        memcpy(input.values[ProducerTeammate],team,sizeof(input.values[0]));
+        memcpy(input.values[ProducerLocal],self,sizeof(input.values[0]));
+    } __except(EXCEPTION_EXECUTE_HANDLER){return false;}
+    for(auto p:{ProducerTeammate,ProducerLocal})for(int v:input.values[p])
+        if(v<0||(v>kMaxFadePct&&v!=kHidden))return false;
+    return true;
+}
+// Caller holds optionsLock. Only a real settings change wakes the worker or logs a line.
+bool StoreCategories(const CategoryInput& input,bool matrix) noexcept {
+    bool changed=bool(categoryMode)!=matrix;
+    for(auto p:{ProducerTeammate,ProducerLocal}){
+        LONG mask=0;
+        for(unsigned c=1;c<=kCategoryCount;++c){
+            const int v=input.values[p][c-1];
+            if(v)mask|=CategoryBit(c);
+            if(categoryPct[p][c]!=v){InterlockedExchange(&categoryPct[p][c],v);changed=true;}
+        }
+        if(categoryMask[p]!=mask)InterlockedExchange(&categoryMask[p],mask);
+    }
+    if(changed){
+        InterlockedExchange(&categoryMode,matrix?1:0);
+        UpdateRoutes();
+        if(const unsigned n=AdoptBodies())ModuleLog("OWN_BODY_EFFECTS_RETINTED",n);
+    }
+    return changed;
+}
+void LogCategories(bool settingsChanged) noexcept {
+    char line[1024]{};
+    int n=sprintf_s(line,"%s",settingsChanged?"CATEGORIES_SET_BY_SETTINGS":"CATEGORIES|counts=hidden/faded");
+    for(auto p:{ProducerTeammate,ProducerLocal}){
+        n+=sprintf_s(line+n,sizeof(line)-n,"|%s=",p==ProducerTeammate?"team":"self");
+        for(unsigned c=1;c<=kCategoryCount;++c){
+            n+=sprintf_s(line+n,sizeof(line)-n,"%s%s:",c==1?"":",",kSourceName[c]);
+            if(settingsChanged)n+=sprintf_s(line+n,sizeof(line)-n,"%ld",static_cast<long>(categoryPct[p][c]));
+            else n+=sprintf_s(line+n,sizeof(line)-n,"%ld/%ld",static_cast<long>(categoryHidden[p][c]),static_cast<long>(categoryFaded[p][c]));
+        }
+    }
+    ModuleLog(line);
 }
 
 #ifndef EFFECTS_SELF_TEST
@@ -1309,6 +1610,7 @@ void LogStats() noexcept {
         static_cast<long>(fadeReady),static_cast<long>(tagCount),static_cast<long>(fadeStats[Tagged]),static_cast<long>(fadeStats[Refused]),
         static_cast<long>(fadeStats[Painted]),static_cast<long>(fadeStats[Mismatch]),static_cast<long>(fadeStats[Finished]),static_cast<long>(fadeStats[Destroyed]));
     ModuleLog(line);
+    if(categoryMode){LogCategories(false);return;}
     if(!SourceMasksOn()&&!sourceBuilds)return;
     LONG h[SourceCount],k[SourceCount];
     for(unsigned i=0;i<SourceCount;++i){h[i]=sourceHidden[i];k[i]=sourceKept[i];}
@@ -1327,12 +1629,14 @@ DWORD WINAPI Control(void*) {
         RefreshSources();
         LogSamples();
         const ULONGLONG now=nowMs();
-        if(now-lastStats>=10000){
+        if(now-lastStats>=60000){
             lastStats=now;LONG total=0;
             for(unsigned p=0;p<ProducerCount;++p)for(unsigned q=0;q<PathCount;++q)total+=stats[p][q][0]+stats[p][q][1];
             total+=fadeStats[Tagged]+fadeStats[Refused];
             for(unsigned i=0;i<SourceCount;++i)total+=sourceHidden[i]+sourceKept[i];
-            if(total!=lastTotal||SourceMasksOn()){lastTotal=total;LogStats();}
+            if(categoryMode)for(auto p:{ProducerTeammate,ProducerLocal})for(unsigned c=1;c<=kCategoryCount;++c)
+                total+=categoryHidden[p][c]+categoryFaded[p][c];
+            if(total!=lastTotal){lastTotal=total;LogStats();}
         }
     }
 }
@@ -1536,14 +1840,17 @@ DWORD WINAPI Install(void*) {
         Match(kFamilyHandleRva,kFamilyHandleBytes)&&Match(kFamilyStateRva,kFamilyStateBytes)&&Match(kFamilyFirstRva,kFamilyFirstBytes)&&
         Match(kFamilyStoreRva,kFamilyStoreBytes)&&Match(kFamilyLoopRva,kFamilyLoopBytes)&&Match(kBuddyHandleRva,kBuddyHandleBytes)&&
         Match(kBuddyPoolRva,kBuddyPoolBytes)&&Match(kBuddyIndexRva,kBuddyIndexBytes)&&Match(kPoolReadRva,kPoolReadBytes);
-    sourceWake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
-    InterlockedExchange(&itemReady,itemGuards?1:-1);
-    InterlockedExchange(&familyReady,familyGuards?1:-1);
-    UpdateFamilySwitch();
-    InterlockedExchange(&sourceReady,sourceGuards?1:-1);
+    {
+        OptionsLock lock;
+        sourceWake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+        InterlockedExchange(&itemReady,itemGuards?1:-1);
+        InterlockedExchange(&familyReady,familyGuards?1:-1);
+        InterlockedExchange(&sourceReady,sourceGuards?1:-1);
+        UpdateRoutes();
+    }
     char line[512]{};
     sprintf_s(line,"READY_LOCAL_EFFECT_OPTIONS|hide=team:%ld,self:%ld|fade=team:%ld,self:%ld|fade_hooks=%s|extra_hooks=%s|pause_hook=%s|adel_watch=%s|chains=%s"
-        "|sources=%s(team:%ld,self:%ld)|items=%s|family=%s|mate=%lums/%lu|budget=%lu|self=%lums/%lu",
+        "|sources=%s(team:%ld,self:%ld)|items=%s|family=%s|categories=ready(10)|mate=%lums/%lu|budget=%lu|self=%lums/%lu",
         static_cast<long>(hideLevel[ProducerTeammate]),static_cast<long>(hideLevel[ProducerLocal]),
         static_cast<long>(fadePct[ProducerTeammate]),static_cast<long>(fadePct[ProducerLocal]),fadeProblem?fadeProblem:"ready",extra,pauseProblem?pauseProblem:"ready",adelReady?"ready":"off",
         chainReady>0?"ready":"guard",sourceReady>0?"ready":"guard",static_cast<long>(sourceMask[ProducerTeammate]),static_cast<long>(sourceMask[ProducerLocal]),
@@ -1562,9 +1869,38 @@ DWORD WINAPI Install(void*) {
 // teammates hide 0..3 (3 = none of their effects), self hide 0..2, fade = percent transparent (0..90).
 // Returns 0, or -1 for invalid values. It also wins when it arrives before Install has read the ini.
 extern "C" __declspec(dllexport) int SetEffectOptions(int mateHide,int selfHide,int mateFadePct,int selfFadePct) {
+    OptionsLock lock;
     InterlockedExchange(&externalSet,1);
     if(mateHide<0||mateHide>kMaxMateHide||selfHide<0||selfHide>kMaxSelfHide||mateFadePct<0||mateFadePct>kMaxFadePct||selfFadePct<0||selfFadePct>kMaxFadePct)return -1;
+    if(categoryMode&&(mateFadePct||selfFadePct))StoreCategories({},false);
     if(StoreOptions(mateHide,selfHide,mateFadePct,selfFadePct))ModuleLog("OPTIONS_SET_BY_SETTINGS",PackOptions());
+    return 0;
+}
+// 恶兆王的盟誓 of a teammate is drawn by the Core with our own character, so it would count as ours: the Core asks here
+// whether the teammates' abilities are hidden (FB-3404f6b0's second report).
+extern "C" __declspec(dllexport) int EldenNR_TeamAbilityHiddenV1() {
+    OptionsLock lock;
+    return hideLevel[ProducerTeammate]==kMateHideAll||
+        (categoryMode?categoryPct[ProducerTeammate][SourcePassive]==kHidden:(sourceMask[ProducerTeammate]&CategoryBit(SourcePassive))!=0);
+}
+// 按类别调整. Ten ints per column, passive..family, normal attack, body/weapon, trace.
+// The new page sends SetEffectOptions(mateHide,selfHide,0,0) first. Never reset its throttle levels.
+extern "C" __declspec(dllexport) int SetEffectCategories(const int* team,const int* self,int count) {
+    CategoryInput input{};
+    if(!ReadCategories(input,team,self,count))return -1;
+    OptionsLock lock;
+    if(!categoryMode){
+        InterlockedExchange(&externalSources,1);
+        InterlockedExchange(&externalSet,1);
+        for(auto p:{ProducerTeammate,ProducerLocal}){
+            InterlockedExchange(&sourceMask[p],0);
+            InterlockedExchange(&fadePct[p],0);
+        }
+    }
+    if(StoreCategories(input,true)){
+        LogCategories(true);
+        if(sourceWake&&BulletMasksOn())SetEvent(sourceWake);
+    }
     return 0;
 }
 // The settings page's world pause (NightreignDamageMeter.dll). on=1 takes or renews the pause lease; hold it by
@@ -1587,11 +1923,14 @@ extern "C" __declspec(dllexport) int GetWorldPause() {
 // valid bits still apply independently. Wins over the ini.
 extern "C" __declspec(dllexport) int SetEffectSources(int mateMask,int selfMask) {
     if(mateMask<0||mateMask>kSourceAll||selfMask<0||selfMask>kSourceAll)return -1;
+    OptionsLock lock;
     InterlockedExchange(&externalSources,1);
     const LONG before=sourceMask[ProducerTeammate]|sourceMask[ProducerLocal]<<8;
     InterlockedExchange(&sourceMask[ProducerTeammate],mateMask);InterlockedExchange(&sourceMask[ProducerLocal],selfMask);
-    UpdateFamilySwitch();
-    if((mateMask|selfMask<<8)!=before){
+    const bool switched=categoryMode!=0;
+    if(switched)StoreCategories({},false);
+    else UpdateRoutes();
+    if(switched||(mateMask|selfMask<<8)!=before){
         ModuleLog("SOURCES_SET_BY_SETTINGS",static_cast<unsigned long>(mateMask|selfMask<<8));
         if(sourceWake)SetEvent(sourceWake);
     }
@@ -1602,6 +1941,7 @@ extern "C" __declspec(dllexport) int SetEffectSources(int mateMask,int selfMask)
 // Older settings pages: 0 off, 1 thin teammates, 2 thin teammates + own bullets/hit sparks; fades untouched.
 extern "C" __declspec(dllexport) int SetEffectThrottleLevel(int value) {
     if(value<0||value>2)return -1;
+    OptionsLock lock;
     InterlockedExchange(&externalSet,1);
     if(StoreOptions(value>=1?1:0,value>=2?1:0,fadePct[ProducerTeammate],fadePct[ProducerLocal]))ModuleLog("LEVEL_SET_BY_SETTINGS",static_cast<unsigned long>(value));
     return value;
@@ -1703,7 +2043,7 @@ void Reset(LONG mateHide,LONG selfHide){
     fadePct[ProducerTeammate]=0;fadePct[ProducerLocal]=0;fakeNow+=100000;memset(warned,0,sizeof(warned));thunderKept=0;
     memset(chains,0,sizeof(chains));chainLast={};chainFollowed[0]=chainFollowed[1]=0;chainNoted=0;burstFollowed[0]=burstFollowed[1]=0;
 }
-void ResetTags(){memset(tags,0,sizeof(tags));tagCount=0;paintCount=0;updateCalls=0;for(auto& c:dtorCalls)c=0;for(auto& s:fadeStats)s=0;}
+void ResetTags(){memset(tags,0,sizeof(tags));tagCount=0;memset(bodies,0,sizeof(bodies));bodyCount=0;bodyNext=0;bodyAdopted=0;paintCount=0;updateCalls=0;for(auto& c:dtorCalls)c=0;for(auto& s:fadeStats)s=0;}
 // A synthetic PARAM (format 4, wide offsets) like the game's: ids ascending, row r's data at +0x1000 + r*stride.
 struct alignas(16) FakeTable {uint8_t bytes[0x10000];};
 uint8_t* MakeTable(FakeTable& f,const char* type,const uint32_t* ids,int count,unsigned stride){
@@ -1718,7 +2058,8 @@ uint8_t* MakeTable(FakeTable& f,const char* type,const uint32_t* ids,int count,u
     return t;
 }
 uint8_t* TableRow(uint8_t* t,int r){return t+*reinterpret_cast<uint64_t*>(t+r*24+0x48);}
-void TestFamily(uint8_t* world,uint8_t* list){
+#include "CategoryTests.h"
+void TestFamily(uint8_t* world,uint8_t* list,const auto& shoot){
     struct alignas(8) Summoner {
         uint8_t modules[kFamilyModule+8],wrapper[0x18],state[kFamilyFirst+3*kFamilyStride];
         FakeModel models[3];
@@ -1800,6 +2141,8 @@ void TestFamily(uint8_t* world,uint8_t* list){
     familyReady=-1;Check(SetEffectSources(64,64)==0&&!ModelActive()&&!Active(),"family: guard failure leaves paths off");
     exercise(kin[0][1],self.models[1],false);
     familyReady=1;SetEffectSources(0,0);
+    TestCategories(shoot);
+    TestLiveBodies();
     for(auto* player:{&local,&mate})*reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(player)+kChrModules)=nullptr;
     *reinterpret_cast<void**>(world+kBuddyPool+kPoolEntries)=nullptr;
 }
@@ -2348,7 +2691,7 @@ int main(){
         Check(Near(static_cast<float>(storm.maxMs),2500.f)&&storm.over50==1&&Near(static_cast<float>(storm.stallMs),2500.f),"adel: stall measured");
         while(stormOpen)frame(16667);
         Check(stormLines==1&&storm.frames>400&&Near(static_cast<float>(storm.maxMs),2500.f),"adel: window closes after 10 s and reports");
-        bool zero=stormInBullet==0;for(const auto& c:stormCounts)zero=zero&&c==0;
+        bool zero=stormInBullet==0;for(const auto& countValue:stormCounts)zero=zero&&countValue==0;
         Check(zero,"adel: counts cleared by the report");
         stormLines=kStormLines;fx=kAdelStrike;HookChr(sfxMan,&out,&adel,&fx,nullptr);frame(16667);
         Check(stormOpen==0&&stormRequest==0&&stormCounts[56]==0,"adel: line cap stops new windows");
@@ -2368,22 +2711,24 @@ int main(){
         uint8_t* atkN=MakeTable(atkNpc,"ATK_PARAM_ST",npcIds,1,0x1d0);
         // 1000 normal root -> 1001; 2000 weapon skill root -> 2001; 3000 SpEffect shot -> 3001; 4000 spell -> 4001;
         // 4100/4102 a replaceCategory spell and its variant; 6000 cocktail (122 + spell) -> 6001; 8000 untraced; 8500 ult.
-        const uint32_t bulletIds[14]={1000,1001,2000,2001,3000,3001,4000,4001,4100,4102,6000,6001,8000,8500};
-        const int32_t bulletAtk[14]={100,100,112000,100,100,100,100,100,100,100,122000,100,100,123000};
-        const int32_t bulletHit[14]={1001,-1,2001,-1,3001,-1,-1,-1,-1,-1,6001,-1,-1,-1};
-        const int32_t bulletInterval[14]={-1,-1,-1,-1,-1,-1,4001,-1,-1,-1,-1,-1,-1,-1};
-        uint8_t* bullets=MakeTable(bulletT,"BULLET_PARAM_ST",bulletIds,14,0x150);
-        for(int r=0;r<14;++r){
+        const uint32_t bulletIds[17]={1000,1001,2000,2001,3000,3001,4000,4001,4100,4102,6000,6001,8000,8500,8600,8601,9790001};
+        const int32_t bulletAtk[17]={100,100,112000,100,100,100,100,100,100,100,122000,100,100,123000,123000,112000,112000};
+        const int32_t bulletHit[17]={1001,-1,2001,-1,3001,-1,-1,-1,-1,-1,6001,-1,-1,-1,8601,-1,-1};
+        const int32_t bulletInterval[17]={-1,-1,-1,-1,-1,-1,4001,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
+        uint8_t* bullets=MakeTable(bulletT,"BULLET_PARAM_ST",bulletIds,17,0x150);
+        for(int r=0;r<17;++r){
             uint8_t* row=TableRow(bullets,r);
             *reinterpret_cast<int32_t*>(row+kRowAtkId)=bulletAtk[r];*reinterpret_cast<int32_t*>(row+kRowHitBullet)=bulletHit[r];
             *reinterpret_cast<int32_t*>(row+kRowIntervalBullet)=bulletInterval[r];*reinterpret_cast<float*>(row+kRowLife)=1.f;
         }
-        auto bulletRow=[&](uint32_t id){for(int r=0;r<14;++r)if(bulletIds[r]==id)return static_cast<const uint8_t*>(TableRow(bullets,r));return static_cast<const uint8_t*>(nullptr);};
-        // 5000 normal (-> 1000), 5100 skill (-> 2000), 7000 SpEffect shot (-> 3000), 7100 SpEffect ult (-> 8500), 7200 SpEffect attack.
-        const uint32_t behaviorIds[5]={5000,5100,7000,7100,7200};
-        const int32_t behaviorRef[5]={1000,2000,3000,8500,100};
-        uint8_t* behaviors=MakeTable(behaviorPc,"BEHAVIOR_PARAM_ST",behaviorIds,5,0x20);
-        for(int r=0;r<5;++r){uint8_t* row=TableRow(behaviors,r);row[kBehaviorRefType]=r==4?0:kRefBullet;*reinterpret_cast<int32_t*>(row+kBehaviorRefId)=behaviorRef[r];}
+        auto bulletRow=[&](uint32_t id){for(int r=0;r<17;++r)if(bulletIds[r]==id)return static_cast<const uint8_t*>(TableRow(bullets,r));return static_cast<const uint8_t*>(nullptr);};
+        // 5000 normal (-> 1000), 5100 skill (-> 2000), 7000 SpEffect shot (-> 3000), 7100 a hero move's SpEffect ult (-> 8500), 7200 SpEffect
+        // attack, 7300 an ability's ult-tagged shot (-> 8600 -> 8601), 7400 an ability firing the hero's 8500, 7500 an animation's
+        // shot of an ability row (9790001).
+        const uint32_t behaviorIds[8]={5000,5100,7000,7100,7200,7300,7400,7500};
+        const int32_t behaviorRef[8]={1000,2000,3000,8500,100,8600,8500,9790001};
+        uint8_t* behaviors=MakeTable(behaviorPc,"BEHAVIOR_PARAM_ST",behaviorIds,8,0x20);
+        for(int r=0;r<8;++r){uint8_t* row=TableRow(behaviors,r);row[kBehaviorRefType]=r==4?0:kRefBullet;*reinterpret_cast<int32_t*>(row+kBehaviorRefId)=behaviorRef[r];}
         uint8_t* behaviorsN=MakeTable(behaviorNpc,"BEHAVIOR_PARAM_ST",npcIds,1,0x20);
         const uint32_t magicIds[3]={9000,9001,9002};
         uint8_t* magic=MakeTable(magicT,"MAGIC_PARAM_ST",magicIds,3,0xb0);
@@ -2396,10 +2741,10 @@ int main(){
             uint8_t* m2=TableRow(magic,2);
             m2[kMagicRefCategory[9]]=kRefBullet;*reinterpret_cast<int32_t*>(m2+kMagicRefId[9])=6000;
         }
-        const uint32_t spEffectIds[5]={50,51,52,53,54};
-        const int32_t spEffectBehavior[5]={7000,7100,7200,99999,7000};
-        uint8_t* spEffects=MakeTable(spEffectT,"SP_EFFECT_PARAM_ST",spEffectIds,5,0xa0);
-        for(int r=0;r<5;++r)*reinterpret_cast<int32_t*>(TableRow(spEffects,r)+kSpEffectBehavior)=spEffectBehavior[r];
+        const uint32_t spEffectIds[7]={50,52,53,54,55,56,1260251};
+        const int32_t spEffectBehavior[7]={7000,7200,99999,7000,7300,7400,7100};
+        uint8_t* spEffects=MakeTable(spEffectT,"SP_EFFECT_PARAM_ST",spEffectIds,7,0xa0);
+        for(int r=0;r<7;++r)*reinterpret_cast<int32_t*>(TableRow(spEffects,r)+kSpEffectBehavior)=spEffectBehavior[r];
         alignas(16) static uint8_t repo[0x88+0x48*16]{},res[16][0x90]{},cap[16][0x90]{};
         auto place=[&](int slot,const uint8_t* table){
             *reinterpret_cast<uint32_t*>(repo+0x80+0x48*slot)=1;*reinterpret_cast<void**>(repo+0x88+0x48*slot)=res[slot];
@@ -2445,7 +2790,7 @@ int main(){
         Check(m!=nullptr&&sourceBuilds==1&&Active(),"sources: built on the Control thread once a mask is on");
         Check(m->tables.goods==goods&&m->thrownCount==5&&IsThrown(*m,300)&&IsThrown(*m,390)&&IsThrown(*m,1700)&&
               IsThrown(*m,2001710)&&IsThrown(*m,2003200)&&!IsThrown(*m,3500)&&!IsThrown(*m,3600),"sources: thrown goods index filters category and use animation");
-        Check(m->own==3&&m->behaviorCount==4&&m->passiveBehaviors==2&&m->spellRoots==4&&m->dropped==0,"sources: map counts");
+        Check(m->own==5&&m->behaviorCount==7&&m->passiveBehaviors==2&&m->taggedAbilities==2&&m->abilityRows==3&&m->spellRoots==4&&m->dropped==0,"sources: map counts");
         Check(FindBehavior(*m,5100)==SourceArt&&FindBehavior(*m,7100)==SourceUlt&&FindBehavior(*m,7000)==SourcePassive&&
               FindBehavior(*m,7200)==SourcePassive&&FindBehavior(*m,5000)==SourceNone&&FindBehavior(*m,99999)==SourceNone,"sources: behaviors");
         auto graph=[&](uint32_t id){const RowSource* e=FindRow(*m,bulletRow(id));return e?e->graph:255;};
@@ -2469,7 +2814,15 @@ int main(){
         shoot(localBullet,2001,5100,-1);Check(of(localBullet,ProducerLocal)==SourceArt,"sources: weapon skill child by the kept behavior");
         shoot(localBullet,3000,7000,-1);Check(of(localBullet,ProducerLocal)==SourcePassive,"sources: SpEffect shot");
         shoot(localBullet,3001,7000,-1);Check(of(localBullet,ProducerLocal)==SourcePassive,"sources: SpEffect shot's child");
-        shoot(localBullet,8500,7100,-1);Check(of(localBullet,ProducerLocal)==SourceUlt,"sources: tags beat the SpEffect origin");
+        shoot(localBullet,8500,7100,-1);Check(of(localBullet,ProducerLocal)==SourceUlt,"sources: a hero move's SpEffect shot keeps its tag");
+        shoot(localBullet,8600,7300,-1);Check(of(localBullet,ProducerLocal)==SourcePassive,"sources: ability shot beats its ult tag");
+        shoot(localBullet,8601,7300,-1);Check(of(localBullet,ProducerLocal)==SourcePassive,"sources: ability shot's tagged child");
+        shoot(mateBullet,8600,-1,-1);Check(of(mateBullet,ProducerTeammate)==SourcePassive,"sources: teammate's ability row without ids");
+        shoot(mateBullet,8601,-1,-1);Check(of(mateBullet,ProducerTeammate)==SourcePassive,"sources: teammate's ability child row without ids");
+        shoot(localBullet,8500,7400,-1);Check(of(localBullet,ProducerLocal)==SourcePassive,"sources: ability firing a hero's row");
+        shoot(mateBullet,8500,-1,-1);Check(of(mateBullet,ProducerTeammate)==SourceUlt,"sources: shared row without ids keeps the hero's tag");
+        shoot(localBullet,9790001,7500,-1);Check(of(localBullet,ProducerLocal)==SourcePassive,"sources: ability row fired by an animation");
+        shoot(mateBullet,9790001,-1,-1);Check(of(mateBullet,ProducerTeammate)==SourcePassive,"sources: teammate's ability row fired by an animation");
         shoot(localBullet,0,7100,-1);Check(of(localBullet,ProducerLocal)==SourceUlt,"sources: behavior without a row");
         shoot(localBullet,1000,424242,-1);Check(of(localBullet,ProducerLocal)==SourceNone,"sources: unknown behavior stays none");
         shoot(localBullet,4000,-1,9000);Check(of(localBullet,ProducerLocal)==SourceSpell,"sources: spell by Magic id");
@@ -2549,7 +2902,7 @@ int main(){
         Check(sourceHidden[SourceItem]==12&&sourceKept[SourceItem]==14,"items: direct and child counters, enemies excluded");
         SetEffectSources(0,0);HookBullet(&localBullet,&out,&sfx,nullptr,nullptr);
         Check(out==bulletResult&&!Active(),"items: off keeps original");
-        TestFamily(world,list);
+        TestFamily(world,list,shoot);
         SetEffectSources(2,1);
 
         // A moved table rebuilds into the other buffer; guards off or masks off stop it.

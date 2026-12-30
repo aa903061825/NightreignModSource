@@ -3,7 +3,7 @@
 // 量表满了被清空也算。
 // RelicSystem.h 在 RelicLevels.inc 之后 include 本文件；Tick() 出击生效后、圆桌 Hub() 里都每帧调 skillcharge::Frame(chr)
 // （圆桌训练场也能试），换角色那行清 skillcharge::was。
-//
+
 // 判定：Core 自己看技艺模块里的绝招量表（S+0x14 当前、S+0x18 上限，f32）。记最高值 hi（量表涨或持平就刷新；8 秒没刷新就从
 // 当前值重新记），当前值比 hi 低了上限的 50% 以上 = 一次大量消耗，给 1 次，hi 从当前值重新记（同一次消耗只给一次）。
 // 量表平时只涨不掉：放绝招（晚扣量表的绝招也在 8 秒内）和回归基本功清空（c0000.hks ROGUE_GOLD_BACK_TO_BASICS_DRAIN，
@@ -54,11 +54,44 @@ inline void Give(UP chr, float from, float to, float gmax, std::uint64_t now) no
         int(from * 100.f / gmax + 0.5f), int(to * 100.f / gmax + 0.5f), ok ? 1 : 0, s ? 1 : 0, charges, cap);
     if (ok) { w.checkAt = now + 1000; w.want = charges + 1; }
 }
+// fall of the gauge (70 %) does it. HKS takes 9702806 off while the shell reads 0 HP during the hand-over, so having seen it within 2 s counts.
+inline constexpr U32 kRemind = 9702806u, kBeast[] = {707100u, 707110u, 707115u, 707125u};
+inline constexpr std::uint64_t kSeen = 2000;
+struct Remind {
+    float hi{}; std::uint64_t hiAt{}, seenAt{}; bool hiOk{};
+    bool Step(bool on, bool live, float g, float gmax, std::uint64_t now) noexcept {   // true: the gauge has just been spent
+        if (on) seenAt = now;
+        if (!seenAt || now - seenAt > kSeen || !live || !(gmax > 0.f)) { hiOk = false; return false; }
+        if (hiOk && hi - g >= gmax * kDrop && now - hiAt <= kHold) { hi = g; hiAt = now; return true; }
+        if (!hiOk || g >= hi || now - hiAt > kHold) { hi = g; hiAt = now; hiOk = true; }
+        return false;
+    }
+};
+inline Remind remind{};
+inline bool Refill(UP s, int& charges, int& cap) noexcept {   // as TAE 1020 (0x14048bd40): all uses back, the cooldown cleared
+    __try {
+        charges = *reinterpret_cast<std::int8_t*>(s + 0x20); cap = *reinterpret_cast<std::int8_t*>(s + 0x21);
+        if (charges < 0 || cap <= 0 || charges >= cap) return false;
+        *reinterpret_cast<std::int8_t*>(s + 0x20) = static_cast<std::int8_t>(cap); *reinterpret_cast<float*>(s + 0x24) = 0.f;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+inline void RemindFrame(UP chr, bool on, bool beast, std::uint64_t now) noexcept {
+    int charges = -1, cap = -1; float g = 0.f, gmax = 0.f;
+    const UP s = on || remind.seenAt ? Module(chr) : 0;
+    const bool live = s && ReadState(s, charges, cap, g, gmax) && (beast || Hp(chr) > 0);
+    if (!remind.Step(on, live, g, gmax, now)) return;
+    const bool ok = Refill(s, charges, cap);
+    Log("REMIND_SKILL_RESET|ok=%d|charges=%d|cap=%d|beast=%d", ok ? 1 : 0, charges, cap, beast ? 1 : 0);
+}
+#include "BackToBasicsGauge.inc"   //  回归基本功: gains past a full gauge
 inline void Frame(UP chr) noexcept {   // 每帧（出击中世界已生效后、圆桌里，都和 TrigFrame 同一处）
     const std::uint64_t now = GetTickCount64();
-    if (chr != w.chr) { w = Watch{}; w.chr = chr; }
-    U32 ids[2] = {kMark, relic_cat::kSkillChargeSentinel}; U8 on[2]{};
-    if (!Present(chr, ids, 2, on, nullptr)) return;
+    if (chr != w.chr) { w = Watch{}; w.chr = chr; remind = Remind{}; }
+    b2b::Frame(chr, now);
+    U32 ids[7] = {kMark, relic_cat::kSkillChargeSentinel, kRemind, kBeast[0], kBeast[1], kBeast[2], kBeast[3]}; U8 on[7]{};
+    if (!Present(chr, ids, 7, on, nullptr)) return;
+    RemindFrame(chr, on[2] != 0, on[3] || on[4] || on[5] || on[6], now);
     if ((on[0] != 0) != w.mark || !w.logged) {
         w.mark = on[0] != 0; w.logged = true; w.hiOk = false;
         Log("RELIC_SKILL_MARK|on=%d|module=%d", w.mark ? 1 : 0, Module(chr) ? 1 : 0);

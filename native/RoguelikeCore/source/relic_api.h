@@ -38,6 +38,7 @@ struct Head {
     std::int32_t sigils;                       // 为王之证 held (-1: unreadable)
     std::uint8_t shopOn, shopFree, shopPaid, shopPad;   // 刷新商品 (in a run): usable; free ones left today; the paid one left
     std::uint32_t shopSeq;                     // moves with each refresh
+    std::uint8_t guard, guardRoom, guardFlags, guardPad;   //  防误卖: this player's byte, the room's, LegalFollow / LegalHold bits
 };
 enum Op : std::uint32_t {
     OpEquip = 1,     // a hero, b vessel, c socket, uid[0] (0 = take off); a relic in another socket of that vessel moves there
@@ -58,6 +59,8 @@ enum Op : std::uint32_t {
     OpTree = 16,     // 天赋树: a hero (-1 none), uid[0..n) the AttachEffect ids its picked nodes hang (as 自制 game lines; bit 31 = a bare SpEffect id; not saved)
     OpStart = 17,    // 天赋树 closed with other 出击 picks: in the roundtable Core runs the game's relic refresh 0x670070 on its next tick
     OpRecast = 18,   // 重铸: uid[0], a the line (0 特色, 1 / 2 the numbers), b its new variant; free, once per line (Rec.pad >> kRecastShift)
+    OpGuard = 19,    //  流浪商人「防误卖」: a = this player's guard byte (kGuard*); the room's = the owner's, fixed 出击 .. hub
+    OpDeck = 20,     // 潜在能力卡池: a hero (-1 none), uid[0..n) the 潜在能力 (goods) taken out of that hero's orbs; not saved, Abyss sends it again (like OpTree)
 };
 // (→ 所有武器大类任选, 每件免费改一次):
 // a relic Core held before the 〈武器大类〉 regroup, whose line was 刀剑 / 拳爪 / 软鞭 then, may change that line to any variant once.
@@ -73,6 +76,11 @@ enum Status : std::int32_t { Ok = 0, Bad = -1, NoMurk = -2, NotAllowed = -3, Not
 inline constexpr int kSigilMurk = 500, kShopPaid = 10000;
 // Head.legal: the room's switches are the owner's (this player is a member), and they are fixed for the run (出击 .. hub)
 inline constexpr std::uint8_t LegalFollow = 0x10, LegalHold = 0x20;
+//  流浪商人「防误卖」(房主设置, ;  the default is 15 s): 0 = off; else kGuardOn, bits 0-1 the lowest
+// rarity that waits (0 白 1 蓝 2 紫 3 金, the rarity a +N reaches), bits 2-5 the seconds (3 / 5 / 10 / 15 in the UI).
+inline constexpr std::uint8_t kGuardOn = 0x80, kGuardDefault = kGuardOn | 1 | 15 << 2;
+inline constexpr int GuardRarity(std::uint8_t g) { return g & 3; }
+inline constexpr int GuardSeconds(std::uint8_t g) { return (g >> 2) & 15; }
 using Poll = std::uint32_t(__cdecl*)(void* out, std::uint32_t cap);   // returns the bytes a full poll needs
 using Request = std::int32_t(__cdecl*)(const Req*);
 //局内「查看」: the teammates' equipped relics (each sends its own over Core's P2P channel 19825); Core checks them

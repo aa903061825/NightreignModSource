@@ -49,7 +49,7 @@ int wmain(int argc,wchar_t** argv){try{
     const std::filesystem::path root=argv[1];
     // Not located: the hook leaves the native path alone and says why.
     {ParamPatcher none;Layers layers{};layers[6]=2;
-     Check(none.ApplyForWorldGeneration(layers,false,10)==ParamPatcher::NativeApply::Refused&&!none.Applied(),"unlocated tables applied");
+     Check(none.ApplyForWorldGeneration(layers,abyss_curse::Spec{},false,10)==ParamPatcher::NativeApply::Refused&&!none.Applied(),"unlocated tables applied");
      std::array<uint16_t,5> q{};Check(!none.MutationQuota(1000,q,10),"unlocated quota read");}
     Set world(root),reference(root);
     ParamPatcher patch,plain;
@@ -60,14 +60,14 @@ int wmain(int argc,wchar_t** argv){try{
     for(int red:{0,1,2,int(kOptions[6].cap)}){
         for(bool later:{false,true}){
             Layers layers{};layers[0]=5;layers[6]=int8_t(red);layers[8]=1;
-            Check(patch.ApplyForWorldGeneration(layers,later,1500)==ParamPatcher::NativeApply::Applied&&patch.Applied(),"world-generation apply refused");
+            Check(patch.ApplyForWorldGeneration(layers,abyss_curse::Spec{},later,1500)==ParamPatcher::NativeApply::Applied&&patch.Applied(),"world-generation apply refused");
             Check(plain.Apply(layers,later),"reference apply failed");
             Check(SameTables(world,reference),"world-generation apply differs from the run's own transaction");
             Check(patch.MutationQuota(1000,quota,50),"applied red row unreadable");
             if(red==0)Check(quota==vanilla,"red layer 0 changed the red quota");
             else Check(quota[0]>vanilla[0],"red layer did not raise the depth-1 red quota");
             // A second call (the poll re-arming the same run) changes nothing.
-            Check(patch.ApplyForWorldGeneration(layers,later,1500)==ParamPatcher::NativeApply::Applied&&SameTables(world,reference),"repeated apply compounded");
+            Check(patch.ApplyForWorldGeneration(layers,abyss_curse::Spec{},later,1500)==ParamPatcher::NativeApply::Applied&&SameTables(world,reference),"repeated apply compounded");
             Check(patch.MutationQuota(1000,again,50)&&again==quota,"repeated apply moved the red quota");
             patch.Restore();plain.Restore();
             Check(world.Restored()&&reference.Restored(),"byte-exact restore failed");
@@ -85,7 +85,7 @@ int wmain(int argc,wchar_t** argv){try{
      while(restores.load()<3)std::this_thread::yield();
      const int before=restores.load();
      for(int i=0;i<200;++i){
-      const auto r=patch.ApplyForWorldGeneration(layers,false,1500);
+      const auto r=patch.ApplyForWorldGeneration(layers,abyss_curse::Spec{},false,1500);
       if(r==ParamPatcher::NativeApply::Applied)++applied;else if(r==ParamPatcher::NativeApply::Busy)++busy;else ++refused;
       Sleep(0);
      }
@@ -93,7 +93,7 @@ int wmain(int argc,wchar_t** argv){try{
      Check(busy==0,"world-generation apply timed out on the transaction lock");
      Check(refused==0,"world-generation apply refused under a concurrent restore");
      Check(restores.load()>before,"concurrent fixture did not interleave");
-     Check(patch.ApplyForWorldGeneration(layers,false,1500)==ParamPatcher::NativeApply::Applied&&SameTables(world,reference),"interleaved restore left a torn table");
+     Check(patch.ApplyForWorldGeneration(layers,abyss_curse::Spec{},false,1500)==ParamPatcher::NativeApply::Applied&&SameTables(world,reference),"interleaved restore left a torn table");
      patch.Restore();plain.Restore();Check(world.Restored()&&reference.Restored(),"final restore failed");}
     std::cout<<"{\"status\":\"PASS\",\"scenario\":\"world_generation_param_transaction\",\"vanillaRow1000\":["<<vanilla[0]<<","<<vanilla[1]<<","<<vanilla[2]<<","<<vanilla[3]<<","<<vanilla[4]<<"],\"concurrentApplied\":"<<applied<<",\"checks\":"<<checks<<",\"gameLaunched\":false}\n";
     return 0;

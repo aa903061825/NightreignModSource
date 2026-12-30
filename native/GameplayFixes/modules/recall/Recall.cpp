@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include "RecallAbi.h"
 #include "MinHook.h"
+#include "../../source/AsyncFiles.h"
 
 using DispatchFn=void(__fastcall*)(void*,int,void*);
 using RequestFn=void(__fastcall*)(void*,int);
@@ -20,6 +21,8 @@ static SRWLOCK logLock=SRWLOCK_INIT;
 static LONG requestCount=0;
 
 static void Log(const char* message,int value=0) {
+    char queued[160];
+    if(sprintf_s(queued,"%llu %s %d\n",GetTickCount64(),message,value)>0 && async_files::Append(async_files::Recall,queued))return;
     wchar_t path[MAX_PATH]{};
     GetModuleFileNameW(selfModule,path,MAX_PATH);
     wchar_t* slash=wcsrchr(path,L'\\');

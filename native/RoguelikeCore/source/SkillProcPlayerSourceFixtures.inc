@@ -48,6 +48,9 @@ int SkillProcPlayerSourceFixtures(){
  Ctor(attack.bytes.data());skill_proc::Primary(me.data(),attack.bytes.data(),-1,-1);require(Read<float>(reinterpret_cast<UP>(attack.bytes.data())+0x80)==3.36F);
  // 黑月 wave / beam rows are computed as critical hits (flag +0x10D set during the call, put back after); others untouched.
  // 2nd-heavy wave root 89762404 and 王者十字 root 89762405 too; 12003008 (original 阿史米 skill) and 1 stay plain.
+ // the afterimage's copies of those waves too; the rows beside them in its range stay plain.
+ for(int id:{209836312,209836433,209836434,209836538,8974317}){Ctor(attack.bytes.data());Put(attack.bytes.data(),8,id);critSeen=-1;skill_proc::Primary(me.data(),attack.bytes.data(),-1,-1);require(critSeen==1&&attack.bytes[0x10D]==0);}
+ for(int id:{8974316,8974318,209836311,209836313,209836432,209836435,209836537,209836539}){Ctor(attack.bytes.data());Put(attack.bytes.data(),8,id);critSeen=-1;skill_proc::Primary(me.data(),attack.bytes.data(),-1,-1);require(critSeen==0&&attack.bytes[0x10D]==0);}
  for(int id:{89762402,89762403,99646000,99646001,87800000,87800001,89762404,89762405}){Ctor(attack.bytes.data());Put(attack.bytes.data(),8,id);critSeen=-1;skill_proc::Primary(me.data(),attack.bytes.data(),-1,-1);require(critSeen==1&&attack.bytes[0x10D]==0);}
  for(int id:{89762406,12003008,1,89762401}){Ctor(attack.bytes.data());Put(attack.bytes.data(),8,id);critSeen=-1;skill_proc::Primary(me.data(),attack.bytes.data(),-1,-1);require(critSeen==0&&attack.bytes[0x10D]==0);}
  Ctor(attack.bytes.data());Put(attack.bytes.data(),8,89762402);attack.bytes[0x10D]=1;critSeen=-1;skill_proc::Primary(me.data(),attack.bytes.data(),-1,-1);require(critSeen==1&&attack.bytes[0x10D]==1);

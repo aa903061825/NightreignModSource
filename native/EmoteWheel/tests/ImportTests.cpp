@@ -35,7 +35,7 @@ int wmain(int argc, wchar_t** argv) {
     fs::create_directories(root / L"assets" / L"stickers"); fs::create_directories(picks);
     fs::copy_file(stickers / L"01.gif", root / L"assets" / L"stickers" / L"01.gif");
     fs::copy_file(stickers / L"01.gif", picks / L"same-as-builtin.gif");
-    fs::copy_file(stickers / L"03.gif", picks / L"笑.gif");
+    fs::copy_file(stickers / L"04.gif", picks / L"笑.gif");
     fs::copy_file(stickers / L"08.jpg", picks / L"图.jpeg");
     Write(picks / L"broken.png", std::vector<std::uint8_t>(64, 0x42));
     Write(picks / L"note.txt", std::vector<std::uint8_t>(16, 0x41));

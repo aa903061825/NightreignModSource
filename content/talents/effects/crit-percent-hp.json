@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"SpEffectVfxParam","id":41003321,"copy":8500202,"set":{"midstSfxId":41003321,"midstDmyId":220,"existEffectForLarge":1,"playCategory":0,"playPriority":0},"name":"Critical max HP burst"},
+    {"table":"SpEffectParam","id":41003321,"copy":7500202,"set":{"effectEndurance":0.8,"vfxId":41003321,"motionInterval":0,"changeHpRate":0,"changeHpPoint":0,"invocationConditionsStateChange1":0,"isDisableNetSync":0},"name":"Critical max HP burst"}
+  ]
+}

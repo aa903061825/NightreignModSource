@@ -96,7 +96,7 @@ inline constexpr U32 kUndoCap = 8192u;
 thread_local Saved undoBuf[kUndoCap]{};
 thread_local U32 undoTop{};
 // Must stay trivially destructible: RecipientRewardGenerate uses SEH __try/__finally (MSVC C2712).
-struct Frame { U32 base{}, n{}; };
+struct Frame { U32 base{}, n{}, appliedMask{}; };
 static_assert(std::is_trivially_destructible_v<Frame>);
 
 inline bool ItemAbi() noexcept {
@@ -293,6 +293,7 @@ inline void Apply(UP actor, bool validActor, HasEffectFn has, U32 lot, Frame& f)
     U32 iw = 0, mw = 0;
     ItemCache emptyItem{}; MagicCache emptyMagic{};
     ApplyCached(mask, hasItem ? itemCache : emptyItem, hasMagic ? magicCache : emptyMagic, f, iw, mw);
+    if (iw || mw) f.appliedMask = mask;
     const U32 sig = mask ^ (iw << 22) ^ (mw << 26);
     if (lastSig.exchange(sig, std::memory_order_relaxed) != sig || logs.fetch_add(1, std::memory_order_relaxed) < 40)
         Log("SCHOOL_ODDS|lot=%u|recipient=%p|mask=0x%06x|item_rows=%u|magic_rows=%u",

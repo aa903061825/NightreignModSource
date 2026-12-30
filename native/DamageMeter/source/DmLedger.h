@@ -6,7 +6,7 @@
 
 namespace dm {
 // Worker-owned accumulation. Popup filtering never changes lifetime counters.
-//
+
 // 异常积累有两条来源：钩子（近战，命中前后读，准确）和工作线程轮询（法术、弹体的积累不在命中函数里写）。
 // 轮询看到的变化先和钩子报过的、别人那台同步过来的（Synced）抵掉，剩下的只有在本机前后 kClaimMs 内打中过这个敌人时才算自己的，否则不认。
 // （以前没有 Synced，队友打出的积累和触发经网络同步到本机，本机 350ms 内也打中过就算成本机的；异常流队友很明显）
@@ -45,12 +45,12 @@ class Ledger {
     }
     // 本机的一次积累／触发：记数、跳百分比或爆发、记下这次触发是本机的
     void Credit(U64 target,int ailment,std::uint32_t buildup,std::uint32_t procs,float fraction,const ui::Settings& settings,U64 now) {
-        Add(BuildBleed+ailment,buildup); Add(ProcBleed+ailment,procs);
+        Add(BuildBleed+ailment,buildup); Add(ProcBleed+ailment,procs); split.Proc(target,ailment,procs);
         if (procs) NoteProc(target,ailment,true,now);
         if (settings.statusPopups) popups.Status(target,ailment,fraction,procs != 0,now);
     }
     void CreditDot(U64 target,int ailment,U64 amount,const ui::Settings& settings,U64 now) {
-        Add(Damage,amount); Add(Dot,amount); ++dotClaims;
+        Add(Damage,amount); Add(Dot,amount); split.Dot(target,amount); ++dotClaims;
         if (settings.statusPopups) popups.AilmentDamage(target,ailment,amount,now);
     }
     // a 减去 list 里能抵掉的部分（同目标同异常、时间相近）
@@ -68,6 +68,7 @@ public:
     // 一次触发后这种异常的伤害还算谁的：出血、冻伤等是一下的爆发；中毒、腐败、咒死按叠层持续时间（中毒 80 秒、腐败 30 秒）留余量
     static constexpr U64 kHoldMs[kAilments] = {3000, 3000, 90000, 45000, 3000, 3000, 35000};
     Counters total;
+    detail::Detail split;   // total 的本机伤害、触发按来源和目标分开的那份；每次发布累计时整份取走
     PopupCache popups;
     U64 procLinks = 0, procAmbiguous = 0, polledClaims = 0, polledDropped = 0, dotClaims = 0, dotUnclaimed = 0, syncedChanges = 0;
     void Apply(const game::Event& event,const ui::Settings& settings,U64 now) {
@@ -104,6 +105,8 @@ public:
             *hit = {event.target,now};
         }
         add(Damage,event.amount);
+        if (event.dot) split.Dot(event.target,event.amount);
+        else split.Hit(event.target,event.summon ? detail::SummonHit : event.skill ? detail::Art : event.source,event.attack,event.weapon,event.amount,event.direct);
         if (event.direct && event.amount) add(Hits,1);
         add(TeamPoise,event.poise);
         if (event.broke) add(TeamBreaks,1);
@@ -119,8 +122,14 @@ public:
             plain -= part;
             if (settings.statusPopups) popups.AilmentDamage(event.target,i,part,now);
         }
+        // 致命一击附带的最大生命值伤害拆出来单独跳，这一下打死了就把「击杀」写在它旁边
+        const U64 share = event.skill ? 0 : std::min<U64>(event.critShare,plain);
+        if (share && settings.popups) {
+            popups.SkillDamage(event.target,SkillCrit,share,event.kill,event.summon,now);
+            if (plain > share) popups.Damage(event.target,plain - share,false,event.summon,now,ui::Settings::kMergeMs[std::clamp(settings.popupMerge,0,3)]);
+        }
         // 技艺伤害（重演的重放、破标）单独一条带名字，不和普通伤害合并，也不当异常爆发的伤害候选
-        if (settings.popups && plain && event.skill) popups.SkillDamage(event.target,event.skill,plain,event.kill,event.summon,now);
+        else if (settings.popups && plain && event.skill) popups.SkillDamage(event.target,event.skill,plain,event.kill,event.summon,now);
         else if (settings.popups && plain) popups.Damage(event.target,plain,event.kill,event.summon,now,ui::Settings::kMergeMs[std::clamp(settings.popupMerge,0,3)]);
         if (event.secondary && event.amount && !event.skill) candidates_[nextCandidate_++ % candidates_.size()] = {event.target,event.amount,now,false};
         for (int i = 0; i < kAilments; ++i) {

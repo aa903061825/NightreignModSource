@@ -1,4 +1,4 @@
-"""Keep every stat row ("名称=数值")
+"""Every stat row ("名称=数值")
 of every card has to fit one line wherever the card shows it. Measured the way yongye_ui.cpp StatLine lays a row out:
   room = max(.45 tw, tw - nameW - 28 - icon), and the value wraps when it is wider than that.
   hover tip (DrawHoverTip, 星脉 frame): tw = 380 - 2*18 = 344, px 17; the effect's first section only
@@ -14,7 +14,8 @@ from PIL import ImageFont
 
 W = Path(__file__).resolve().parents[2]
 HEADER = W / 'out/yongye_tree.h'
-FONT = W / 'inputs/NotoSerifSC-Regular.ttf'
+FULL = W / 'inputs/NotoSerifSC-Regular.ttf'
+FONT = FULL if FULL.exists() else W.parents[1] / 'native/DamageMeter/assets/fonts/NotoSerifSC-Regular.ttf'
 PLACES = [('悬停', 17, 344, True), ('选项', 20, 390, False)]   # (where, px, text width, first section only)
 _f = ImageFont.truetype(str(FONT), 1000)
 _asc, _desc = _f.getmetrics()

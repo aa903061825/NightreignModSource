@@ -29,6 +29,7 @@ inline constexpr nri::Entry kEmoteEnglish[] = {
     {"队伍未连接，消息只有自己看得到", "Not connected to a party. Only you can see this", "隊伍未連線，訊息只有自己看得到", "パーティーに接続していません。自分にだけ表示されます"},
     {"队友还没连上表情轮盘，这句只有自己看得到", "Teammates' emote wheels aren't connected yet. Only you can see this", "隊友還沒連上表情輪盤，這句只有自己看得到", "仲間のエモートホイールがまだつながっていません。自分にだけ表示されます"},
     {"发送太快了，请稍后再试", "Too fast. Try again in a moment", "傳送太快了，請稍後再試", "送信が速すぎます。少し待ってから送ってください"},
+    {"你已被禁言，%s 解除", "You're muted until %s", "你已被禁言，%s 解除", "発言禁止中です（%s まで）"},
     {"这句话发不出去", "This message can't be sent", "這句話發不出去", "このメッセージは送信できません"},
     {"人物动作暂不可用，请站稳后再试", "Gestures aren't available right now. Stand still and try again", "人物動作暫時無法使用，請站穩後再試", "いまはジェスチャーを使えません。立ち止まってからもう一度"},
     {"队伍未连接，表情仅本地显示", "Not connected to a party. Stickers show only for you", "隊伍未連線，表情僅本地顯示", "パーティーに接続していません。スタンプは自分にだけ表示されます"},

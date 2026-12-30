@@ -27,6 +27,7 @@ template<class T>static void Put(void* p,size_t off,T v){memcpy(static_cast<unsi
 #include "SettlementTests.inc"
 #include "WylderEnchantTests.inc"
 #include "CoopSyncTests.inc"
+#include "BreakWindowTests.inc"
 int main(){
  imageBase=0x140000000;thisModule=GetModuleHandleW(nullptr);
  std::array<unsigned char,128> enemy{},unknown{},invader{};
@@ -121,7 +122,7 @@ int main(){
   before=fateCalls;fateTestSink=nullptr;assert(apply(enemy.data(),id,true));assert(fateCalls==before);fateTestSink=&MockFate;++notificationChecks;
   before=fateCalls;nested=true;assert(apply(enemy.data(),id,true));assert(fateCalls==before+1&&context.actor==ActorKind::Unknown&&context.incoming==0);++notificationChecks;
  }
- unsigned before=fateCalls;assert(apply(enemy.data(),kMappings[0].enemy,true));assert(fateCalls==before);++notificationChecks;
+ const unsigned enemyBefore=fateCalls;assert(apply(enemy.data(),kMappings[0].enemy,true));assert(fateCalls==enemyBefore);++notificationChecks;
  fateTestSink=nullptr;applyResult=true;
  vicinityTestSink=&MockStock;unsigned stockChecks=0;
  for(int id:{506,1121}){
@@ -134,7 +135,8 @@ int main(){
  vicinityTestSink=nullptr;applyResult=true;
  TestCoopRoute();
  TestRemoteAdmission();
- puts("HOSTILE_PLAYER_AILMENT_PASS|all862_dose_routes|all256_teams|poison_rot_success_and_failure|per_layer_settlement|players_allies_unknown_preserved|NOT_GAMEPLAY");
+ TestBreakWindow();
+ puts("HOSTILE_PLAYER_AILMENT_PASS|all878_dose_routes|all256_teams|poison_rot_success_and_failure|per_layer_settlement|players_allies_unknown_preserved|NOT_GAMEPLAY");
  printf("AILMENT_VICINITY_RECEIPT_PRODUCER_PASS|checks=%u|native_success_player_only|poison_rot_separate|original11_args_preserved|optional_receiver_absent|NOT_GAMEPLAY\n",stockChecks);
  printf("FATE_ENEMY_ADMISSION_PRODUCER_PASS|checks=%u|native_success_required|both_DOTs|player_unknown_failed_dose_excluded|optional_Core_absent_preserved|all11_arguments_and_nested_context_preserved|NOT_GAMEPLAY\n",notificationChecks);
  printf("PASS: %zu routes; players/unknown unchanged; all 11 ABI arguments preserved; nested TLS restored; actual NR conflict and zero-buildup routines replayed.\n",std::size(kMappings));

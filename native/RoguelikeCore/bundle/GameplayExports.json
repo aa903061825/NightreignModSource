@@ -1,5 +1,6 @@
 {
   "requiredGameplayExports": [
+    "EldenNR_PackApiV1",
     "EldenNR_AbyssFlagsV1",
     "EldenNR_AbyssRewardHealthV1",
     "EldenNR_AbyssRewardV1",

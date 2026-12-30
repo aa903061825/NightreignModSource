@@ -40,4 +40,6 @@ inline constexpr int CrimsonSkill = 41160;
 // Recluse tree 魔女幻步 (1262923) ready: local-only marker held by c0000.hks (EldenNRRecluseTreeTick) while the node
 // is on and its 12 s cooldown is over; the skill slot shows the native Enhanced loop (byte 8), image unchanged.
 inline constexpr int RecluseReadyEffect = 1263690;
+//  Wylder tree 狼袭 (1267000) ready: local-only, put on by c0000.hks after an ultimate, off when the skill is used. Same loop.
+inline constexpr int WylderWolfReadyEffect = 1267002;
 }

@@ -11,6 +11,7 @@
 // Party chat state machine: wire format, text rules, delivery (ack / retry /
 // give up), duplicates, rate limits and session changes, over a fake network.
 namespace c = ew::chat;
+namespace p = ew::protocol;
 namespace {
 unsigned checks = 0, failures = 0;
 void Check(bool value, const char* expression, int line) { ++checks; if (!value) { ++failures; std::printf("FAIL line %d: %s\n", line, expression); } }
@@ -135,7 +136,7 @@ int main() {
         // The emote frame (104 bytes) and transfer frames never look like chat.
         std::uint8_t ewm2[104]{}; ewm2[0] = 0x45; ewm2[1] = 0x57; ewm2[2] = 0x4D; ewm2[3] = 0x32; CHECK(!c::IsChat(ewm2, sizeof(ewm2)));
     }
-    {   // three players: delivery, acks, bubbles on both teammates
+    {
         Net net(3);
         CHECK(net.Say(0, "跟我来", true) == c::SubmitResult::Sent);
         net.Pump();
@@ -169,13 +170,16 @@ int main() {
         CHECK(net.Say(0, "谢谢") == c::SubmitResult::LocalOnly && Last(net.clients[0].chat)->peers == 0);
         c::Chat solo; CHECK(solo.Submit("先撤", false, "我", nullptr, 0, 5000) == c::SubmitResult::LocalOnly && Count(solo) == 1);
     }
-    {   // sender limits: interval and a window of six lines
+    {   // sender limits: interval, 4 in ten seconds, 15 a minute
         Net net(2);
-        CHECK(net.Say(0, "1") == c::SubmitResult::Sent);
+        CHECK(net.Say(0, "1") == c::SubmitResult::Sent); net.Pump();
         CHECK(net.Say(0, "2") == c::SubmitResult::TooFast);
-        for (int k = 0; k < 5; ++k) { net.now += c::SendIntervalMs; CHECK(net.Say(0, "x" + std::to_string(k)) == c::SubmitResult::Sent); net.Pump(); }
-        net.now += c::SendIntervalMs; CHECK(net.Say(0, "7") == c::SubmitResult::TooFast);
-        net.now += c::SendWindowMs; CHECK(net.Say(0, "8") == c::SubmitResult::Sent);
+        for (int k = 0; k < 3; ++k) { net.now += p::ChatIntervalMs; CHECK(net.Say(0, "x" + std::to_string(k)) == c::SubmitResult::Sent); net.Pump(); }
+        net.now += p::ChatIntervalMs; CHECK(net.Say(0, "5") == c::SubmitResult::TooFast);
+        net.now += p::WindowMs; CHECK(net.Say(0, "6") == c::SubmitResult::Sent); net.Pump();
+        unsigned sent = 0; const auto from = net.now + p::MinuteMs; net.now = from;   // a fresh minute, trying four times a second
+        for (; net.now < from + p::MinuteMs; net.now += 250) { if (net.Say(0, "y") == c::SubmitResult::Sent) ++sent; net.Tick(); net.Pump(); }
+        CHECK(sent == p::SendInMinute && net.clients[1].chat.received == 5 + sent);   // a teammate gets every one of them
         CHECK(net.Say(0, "   ") == c::SubmitResult::Invalid);
     }
     {   // receiver limits a flood that ignores the sender's own limit
@@ -185,7 +189,7 @@ int main() {
             const auto r = rx.Receive(Id(0), h, "x", net.clients[0].nonce, "队友", net.now + k * 300);
             if (r.text) ++shown;
         }
-        CHECK(shown == c::ReceiveWindowCount);
+        CHECK(shown == p::ShowInWindow);
         // Old sequence numbers and replays are not shown again.
         c::Header old; old.kind = c::Kind::Text; old.sender = Id(0); old.nonce = net.clients[0].nonce; old.receiverNonce = net.clients[1].nonce; old.sequence = 1; old.length = 1;
         const auto replay = rx.Receive(Id(0), old, "x", net.clients[0].nonce, "队友", net.now + 60000);
@@ -207,7 +211,7 @@ int main() {
         net.now += 100; net.Tick();
         CHECK(Last(net.clients[0].chat)->failed == 1 && net.clients[0].chat.PendingCount() == 0);
         c::Outgoing o; while (net.clients[0].chat.Pop(o)) {}
-        net.now += c::SendIntervalMs; CHECK(net.Say(0, "b") == c::SubmitResult::Sent); net.Pump();
+        net.now += p::ChatIntervalMs; CHECK(net.Say(0, "b") == c::SubmitResult::Sent); net.Pump();
         CHECK(Count(net.clients[1].chat) == 1 && std::string(Last(net.clients[1].chat)->text) == "b");
         // Our own rebind: the log stays, sequences restart.
         net.clients[0].nonce = 0x3333; net.clients[0].chat.SetSession(net.clients[0].id, 0x3333);

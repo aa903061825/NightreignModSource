@@ -11,6 +11,8 @@
 #include "yongye_ui.h"
 #include "odds_ui.h"
 #include "training_ui.h"
+#include "loading_tips.h"
+#include "reroll_ui.h"
 
 struct OverlayRenderTiming {
     double uiBuildMs = 0, recordMs = 0, fenceWaitMs = 0, uploadMs = 0;
@@ -51,6 +53,12 @@ public:
     OddsUI od;
     // 训练场 (the sparring ground's 训练用品 station): full screen like 出征设置, takes every key while open
     TrainingUI tr;
+    // 加载提示 : bottom left over the game's black loading screen (loading_tips.h)
+    loadtips::State tips;
+    // 潜在能力 刷新 : under the native 三选一 cards (reroll_ui.h); dll_main feeds Core's view each frame
+    rerollui::State reroll;
+    ability_reroll_abi::View rerollView{};
+    bool rerollFresh = false;
     SrvHeap heap;
     SpriteBank sprites;
     // Destroy the credits backend before the SRV heap it frees descriptors into.

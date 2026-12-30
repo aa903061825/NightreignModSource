@@ -1,0 +1,11 @@
+{
+  "text": [
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",9100056,0,"在“不死行军”发动期间受到损伤时，提升攻击力并恢复专注值",[420]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",9100056,0,"Taking damage during Immortal March boosts attack and restores FP",[420]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",9100056,0,"在「不死行軍」發動期間受到損傷時，提升攻擊力並恢復ＦＰ",[420]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",9100056,0,"「不死の行進」の発動中にダメージを受けると、攻撃力が上昇し、FPを回復する",[420]]
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":7220305,"set":{"spCategory":20,"effectEndurance":30,"physicsAttackRate":1.25,"magicAttackRate":1.25,"fireAttackRate":1.25,"thunderAttackRate":1.25,"darkAttackRate":1.25}}
+  ]
+}

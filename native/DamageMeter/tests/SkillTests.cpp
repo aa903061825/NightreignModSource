@@ -112,10 +112,59 @@ static void LedgerSkill() {
     CHECK(r.procLinks == 0);
     for (const auto& e : r.popups.Entries()) if (e.proc) CHECK(e.amount == 0);
 }
+// 致命一击附带的最大生命值伤害：总量、次数、属性照旧只记一下，跳字拆成两个数
+static void CritSharePopup() {
+    CHECK(CritShareOf(1500,1000,500) == 500 && CritShareOf(1000,1000,500) == 0 && CritShareOf(1200,1000,500) == 200);   // 扣满；原本的伤害就打死了；附带的只扣到一部分
+    CHECK(CritShareOf(1700,1000,500) == 500 && CritShareOf(800,1000,500) == 0 && CritShareOf(1500,0,0) == 0);
+    ui::Settings on;
+    game::Event hit; hit.kind = game::EventKind::Owned; hit.target = 31; hit.amount = 1500; hit.critShare = 500; hit.direct = true; hit.types[0] = 1000;
+    Ledger l; l.Apply(hit,on,1000);
+    CHECK(l.total[Damage] == 1500 && l.total[Hits] == 1 && l.total[Phys] == 1000);
+    unsigned plain = 0, crit = 0;
+    for (const auto& e : l.popups.Entries()) if (e.skill == SkillCrit) { ++crit; CHECK(e.amount == 500 && !e.kill); } else { ++plain; CHECK(e.amount == 1000 && !e.skill && !e.kill); }
+    CHECK(plain == 1 && crit == 1);
+    // 打死：「击杀」只写一次，写在致命那条上
+    Ledger k; hit.kill = true; k.Apply(hit,on,1000);
+    CHECK(k.total[Kills] == 1 && k.popups.Entries().size() == 2);
+    for (const auto& e : k.popups.Entries()) CHECK(e.kill == (e.skill == SkillCrit));
+    // 没有附带的照旧一个数；跳字关掉不跳
+    Ledger n; hit.critShare = 0; n.Apply(hit,on,1000);
+    CHECK(n.popups.Entries().size() == 1 && n.popups.Entries()[0].amount == 1500 && n.popups.Entries()[0].kill);
+    ui::Settings off; off.popups = 0; hit.critShare = 500;
+    Ledger q; q.Apply(hit,off,1000);
+    CHECK(q.total[Damage] == 1500 && q.popups.Entries().empty());
+}
+#include "DmStatusGap.h"
+#include <cstring>
+static void StatusGapTest() {
+    dm::statusgap::Trace trace;
+    dm::game::Event e{};
+    e.target=18; e.amount=10; e.direct=true; e.kind=dm::game::EventKind::Owned; e.attack=34; e.weapon=56;
+    unsigned lines=0;
+    auto log=[&](const char* fmt,auto... args) {
+        char text[256]{};
+        std::snprintf(text,sizeof text,fmt,args...);
+        CHECK(std::strstr(text,"STATUS_GAP handle=12 attack=34 weapon=56 priorMask=1 count=3"));
+        ++lines;
+    };
+    auto hit=[&](unsigned buildup,unsigned procs) {
+        e.at+=500; e.status[0].valid=(buildup||procs); e.status[0].buildup=buildup; e.status[0].procs=procs;
+        trace.Observe(e,log);
+    };
+    for(unsigned n=0;n<500;++n) hit(40,0);
+    hit(0,1); hit(0,0); hit(0,0); hit(0,0);
+    hit(30,0); hit(0,0); hit(0,0); ++e.attack; hit(0,0); --e.attack;
+    CHECK(!lines);
+    hit(40,0); hit(0,0); hit(0,0); hit(0,0);
+    for(unsigned n=0;n<100;++n) hit(0,0);
+    CHECK(lines==1);
+}
 int main() {
+    StatusGapTest();
     MarksPlacer();
     SkillPopups();
     LedgerSkill();
+    CritSharePopup();
     std::printf("RESULT SkillTests passed=%d failed=%d\n",passed,failed);
     return failed ? 1 : 0;
 }

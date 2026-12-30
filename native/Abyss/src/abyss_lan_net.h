@@ -13,6 +13,7 @@
 #include <unordered_map>
 #include <vector>
 #include "abyss_lan.h"
+#include "abyss_lan_board.h"
 #include "abyss_lan_native_invite.h"
 #include "abyss_party_net.h"
 #include "lan_party_abi.h"
@@ -31,7 +32,7 @@ inline constexpr std::uint64_t kJoinedHoldMs = 8000;
 inline constexpr std::uint64_t kGoneMs = 3000;         // an invitation unread this long was withdrawn
 inline constexpr int kMaxFriends = 64;
 inline constexpr int kFriendFlagImmediate = 4;          // k_EFriendFlagImmediate: the emulator lists LAN players here
-inline constexpr std::uint32_t kBackendEsl = 1;
+inline constexpr std::uint32_t kBackendEsl = 1, kBackendSteam = 2;
 inline constexpr int kMaxTries = 60;                    // half-second retries while a persona loads
 
 struct Row { Id id{}; PeerState state{}; float left{}; std::uint32_t error{}; std::string name; };
@@ -62,8 +63,10 @@ public:
     };
     struct Bridge { abi::StatusFn status{}; abi::JoinFn join{}; bool Ready() const { return status && join; } };
 
-    // Only a game the launcher started in LAN compatibility mode runs the worker at all.
+    // Only a game the launcher started for a LAN room runs the worker at all: on the emulator, or on real Steam
+    // (abyss_lan_board.h).
     static bool LanLaunch() {
+        if (abyss_lan_board::Launched()) return true;
         wchar_t mode[16]{};
         const DWORD n = GetEnvironmentVariableW(L"ELDENNR_LAN_MODE", mode, 16);
         return n > 0 && n < 16 && _wcsicmp(mode, L"esl") == 0;
@@ -71,6 +74,7 @@ public:
     void Start(abyss_coop::LogFn log) {
         if (started_.exchange(true)) return;
         log_ = log;
+        if ((steam_ = abyss_lan_board::Launched())) { abyss_lan_board::board.root = abyss_lan_board::Env(L"ELDENNR_LAN_RUN_ROOT"); abyss_lan_board::board.log = log; }
         HANDLE h = CreateThread(nullptr, 0, Worker, this, 0, nullptr);
         if (h) CloseHandle(h); else started_ = false;
     }
@@ -80,7 +84,7 @@ public:
     void Invite(Id id) { std::lock_guard<std::mutex> l(mutex_); if (asks_.size() < 8) asks_.push_back(id); }
     void Accept() { std::lock_guard<std::mutex> l(mutex_); accept_ = true; }
     // Offline tests: one worker step against a fake Steam and bridge.
-    void Attach(const Steam& s, const Bridge& b, abyss_coop::LogFn log = nullptr) { api_ = s; bridge_ = b; log_ = log; }
+    void Attach(const Steam& s, const Bridge& b, abyss_coop::LogFn log = nullptr, bool steam = false) { api_ = s; bridge_ = b; log_ = log; steam_ = steam; }
     void Tick(std::uint64_t now, const abyss_coop::Party& party) { Step(now, party); }
 
 private:
@@ -91,6 +95,7 @@ private:
     struct Person { std::string name; bool named{}, pictured{}, counted{}; int tries{}; std::uint64_t nextAt{}; };
     std::mutex mutex_;
     std::atomic<bool> started_{};
+    bool steam_{};   // real Steam: teammates and their records come from the launcher (set before the worker starts)
     abyss_coop::LogFn log_{};
     Steam api_{}; Bridge bridge_{};
     std::vector<Id> asks_; bool accept_{};                                   // from the render thread (mutex_)
@@ -121,12 +126,13 @@ private:
         a.request = Export<decltype(a.request)>(m, "SteamAPI_ISteamFriends_RequestUserInformation");
         a.imageSize = Export<decltype(a.imageSize)>(m, "SteamAPI_ISteamUtils_GetImageSize");
         a.imageRgba = Export<decltype(a.imageRgba)>(m, "SteamAPI_ISteamUtils_GetImageRGBA");
+        if (steam_) { a.friendCount = &abyss_lan_board::Count; a.friendAt = &abyss_lan_board::At; a.presence = &abyss_lan_board::Presence; a.setPresence = &abyss_lan_board::SetPresence; }
         Bridge b;
         b.status = Export<abi::StatusFn>(rf, abi::StatusExport);
         b.join = Export<abi::JoinFn>(rf, abi::JoinExport);
         if (!a.Ready() || !b.Ready()) return false;
         api_ = a; bridge_ = b;
-        if (log_) log_("ABYSS_LAN_API|friends=1|pictures=%u|bridge=1|invite_key=%s|reply_key=%s", unsigned(a.Pictures()), abyss_lan::InviteKey, abyss_lan::ReplyKey);
+        if (log_) log_("ABYSS_LAN_API|friends=1|steam=%u|pictures=%u|bridge=1|invite_key=%s|reply_key=%s", unsigned(steam_), unsigned(a.Pictures()), abyss_lan::InviteKey, abyss_lan::ReplyKey);
         return true;
     }
     static DWORD WINAPI Worker(void* v) {
@@ -225,7 +231,7 @@ private:
         { std::lock_guard<std::mutex> l(mutex_); asks.swap(asks_); accept = accept_; accept_ = false; }
         abi::StatusV1 st{};
         const bool bridged = bridge_.status && bridge_.status(&st) == 1 && st.version == 1 && st.size == sizeof st;
-        if (!bridged || !st.enabled || st.backend != kBackendEsl || !api_.Ready()) { if (lanWas_ || !sentInvite_.empty() || !sentReply_.empty()) Off(now); return; }
+        if (!bridged || !st.enabled || st.backend != (steam_ ? kBackendSteam : kBackendEsl) || !api_.Ready()) { if (lanWas_ || !sentInvite_.empty() || !sentReply_.empty()) Off(now); return; }
         if (!st.self) return;   // not signed in yet, or unreadable for a moment while lobbies change: keep the last picture
         if (!lanWas_) { lanWas_ = true; if (log_) log_("ABYSS_LAN_ON|self=%llu|room=%llu|owner=%llu", st.self, st.master, st.owner); }
         self_ = st.self;

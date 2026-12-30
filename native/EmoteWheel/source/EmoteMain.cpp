@@ -2,6 +2,7 @@
 #include "EmoteLibrary.h"
 #include "EmoteLog.h"
 #include "EmoteWords.h"
+#include "EmoteSilence.h"
 #include <string>
 #include <atomic>
 #include <cstdarg>
@@ -27,7 +28,9 @@ DWORD WINAPI Worker(void* argument) {
     InitializeGesture();StartOverlay(module);
     // 屏蔽词: build the list now (~0.1 s), not on the first chat line.
     {const ULONGLONG at=GetTickCount64();const unsigned n=words::List().count;Trace("WORDS","count=%u|ms=%llu",n,GetTickCount64()-at);}
-    for(;;){MaintainGestureHook();NetworkTick();OverlayTick();logger.Drain(GetTickCount64());Sleep(20);}
+    const std::wstring silenced=root+L"\\muted.txt";ULONGLONG silenceAt=0;
+    for(;;){if(GetTickCount64()>=silenceAt){silence::Read(silenced.c_str());silenceAt=GetTickCount64()+1000;}
+        MaintainGestureHook();NetworkTick();OverlayTick();logger.Drain(GetTickCount64());Sleep(20);}
 }
 }
 extern "C" __declspec(dllexport) unsigned __cdecl EmoteWheelProtocolVersion(){return ew::protocol::WireVersion;}

@@ -147,6 +147,53 @@ def merge_function_delta(parser, name, before, after, current):
     return result, evidence
 
 
+HKS_REGISTER_LIMIT = 200  # the game's Havok Script: nightreign.exe 1.3.3.0 rva 0x165ea0a cmp ebx,0xC8 (Lua 5.1 itself allows 250)
+
+
+def lua51_registers(text):
+    """(registers, first line) of the main chunk (line 0) and of every function. A big list literal at
+    top level took the main chunk to 225; loadstring accepts that, the game does not load the script (T-pose)."""
+    import struct
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', RuntimeWarning)
+        import lupa.lua51 as lua51
+    lua = lua51.LuaRuntime(encoding=None).globals()
+    dump = lua[b'string'][b'dump'](lua[b'loadstring'](text.encode('utf-8'), b'=hks'))
+    width, form, found = dump[8], '<Q' if dump[8] == 8 else '<I', []
+
+    def number(at):
+        return struct.unpack_from('<i', dump, at)[0]
+
+    def after_string(at):
+        return at + width + struct.unpack_from(form, dump, at)[0]
+
+    def function(at):
+        at = after_string(at)
+        found.append((dump[at + 11], number(at)))
+        at += 12
+        at += 4 + 4 * number(at)
+        count, at = number(at), at + 4
+        for _ in range(count):
+            kind, at = dump[at], at + 1
+            at = after_string(at) if kind == 4 else at + {0: 0, 1: 1, 3: 8}[kind]
+        count, at = number(at), at + 4
+        for _ in range(count):
+            at = function(at)
+        at += 4 + 4 * number(at)
+        count, at = number(at), at + 4
+        for _ in range(count):
+            at = after_string(at) + 8
+        count, at = number(at), at + 4
+        for _ in range(count):
+            at = after_string(at)
+        return at
+
+    if function(12) != len(dump):
+        raise ValueError('HKS_LUA51_DUMP_UNREAD')
+    return found
+
+
 def lua51_compile_check(text, name):
     """The game compiles the HKS source under Lua 5.1 limits. combo reached 205 main-chunk locals
     ("main function has more than 200 local variables"); the whole script never loaded and the character T-posed
@@ -159,6 +206,9 @@ def lua51_compile_check(text, name):
     error = runtime.eval('function(s, n) local f, e = loadstring(s, n); return e end')(text, '=' + Path(str(name)).name)
     if error:
         raise ValueError('HKS_LUA51_COMPILE_FAILED: ' + str(error))
+    over = [(count, line) for count, line in lua51_registers(text) if count >= HKS_REGISTER_LIMIT]
+    if over:
+        raise ValueError(f'HKS_TOO_MANY_REGISTERS: (registers, line; 0 = main chunk) {over[:8]}, the game takes at most {HKS_REGISTER_LIMIT - 1}; put big tables in a function')
 
 
 def hks_batch(project, group, target, output, inspect_only):

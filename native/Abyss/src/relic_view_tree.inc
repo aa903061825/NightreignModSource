@@ -93,7 +93,7 @@ int RelicUI::PickOn() const {
     if (!yy_) return -1;
     const int off = PickCount() - yongye::kPresets, p = yy_->PresetOf(coreHero_);
     if (p >= 0) return p + off;
-    return off && SameTree(coreHero_, yy_->progress.build[coreHero_], *treeKeep_) ? 0 : -1;
+    return off && SameTree(coreHero_, yy_->progress.build[coreHero_], *treeKeep_) && YongyeUI::SameDeck(yy_->deckOut[coreHero_], deckKeep_) ? 0 : -1;
 }
 int RelicUI::PickLook() const {
     if (!Picking()) return -1;
@@ -109,7 +109,7 @@ void RelicUI::UsePick(int k) {
         if (!ReqOk(Req(relic_api::OpVessel, h, k, 0, nullptr, 0))) return;
     } else {
         const int off = PickCount() - yongye::kPresets;
-        if (k < off) { if (!yy_->UseBuild(h, *treeKeep_)) { Toast("夜烬等级不足", true); Emit(AbyssUiCue::LayerLimit); return; } }
+        if (k < off) { if (!yy_->UseBuild(h, *treeKeep_, &deckKeep_)) { Toast("夜烬等级不足", true); Emit(AbyssUiCue::LayerLimit); return; } }
         else if (!yy_->presets[h][k - off].used) { Toast(std::string(YongyeUI::PresetDefault(k - off)) + "为空", true); Emit(AbyssUiCue::LayerLimit); return; }
         else if (!yy_->UsePreset(h, k - off)) { Toast("夜烬等级不足", true); Emit(AbyssUiCue::LayerLimit); return; }
         ShareTree();
@@ -228,6 +228,7 @@ void RelicUI::PollTreePeers() {
         else m.tree.reset();
     }
 }
+
 // Pump (every 0.5 s): your hero's build to Core when it changed (Core sends it to the room, and again every few seconds)
 void RelicUI::ShareTree() {
     if (!yy_ || !treeShare_) return;

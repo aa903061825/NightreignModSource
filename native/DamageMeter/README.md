@@ -23,3 +23,5 @@ pwsh -NoProfile -File .\tests\Test-Overlay.ps1
 覆盖层必需的 Noto Serif SC Regular、Semibold 和 Cinzel Bold 随附于 `assets/fonts`，见 [Noto OFL](assets/fonts/OFL.txt) 和 [Cinzel OFL](assets/fonts/OFL-Cinzel.txt)。需要更多繁中、日文字形时，可从 [Noto CJK](https://github.com/notofonts/noto-cjk) 的相应字重制作补充字库，命名为 `NotoSerifSC-Regular-i18n.ttf`、`NotoSerifSC-Semibold-i18n.ttf`，单文件不超过 8 MiB，放入同目录后重建。
 
 本模块代码采用 MIT 许可。第三方依赖包括 [Dear ImGui（MIT）](../common/imgui/LICENSE.txt) 和 [MinHook、HDE](../common/minhook/LICENSE.txt)。
+
+设置 `NR_EXE` 为本地游戏程序的完整路径，暂停与缩圈速度测试会额外核对文件字节。

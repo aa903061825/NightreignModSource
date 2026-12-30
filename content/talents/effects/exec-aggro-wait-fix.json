@@ -1,0 +1,5 @@
+{
+  "hks": [
+    {"kind":"function","name":"EldenNRVariantUpdate","lines":58,"match":"25508a9914a4fb8d83952880be338361a24936ea652fd756dbde0ebdf5cccf40","edits":[[52,2,["        EXEC_AGGRO_SEEN = false","        EXEC_AGGRO_WAIT = false"]],[50,1,["    elseif type(EXEC_AGGRO_WAIT) == \"number\" then"]],[41,1,["        -- Unset globals read as dummy (global.__index): only a number counts as a running timer.","        local wait = (type(EXEC_AGGRO_WAIT) == \"number\" and EXEC_AGGRO_WAIT or 0) - GetDeltaTime()"]]]}
+  ]
+}

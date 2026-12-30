@@ -4,10 +4,10 @@
 
 ## 生成树
 
-1. 运行 `py -3 -m pip install numpy Pillow`。将 Noto Serif SC 的 `NotoSerifSC-Regular.ttf` 放进 `inputs/`。按 `scripts/tree/icon_pick.py` 的 `ATLASES` 准备 `inputs/vanilla-menu/{01_common_h-sblytbnd-dcx,dlc01}` 下的布局、`png/` 下的同名图集和 `port-icons/`。角色图标放 `art-icons/cut/`、`data/icons-extra/`、`data/icons-r66/cut/`。字体和全部图像自行取得。
-2. 复用附带的树可直接运行 `py -3 scripts/tree/tree_gen.py`，得到 `out/yongye_tree.h`。`tree_v11_content.py` 定义节点和英雄信息，`tree_v11_gen.py` 排列分支并验证图标，`card_fit.py` 检查卡片宽度。生成的表由 [Abyss](../../native/Abyss/) 使用。
+1. 用 Python 3.11 安装 numpy、Pillow，将 NotoSerifSC-Regular.ttf 放在 `inputs/`。图标按本副本深渊的 yongye_icons.h 核对，生成头文件无需菜单图。
+2. 复用附带的树可直接运行 `py -3 scripts/tree/tree_gen.py`，得到 `out/yongye_tree.h`。默认输入会再应用 `data/card_edits.json` 的卡片修订。`tree_v11_content.py` 定义节点和英雄信息，`tree_v11_gen.py` 排列分支并验证图标，`card_fit.py` 检查卡片宽度。生成的表由 [Abyss](../../native/Abyss/) 使用。
 3. 如果需要从设计脚本重新编辑，先运行 `py -3 scripts/tree/trees.py`。它调用 `tree_ut.py`，覆盖上述树、出击行与武器复制方案，再执行第 2 步。另备 `inputs/EquipParamWeapon.jsonl`（每行 id 和 cells）、`inputs/hero-relic-lines.md`、`inputs/scripts/hero_trees_v12.json`（旧树原生绝招）、`inputs/data/` 下的 `nr-zhocn-item-fmg.json`、`skill-weapon-compat.json`、`r25-gear-view.json`、`r27-carry-icons.json`、`r34-relic-gear.json`，以及 `data/v32-gear.json`、`data/pots-v44.json`、`data/inv/hero-status{,-malenia}.json`。这些文件分别提供装备、兼容性、图标、遗物、壶和角色基准值。
-4. 可选的 `py -3 scripts/tree/tree_remap.py` 将新头与自备的 `data/yongye_tree.t46-shipped.h` 和 `data/yongye_tree.t51-shipped.h` 按角色、同名节点次序对齐，输出 `out/yongye_tree_prev.h`。
+4. 可选的 `py -3 scripts/tree/tree_remap.py` 将新头与自备的 `data/yongye_tree.t46-shipped.h` 以及 `t51` 到 `t70` 的同名头文件按角色、同名节点次序对齐，输出 `out/yongye_tree_prev.h`。
 
 ## 出击与合并
 
@@ -18,3 +18,19 @@
 ## 全知学派与全能信仰
 
 两项选择各提升 12% 威力，不提高特定学派的掉落率。数据在 data/schools_spec.json 和十名角色的选项中。参数操作见 [all_schools.json](all_schools.json)。重算用 `py -3 all_schools.py <改动前的参数文件> <新目录> <NR字段定义目录>`，需先构建 InspectParamRows。
+
+布局可运行 `py -3 scripts/tree/even_layout.py`。动作、特效脚本见 [authoring](authoring/)，按 [通用说明](../README.md) 准备本地输入。
+
+- `raider-abilities` 在输入目录的 `source` 下读取本地 TAE、行为图、`physical` 动作和 `names.txt`。用 `py -3 actions.py 输入目录` 生成动作，`py -3 graph.py 输入目录` 生成行为。需要 TaeEventDump、TaeMergeTool 和 HavokGraphMergeTool。
+- `recluse-cocktail-buffs` 用 `pwsh -File generate.ps1 -SourcePath 路径` 处理对应版本的 c0000.anibnd.dcx。需 BinderMergeTool 和 TaeExactEventEditTool。脚本校验原始容器和 14 个 TAE 成员的变更范围。
+- `astra-starlight` 从 `tae-src` 读取 13 个本地 TAE 文件。执行 `py -3 redirect.py` 将指定的 Type 96 特效编号替换成自用编号，保留原件。
+
+## 野兽与追踪者
+
+野兽连续踢墙跳跃的片段用于 `c9997.hks`。天赋树 71 将踢墙跳跃并入绝招，兽口衔剑改为零点。旧存档按节点映射。王狼合体伤害和追踪者的连翻重斩、残影释放参数见 [效果顺序](../order.json)。
+
+用 PowerShell 7 和自备的 Andre.SoulsFormats 读取同版动作包中的 a39 和 a318。生成的 a318 替换成员 5000318。
+
+```powershell
+pwsh -File authoring/wylder-chase.ps1 -Source a39.tae -Target a318.tae -SoulsFormatsDll Andre.SoulsFormats.dll -OutputFile chase.tae
+```

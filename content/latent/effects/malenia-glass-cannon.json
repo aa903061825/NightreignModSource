@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":8976200,"set":{"magParamChange":1,"miracleParamChange":1,"shamanParamChange":1}},
+    {"table":"SpEffectParam","id":8979011,"set":{"changeHpRate":-5}}
+  ]
+}

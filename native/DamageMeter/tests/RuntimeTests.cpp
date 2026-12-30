@@ -87,8 +87,43 @@ void PoiseAndMemory() {
     put(registry.data(),dataAddress); put(data.data(),dataVt); put(data.data()+8,actorAddress);
     const std::uint32_t hp=45, maximum=100; put(data.data()+0x140,hp); put(data.data()+0x144,maximum);
     auto victim=native::ActorHp(base,actorAddress); CHECK(victim.valid && victim.enemy && victim.hp==45 && victim.maximum==100);
+    put(actor.data(),base+0x02C307F8ULL);
+    put(actor.data()+0x70,600030130u);
+    for (auto row : {0u,600029999u,600040000u,0xffffffffu}) {
+        put(actor.data()+0x68,row);
+        CHECK(!native::ModuleHp(base,dataAddress).enemy);
+    }
+    for (auto row : {600030000u,600030130u,600039999u}) {
+        put(actor.data()+0x68,row);
+        const auto sinner=native::ModuleHp(base,dataAddress);
+        CHECK(sinner.valid && sinner.enemy && sinner.handle==handle);
+        CHECK(!native::ActorHp(base,actorAddress).enemy); // not a boss or a lock-on poise bar
+    }
+    put(actor.data(),enemyVt);
     put(data.data()+8,registryAddress); CHECK(!native::ActorHp(base,actorAddress).valid);
     put(data.data()+8,actorAddress); const std::uint32_t zero=0; put(data.data()+0x144,zero); CHECK(!native::ActorHp(base,actorAddress).valid);
+    {   // 破韧破免窗口：效果链表里找 9797000／9797002–9797016
+        alignas(8) std::array<unsigned char,0x200> chr{}; alignas(8) std::array<unsigned char,0x20> manager{};
+        alignas(8) std::array<std::array<unsigned char,0x70>,3> node{}; alignas(8) std::array<std::array<unsigned char,0x20>,3> row{};
+        const auto at=[](auto& a){ return reinterpret_cast<U64>(a.data()); };
+        const auto effect=[&](std::size_t i,std::int32_t id,float seconds,float whole,std::uint32_t flags){
+            put(node[i].data(),at(row[i])); put(node[i].data()+8,id); put(node[i].data()+0x4C,seconds); put(node[i].data()+0x68,flags); put(row[i].data()+8,whole); };
+        const U64 self=at(chr), none=0, mgr=at(manager); float left=9, total=9;
+        put(chr.data()+0x190,mgr); put(manager.data()+0x10,self);
+        CHECK(native::BreakWindow(self,left,total)==0 && left==0 && total==0);                       // 身上什么都没有
+        put(manager.data()+8,at(node[0])); put(node[0].data()+0x38,at(node[1])); put(node[1].data()+0x38,at(node[2])); put(node[2].data()+0x38,none);
+        effect(0,90000,-1.0f,-1.0f,0); effect(1,9797000,6.5f,10.0f,0); effect(2,9797001,9.0f,10.0f,0);  // 免疫行、窗口、备用号
+        CHECK(native::BreakWindow(self,left,total)==1 && left==6.5f && total==10.0f);
+        effect(2,9797016,80.0f,85.0f,0); CHECK(native::BreakWindow(self,left,total)==1 && left==80.0f && total==85.0f);   // 复破换行：取剩得多的
+        effect(2,9797016,80.0f,85.0f,0x80000000u); CHECK(native::BreakWindow(self,left,total)==1 && left==6.5f);           // 正在移除的不算
+        effect(1,9797000,0.0f,10.0f,0); CHECK(native::BreakWindow(self,left,total)==0);                                   // 到时间了
+        effect(1,9797000,std::numeric_limits<float>::quiet_NaN(),10.0f,0); CHECK(native::BreakWindow(self,left,total)==0);
+        effect(1,9797000,6.5f,-1.0f,0); CHECK(native::BreakWindow(self,left,total)==0);                                   // 没有时长的行不画
+        effect(1,9797000,12.0f,10.0f,0); CHECK(native::BreakWindow(self,left,total)==1 && left==10.0f);
+        put(node[2].data()+0x38,at(node[0])); CHECK(native::BreakWindow(self,left,total)==-1);                            // 链表成环
+        put(node[2].data()+0x38,none); put(manager.data()+0x10,mgr); CHECK(native::BreakWindow(self,left,total)==-1);     // 管理器不是它的
+        CHECK(!ui::IsBreakEffect(9796999) && !ui::IsBreakEffect(9797001) && !ui::IsBreakEffect(9797017) && ui::IsBreakEffect(9797002));
+    }
     U64 bad=1; CHECK(!native::Read(1,bad)); CHECK(!native::ValidateGame(base));
     CHECK(native::SameHandle(0xFFFFFFFF10000123ULL,0x10000123ULL));
     CHECK(!native::SameHandle(0x10000123ULL,0x10000124ULL));
@@ -158,6 +193,15 @@ void PolledAilments() {
     mix.Apply(both,on,1200); CHECK(mix.total[Damage]==370 && mix.total[Unattr]==30);
 }
 void PopupAndLedger() {
+    {   // 明细和累计同进同出：直接命中、召唤物、技艺、持续伤害、认领来的异常伤害
+        Ledger l; ui::Settings on; game::Event e; e.kind=game::EventKind::Owned; e.target=77; e.direct=true; e.amount=100; e.source=dm::detail::Skill; e.attack=5; e.weapon=6;
+        l.Apply(e,on,1000); auto s=e; s.summon=true; s.amount=30; l.Apply(s,on,1001); auto a=e; a.direct=false; a.skill=SkillRestage; a.amount=20; l.Apply(a,on,1002);
+        auto t=e; t.direct=false; t.dot=true; t.amount=7; l.Apply(t,on,1003); game::Event p; p.kind=game::EventKind::Owned; p.target=77; p.status[0]={9,1,1,true}; l.Apply(p,on,1004);
+        game::Event u; u.kind=game::EventKind::Unattributed; u.target=77; u.dot=true; u.amount=50; u.ailmentDamage[0]=40; l.Apply(u,on,1005);
+        const auto& d=l.split; CHECK(d.Damage()==l.total[Damage] && l.total[Damage]==197 && l.total[Unattr]==10);
+        CHECK(d.sources[dm::detail::Skill].damage==100 && d.sources[dm::detail::SummonHit].damage==30 && d.sources[dm::detail::Art].damage==20 && d.sources[dm::detail::DotTick].damage==47 && l.total[Dot]==47);
+        U64 hits=0; for (const auto& x : d.sources) hits+=x.hits; CHECK(hits==l.total[Hits] && d.targets.size()==1 && d.targets[0].part.procs[0]==1 && d.best.attack==5 && d.best.weapon==6);
+    }
     PopupCache popups; popups.Damage(9,100,false,false,1000,2000); popups.Expire(2600,2000);
     CHECK(popups.Entries().size()==1); popups.Damage(9,200,false,false,2600,2000);
     CHECK(popups.Entries().size()==1 && popups.Entries()[0].amount==300 && popups.Entries()[0].hits==2);
@@ -296,7 +340,31 @@ void QueueAndIntervals() {
     std::printf("QUEUE_STRESS attempted=%u accepted=%llu consumed=%llu duplicate_or_torn=0\n",producers*perProducer,accepted.load(),consumed);
 }
 }
+#include "../source/DmHitGap.h"
+static void HitGapTest() {
+    dm::hitgap::Trace trace;
+    std::atomic<unsigned> budget{2};
+    unsigned lines=0;
+    auto sink=[&](const char* fmt,auto... values) {
+        char row[300]{};
+        std::snprintf(row,sizeof row,fmt,values...);
+        CHECK(std::strstr(row,"HIT_HP_GAP handle=12 attack=34 weapon=56 expected=100 before=200 after=200"));
+        ++lines;
+    };
+    auto hit=[&](unsigned time,unsigned hp){trace.Observe(time,0x12,34,56,100,200,hp,budget,sink);};
+    for (unsigned i=0;i<500;++i) hit(i*250,100);
+    CHECK(lines==0);
+    hit(130000,200); hit(130500,200); hit(131000,200);
+    CHECK(lines==1);
+    for(unsigned i=0;i<200;++i) hit(131001+i*10,200);
+    CHECK(lines==1);
+    hit(140000,200); hit(140100,100); hit(140500,200); hit(141000,200);
+    CHECK(lines==1);
+    hit(141500,200); hit(146000,200); hit(146500,200); hit(147000,200);
+    CHECK(lines==2 && budget==0);
+}
 int main() {
+    HitGapTest();
     NamesAndWire(); BaselinesAndDiscard(); PoiseAndMemory(); PopupAndLedger(); QueueAndIntervals();
     std::printf("RESULT RuntimeTests pass=%u fail=%u\n",checks-failures,failures);
     return failures?1:0;

@@ -1,0 +1,23 @@
+{
+  "params": [
+    {"table":"AtkParam_Npc","id":10100,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10110,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10120,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10121,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10130,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10150,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10170,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10171,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10200,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10250,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10300,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10301,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10302,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10303,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10304,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10305,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10307,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10310,"set":{"subCategory5":130}},
+    {"table":"AtkParam_Npc","id":10450,"set":{"subCategory5":130}}
+  ]
+}

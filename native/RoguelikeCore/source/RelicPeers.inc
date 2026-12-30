@@ -5,7 +5,7 @@
 // 非常规遗物失效), the run id (RelicRunSave.inc) and the run's mode / depth (a member settles by the owner's,
 //         see RunInfo below). Each machine checks every teammate's relic with Legal() and its
 //         socket (bad bit per socket = 非常规; 自制 = the relic's own flag) and hands the list to Abyss (EldenNR_RelicPeersV1).
-// The room's switches = the owner's (「只跟随房主生效」; had everyone's OR'd), this machine's when alone,
+// The room's switches = the owner's  , this machine's when alone,
 //         when it is the owner or while the owner is silent; fixed from 出击 to the hub (RelicSystem.h legalHold).
 //   击杀  a 强敌 / 夜晚首领 / 群体首领的成员 died near this machine (actor loaded): kind + rune base, to everyone. A teammate who got the same
 // kill as a far one pays it up to the 强敌 rate (eng::MatchFar; 猎首).
@@ -15,11 +15,22 @@
 //         over (EldenNR_TreeShareV1, its tree_share.h; Core never reads it), back to Abyss as EldenNR_TreePeersV1. Older Cores
 //         drop it (unknown type; past their receive buffer).
 //  潜在能力十张 (AbilityBatch10.inc): TRescue = type 10 (指巫女 / 协力)
+namespace morgott { inline bool Take(std::uint64_t,const U8*,int,ULONGLONG) noexcept; }
+namespace hawk { inline bool Take(std::uint64_t,const U8*,int,ULONGLONG) noexcept; }
+namespace general_v1 { inline void Mirror(UP) noexcept; inline bool Receive(std::uint64_t,const U8*,int,ULONGLONG) noexcept; }
+namespace ph {
+ inline bool Take(std::uint64_t,const U8*,int,ULONGLONG) noexcept;
+ inline void Network(const sinner_invasion::coop::PartyV1&,ULONGLONG) noexcept;
+ inline void Alone() noexcept;
+}
 namespace ab10 { bool PeerTake(std::uint64_t from, const U8* buf, int n) noexcept; void PeerTick(const sinner_invasion::coop::PartyV1& p, ULONGLONG now) noexcept; }
 } // namespace relic_sys (temp close for recluse_tree decl)
+namespace blind_sword { inline bool Take(std::uint64_t,const U8*,int) noexcept; }
 namespace recluse_tree { bool PeerTake(std::uint64_t from, const U8* buf, int n) noexcept; void PeerTick(const sinner_invasion::coop::PartyV1& p, ULONGLONG now) noexcept; }
-// 流浪商人 (WeaponSell.h): type 13 = the sender's orb locks (锁定) and whether it carries 任务：流浪商人
-namespace weapon_sell { bool PeerTake(std::uint64_t from, const U8* buf, int n) noexcept; void PeerTick(const sinner_invasion::coop::PartyV1& p, ULONGLONG now) noexcept; void Tick(ULONGLONG now) noexcept; }
+// 流浪商人 (WeaponSell.h): type 13 = quest, guard setting and 放行; 26 = waiting sales and shares. Scope peer state before receiving a new room.
+namespace weapon_sell { bool PeerTake(std::uint64_t from, const U8* buf, int n) noexcept; void PeerTick(const sinner_invasion::coop::PartyV1& p, ULONGLONG now) noexcept; void PeerRoom(const sinner_invasion::coop::PartyV1& p) noexcept; }
+// 队友骑大狗 (BeastRide.inc): types 19 (a rider) and 20 (a beast's seats)
+namespace beast_ride { bool PeerTake(std::uint64_t from, const U8* buf, int n) noexcept; void PeerTick(const sinner_invasion::coop::PartyV1& p, ULONGLONG now) noexcept; }
 namespace relic_sys {
 namespace peers {
 namespace C = sinner_invasion::coop;
@@ -27,7 +38,7 @@ using Id = std::uint64_t;
 inline constexpr int Channel = 19825;
 inline constexpr U32 Magic = 0x31504C52u;   // "RLP1"
 inline constexpr U8 Version = 2;
-enum Type : U8 { TLoadout = 1, TKill = 2, TSeen = 3, TCounted = 4, TBuffs = 5, TStats = 6, TTree = 8, TRows = 9 };   // TStats, TTree, TRows (7 = the tree line's TAid): older Cores drop them
+enum Type : U8 { TLoadout = 1, TKill = 2, TSeen = 3, TCounted = 4, TBuffs = 5, TStats = 6, TTree = 8, TRows = 9, THawk = 14, TAncestral = 15, TPlayerHero = 18, TStyle = 21, TBlindSword = 22, TMorgott = 23, TPacks = 80 };   // v27 TStats,  TTree,  TRows (7 = the tree line's TAid): older Cores drop them
 inline constexpr ULONGLONG TickMs = 100, EveryMs = 3000, MaskMs = 2000, StaleMs = 15000, AcceptMs = 1000, StatsMs = 60000, TreeEveryMs = 5000;
 // the last row needs only its own bits, so the 塔之镇 row fits in the length older Cores send and take (they drop another
 // length, and a member would then count no 据点 at all); they never look at its bits
@@ -40,6 +51,8 @@ struct Kill { Head h; U8 kind, pad[3]; float base; U32 run; };
 struct Mask { Head h; U32 run; U8 bits[kMaskBytes]; };
 struct Buffs { Head h; std::uint64_t bits; };
 struct StatsMsg { Head h; U8 level, hero, pad[2]; std::uint16_t base[8], total[8]; };
+struct StyleMsg { Head h; U8 level[::style::Count]; };   // automatic levels, pad[0] reserved, pad[1]==1 for the Executor's 大狗嚼嚼嚼 x5
+static_assert(sizeof(StyleMsg)==44 && offsetof(StyleMsg,level)==28 && offsetof(Head,pad)==6);
 struct TreeMsg { Head h; U32 size; U8 blob[relic_api::kTreeBlob]; };   // sent as 32 + size bytes
 struct RowEnt { U32 id; U8 n; };   // nodes of id on the sender's (bits 0-6), bit 7 kRemoveOnly
 struct RowsMsg { Head h; std::uint16_t n, pad; RowEnt e[rowsync::kMax]; };   // sent as 32 + 5 n bytes, ids ascending
@@ -114,7 +127,7 @@ struct Net {
     }
 };
 
-struct Mate { Id steam{}; ULONGLONG at{}; U32 seq{}, bad{0xFFu}, run{}; U8 legal{}, info{}; relic_api::Peer p{}; bool hasStats{}; relic_api::Stats st{}; U8 bow{}; };   // bow: StatsMsg pad[0]
+struct Mate { Id steam{}; ULONGLONG at{}; U32 seq{}, bad{0xFFu}, run{}; U8 legal{}, info{}, weaponStage{}; relic_api::Peer p{}; bool hasStats{}; relic_api::Stats st{}; U8 bow{}; bool sword{}; bool hasStyle{}; U8 style[::style::Count]{}; bool chew{}; };   // bow:  StatsMsg pad[0]; sword:  pad[1]
 inline SRWLOCK lock = SRWLOCK_INIT;   // mates: the game thread writes, Abyss reads
 inline Mate mates[5]{};
 inline U32 mateN{};
@@ -134,6 +147,7 @@ struct State {
     bool member{};      // a member whose owner's Core answers
     std::uint64_t buffBits{}; U32 bseq{}, buffPuts{}, buffTakes{}; ULONGLONG buffAt{}, scanAt{}; U8 rosterAbi{2};   // 天赋树效果 (Mirror below)
     ULONGLONG ownAt{}, statsSentAt{}; U32 statsSig{}, statsLogs{};   // 能力值
+    ULONGLONG styleAt{}; U32 styleSig{}, styleLogs{};                 // 潜在能力倾向
     ULONGLONG treeAt{}; U32 treeGen{}, treeSeq{};                     // 天赋树
     ULONGLONG rowsAt{}, rowsCountAt{}; U32 rowsSig{}, rseq{}, rowsSent{}, rowsTakes{}, rowsPuts{}, rowsLogs{}, rowsBad{}; U8 rowsAbi{2};   // 队友副本对齐
 };
@@ -158,14 +172,23 @@ inline constexpr std::array<int, 36> kMirror{
     1260083, 1260259, 1260262, 1260263,                                                          // 骨矛血焰 ×2, 骨矛圣附魔 ×2
     1260092, 1260154, 1260167,                                                                   // 镜水, 迅步 ×2 (NCUTSwiftTick reads 1260154)
     1263676};                                                                                    // 隐士: 血棘爆发特效 (1263669 走原生同步)
-static_assert(kMirror.size() <= 64);
+// Two untagged local-only incantation boosts absent from kMirror. Send their presence
+// only for this card. A copy only cleans up rows it actually put on for this purpose.
+inline constexpr U32 oathOnly[]{1260159, 1260166};
+static_assert(kMirror.size() + std::size(oathOnly) <= 64);
 inline constexpr ULONGLONG BuffEveryMs = 2000, ScanMs = 1000;
-struct Copy { Id steam{}; std::uint64_t bits{}; U32 seq{}; ULONGLONG at{}; UP actor{}; std::uint64_t handle{}; };
+struct Copy { Id steam{}; std::uint64_t bits{}; U32 seq{}; ULONGLONG at{}; UP actor{}; std::uint64_t handle{};
+    all_knowing::Watch oath{}; U8 mirrored{};
+};
 inline Copy copies[5]{};
 inline std::uint64_t OwnBuffs() noexcept {
     const UP me = LocalPlayer(); if (!me) return 0;
     std::uint64_t bits = 0;
     for (std::size_t i = 0; i < kMirror.size(); ++i) if (SN::HasEffect(me, U32(kMirror[i]))) bits |= std::uint64_t{1} << i;
+    if (all_knowing::enabled && HasAbility(me, all_knowing::Card)) {
+        for (size_t i = 0; i < std::size(oathOnly); ++i)
+            if (SN::HasEffect(me, oathOnly[i])) bits |= std::uint64_t{1} << (kMirror.size() + i);
+    }
     return bits;
 }
 inline void TakeBuffs(Id from, const Buffs& m, ULONGLONG now) noexcept {
@@ -211,6 +234,7 @@ inline bool OwnStats(relic_api::Stats& o) noexcept {
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     const int hero = Hero(); o.hero = hero >= 0 ? static_cast<U8>(hero) : 0xFF;
     for (int k = 0; k < 8; ++k) o.total[k] = static_cast<std::uint16_t>(std::clamp(int(o.base[k]) + add[k], 0, 999));
+    all_knowing::ForReader(me, pg, o.total[5], o.total[6]);
     return true;
 }
 inline void TakeStats(Id from, const StatsMsg& m) noexcept {
@@ -222,11 +246,55 @@ inline void TakeStats(Id from, const StatsMsg& m) noexcept {
         t = relic_api::Stats{}; t.steam = from; t.level = m.level; t.hero = m.hero;
         memcpy(t.base, m.base, sizeof t.base); memcpy(t.total, m.total, sizeof t.total);
         mates[i].hasStats = true; mates[i].bow = m.pad[0] <= 100 ? m.pad[0] : 0;
+        const bool sword = m.pad[1] == 1, turned = mates[i].sword != sword; mates[i].sword = sword;
         ReleaseSRWLockExclusive(&lock);
+        if (turned) Log("DRAW_SWORD_PEER|from=%llx|qualified=%u", from, unsigned(sword));
         if (changed && s.statsLogs < 400) { ++s.statsLogs; Log("RELIC_PEER_STATS|from=%llx|lv=%u|%u,%u,%u,%u,%u,%u,%u,%u", from, unsigned(m.level), m.total[0], m.total[1], m.total[2], m.total[3], m.total[4], m.total[5], m.total[6], m.total[7]); }
         return;
     }
     ReleaseSRWLockExclusive(&lock);   // not on the list yet: its next one (every 3 s) lands after its loadout
+}
+inline void TakeStyle(Id from, const StyleMsg& m) noexcept {
+    for (const U8 v : m.level) if (v > 100) { ++s.dropped; return; }
+    const bool chew = m.h.pad[1] == 1;
+    U8 level[::style::Count]; memcpy(level, m.level, sizeof level);
+    if (level[::style::Jump] == 99) level[::style::Jump] = 0;   // legacy hand selection, keep every other level
+    AcquireSRWLockExclusive(&lock);
+    for (U32 i = 0; i < mateN; ++i) {
+        if (mates[i].steam != from) continue;
+        const bool changed = !mates[i].hasStyle || mates[i].chew != chew || memcmp(mates[i].style, level, sizeof level) != 0;
+        memcpy(mates[i].style, level, sizeof level); mates[i].chew = chew; mates[i].hasStyle = true;
+        ReleaseSRWLockExclusive(&lock);
+        if (changed && s.styleLogs < 200) {
+            ++s.styleLogs; ::style::Level l; memcpy(l.v, level, sizeof l.v); l.chew = chew; char text[240]; ::style::Print(text, sizeof text, l);
+            Log("RELIC_PEER_STYLE|from=%llx|level=%s", from, text);
+        }
+        return;
+    }
+    ReleaseSRWLockExclusive(&lock);
+}
+// a teammate's levels as its Core sent them; false = none heard (an older Core): no lean for it
+bool RecipientStyle(UP actor, U8* out, bool& chew) noexcept {
+    const bool abi = s.rosterAbi == 1 || (s.rosterAbi == 2 && SN::RosterAbi());
+    const Id steam = actor && abi ? SN::SteamOf(actor) : 0;
+    if (!steam) return false;
+    bool ok = false;
+    AcquireSRWLockShared(&lock);
+    for (U32 i = 0; i < mateN && !ok; ++i) if (mates[i].steam == steam && mates[i].hasStyle) { memcpy(out, mates[i].style, ::style::Count); chew = mates[i].chew; ok = true; }
+    ReleaseSRWLockShared(&lock);
+    return ok;
+}
+// 亮出你的剑 : this player may be offered it / a teammate may, as its Core sent it. An older Core sends 0: not offered.
+inline U8 OwnSword() noexcept { return ::draw_sword::Snapshot().Qualified() && !::reward_eligibility::Has(LocalPlayer(), ::draw_sword::Card) ? 1 : 0; }
+bool RecipientSword(UP actor) noexcept {
+    const bool abi = s.rosterAbi == 1 || (s.rosterAbi == 2 && SN::RosterAbi());
+    const Id steam = actor && abi ? SN::SteamOf(actor) : 0;
+    if (!steam) return false;
+    bool ok = false;
+    AcquireSRWLockShared(&lock);
+    for (U32 i = 0; i < mateN && !ok; ++i) ok = mates[i].steam == steam && mates[i].sword;
+    ReleaseSRWLockShared(&lock);
+    return ok;
 }
 inline void OwnStatsTick(ULONGLONG now) noexcept {
     if (now - s.ownAt < 500) return; s.ownAt = now;
@@ -255,9 +323,18 @@ inline U8 Check(const Loadout& m) noexcept {
 }
 inline void Clear() noexcept { AcquireSRWLockExclusive(&lock); mateN = 0; treeN = 0; ReleaseSRWLockExclusive(&lock); ::run_record::PeerClear(); }
 inline Head Make(Type t, const C::PartyV1& p, U32 seq) noexcept { Head h{}; h.magic = Magic; h.version = Version; h.type = t; h.seq = seq; h.lobby = p.lobby; h.self = p.self; return h; }
+inline StyleMsg EncodeStyle(const ::style::Level& l, const C::PartyV1& p, U32 seq) noexcept {
+    StyleMsg m{}; m.h = Make(TStyle, p, seq); m.h.pad[1] = U8(l.chew);
+    for (U32 k = 0; k < ::style::Count; ++k) m.level[k] = U8((l.v[k] + 2) / 5 * 5);
+    return m;
+}
+inline U32 StyleSignature(const StyleMsg& m) noexcept {
+    return Hash(m.level, sizeof m.level) ^ (m.h.pad[1] == 1 ? 0x9E3779B1u : 0u);
+}
 inline void SendAll(const C::PartyV1& p, const void* m, U32 n) noexcept {
     for (U32 i = 0; i < p.count && i < 6; ++i) if (p.members[i] && p.members[i] != p.self) { if (s.net.Send(p.members[i], m, n)) ++s.sent; else ++s.failed; }
 }
+#include "PackPeers.inc"
 inline void Take(Id from, const Loadout& m, ULONGLONG now) noexcept {
     const U8 bad = Check(m);
     AcquireSRWLockExclusive(&lock);
@@ -268,6 +345,8 @@ inline void Take(Id from, const Loadout& m, ULONGLONG now) noexcept {
     if (older) { ReleaseSRWLockExclusive(&lock); return; }   // both Steam APIs carry each message: an older one late
     const U8 legal = static_cast<U8>(m.legal & 3);   // a Core sends 0 / 1: its one switch = 非常规
     const bool changed = fresh || m.h.seq != x.seq || legal != x.legal;
+    // Bits 2..3 in the loadout rule byte: none / up to purple / all.
+    x.weaponStage = static_cast<U8>((m.legal >> 2) & 3);
     x.at = now; x.seq = m.h.seq; x.run = m.run; x.legal = legal; x.info = m.info;
     x.p.steam = from; x.p.seq = m.h.seq; x.p.hero = m.hero < kHeroes ? m.hero : 0xFF; x.p.has = m.has; x.p.bad = bad; x.p.legal = legal;
     for (int k = 0; k < kSlots; ++k) x.p.rec[k] = ((m.has >> k) & 1) ? m.rec[k] : Rec{};
@@ -298,10 +377,16 @@ inline void TakeTree(Id from, const TreeMsg& m, ULONGLONG now) noexcept {
     if (changed) Log("RELIC_PEER_TREE|from=%llx|seq=%u|size=%u", from, m.h.seq, m.size);
 }
 // what we have on now (the hero we play, its active vessel)
+inline U8 WeaponStage(U32 spins) noexcept { return spins >= 6 ? 2 : spins >= 3 ? 1 : 0; }
+inline U8 LoadoutRules() noexcept {
+    const U8 flags = static_cast<U8>(legalLocal.load() & 3);
+    if (!eng::on.load(std::memory_order_acquire) || eng::cur.e != eng::Gamble) return flags;
+    return static_cast<U8>(flags | (WeaponStage(::lottery::runSpins.load()) << 2));
+}
 inline Loadout Own(const C::PartyV1& p) noexcept {
     Loadout m{}; m.h = Make(TLoadout, p, 0);
     const int hero = Hero(); m.hero = hero >= 0 ? U8(hero) : 0xFF;
-    m.legal = legalLocal.load(); m.run = s.run; m.info = s.info;
+    m.legal = LoadoutRules(); m.run = runsave::PublishedRun(); m.info = s.info;
     if (hero >= 0) {
         Shared l;
         const U32* e = store.equip[hero][store.active[hero] % kVessels];
@@ -309,6 +394,7 @@ inline Loadout Own(const C::PartyV1& p) noexcept {
     }
     return m;
 }
+#include "StyleRelics.inc"   //  潜在能力倾向: the styles our relics name
 // 据点 sets as bits (unit x 10 + instance)
 inline void ToBits(const std::uint16_t* m, U8* bits) noexcept {
     memset(bits, 0, kMaskBytes);
@@ -397,6 +483,7 @@ inline U32 WatchOn(UP chr, U32* out, U32 cap) noexcept {   // copy_row_watch row
 }
 inline bool OwnRows(ULONGLONG now) noexcept {
     const UP me = LocalPlayer(); if (!me) return false;
+    rowsync::Touch(me,draw_sword::Card);
     { U32 w[64]; const U32 wn = WatchOn(me, w, 64);
       if (wn) { AcquireSRWLockExclusive(&rowsync::lock); for (U32 i = 0; i < wn; ++i) rowsync::Add(w[i], false, now); ReleaseSRWLockExclusive(&rowsync::lock); } }
     struct Id2 { U32 id; U8 put; } ids[rowsync::kMax]; U32 n;
@@ -498,14 +585,14 @@ inline void Mirror(const C::PartyV1& p, ULONGLONG now) noexcept {
         for (auto& c : copies) {
             if (!c.steam) continue;
             UP actor = 0; for (U32 i = 0; i < n && !actor; ++i) if (SN::SteamOf(found[i]) == c.steam) actor = found[i];
-            if (actor != c.actor) { c.actor = actor; c.handle = actor ? Read<std::uint64_t>(actor + 8) : 0; Log("RELIC_PEER_BUFFS_COPY|from=%llx|actor=%p", c.steam, reinterpret_cast<void*>(actor)); }
+            if (actor != c.actor) { c.mirrored = 0; c.oath = {}; c.actor = actor; c.handle = actor ? Read<std::uint64_t>(actor + 8) : 0; Log("RELIC_PEER_BUFFS_COPY|from=%llx|actor=%p", c.steam, reinterpret_cast<void*>(actor)); }
         }
     }
     for (auto& c : copies) {
         if (!c.steam) continue;
         const bool live = C::Member(c.steam) && now - c.at <= StaleMs;
         if (Here(world, c)) {
-            if (live) hp_skill::Frame(c.actor); // only its own synced card and its own battle module
+            if (live) {hp_skill::Frame(c.actor);general_v1::Mirror(c.actor);} // only its own synced card and its own battle module
             const std::uint64_t want = live ? c.bits : 0;
             for (std::size_t i = 0; i < kMirror.size(); ++i) {
                 const bool on = (want >> i) & 1, has = SN::HasEffect(c.actor, U32(kMirror[i]));
@@ -513,6 +600,16 @@ inline void Mirror(const C::PartyV1& p, ULONGLONG now) noexcept {
                 else if (!on && has) { if (SN::RemoveEffect(c.actor, U32(kMirror[i]))) ++s.buffTakes; }
             }
             if (live) RowsCopy(c, now);   // 队友副本对齐
+            const bool oath = live && c.oath.Poll(c.actor);
+            for (size_t i = 0; i < std::size(oathOnly); ++i) {
+                const U8 bit = U8(1u << i);
+                const U32 id = oathOnly[i];
+                if (oath && ((want >> (kMirror.size() + i)) & 1)) {
+                    if (!SN::HasEffect(c.actor, id) && PutOn(c.actor, int(id)) && SN::HasEffect(c.actor, id)) c.mirrored |= bit;
+                } else if (c.mirrored & bit) {
+                    if (!SN::HasEffect(c.actor, id) || SN::RemoveEffect(c.actor, id)) c.mirrored &= U8(~bit);
+                }
+            }
         }
         if (!live) { Log("RELIC_PEER_BUFFS_GONE|from=%llx", c.steam); if (RowCopy* r = RowsOf(c.steam, false)) *r = RowCopy{}; c = Copy{}; }
     }
@@ -528,7 +625,7 @@ inline void Receive(const C::PartyV1& p, ULONGLONG now) noexcept {
         if (h.type == TLoadout && n == int(sizeof(Loadout))) { Loadout m; memcpy(&m, buf, sizeof m); Take(from, m, now); }
         else if (h.type == TKill && n == int(sizeof(Kill))) {
             Kill m; memcpy(&m, buf, sizeof m);
-            if (m.kind < 1 || m.kind > 3 || !(m.base > 0.f) || !eng::live.load()) continue;   // 3 = 群体首领的成员 (runes only)
+            if (m.kind < 1 || m.kind > 4 || !(m.base > 0.f) || !eng::live.load()) continue;   // 3 = 群体首领的成员 (runes only); 4 = 蓝球敌人 ( 如履薄冰 only; older Cores drop it here)
             ++s.heard; eng::Heard(from, m.h.seq, m.kind, m.base, now);
         }
         else if (h.type == TSeen && n == int(sizeof(Mask))) {   // to the owner: count, the next 据点 send tells everyone
@@ -541,6 +638,7 @@ inline void Receive(const C::PartyV1& p, ULONGLONG now) noexcept {
         }
         else if (h.type == TBuffs && n == int(sizeof(Buffs))) { Buffs m; memcpy(&m, buf, sizeof m); TakeBuffs(from, m, now); }
         else if (h.type == TStats && n == int(sizeof(StatsMsg))) { StatsMsg m; memcpy(&m, buf, sizeof m); TakeStats(from, m); }
+        else if (h.type == TStyle && n == int(sizeof(StyleMsg))) { StyleMsg m; memcpy(&m, buf, sizeof m); TakeStyle(from, m); }
         else if (h.type == TTree && n >= int(kTreeHead) && n <= int(sizeof(TreeMsg))) {   //  天赋树
             TreeMsg m; memcpy(&m, buf, std::size_t(n));
             if (m.size <= relic_api::kTreeBlob && n == int(kTreeHead + m.size)) TakeTree(from, m, now); else ++s.dropped;
@@ -549,20 +647,35 @@ inline void Receive(const C::PartyV1& p, ULONGLONG now) noexcept {
             RowsMsg m; memcpy(&m, buf, std::size_t(n));
             if (m.n <= rowsync::kMax && n == int(kRowsHead + m.n * sizeof(RowEnt))) TakeRows(from, m, now); else ++s.dropped;
         }
+        else if (h.type == TPacks && pack_v1::Generation() && packs::ReceivePacks(p,from,buf,n,now)) {}
+        else if (h.type == TMorgott && morgott::Take(from,buf,n,now)) {}
+        else if (h.type == THawk && hawk::Take(from,buf,n,now)) {}
+        else if (h.type == TBlindSword && ::blind_sword::Take(from,buf,n)) {}
+        else if (h.type == TAncestral && general_v1::Receive(from,buf,n,now)) {}
+        else if (h.type == TPlayerHero && ph::Take(from,buf,n,now)) {}
         else if (h.type == 10 && ab10::PeerTake(from, buf, n)) {}   //  TRescue
-        else if (h.type == 11 && ::run_record::PeerTake(from, buf, n)) {}   // 记录: a teammate's list
-        else if (h.type == 12 && ::recluse_tree::PeerTake(from, buf, n)) {}   // 隐士: 魔女契约 & 属性痕归属
-        else if (h.type == 13 && ::weapon_sell::PeerTake(from, buf, n)) {}   //  流浪商人: 锁定的武器球
+        else if (h.type == 11 && ::run_record::PeerTake(from, buf, n)) {}   //  记录 v2: a teammate's list
+        else if (h.type == 12 && ::recluse_tree::PeerTake(from, buf, n)) {}   // 隐士 r21: 魔女契约 & 属性痕归属
+        else if ((h.type == 13 || h.type == 26) && ::weapon_sell::PeerTake(from, buf, n)) {}   // 防误卖 / 放行; 26 = 挂卖和均分
+        else if ((h.type == 19 || h.type == 20 || h.type == 24 || h.type == 25 || h.type == 27 || h.type == 28 || h.type == 29) && ::beast_ride::PeerTake(from, buf, n)) {}   // 队友骑大狗; 29 深渊投技
         else ++s.dropped;
     }
 }
-inline void Tick(ULONGLONG now) noexcept {
-    if (now - s.tickAt < TickMs) return; s.tickAt = now;
+inline void Tick(ULONGLONG now, bool transition) noexcept {
+    if (!transition && now - s.tickAt < TickMs) return; s.tickAt = now;
+    // This tick also runs solo, in training and for a client. TRows repairs missed
+    // additions and removes the card on copies when it disappears on the owner.
+    static all_knowing::Watch ownOath;
+    const UP actor = LocalPlayer();
+    if (ownOath.Poll(actor)) rowsync::Touch(actor, all_knowing::Card);
     OwnStatsTick(now);   // 能力值: alone too (查看 shows your own)
-    ::weapon_sell::Tick(now);   //  流浪商人: 锁定武器的标记特效
     C::ReadParty(now);
     const C::PartyV1 p = C::party;
+    ::weapon_sell::PeerRoom(p);
     auto alone = [&] {
+        if(pack_v1::Generation())packs::Room({});
+        ph::Alone();
+        ResolveGuard(false);
         ::run_record::PeerClear();   // 记录 (cheap when already empty)
         if (mateN) { Clear(); Log("RELIC_PEERS|room=0"); }
         for (auto& c : copies) c = Copy{};
@@ -576,12 +689,15 @@ inline void Tick(ULONGLONG now) noexcept {
     if (!s.net.Bind(now)) { alone(); return; }
     if (p.lobby != s.lobby) { Clear(); for (auto& r : rowCopies) if (r.steam) r = RowCopy{}; s.lobby = p.lobby; s.sentAt = s.maskAt = s.treeAt = s.rowsAt = 0; s.sig = s.maskSig = 0; Log("RELIC_PEERS|room=%llx|members=%u|owner=%u", p.lobby, p.count, unsigned(p.self == p.owner)); }
     if (now - s.acceptAt >= AcceptMs) { s.acceptAt = now; for (U32 i = 0; i < p.count && i < 6; ++i) if (p.members[i] && p.members[i] != p.self) s.net.Accept(p.members[i]); }
+    ph::Network(p,now);
+    if(pack_v1::Generation()){packs::Room(p);packs::Publish(p,now);}
     Receive(p, now);
     ab10::PeerTick(p, now);   //  TRescue: card bits, rescue hits, revives
-    ::run_record::PeerTick(now);   // 记录: ours out, the teammates' gone when they leave
-    ::recluse_tree::PeerTick(p, now);   // 隐士: 魔女契约 & 属性痕归属
-    ::weapon_sell::PeerTick(p, now);   //  流浪商人: 锁定的武器球
-    {   // gone from the room or silent: off the list. the room's switches = the owner's (房主); this machine's own when it
+    ::run_record::PeerTick(now);   //  记录 v2: ours out, the teammates' gone when they leave
+    ::recluse_tree::PeerTick(p, now);   // 隐士 r21: 魔女契约 & 属性痕归属
+    ::weapon_sell::PeerTick(p, now);   // 防误卖 / 放行
+    ::beast_ride::PeerTick(p, now);   // 队友骑大狗
+    {   // gone from the room or silent: off the list.  the room's switches = the owner's (房主); this machine's own when it
         // is the owner or the owner's Core is silent (was everyone's OR'd). Held from 出击 to the hub (legalHold).
         U8 room = legalLocal.load(); bool follow = false;
         AcquireSRWLockExclusive(&lock);
@@ -615,13 +731,23 @@ inline void Tick(ULONGLONG now) noexcept {
     // 能力值
     {
         AcquireSRWLockShared(&lock); const relic_api::Stats o = ownSt; const bool ok = ownOk; ReleaseSRWLockShared(&lock);
-        const U32 ss = ok ? Hash(&o.level, 2) ^ Hash(o.base, sizeof o.base) ^ Hash(o.total, sizeof o.total) : 0;
+        const U8 sword = OwnSword();   // part of the signature: sent the moment it changes
+        const U32 ss = ok ? Hash(&o.level, 2) ^ Hash(o.base, sizeof o.base) ^ Hash(o.total, sizeof o.total) ^ (sword ? 0x5D8A0000u : 0u) : 0;
         if (ok && (ss != s.statsSig || now - s.statsSentAt >= EveryMs)) {
             s.statsSig = ss; s.statsSentAt = now;
             StatsMsg m{}; m.h = Make(TStats, p, ++s.kseq); m.level = o.level; m.hero = o.hero;
             m.pad[0] = ::quest_odds::OwnBow();   //  任务卡权重: this run's bow share (older Cores send 0 and ignore it)
+            m.pad[1] = sword;   //  亮出你的剑, the same way
             memcpy(m.base, o.base, sizeof m.base); memcpy(m.total, o.total, sizeof m.total);
             SendAll(p, &m, sizeof m);
+        }
+    }
+    // 潜在能力倾向 : the machine that rolls a teammate's orb reads it; steps of 5 so a hit is not a message
+    {
+        StyleMsg m = EncodeStyle(::style::Own(), p, 0);
+        const U32 levels = StyleSignature(m);
+        if ((levels != s.styleSig && now - s.styleAt >= 1000) || now - s.styleAt >= EveryMs) {
+            s.styleSig = levels; s.styleAt = now; m.h.seq = ++s.kseq; SendAll(p, &m, sizeof m);
         }
     }
     // 天赋树: on change, and every few seconds (a teammate who came in later)
@@ -641,10 +767,10 @@ inline void Tick(ULONGLONG now) noexcept {
     Mirror(p, now);
     // 击杀
     { eng::KillNote k[16]; const U32 n = eng::TakeOutbox(k, 16);
-      for (U32 i = 0; i < n; ++i) { Kill m{}; m.h = Make(TKill, p, ++s.kseq); m.kind = k[i].kind; m.base = k[i].base; m.run = s.run; SendAll(p, &m, sizeof m); ++s.kills; } }
+      for (U32 i = 0; i < n; ++i) { Kill m{}; m.h = Make(TKill, p, ++s.kseq); m.kind = k[i].kind; m.base = k[i].base; m.run = out.run; SendAll(p, &m, sizeof m); ++s.kills; } }
     // 据点
     if (outpost::run.live) {
-        Mask m{}; m.run = s.run;
+        Mask m{}; m.run = out.run;
         const bool owner = p.self == p.owner;
         ToBits(owner ? outpost::run.ok : outpost::run.done, m.bits);
         const U32 ms = Hash(m.bits, sizeof m.bits);
@@ -708,6 +834,7 @@ inline U8 RecipientStats(UP actor, std::uint16_t (&attack)[5], U8& bow) noexcept
         if (v < 1 || v > 999) { for (auto& a : attack) a = 0; return 0; }
         attack[k] = static_cast<std::uint16_t>(v);
     }
+    all_knowing::ForReader(actor, pg, attack[2], attack[3]);
     return 3;
 }
 inline U32 Export(relic_api::Peer* out, U32 cap) noexcept {

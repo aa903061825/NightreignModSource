@@ -20,10 +20,6 @@ constexpr std::uint16_t Version = 1;
 constexpr std::size_t HeaderBytes = 48, MaximumTextBytes = 150, MaximumCodepoints = 50;
 constexpr std::size_t MaximumPeers = protocol::MaximumMembers, LineCount = 24, PendingPerPeer = 8;
 constexpr U64 RetryMs = 400, LifetimeMs = 3000;
-// The sender's own limit is stricter than what receivers accept, so honest
-// lines are never dropped by a teammate's rate limit.
-constexpr U64 SendIntervalMs = 600, SendWindowMs = 10000; constexpr unsigned SendWindowCount = 6;
-constexpr U64 ReceiveIntervalMs = 250, ReceiveWindowMs = 10000; constexpr unsigned ReceiveWindowCount = 10;
 enum class Kind : std::uint16_t { Text = 1, Ack = 2 };
 constexpr std::uint16_t FlagPhrase = 1; // picked from the wheel; display only
 struct Header { Kind kind = Kind::Text; std::uint16_t flags = 0, length = 0; U64 sender = 0, nonce = 0, receiverNonce = 0, sequence = 0; };
@@ -127,7 +123,7 @@ struct Line {
 // What the caller knows about one teammate this tick (from the emote handshake).
 struct PeerView { U64 id = 0, nonce = 0; bool compatible = false; };
 struct Outgoing { U64 peer = 0; Packet packet{}; };
-enum class SubmitResult { Sent, LocalOnly, TooFast, Invalid, NoSession };
+enum class SubmitResult { Sent, LocalOnly, TooFast, Invalid, NoSession, Muted };
 struct ReceiveResult { bool accepted = false, text = false, duplicate = false, ack = false; const char* reason = nullptr; };
 
 class Chat {
@@ -143,17 +139,13 @@ public:
         self = newSelf; nonce = newNonce; sequence = 0; peers_ = {}; outRead_ = outCount_ = 0;
     }
     void ClearSession() noexcept { SetSession(0, 0); }
-    bool CanSubmit(U64 now) const noexcept {
-        if (lastSendAt_ && now >= lastSendAt_ && now - lastSendAt_ < SendIntervalMs) return false;
-        unsigned recent = 0; for (const U64 t : sendTimes_) if (t && now >= t && now - t < SendWindowMs) ++recent;
-        return recent < SendWindowCount;
-    }
+    bool CanSubmit(U64 now) const noexcept { return pace_.Ready(now); }
     // Text must already be Clean(). Teammates that are not compatible right now
     // simply do not get it (the line shows how many were reached).
     SubmitResult Submit(const std::string& text, bool phrase, const char* name, const PeerView* views, std::size_t count, U64 now) noexcept {
         if (!ValidText(text.data(), text.size())) return SubmitResult::Invalid;
         if (!CanSubmit(now)) return SubmitResult::TooFast;
-        lastSendAt_ = now; sendTimes_[sendNext_++ % sendTimes_.size()] = now;
+        pace_.Note(now);
         Line& line = AddLine(self, name, text.data(), text.size(), phrase, true, now);
         if (!self || !nonce) return SubmitResult::LocalOnly;
         line.sequence = ++sequence;
@@ -187,15 +179,13 @@ public:
         const bool duplicate = std::find(p->recent.begin(), p->recent.end(), h.sequence) != p->recent.end();
         if (!duplicate) {
             if (h.sequence <= p->highest) return Reject("old_sequence");
-            if (p->lastAt && now >= p->lastAt && now - p->lastAt < ReceiveIntervalMs) return Reject("rate_limited");
-            unsigned recent = 0; for (const U64 t : p->times) if (t && now >= t && now - t < ReceiveWindowMs) ++recent;
-            if (recent >= ReceiveWindowCount) return Reject("rate_limited");
+            if (!p->shown.Ready(now)) return Reject("rate_limited");
         }
         Header ack; ack.kind = Kind::Ack; ack.sender = self; ack.nonce = nonce; ack.receiverNonce = p->nonce; ack.sequence = h.sequence;
         Enqueue(p->id, Encode(ack, nullptr));
         if (duplicate) return {true, false, true, false, nullptr};
         p->highest = h.sequence; p->recent[p->recentNext++ % p->recent.size()] = h.sequence;
-        p->lastAt = now; p->times[p->timeNext++ % p->times.size()] = now; ++received;
+        p->shown.Note(now); ++received;
         Line& line = AddLine(h.sender, name, text, h.length, (h.flags & FlagPhrase) != 0, false, now);
         line.sequence = h.sequence;
         return {true, true, false, false, nullptr};
@@ -226,14 +216,14 @@ public:
 private:
     struct Pending { U64 sequence = 0, line = 0, created = 0, sentAt = 0; std::uint16_t flags = 0, length = 0; char text[MaximumTextBytes]{}; bool active = false; };
     struct PeerState {
-        U64 id = 0, nonce = 0, highest = 0, lastAt = 0;
+        U64 id = 0, nonce = 0, highest = 0;
         std::array<U64, 16> recent{}; std::size_t recentNext = 0;
-        std::array<U64, ReceiveWindowCount> times{}; std::size_t timeNext = 0;
+        protocol::ShowPace shown{};
         std::array<Pending, PendingPerPeer> pending{};
     };
     std::array<PeerState, MaximumPeers> peers_{};
     std::array<Outgoing, 64> outbox_{}; std::size_t outRead_ = 0, outCount_ = 0;
-    std::array<U64, SendWindowCount> sendTimes_{}; std::size_t sendNext_ = 0; U64 lastSendAt_ = 0;
+    protocol::ChatPace pace_{};
 
     PeerState* Peer(U64 id, U64 peerNonce, bool create) noexcept {
         for (auto& p : peers_) if (p.id == id) {

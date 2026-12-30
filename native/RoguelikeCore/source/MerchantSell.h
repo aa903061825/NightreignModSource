@@ -31,7 +31,7 @@
 // thrown away, 3 = busy), not fists, not ammunition (wepType 81 / 83 / 85 / 86). An equipped one is unequipped first like the
 // native discard job 0x140807A60 does (slot 0x1401F1A40(egd, index), weapon slots 0..5 -> 0x1407EDDF0(slot, 0)), then removed
 // (0x1407E9170(item, 1), as the relic sale). Runes, HUD, sound, effect and the price (rarity and +N; +50 / +100 / +175 / +225 / +275 % with 任务：流浪商人)
-// are the ground sale's (WeaponSell.h; since paid through the native credit, so they count as runes earned); the runes of every sale count for the quest. dlg+0x2642 = 1 rebuilds the list (as the native
+// are the ground sale's, for everyone once anybody in the room has the line (WeaponSell.h; since  paid through the native credit, so they count as runes earned); the runes of every sale count for the quest. dlg+0x2642 = 1 rebuilds the list (as the native
 // reinforce and discard do).
 namespace merchant_sell {
 inline constexpr int kSellFlag = 91960;                    // EventFlag (reserved for this task): raised by the merchant talk
@@ -127,8 +127,8 @@ inline bool Sale(UP dlg) noexcept {
             Log("MERCHANT_SELL_REOPENED|dlg=%llx|ms_after_close=%llu", static_cast<unsigned long long>(dlg),
                 static_cast<unsigned long long>(GetTickCount64() + kCutShortMs - was));
         if (lines.fetch_add(1, std::memory_order_relaxed) < 400)
-            Log("MERCHANT_SELL_OPEN|dlg=%llx|was=%llx|merchant_runes=%u|quest=%d", static_cast<unsigned long long>(dlg), static_cast<unsigned long long>(cur),
-                relic_sys::items::merchantRunes.load(), relic_sys::items::merchantQuest.load() ? 1 : 0);
+            Log("MERCHANT_SELL_OPEN|dlg=%llx|was=%llx|merchant_runes=%u|quest=%d|mate=%d", static_cast<unsigned long long>(dlg), static_cast<unsigned long long>(cur),
+                relic_sys::items::merchantRunes.load(), relic_sys::items::merchantQuest.load() ? 1 : 0, relic_sys::items::merchantMate.load() ? 1 : 0);
     }
     return saleDlg.load() == dlg;
 }
@@ -229,9 +229,11 @@ inline bool InspectIndex(int index, Info& i) noexcept {
 // ---- the sale (a job on the menu's runner; gold after the yes)
 inline void SellNow(UP dlg, U32 h, int price) noexcept {
     MenuItem it{}; Info i; int removed = -1, before = 0, after = 0, slot = -1, was = -1; bool ok = false, built = false;
+    weapon_sell::Cut cut;
     const UP data = LocalData();
     __try {
-        if (data && Look(h, it, i, built) && Sellable(i) && PriceOf(i) == price) {
+        if (data && Look(h, it, i, built) && Sellable(i) && PriceOf(i) >= price) {
+            price = PriceOf(i);   // a teammate's sale may have raised it since the question
             was = i.state;
             if (i.state == 1) {   // equipped: off first, as the native discard job
                 slot = Fn<int(__fastcall*)(UP, int)>(SlotOfRva)(data + 0x1D8, i.index);
@@ -244,7 +246,7 @@ inline void SellNow(UP dlg, U32 h, int price) noexcept {
             if (i.state == 0) {
                 before = Read<int>(data + 0x6C);
                 removed = Fn<int(__fastcall*)(void*, int)>(RemoveRva)(it.b, 1);
-                if (removed == 1) { weapon_sell::Credit(data, price, before, after); ok = true; }   // counted as runes earned
+                if (removed == 1) { cut = weapon_sell::Split(i.packed, price); weapon_sell::Credit(data, cut.mine, before, after); ok = true; }   // counted as runes earned; split as on the ground
             }
         }
         Drop(it, built);
@@ -253,11 +255,11 @@ inline void SellNow(UP dlg, U32 h, int price) noexcept {
     bool hud = false, fx = false;
     if (ok) {
         hud = weapon_sell::RuneHud(after - before); fx = weapon_sell::SellEffect(); weapon_sell::SellSound();
-        relic_sys::items::MerchantEarned(after - before); sold.fetch_add(1, std::memory_order_relaxed);
+        relic_sys::items::MerchantEarned(price); sold.fetch_add(1, std::memory_order_relaxed);
     } else Buzz();
     if (lines.fetch_add(1, std::memory_order_relaxed) < 400)
-        Log("MERCHANT_SELL|%s|h=%08x|id=%u|rarity=%d|level=%d|state=%d|slot=%d|price=%d|removed=%d|runes=%d->%d|hud=%u|fx=%u|merchant_runes=%u",
-            ok ? "sold" : "kept", h, i.packed, i.rarity, i.level, was, slot, price, removed, before, after, unsigned(hud), unsigned(fx),
+        Log("MERCHANT_SELL|%s|h=%08x|id=%u|rarity=%d|level=%d|state=%d|slot=%d|price=%d|mates=%u+%u|mine=%d|share=%d|extra=%d|removed=%d|runes=%d->%d|hud=%u|fx=%u|merchant_runes=%u",
+            ok ? "sold" : "kept", h, i.packed, i.rarity, i.level, was, slot, price, cut.n[0], cut.n[1], cut.mine, cut.share, cut.extra, removed, before, after, unsigned(hud), unsigned(fx),
             relic_sys::items::merchantRunes.load());
 }
 inline void __fastcall SellCall(Impl* self) noexcept { if (self) SellNow(self->dlg, self->handle, self->price); }
@@ -285,7 +287,7 @@ inline bool Queue(UP dlg, U32 h, int price, MenuItem* ask) noexcept {
                 void* a = Fn<void*(__fastcall*)(void*, int)>(DlgTextRva)(t0.b, static_cast<int>(kConfirmMsg));
                 void* n = Fn<void*(__fastcall*)(void*, void*)>(ItemNameRva)(ask->b, nm.b);
                 void* b = Fn<void*(__fastcall*)(void*, void*, void*)>(SubNameRva)(a, t1.b, n);
-                void* c = Fn<void*(__fastcall*)(void*, void*, int)>(SubCurrencyRva)(b, t2.b, price);
+                void* c = Fn<void*(__fastcall*)(void*, void*, int)>(SubCurrencyRva)(b, t2.b, weapon_sell::CutOf(price).mine);   // what the seller gets
                 texts = true;
                 struct { int a, b, c, pad; UP p; } opts{0x64, 2, 1, 0, imageBase + DlgOptsRva};   // as the relic sale
                 Fn<void*(__fastcall*)(UP*, UP, void*, void*, NativeFn*)>(YesNoRva)(&box, dlg + 0x50, c, &opts, &quiet);

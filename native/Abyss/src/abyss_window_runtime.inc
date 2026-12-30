@@ -9,6 +9,8 @@
 static std::atomic<bool> gSelectMapKey{false};
 // 查看's key hint is up (选角 / the map in a run): the pad is read so the hint can hide for it, the mouse at 选角 for its click.
 static std::atomic<bool> gKeyHintUp{false};
+//  潜在能力 刷新's control is up (reroll_ui.h): the mouse is read for its hover and click; the game still gets it all.
+static std::atomic<bool> gRerollUp{false};
 //   (RT = 重击 and 地图放大): RB / RT as the game
 // got them from our hooks. One held for 20 s while no screen of ours owns input is logged once (ABYSS_PAD_HELD), with what
 // our own read of the pad says and who sits around us on Steam Input's getters; ABYSS_PAD_HELD_END when it lets go.
@@ -492,7 +494,7 @@ static void PollInput(UiInput& in) {
         ~DiagFrame(){pad_diag::Frame(fg,source,in.padActive,keys,click);}}
     diagFrame{foreground,diagSource,in,up||down||left||right||confirm||back||commit||reset||catPrev||catNext||second||veto,click};
     // The teammate invitation key works with no screen of ours up; the card only shows it.
-    //another MOD's page waits for a key or takes text (F7「按键」, the emote chat; key_capture.h): pressing J there
+    //another MOD's page waits for a key or takes text  pressing J there
     // must not open 任务 too. The presses are still drained, so they don't fire once it ends.
     const bool hotkeys=!(key_capture::Active()&&!gKeyHold.Mine());
     in.invite=hotkeys&&edge(gInviteVk);gPadChord=false;
@@ -536,7 +538,7 @@ static void PollInput(UiInput& in) {
             in.mouse={p.x*float(gBbW)/rc.right,p.y*float(gBbH)/rc.bottom};in.mouseMoved=previousMouse.x>=0&&(p.x!=previousMouse.x||p.y!=previousMouse.y);in.click=click;previousMouse=p;
             if(in.click&&gUiVisible)Log("Abyss UI click: x=%.0f y=%.0f client=%d",in.mouse.x,in.mouse.y,gClient);
         }
-    }else if(gKeyHintUp&&gSelectMapKey){   // 选角's hint: hover and a click open 查看; the game still gets the mouse
+    }else if((gKeyHintUp&&gSelectMapKey)||gRerollUp){   // 选角's hint: hover and a click open 查看; the game still gets the mouse
         wheelRemainder=0;POINT p{};RECT rc{};
         const bool hasPoint=foreground&&ClientCursor(gHwnd,p);
         if(click&&input.clickPoint)p=input.point;
@@ -561,7 +563,7 @@ static void PollInput(UiInput& in) {
     // Pads Steam manages without an XInput device (PlayStation, Switch) are read through
     // Steam Input while our screens are up.
     bool steam=false;
-    if(read!=ERROR_SUCCESS&&foreground&&(gUiVisible||gSortieVisible||gInviteListening||gLanListening||gSelectMapKey||gKeyHintUp||gLanOwnsInput||gLotteryOwnsInput||gRunOwnsInput||gCreditsOwnsInput)&&gSteamPad.Ready()&&gSteamPad.Read(state)){read=ERROR_SUCCESS;steam=true;}
+    if(read!=ERROR_SUCCESS&&foreground&&(gUiVisible||gSortieVisible||gInviteListening||gLanListening||gSelectMapKey||gKeyHintUp||gRerollUp||gLanOwnsInput||gLotteryOwnsInput||gRunOwnsInput||gCreditsOwnsInput)&&gSteamPad.Ready()&&gSteamPad.Read(state)){read=ERROR_SUCCESS;steam=true;}
     tOwnPadRead=ownWas;
     if(read==ERROR_SUCCESS&&!steam&&!lan)gPadSlot=int(pad);
     const int source=read!=ERROR_SUCCESS?0:steam?2:lan?4:1;

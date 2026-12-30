@@ -72,40 +72,66 @@
 //  grease falling arrow) instead of the native arrow, so no source matched and no pellets came. GreaseArrowAlias.h maps
 //  each of those to the native source it copies; the arrows family looks the alias up when the id itself isn't a source
 //  and adds that source's pellets (plain-arrow pellets).
+//  no quests and no tier markers any more. 弹幕大师 (kMaster, Core's quest_master::Tiers; net-synced like the markers were) says how many
+//  copies every family adds, 1..4, the highest one on the player. An old card on a 自制 relic line is one more for its own family, 4 at
+//  most. +4 of a fan is all four offsets; +4 of a bow shot is the three-pellet row and the one-pellet row, so no new param rows. Copies
+//  always deal 25 % (Core).
+//  残影释放's afterimage fires (EchoShotTable.h: Core's own rows, sent as the player's). Same steps, kinds and limits as the skill they stand for,
+//  own copy rows (no status; Core settles them at 25 % of the afterimage's shot). It takes its own turns: sharing the player's would give every
+//  other shot of a kHalfCopy skill, and one side of the fan, always to the same one of the two.
+//  then stronger: 25 / 2 x 25 / 2 x 37.5 / 2 x 50 % (Core settles by the step, quest_boost::Share). What Core cannot scale sits in the rows: fan
+//  slots 2 / 3 fly like 0 / 1 but carry 50 % of the source's status buildup, so +3 is a normal and a strong one and +4 two strong ones. Arrow
+//  block 2 is one strong arrow. The afterimage's extras carry no status: its two slots do for every step.
+//  eruptions and rings get nothing is gone; both tables list them now (scripts/pick.py): waves as plain copies turned aside, what goes off on the spot as the
+//  parallel kind, copies to its left and right. What blankets the ground anyway (rains, star fields, circles of 8 m and more) stays out.
+//  (花之龙雷, 天界穿刺, 龙形火焰, 怨魂斩, 角降临之风暴 ...); the survey behind v17 had not seen those skills. Afterimage rows are no longer in the order of their sources: kRows.
 // Included by LionVolley.cpp inside its anonymous namespace (uses gameBase, resolve, Read, Usable, ModuleLog, originalCreate).
 #include "MultiShotTable.h"
 #include "GreaseArrowAlias.h"
 #include "SomberSkillAlias.h"
 #include "SkillShotTable.h"
 #include "SpellShotTable.h"
+#include "EchoShotTable.h"
 namespace multishot {
-// rowSlots: pellet row blocks (arrows: one per tier; skills: one per fan offset). fan: one create per copy.
+// line: the old card of the family. rowSlots: pellet row blocks (arrows: kArrowPlan; fans: two sides, normal and strong; the afterimage just the two sides). fan: one create per copy.
 // kinds: per sorted source (nullptr = all plain); gaps: side step per copy index in decimetres (nullptr = none).
-struct Family {const int* sources;const short* rows;int count,markerFirst,markerCount,cloneBase,slotStride,rowSlots;bool fan;const char* name;
+constexpr int kTiers=4;
+constexpr int kMaster[]={8972454,9402631,9402632,9402633};   // 弹幕大师 +1..+4
+struct Family {const int* sources;const short* rows;int count,line,cloneBase,slotStride,rowSlots;bool fan;const char* name;
                const unsigned char* kinds;const unsigned char* gaps;int gapCount;};
-#define MULTISHOT_FAMILY(t,slots,fan,label,kinds,gaps,gapCount) {t::kSources,t::kRows,static_cast<int>(sizeof t::kSources/sizeof t::kSources[0]),\
-    t::kMarkerFirst,t::kMarkerCount,t::kCloneBase,t::kSlotStride,slots,fan,label,kinds,gaps,gapCount}
-constexpr Family kFamilies[]={MULTISHOT_FAMILY(multishot_table,multishot_table::kMarkerCount,false,"arrows",nullptr,nullptr,0),
-                              MULTISHOT_FAMILY(skillshot_table,skillshot_table::kRowSlots,true,"skills",skillshot_table::kKinds,
+#define MULTISHOT_FAMILY(t,fan,label,kinds,gaps,gapCount) {t::kSources,t::kRows,static_cast<int>(sizeof t::kSources/sizeof t::kSources[0]),\
+    t::kLine,t::kCloneBase,t::kSlotStride,t::kRowSlots,fan,label,kinds,gaps,gapCount}
+constexpr Family kFamilies[]={MULTISHOT_FAMILY(multishot_table,false,"arrows",nullptr,nullptr,0),
+                              MULTISHOT_FAMILY(skillshot_table,true,"skills",skillshot_table::kKinds,
                                                skillshot_table::kGapDm,static_cast<int>(sizeof skillshot_table::kGapDm)),
-                              MULTISHOT_FAMILY(spellshot_table,spellshot_table::kRowSlots,true,"spells",spellshot_table::kKinds,
-                                               spellshot_table::kGapDm,static_cast<int>(sizeof spellshot_table::kGapDm))};
+                              MULTISHOT_FAMILY(spellshot_table,true,"spells",spellshot_table::kKinds,
+                                               spellshot_table::kGapDm,static_cast<int>(sizeof spellshot_table::kGapDm)),
+                              MULTISHOT_FAMILY(echoshot_table,true,"afterimage",echoshot_table::kKinds,
+                                               echoshot_table::kGapDm,static_cast<int>(sizeof echoshot_table::kGapDm))};
+constexpr bool IsEcho(const Family& f) noexcept {return f.sources==echoshot_table::kSources;}
 #undef MULTISHOT_FAMILY
 constexpr unsigned char kKindPlain=0,kKindHome=1,kKindParallel=2;
 static_assert(sizeof skillshot_table::kKinds==sizeof skillshot_table::kSources/sizeof skillshot_table::kSources[0],"one kind per source");
 static_assert(sizeof spellshot_table::kKinds==sizeof spellshot_table::kSources/sizeof spellshot_table::kSources[0],"one kind per source");
-// Fan offset slots per tier (-1 = none; 'A' / 'B' = alternate 0/1 or 2/3 each cast).
-constexpr int kFanSide=-2,kFanFar=-3;
-constexpr int kFanPlan[3][3]={{kFanSide,-1,-1},{0,1,-1},{0,1,kFanFar}};
-constexpr int kFamilyCount=static_cast<int>(sizeof kFamilies/sizeof kFamilies[0]),kMaxSlots=3;
+// Fan slots per tier (-1 = none): 0 / 1 the two sides, 2 / 3 the same two with strong rows. kFanSide = 0 or 1, the other one next cast; kFanStrongOther = the strong one opposite it.
+constexpr int kMaxCopies=2;   // v16
+constexpr int kFanSide=-2,kFanStrongOther=-3;
+constexpr int kFanPlan[kTiers][kMaxCopies]={{kFanSide,-1},{0,1},{kFanSide,kFanStrongOther},{2,3}};
+// Pellet row blocks of a bow shot per tier (block 0 one arrow, 1 two arrows, 2 one strong arrow).
+constexpr int kArrowPlan[kTiers][kMaxCopies]={{0,-1},{1,-1},{0,2},{2,2}};
+constexpr int kFamilyCount=static_cast<int>(sizeof kFamilies/sizeof kFamilies[0]);
+static_assert(sizeof kMaster/sizeof(int)==kTiers,"four steps");
 static_assert(sizeof multishot_table::kRows/sizeof multishot_table::kRows[0]==sizeof multishot_table::kSources/sizeof multishot_table::kSources[0],"one pellet index per source");
 static_assert(sizeof skillshot_table::kRows/sizeof skillshot_table::kRows[0]==sizeof skillshot_table::kSources/sizeof skillshot_table::kSources[0],"one pellet index per source");
 static_assert(sizeof spellshot_table::kRows/sizeof spellshot_table::kRows[0]==sizeof spellshot_table::kSources/sizeof spellshot_table::kSources[0],"one pellet index per source");
+static_assert(sizeof echoshot_table::kRows/sizeof echoshot_table::kRows[0]==sizeof echoshot_table::kSources/sizeof echoshot_table::kSources[0]&&
+              sizeof echoshot_table::kNative==sizeof echoshot_table::kSources&&sizeof echoshot_table::kKinds==sizeof echoshot_table::kSources/sizeof echoshot_table::kSources[0],"one of each per afterimage shot");
 constexpr bool FamiliesFit() noexcept {
     for(int f=0;f<kFamilyCount;++f){
         const Family& a=kFamilies[f];
-        if(a.count>=a.slotStride||a.markerCount>kMaxSlots)return false;   // pellet rows would overlap the next slot
-        if(a.fan?a.rowSlots<4||a.markerCount>3:a.rowSlots!=a.markerCount)return false;
+        if(a.count>=a.slotStride)return false;   // pellet rows would overlap the next slot
+        if(a.rowSlots!=(IsEcho(a)?kMaxCopies:a.fan?2*kMaxCopies:3))return false;
+        for(int i=0;i<kTiers;++i)if(a.line==kMaster[i])return false;
         if(a.gaps&&a.gapCount>a.slotStride)return false;
         for(int i=0;a.kinds&&i<a.count;++i){   // a parallel source needs its gap
             if(a.kinds[i]>kKindParallel)return false;
@@ -113,13 +139,13 @@ constexpr bool FamiliesFit() noexcept {
         }
         for(int g=f+1;g<kFamilyCount;++g){
             const Family& b=kFamilies[g];
-            if(a.markerFirst<b.markerFirst+b.markerCount&&b.markerFirst<a.markerFirst+a.markerCount)return false;
+            if(a.line==b.line&&!IsEcho(b))return false;   // the skill card counts for the afterimage of a skill too
             if(a.cloneBase<b.cloneBase+b.rowSlots*b.slotStride&&b.cloneBase<a.cloneBase+a.rowSlots*a.slotStride)return false;
         }
     }
     return true;
 }
-static_assert(FamiliesFit(),"families need their own marker and pellet ranges");
+static_assert(FamiliesFit(),"families need their own line and pellet ranges");
 // World global / local player (same proof as the effects module: 0x3D4180 reads both).
 constexpr uintptr_t kLocalOwnerRva=0x3d4180;
 constexpr uint8_t kLocalOwnerBytes[]={0x48,0x8b,0x05,0x21,0xaf,0x83,0x03,0x48,0x85,0xc0,0x74,0x0c,0x48,0x39,0x88,0xe8,0x74,0x01,0x00,0x75,0x03,0xb0,0x01,0xc3,0x32,0xc0,0xc3};
@@ -168,28 +194,49 @@ constexpr uintptr_t kEmitterOwner=0x340,kChrDataModules=0x1b8,kDataFp=0x150;
 bool fpReady=false;                     // guard passed: a tracked copy's FP charge is put back
 volatile LONG fpRefunds=0,fpRefunded=0;
 // 星陨 (Magic sources of 星陨 in SpellShotTable): no copies. + 虚假星域 / 魔像激流.
-constexpr int kNoCopy[]={12030012,12030022,12030032,12030042,12030051,9774007,99730041};
+constexpr int kNoCopy[]={12030012,12030022,12030032,12030042,12030051,9774007,99730041,16800086,16800087};   // v17: + 鸦羽·掷羽
 volatile LONG noCopy=0;
 // the one-bullet sources of 多重投掷 / 艾珀莉亚漩涡 / 夜与火的架式 / 家族怨魂 / 碎星.
 constexpr int kHalfCopy[]={2020,2022,2024,2216,2217,2218,10472101,10472151,87750005,200002341,200002342,200002343,200002351,200002352,200002353};
 volatile LONG halfSkipped=0;
 
 bool ready=false;
-volatile LONG pellets[kFamilyCount][kMaxSlots]{};   // creates (pellet rows) per family and tier
+volatile LONG pellets[kFamilyCount][kTiers]{};   // creates (pellet rows) per family and tier
 // The one-sided fan slot alternates per shooter: the shooter's game and a teammate's see that shooter's shots in the
 // same order, so both put the copy on the same side (one process-wide counter mixed every player's shots differently
 // on each game). Direct-mapped by the shooter's handle; a new handle in a bucket restarts its alternation.
-struct FanTurn {volatile LONG64 owner;volatile LONG count;};
+struct FanTurn {volatile LONG64 owner;volatile LONG count;volatile LONG paired;};
+FanTurn echoFanTurns[16]{},echoHalfTurns[16]{};   // v15: the afterimage's own
 FanTurn fanTurns[16]{},halfTurns[16]{};   // halfTurns: kHalfCopy shots, every other one copied
-int Alternate(FanTurn (&turns)[16],uint64_t owner) noexcept {
+int Alternate(FanTurn (&turns)[16],uint64_t owner,int source=0,int paired=0) noexcept {
     FanTurn& t=turns[(owner^(owner>>17)^(owner>>32))&15];
     const LONG64 key=static_cast<LONG64>(owner);
-    if(InterlockedExchange64(&t.owner,key)!=key)InterlockedExchange(&t.count,0);
+    if(InterlockedExchange64(&t.owner,key)!=key){
+        InterlockedExchange(&t.count,0);
+        InterlockedExchange(&t.paired,0);
+    }
+    // A paired cast consumes just one turn, in either ref order. Any intervening cast clears the pending ref.
+    if(source && InterlockedExchange(&t.paired,paired)==source){
+        InterlockedExchange(&t.paired,0);
+        return static_cast<int>(InterlockedCompareExchange(&t.count,0,0)&1);
+    }
     return static_cast<int>(InterlockedIncrement(&t.count)&1);
 }
-int FanFlip(uint64_t owner) noexcept {return Alternate(fanTurns,owner);}
+int FanFlip(uint64_t owner,int source) noexcept {
+    // Same-frame Magic refs: keep Wraith Flame's contact detector on the flame and the breath heal on its spray.
+    int paired=0;
+    switch(source){
+    case 10801000: paired=10801017; break;
+    case 10801017: paired=10801000; break;
+    case 10802100: paired=10802101; break;
+    case 10802101: paired=10802100; break;
+    case 9795117: paired=9795118; break;
+    case 9795118: paired=9795117; break;
+    }
+    return Alternate(fanTurns,owner,source,paired);
+}
 volatile LONG remotePellets=0;   // of pellets[][], made for another player's shot
-volatile LONG remoteEcho=0;      // a pellet row arrived through create for a remote player: stop remote pellets
+volatile LONG remoteEcho=0;
 volatile LONG failed=0;
 volatile LONG traces[kFamilyCount]{};   // first pellets logged, per family
 volatile LONG aimed=0,aimMissed=0;      // home copies given the nearest enemy / no enemy around
@@ -264,30 +311,33 @@ void* LocalPlayer() noexcept {
     const auto* world=*reinterpret_cast<uint8_t* const*>(gameBase+kWorldGlobalRva);
     return world?*reinterpret_cast<void* const*>(world+kWorldLocalPlayer):nullptr;
 }
-// Highest active tier marker slot of a family (Core may leave a lower tier on while adding the next), -1 without one.
+// Copies - 1 this character adds to a shot of the family: the highest 弹幕大师 step (the lower ones stay on beside it) and one for the
+// family's old card on a relic line, kTiers at most; -1 = none.
 int ActiveSlot(uint8_t* chr,const Family& f) noexcept {
     auto* list=Read<uint8_t*>(chr,kChrEffects);
     if(!list||Read<uint8_t*>(list,kListOwner)!=chr)return -1;
-    int best=-1;
+    int best=0,line=0;
     auto* node=Read<uint8_t*>(list,kListHead);
     for(unsigned i=0;node&&i<1024;++i){
         const int id=Read<int>(node,kNodeId);
-        if(id>=f.markerFirst&&id<f.markerFirst+f.markerCount&&!(Read<uint32_t>(node,kNodeFlags)&kNodeInactive)){
-            const int m=id-f.markerFirst;if(m>best)best=m;
+        if((id==f.line||id==kMaster[0]||(id>=kMaster[1]&&id<=kMaster[kTiers-1]))&&!(Read<uint32_t>(node,kNodeFlags)&kNodeInactive)){
+            if(id==f.line)line=1;
+            else for(int m=kTiers;m>best;--m)if(id==kMaster[m-1]){best=m;break;}
         }
         auto* next=Read<uint8_t*>(node,kNodeNext);if(next==node)break;node=next;
     }
-    return best;
+    return (best+line<kTiers?best+line:kTiers)-1;
 }
 struct Plan {int family=-1,slot=-1,index=-1,kind=0;bool remote=false;};   // slot = tier - 1; remote = a teammate's replica
-// What to add beside this request (family < 0: nothing): any shooter (local or a teammate's replica) carrying a tier
-// marker of the source's family.
+// What to add beside this request (family < 0: nothing): any shooter (local or a teammate's replica) carrying a card
+// of the source's family.
 Plan PlanFor(uint8_t* request,int id) noexcept {
     int family=-1,index=-1,kind=kKindPlain,src=id;   // src: the native source id (an alias's), for the copy limits below
     for(int f=0;f<kFamilyCount&&index<0;++f){
         int pos=SourcePos(kFamilies[f],id);
         if(pos<0&&kFamilies[f].sources==multishot_table::kSources){const int native=GreaseAlias(id);if(native)pos=SourcePos(kFamilies[f],native);}   // grease
         if(pos<0&&kFamilies[f].sources==skillshot_table::kSources){const int native=SomberAlias(id);if(native){pos=SourcePos(kFamilies[f],native);if(pos>=0)src=native;}}   // somber
+        if(pos>=0&&IsEcho(kFamilies[f]))src=echoshot_table::kNative[pos];   // v15
         if(pos>=0){family=f;index=kFamilies[f].rows[pos];if(kFamilies[f].kinds)kind=kFamilies[f].kinds[pos];}
     }
     if(index<0&&PelletFamily(id)<0)return {};
@@ -304,7 +354,7 @@ Plan PlanFor(uint8_t* request,int id) noexcept {
     const Family& f=kFamilies[family];
     const int slot=ActiveSlot(owner,f);if(slot<0)return {};
     if(NoCopy(src)){InterlockedIncrement(&noCopy);return {};}
-    if(HalfCopy(src)&&!Alternate(halfTurns,ownerHandle)){InterlockedIncrement(&halfSkipped);return {};}
+    if(HalfCopy(src)&&!Alternate(IsEcho(f)?echoHalfTurns:halfTurns,ownerHandle)){InterlockedIncrement(&halfSkipped);return {};}
     if(owner!=local)InterlockedIncrement(&remotePellets);
     return {family,slot,index,kind,owner!=local};
 }
@@ -399,7 +449,7 @@ uint8_t* CreateOne(void* manager,uint8_t* request,int family,int tier,int row) n
     }
     return static_cast<uint8_t*>(made);
 }
-// Parallel kind: a copy row's bullet moves sideways at spawn (slot 0 / 2 one side, 1 / 3 the other; 2 / 3 twice as far).
+// Parallel kind: a copy row's bullet moves sideways at spawn (slot 0 / 2 one side, 1 / 3 the other).
 // Children of copies have their own rows outside the copy range, so they spawn where their parent is.
 void ShiftSide(const uint8_t* emitter,float* m) noexcept {
     const int id=Read<int>(emitter,kEmitterBullet);
@@ -409,7 +459,7 @@ void ShiftSide(const uint8_t* emitter,float* m) noexcept {
         if(index>=f.gapCount||!f.gaps[index])return;
         const float x=m[0],y=m[4],z=m[8],len=std::sqrt(x*x+y*y+z*z);
         if(!(len>1e-3f))return;
-        const float d=0.1f*f.gaps[index]*(slot<2?1.f:2.f)*((slot&1)?-1.f:1.f)/len;
+        const float d=0.1f*f.gaps[index]*((slot&1)?-1.f:1.f)/len;
         m[3]+=x*d;m[7]+=y*d;m[11]+=z*d;
         InterlockedIncrement(&sideShifted);
         if(InterlockedIncrement(&sideLogs)<=16){
@@ -421,14 +471,15 @@ void ShiftSide(const uint8_t* emitter,float* m) noexcept {
     }
 }
 void __fastcall HookSpawn(uint8_t* emitter,uint64_t* out,float* m,int index,int p5) {
-    if(emitter&&m){__try{ShiftSide(emitter,m);weaponmaster::OnSpawn(emitter,m);recluse_latent_gf::OnSpawn(emitter,m,index);}__except(EXCEPTION_EXECUTE_HANDLER){}}   // 武器大师 + Recluse latent
+    if(emitter&&m){__try{ShiftSide(emitter,m);weaponmaster::OnSpawn(emitter,m);recluse_latent_gf::OnSpawn(emitter,m,index);wolf_orbs::OnSpawn(emitter,m);}__except(EXCEPTION_EXECUTE_HANDLER){}}   //  武器大师 +  Recluse latent
     originalSpawn(emitter,out,m,index,p5);
 }
 // Home kind: copies need a character to curve back to. A shot that carries none (no lock-on) gets the nearest enemy
 // candidate within kRange for its copies (the lion volley's pick; the original is already out). A ground point stays.
 constexpr uint8_t kTargetPoint=4;
 // the request's first target as it was before AimCopies (restored after the copies; see the header).
-struct SavedTarget {bool touched=false,empty=false;alignas(16) uint8_t first[kTargetSize]{};};
+struct SavedTarget {bool touched=false,empty=false;uint8_t alignmentGap[14]{};alignas(16) uint8_t first[kTargetSize]{};};
+static_assert(offsetof(SavedTarget,first)==16 && sizeof(SavedTarget)==96 && alignof(SavedTarget)==16);
 void AimCopies(uint8_t* request,SavedTarget& saved) noexcept {
     uint8_t* first=Read<uint8_t*>(request,kReqTargetBegin);
     const bool empty=!first||first==Read<uint8_t*>(request,kReqTargetEnd);
@@ -454,7 +505,7 @@ void RestoreTarget(uint8_t* request,SavedTarget& saved) noexcept {
 }
 // `made` = the original's emitter. A held request (fires until its creator stops it) pairs every copy with it.
 void CreatePellets(void* manager,uint8_t* request,const Plan& plan,void* made) noexcept {
-    if(plan.family<0||plan.slot<0||plan.slot>=kMaxSlots||plan.index<0)return;
+    if(plan.family<0||plan.slot<0||plan.slot>=kTiers||plan.index<0)return;
     const bool hold=Read<uint8_t>(request,kReqOneShot)==0;
     if(hold&&!heldReady){InterlockedIncrement(&heldSkipped);return;}
     if(hold&&plan.remote&&!netReady){InterlockedIncrement(&heldSkipped);return;}   // its copies could not be told apart
@@ -467,12 +518,16 @@ void CreatePellets(void* manager,uint8_t* request,const Plan& plan,void* made) n
                                    Read<uint32_t>(original,kEmitterId),plan.remote?1:0);
         ModuleLog(line);
     }
-    if(!f.fan){keep(CreateOne(manager,request,plan.family,plan.slot,f.cloneBase+plan.slot*f.slotStride+plan.index));return;}
+    if(!f.fan){
+        for(int block:kArrowPlan[plan.slot])if(block>=0)keep(CreateOne(manager,request,plan.family,plan.slot,f.cloneBase+block*f.slotStride+plan.index));
+        return;
+    }
     SavedTarget saved;
     if(plan.kind==kKindHome){__try{AimCopies(request,saved);}__except(EXCEPTION_EXECUTE_HANDLER){InterlockedIncrement(&aimMissed);}}
-    const int flip=FanFlip(Read<uint64_t>(request,kReqOwner));
-    for(int k:kFanPlan[plan.slot]){
-        const int offset=k==kFanSide?flip:k==kFanFar?2+flip:k;
+    const uint64_t shooter=Read<uint64_t>(request,kReqOwner);
+    const int flip=IsEcho(f)?Alternate(echoFanTurns,shooter):FanFlip(shooter,Read<int>(request,kReqBulletId));
+    for(int k:kFanPlan[IsEcho(f)&&plan.slot>1?1:plan.slot]){
+        const int offset=k==kFanSide?flip:k==kFanStrongOther?3-flip:k;
         if(offset<0||offset>=f.rowSlots)continue;
         keep(CreateOne(manager,request,plan.family,plan.slot,f.cloneBase+offset*f.slotStride+plan.index));
     }

@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"Magic","id":4400,"set":{"effectSfxId":1264595}},
+    {"table":"Magic","id":4410,"set":{"fireSfxId":1264595}}
+  ]
+}

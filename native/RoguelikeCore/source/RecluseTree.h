@@ -23,10 +23,14 @@ inline constexpr U32 kNodeBless = 1262925u;
 inline constexpr U32 kNodeMirror = 1262927u;
 inline constexpr U32 kNodePure = 1262928u;
 inline constexpr U32 kNodeAgony = 1262929u;
+inline constexpr U32 kNodeBrush = 1262932u;
+inline constexpr U32 kBrushCommit = 1262933u, kBrushFx = 1262995u, kBrushRecovery = 1262996u;
+inline constexpr U32 kBrushBits[] = {1262935u,1262937u,1262938u,1262939u,1262942u};
 inline constexpr U32 kNodeThorn = 1262930u;
 inline constexpr U32 kNodeReap = 1262934u;
 inline constexpr U32 kNodeBloodChant = 1262936u;
 inline constexpr U32 kNodeMirrorBurst = 1262905u;   // 碎镜余波 (魔女的水镜之下)
+inline constexpr U32 kNodeStill = 1263875u;         // 止水 (free, 魔女的水镜之下): a mirror trigger casts no Magic Cocktail
 inline constexpr U32 kNodeBrand = 7034301u;
 
 // ---- Signals & runtime rows ----
@@ -54,6 +58,7 @@ inline constexpr U32 kFeatherStackBuff = 1263501u;  // spCategory=10, dex+15, ic
 inline constexpr U32 kFeatherAdd1Sig = 1263502u;
 inline constexpr U32 kFeatherAdd2Sig = 1263503u;
 inline constexpr U32 kFeatherRefreshSig = 1263504u;
+inline constexpr U32 kFeatherSkillSig = 1263523u;  // local dispatch, never a spell cast
 inline constexpr U32 kChaseCostBuff = 1263505u;
 inline constexpr U32 kChaseFireMag = 1263510u;
 inline constexpr U32 kChaseFireFire = 1263511u;
@@ -100,8 +105,9 @@ inline constexpr int kBloodChantStaminaFloor = 1;   // 先扣到剩 1 点精力�
 inline constexpr float kBloodChantBrandMult = 0.1f;
 inline constexpr float kBrandEnhancedMult = 1.25f;
 //连咏 (选)
-inline constexpr std::uint64_t kFeatherIdleMs = 2000u;
-inline constexpr std::uint64_t kFeatherDecayStepMs = 1000u;
+inline constexpr std::uint64_t kFeatherIdleMs = 3000u;
+inline constexpr std::uint64_t kFeatherSkillCdMs = 3000u;
+inline constexpr std::uint64_t kFeatherDecayStepMs = 2000u;
 inline constexpr U32 kThornWaveFire = 1263675u;
 inline constexpr U32 kThornImpaleFire = 1263680u;
 inline constexpr U32 kThornFrostBuff = 1263681u;
@@ -469,13 +475,16 @@ struct State {
     bool prevCocktailTagAlly{};
     bool prevVowRefund{};
     bool prevPactBind{};
+    bool prevBrush{};
     bool prevPush[4]{};
     // 连咏 Core-synced spCategory=10 HUD stack manager + 元素追击 on-hit CD
     int featherStacks{};
-    std::uint64_t featherUntilMs{};      // next decay step (2 s after the last cast / mark, then every 1 s)
+    std::uint64_t featherUntilMs{};      // next decay at 3/5/7/9 s after cast, accepted skill or residue
     bool prevFeatherAdd1{};
     bool prevFeatherAdd2{};
     bool prevFeatherRefresh{};
+    bool prevFeatherSkill{};
+    std::uint64_t featherSkillReadyMs{};
     bool prevSpellHitPulse{};
     std::uint64_t chaseCdUntil{};
     U8 chaseCocktailElem{};   // 混合魔法施放 (原生清槽) 时的末枚属性, 下一 Tick 发追击
@@ -629,6 +638,45 @@ inline U8 PopOneSlot(UP cm) noexcept {
     return 0;
 }
 
+// 拂痕. 0..2 = zero-based ordinal at key-down (preserve a later append).
+// If HKS had more residues than the HUD, reconcile its survivors directly:
+// 3 = empty, 4..7 = singleton, 8..23 = ordered pair, low two bits first.
+// Never invoke absorb, cocktail clear, chase, echo or mirror reward hooks.
+inline bool BrushSlots(UP cm, U32 arg) noexcept {
+    if (!cm || arg > 23u) return false;
+    if (arg < 3u) {
+        const U32 n = static_cast<U32>(CocktailCount(cm));
+        if (arg >= n) return false;
+        if (arg + 1u == n) return PopOneSlot(cm) != 0 && CocktailCount(cm) == static_cast<int>(n - 1u);
+        U32 ordinal = 0;
+        for (int i = 0; i < 3; ++i) {
+            if (!ReadSlot(cm, i) || ordinal++ != arg) continue;
+            for (int j = i; j < 2; ++j) WriteSlot(cm, j, ReadSlot(cm, j + 1));
+            WriteSlot(cm, 2, 0);
+            return CocktailCount(cm) == static_cast<int>(n - 1u);
+        }
+        return false;
+    }
+    const U8 first = static_cast<U8>(arg >= 4u ? 1u + (arg & 3u) : 0u);
+    const U8 second = static_cast<U8>(arg >= 8u ? 1u + ((arg - 8u) >> 2) : 0u);
+    WriteSlot(cm, 0, first);
+    WriteSlot(cm, 1, second);
+    WriteSlot(cm, 2, 0);
+    return ReadSlot(cm, 0) == first && ReadSlot(cm, 1) == second && !ReadSlot(cm, 2);
+}
+template<class Apply>
+inline bool BrushAndRecover(UP player, UP cm, U32 arg, Apply apply) noexcept {
+    if (!player || !BrushSlots(cm, arg)) return false;
+    apply(player, kBrushFx, "recluse_brush");
+    apply(player, kBrushRecovery, "recluse_brush_recovery");
+    return true;
+}
+inline bool BrushEdge(bool& prev, bool request, bool eligible) noexcept {
+    const bool fire = !prev && request && eligible;
+    prev = request;
+    return fire;
+}
+
 inline void PushSlot(UP cm, U8 elem) noexcept {
     if (!cm || elem < 1 || elem > 4) return;
     for (int i = 0; i < 3; ++i) {
@@ -637,6 +685,28 @@ inline void PushSlot(UP cm, U8 elem) noexcept {
     WriteSlot(cm, 0, ReadSlot(cm, 1));
     WriteSlot(cm, 1, ReadSlot(cm, 2));
     WriteSlot(cm, 2, elem);
+}
+
+// Only the staggered overflow pulses use this path. The colour picked in HKS
+// may already exist in the native slots. Never rotate a full combo or change
+// normal absorption and the exact combo restored on a branded kill.
+inline void PushOverflow(UP cm, U8 elem, U32 draw) noexcept {
+    if (!cm || elem < 1 || elem > 4) return;
+    bool has[5]{};
+    int empty = -1;
+    for (int i = 0; i < 3; ++i) {
+        const U8 v = ReadSlot(cm, i);
+        if (v == 0 && empty < 0) empty = i;
+        if (v >= 1 && v <= 4) has[v] = true;
+    }
+    if (empty < 0) return;
+    if (has[elem]) {
+        U8 freeColours[4]{};
+        U32 count = 0;
+        for (U8 e = 1; e <= 4; ++e) if (!has[e]) freeColours[count++] = e;
+        elem = freeColours[draw % count];
+    }
+    WriteSlot(cm, empty, elem);
 }
 
 inline void FillEmptyHetero(UP cm) noexcept {
@@ -871,15 +941,23 @@ inline void FireElementalChase(UP player, std::uint64_t now, U8 elemHint, const 
     if (latest == 2u) fireSp = kChaseFireFire;
     else if (latest == 3u) fireSp = kChaseFireThun;
     else if (latest == 4u) fireSp = kChaseFireHoly;
+    // the shot carries the focus cost of this spell; elemHint is only set for a Magic Cocktail, which costs none
+    const int fp = recluse_chase::NoteShot(latest, elemHint == 0, now);
     ApplyLocal(player, fireSp, "elem_chase_cast");
     g_st.chaseCdUntil = now + 3000u;
-    Log("RECLUSE_CHASE|why=%s|elem=%u|sp=%u", why, unsigned(latest), fireSp);
+    Log("RECLUSE_CHASE|why=%s|elem=%u|sp=%u|fp=%d", why, unsigned(latest), fireSp, fp);
 }
 
 // the mirror has no cooldown, but this guard was 4 s,
 // so a second mirror within 4 s skipped the pop, the grace and so the HKS blink.
 // It only has to stop one trigger paying twice (the native path applies 1262961 itself, whose edge comes back next frame).
 inline constexpr std::uint64_t kMirrorDedupeMs = 400u;
+// Both parry and success-edge callbacks feed this gate. Only the owner starts a burst.
+// The native BehaviorParam_PC shot supplies the spell kind, AtkParam_Pc supplies the tags.
+// The replicated bullet already carries the hit. Never recast it on a peer or multiply it here.
+inline constexpr bool CanRewardMirror(UP player, UP local, std::uint64_t now, std::uint64_t until) noexcept {
+    return player && player == local && now >= until;
+}
 // HKS EldenNRRecluseSkillDispatch casts the cocktail whenever the skill press finds three residues, and opens the window on that
 // same press, so three residues at the window's rising edge = the mirror guards a cocktail cast. A trigger in it pops nothing and
 // applies the 魔女幻步 signal (kPhantomClearSig): the phantom block in Tick clears the three slots (留痕 keeps the last) and the
@@ -901,21 +979,28 @@ inline void NoteMirrorWindow(UP player, std::uint64_t now) noexcept {
 inline bool MirrorInCocktail(UP cm, std::uint64_t now) noexcept {
     return g_mirrorWinCocktail && g_mirrorWinEdgeMs && now <= g_mirrorWinEdgeMs + kMirrorCocktailHoldMs && CocktailCount(cm) >= 3;
 }
+// 碎镜余波 bursts with it, and nothing is cast. HKS EldenNRRecluseMirrorSpend keeps the first two in its table.
+inline constexpr bool MirrorCasts(bool inCocktail, bool still) noexcept { return inCocktail && !still; }
 inline void TriggerWaterMirrorReward(UP player, std::uint64_t now, bool fromNativeParry) noexcept {
-    if (!player || now < g_st.mirrorRewardCdUntil) return;
+    if (!CanRewardMirror(player, LocalPlayer(), now, g_st.mirrorRewardCdUntil)) return;
     const UP cm = CocktailMod(player);
     if (!cm || CocktailCount(cm) < 1) return;
     g_st.mirrorRewardCdUntil = now + kMirrorDedupeMs;
-    const bool cocktail = MirrorInCocktail(cm, now);
+    const bool full = MirrorInCocktail(cm, now);
+    const bool cocktail = MirrorCasts(full, HasActiveEffect(player, kNodeStill));
     const U8 elem = cocktail ? LatestCocktailElem(cm) : PopOneSlot(cm);
     if (cocktail) {
         g_mirrorWinCocktail = false;
         ApplyLocal(player, kPhantomClearSig, "mirror_cocktail");
         Log("RECLUSE_MIRROR_COCKTAIL|native=%u", unsigned(fromNativeParry));
+    } else if (full) {
+        g_mirrorWinCocktail = false;
+        Log("RECLUSE_MIRROR_STILL|native=%u|spent=%u|left=%d", unsigned(fromNativeParry), unsigned(elem), CocktailCount(cm));
     }
     // 碎镜余波: 所耗属性痕在腰腹 4m 炸开 (两条路径都在这里弹槽, 元素以原生槽为准)
     if (elem >= 1u && elem <= 4u && HasActiveEffect(player, kNodeMirrorBurst)) {
-        ApplyLocal(player, kMirrorElemBurst[elem - 1u], "mirror_elem_burst");
+        const U32 burstSp = kMirrorElemBurst[elem - 1u];
+        ApplyLocal(player, burstSp, "mirror_elem_burst");
         if (elem == 3u) ApplyLocal(player, kMirrorBurstStaminaPulse, "mirror_burst_stamina");
         if (elem == 4u) ApplyLocal(player, kMirrorBurstHealPulse, "mirror_burst_heal");
         if (elem == 2u) ApplyLocal(player, kMirrorBurstCleansePulse, "mirror_burst_cleanse");
@@ -926,7 +1011,8 @@ inline void TriggerWaterMirrorReward(UP player, std::uint64_t now, bool fromNati
             g_st.mirrorAllyCheckAtMs = now + 180u;
             g_st.mirrorAllyCheckHpBefore = hp;
         }
-        Log("RECLUSE_MIRROR_BURST|elem=%u|native=%u", unsigned(elem), unsigned(fromNativeParry));
+        Log("RECLUSE_MIRROR_BURST|elem=%u|native=%u|sp=%u|atk=%u", unsigned(elem), unsigned(fromNativeParry),
+            burstSp, kMirrorBurstAtk0 + elem - 1u);
     }
     if (fromNativeParry) {
         RemoveLocal(player, kMirrorWin, "mirror_native_parry_clear");
@@ -974,6 +1060,50 @@ inline void WatchMirrorParry(UP player, std::uint64_t now) noexcept {
     if (!payable) return;
     TriggerWaterMirrorReward(player, now, true);
     ApplyLocal(player, kMirrorSuccess, "mirror_native_parry_flash");
+}
+
+struct FeatherStep {
+    bool dirty;
+    bool wantChase4;
+    bool spellChase;
+    U8 cocktailChase;
+};
+
+inline FeatherStep StepFeather(State& st, std::uint64_t now, bool enabled, bool chase,
+                               bool add1, bool add2, bool refresh, bool skill) noexcept {
+    const bool one = add1 && !st.prevFeatherAdd1;
+    const bool two = add2 && !st.prevFeatherAdd2;
+    const bool collect = refresh && !st.prevFeatherRefresh;
+    const bool useSkill = enabled && skill && !st.prevFeatherSkill && now >= st.featherSkillReadyMs;
+    // Track even a denied edge so a held pulse cannot become a new cast when the cooldown ends.
+    if (!enabled) st.featherSkillReadyMs = 0;
+    else if (useSkill) st.featherSkillReadyMs = now + kFeatherSkillCdMs;
+    st.prevFeatherAdd1 = add1;
+    st.prevFeatherAdd2 = add2;
+    st.prevFeatherRefresh = refresh;
+    st.prevFeatherSkill = skill;
+    const bool castEdge = one || two;
+    const int gain = (two ? 2 : one ? 1 : 0) + (useSkill ? 1 : 0);
+    bool dirty = false;
+    if (!enabled) {
+        dirty = st.featherStacks != 0;
+        st.featherStacks = 0;
+        st.featherUntilMs = 0;
+    } else if (gain || (collect && st.featherStacks)) {
+        st.featherStacks = std::min(4, st.featherStacks + gain);
+        st.featherUntilMs = now + kFeatherIdleMs;
+        dirty = true;
+    } else {
+        while (st.featherStacks > 0 && now >= st.featherUntilMs) {
+            --st.featherStacks;
+            st.featherUntilMs = st.featherStacks ? st.featherUntilMs + kFeatherDecayStepMs : 0;
+            dirty = true;
+        }
+    }
+    const bool full = chase && st.featherStacks >= 4;
+    const U8 elem = st.chaseCocktailElem;
+    st.chaseCocktailElem = 0;
+    return {dirty, full, full && castEdge, full && !castEdge ? elem : U8{0}};
 }
 
 inline void SyncFeatherCopies(UP player, int wantStacks) noexcept {
@@ -1076,7 +1206,7 @@ inline bool __fastcall HookBrandHasSi(void* spEffectMgr, int stateInfo) {
     tl_brandMult = mult;
     if (stateInfo == 608 && spEffectMgr) {
         const UP victim = Read<UP>(reinterpret_cast<UP>(spEffectMgr) + 0x10);
-        const U32 npc = victim ? Read<U32>(victim + 0x70) : 0;
+        const U32 npc = victim ? SN::NpcRow(victim) : 0;
         static std::atomic<U32> gaelLines{};
         if ((npc == 62000000u || npc == 62000001u) && DiagOk(gaelLines, 48))
             Log("RECLUSE_GAEL_BRAND|npc=%u|h=%llx|si608=%u|mult=%.3f", npc,
@@ -1122,8 +1252,17 @@ inline int ReadFp(UP player) noexcept {
     return bm ? std::max(0, Read<int>(bm + 0x150, 0)) : 0;
 }
 
+//  元素追击: 0x6D12A0 is reached only from HKS env IsMagicUseable (PlayerIns vt+0x2F8). ExecMagic asks it with loop flag 0 right
+// before the cast, the held-cast states with 1, so the last flag-0 answer is this spell's own cost (before 鲜血咏唱 waives it below).
+inline constexpr UP kCastCheckRet = 0x6D15B6u;
+
 inline int __fastcall HookGetSpellFp(void* magicView, void* spEffectMgr, U8 isCharged) {
+    const UP ret = reinterpret_cast<UP>(_ReturnAddress()) - imageBase;   // reached by a jump: the native caller
     const int cost = origGetSpellFp ? origGetSpellFp(magicView, spEffectMgr, isCharged) : 0;
+    if (spEffectMgr && ret == kCastCheckRet && !isCharged) {
+        const UP chr = Read<UP>(reinterpret_cast<UP>(spEffectMgr) + 0x10);
+        if (chr && chr == LocalPlayer()) recluse_chase::NoteCost(cost, GetTickCount64());
+    }
     if (spEffectMgr && cost > 0) {
         const UP chr = Read<UP>(reinterpret_cast<UP>(spEffectMgr) + 0x10);
         const UP me = LocalPlayer();
@@ -1456,9 +1595,18 @@ inline bool TwoPlayerPact(bool pact) noexcept {
     return pact && g_st.lastTeammateCount == 1;  // roster count is available even before SteamOf succeeds
 }
 
+// Field enemies use EnemyIns. Invading sinners use PlayerIns with a sinner
+// NpcParam row. Real allies and phantoms must retain the native ally route.
+inline bool ResidueEnemy(UP chr) noexcept {
+    if (!chr) return false;
+    const UP vt = Read<UP>(chr);
+    return vt == imageBase + SN::EnemyVtable ||
+           (vt == imageBase + SN::PlayerVtable && sinner_blight::IsSinner(SN::NpcRow(chr)));
+}
+
 inline bool ShouldFilterEnemyNetResidue(UP chr, U8 elem) noexcept {
     if (!chr || elem == 0) return false;
-    if (Read<UP>(chr) != imageBase + SN::EnemyVtable) return false; // Teammates always allowed!
+    if (!ResidueEnemy(chr)) return false; // Teammates always allowed!
     const UP me = LocalPlayer();
     if (!me || !HasActiveEffect(me, kNodePure)) return false;
     // In 2-player auto-pact with 魔女契约, the only teammate IS pacted -> allow their residues too
@@ -1489,7 +1637,7 @@ inline void __fastcall HookNetSetResidue(void* chr, U8 elem) {
                 unsigned(e.elem), unsigned(e.owner), e.handle ? now - e.atMs : 0ull);
         }
         return;
-    } else if (p && elem >= 1u && elem <= 4u && Read<UP>(p) == imageBase + SN::EnemyVtable) {
+    } else if (p && elem >= 1u && elem <= 4u && ResidueEnemy(p)) {
         const UP me = LocalPlayer();
         if (me && HasActiveEffect(me, kNodePure) && DiagOk(g_diag.net, 300)) {
             const std::uint64_t h = Read<std::uint64_t>(p + 8, 0);
@@ -1512,6 +1660,7 @@ struct HitResidueSnap {
     UP victim{}, attacker{};
     std::uint64_t handle{};
     U8 prevElem{}, acceptedElem{};
+    int invaderHp{};
     bool enemy{};
     ResOwner acceptedOwner{};
     HitResidueSnap* outer{};
@@ -1582,7 +1731,7 @@ inline void __fastcall HookDamageResidue(void* chr, U8 elem, UP info, UP callerR
     const UP p = reinterpret_cast<UP>(chr);
     bool filtered = false;
     __try {
-        if (p && elem >= 1u && elem <= 4u && Read<UP>(p) == imageBase + SN::EnemyVtable) {
+        if (p && elem >= 1u && elem <= 4u && ResidueEnemy(p)) {
             const UP me = LocalPlayer();
             const bool pure = me && HasActiveEffect(me, kNodePure);
             if (pure) {
@@ -1620,7 +1769,13 @@ inline void OnDamageBefore(HitResidueSnap& s, UP module, UP attacker) noexcept {
     s.attacker = attacker;
     if (!module) return;
     const UP victim = Read<UP>(module + 8);
-    if (!victim || Read<UP>(victim) != imageBase + SN::EnemyVtable) return;
+    if (!ResidueEnemy(victim)) return;
+    // ResolveHitObserver::ReadVictim deliberately excludes PlayerIns from
+    // shared reward accounting. Read their pre-hit HP only for this tree.
+    if (Read<UP>(victim) == imageBase + SN::PlayerVtable) {
+        int cap = 0;
+        if (!ReadHp(victim, s.invaderHp, cap) || s.invaderHp <= 0) return;
+    }
     s.victim = victim;
     s.handle = Read<std::uint64_t>(victim + 8, 0);
     s.prevElem = Read<U8>(victim + 0x23C, 0);
@@ -1631,6 +1786,10 @@ inline void OnDamageLeave(const HitResidueSnap& s) noexcept { tl_apply = s.outer
 
 inline void OnDamageAfter(const HitResidueSnap& snap, UP attacker, int hpBefore, int hpAfter, U32 atkId, std::uint64_t now) noexcept {
     if (!snap.enemy || !snap.victim) return;
+    if (snap.invaderHp > 0) {
+        if (Read<std::uint64_t>(snap.victim + 8, 0) != snap.handle || !ResidueEnemy(snap.victim)) return;
+        hpBefore = snap.invaderHp;
+    }
     const UP me = LocalPlayer();
     // ◆污浊混成 (1262922): 按 14 种混合魔法 AtkParam_Pc 命中频率直接累积对应异常量表（零额外子弹/冗余特效）
     if (me && attacker == me && hpBefore > 0 && HasActiveEffect(me, kNodeCorrupt)) {
@@ -1709,7 +1868,7 @@ inline bool PeerTake(std::uint64_t from, const U8* buf, int n) noexcept {
             put = 0;
             const UP world = SN::World();
             const UP a = world ? SN::Resolve(world, m.enemyHandle) : 0;
-            if (a && Read<UP>(a) == imageBase + SN::EnemyVtable && Read<U8>(a + 0x23C, 0) != m.elem) {
+            if (ResidueEnemy(a) && Read<U8>(a + 0x23C, 0) != m.elem) {
                 SetActorResidue(a, m.elem);
                 put = 1;
             }
@@ -1991,7 +2150,7 @@ inline void Tick(UP player, std::uint64_t now) noexcept {
                 script = &g_localTail;
             }
             g_st.cocktailCommitMs = 0;
-            if (kind == 0) (void)PC::FaceLockedEnemy(at, yaw);
+            if (kind == 0 || kind == 7) (void)PC::FaceLockedEnemy(at, yaw);
             const bool shown = PC::Cast(kCloneKit, g_localClone, world, player, 0, player, script, at, yaw,
                                         keepLocalParked, cloneMap, now);
             U32 yawBits = 0;
@@ -2031,8 +2190,19 @@ inline void Tick(UP player, std::uint64_t now) noexcept {
 
         for (int e = 1; e <= 4; ++e) {
             const bool p = HasActiveEffect(player, kPushElemBase + static_cast<U32>(e));
-            if (p && !g_st.prevPush[e - 1]) PushSlot(cm, static_cast<U8>(e));
+            if (p && !g_st.prevPush[e - 1]) PushOverflow(cm, static_cast<U8>(e), static_cast<U32>(now));
             g_st.prevPush[e - 1] = p;
+        }
+
+        const bool brush = curHero == 6 && HasActiveEffect(player, kBrushCommit);
+        if (BrushEdge(g_st.prevBrush, brush, brush && playerAlive && HasActiveEffect(player, kNodeBrush) &&
+                      !mSuc && !HasActiveEffect(player, kMirrorGrace))) {
+            U32 arg = 0u, bit = 1u;
+            for (const U32 id : kBrushBits) {
+                if (HasActiveEffect(player, id)) arg |= bit;
+                bit <<= 1;
+            }
+            BrushAndRecover(player, cm, arg, ApplyLocal);
         }
 
         // Sync ground-truth latest native affinity residue to HKS markers 1262944..1262947
@@ -2052,48 +2222,18 @@ inline void Tick(UP player, std::uint64_t now) noexcept {
         int hp = 0, maxHp = 0;
         const bool alive = ReadHp(player, hp, maxHp) && hp > 0;
         const bool hasFeather = alive && HasActiveEffect(player, kNodeFeather);
-        const bool add1 = HasActiveEffect(player, kFeatherAdd1Sig);
-        const bool add2 = HasActiveEffect(player, kFeatherAdd2Sig);
-        // 连咏加层信号 = HKS ExecMagic 施法请求 (EldenNRRecluseCheckSpellCast)
-        const bool castEdge = (add1 && !g_st.prevFeatherAdd1) || (add2 && !g_st.prevFeatherAdd2);
-        const bool refr = HasActiveEffect(player, kFeatherRefreshSig);
-        bool dirty = false;
-        if (!hasFeather) {
-            if (g_st.featherStacks != 0) { g_st.featherStacks = 0; g_st.featherUntilMs = 0; dirty = true; }
-        } else {
-            // 施法／收痕后 2 秒内不掉层, 之后每秒 -1 层 (原 6 秒到点全清)
-            if (add2 && !g_st.prevFeatherAdd2) {
-                g_st.featherStacks = std::min(4, g_st.featherStacks + 2);
-                g_st.featherUntilMs = now + kFeatherIdleMs;
-                dirty = true;
-            } else if (add1 && !g_st.prevFeatherAdd1) {
-                g_st.featherStacks = std::min(4, g_st.featherStacks + 1);
-                g_st.featherUntilMs = now + kFeatherIdleMs;
-                dirty = true;
-            } else if (refr && !g_st.prevFeatherRefresh && g_st.featherStacks > 0) {
-                g_st.featherUntilMs = now + kFeatherIdleMs;
-                dirty = true;
-            } else if (g_st.featherStacks > 0 && now >= g_st.featherUntilMs) {
-                g_st.featherStacks -= 1;
-                g_st.featherUntilMs = now + kFeatherDecayStepMs;
-                dirty = true;
-            }
-        }
-        g_st.prevFeatherAdd1 = add1;
-        g_st.prevFeatherAdd2 = add2;
-        g_st.prevFeatherRefresh = refr;
-        if (dirty) SyncFeatherCopies(player, g_st.featherStacks);
-
-        const bool wantChase4 = alive && HasActiveEffect(player, kNodeChase) && g_st.featherStacks >= 4;
+        const auto step = StepFeather(g_st, now, hasFeather, alive && HasActiveEffect(player, kNodeChase),
+            HasActiveEffect(player, kFeatherAdd1Sig), HasActiveEffect(player, kFeatherAdd2Sig),
+            HasActiveEffect(player, kFeatherRefreshSig), HasActiveEffect(player, kFeatherSkillSig));
+        if (step.dirty) SyncFeatherCopies(player, g_st.featherStacks);
+        const bool wantChase4 = step.wantChase4;
         const bool hasCost = HasActiveEffect(player, kChaseCostBuff);
         if (wantChase4 && !hasCost) ApplyLocal(player, kChaseCostBuff, "chase_cost_on");
         else if (!wantChase4 && hasCost) RemoveLocal(player, kChaseCostBuff, "chase_cost_off");
 
         // ◆元素追击: 施法时发 (CD 3s); 法术在加层之后判断, 第 4 层那一发也算
-        const U8 cocktailElem = g_st.chaseCocktailElem;
-        g_st.chaseCocktailElem = 0;
-        if (wantChase4 && castEdge) FireElementalChase(player, now, 0, "spell_cast");
-        else if (wantChase4 && cocktailElem) FireElementalChase(player, now, cocktailElem, "cocktail_cast");
+        if (step.spellChase) FireElementalChase(player, now, 0, "spell_cast");
+        else if (step.cocktailChase) FireElementalChase(player, now, step.cocktailChase, "cocktail_cast");
     }
     // 3. 魔女契约 target update (auto 2p + manual 3p)
     const bool bindReq = HasActiveEffect(player, kPactBindReq);
@@ -2297,6 +2437,27 @@ inline int DamageResidueFixtures() {
     if (JudgeDamageResidue(true, false, false, false, O::Other) != D::Native) return 361;
     const UP module[]{0, target};
     const UP mod = reinterpret_cast<UP>(module);
+    {
+        std::array<UP, 0x240 / 8> inv{};
+        std::array<UP, 0x150 / 8> battle{};
+        const UP addr = reinterpret_cast<UP>(inv.data());
+        const UP handle = reinterpret_cast<UP>(battle.data());
+        const UP modules[]{handle};
+        inv[0] = imageBase + SN::PlayerVtable;
+        inv[1] = enemy[1] + 1;
+        inv[0x1b8 / 8] = reinterpret_cast<UP>(modules);
+        battle[1] = addr;
+        battle[0x140 / 8] = (UP(1000) << 32) | 500;
+        for (const U32 row : {0u, 1263500u, 600029999u, 600031110u, 600040000u}) {
+            inv[SN::NpcRowOffset / 8] = row;
+            HitResidueSnap s{};
+            OnDamageBefore(s, handle, me);
+            OnDamageLeave(s);
+            const bool wanted = row == 600031110u;
+            if (s.enemy != wanted || s.invaderHp != (wanted ? 500 : 0)) return 408;
+        }
+        if (!ResidueEnemy(target) || LookupCocktailCorrupt(82310u).death != 1263614u) return 409;
+    }
     const auto queued = g_outPktN;
     for (const UP site : {0x4398CAu, 0x44A15Cu, 0x51F65Fu}) {
         // Replay/network must ignore even an active, same-victim ApplyDamage frame from somebody else.
@@ -2387,6 +2548,48 @@ inline int Fixtures() {
     std::array<U8, 0x48> fakeCm{};
     const UP cm = reinterpret_cast<UP>(fakeCm.data());
     if (CocktailCount(cm) != 0 || LatestCocktailElem(cm) != 0) return 301;
+    {
+        bool prev = false;
+        if (BrushEdge(prev, true, false) || BrushEdge(prev, true, true) || BrushEdge(prev, false, true) ||
+            !BrushEdge(prev, true, true) || BrushEdge(prev, true, true)) return 391;
+        if (BrushSlots(cm, 0) || BrushSlots(cm, 24)) return 392;
+        PushSlot(cm, 1); PushSlot(cm, 3); PushSlot(cm, 3);
+        if (!BrushSlots(cm, 2) || CocktailCount(cm) != 2 || LatestCocktailElem(cm) != 3) return 393;
+        if (!BrushSlots(cm, 1) || CocktailCount(cm) != 1 || LatestCocktailElem(cm) != 1) return 394;
+        if (!BrushSlots(cm, 0) || CocktailCount(cm) || LatestCocktailElem(cm)) return 395;
+        for (U32 a = 1; a <= 4; ++a) for (U32 b = 1; b <= 4; ++b) {
+            if (!BrushSlots(cm, 8 + a - 1 + 4 * (b - 1)) || ReadSlot(cm, 0) != a ||
+                LatestCocktailElem(cm) != b || CocktailCount(cm) != 2) return 396;
+            PushSlot(cm, 4); // added after the key went down on b
+            if (!BrushSlots(cm, 1) || ReadSlot(cm, 0) != a || ReadSlot(cm, 1) != 4 || ReadSlot(cm, 2)) return 397;
+            if (!BrushSlots(cm, 3 + a) || CocktailCount(cm) != 1 || LatestCocktailElem(cm) != a) return 398;
+            if (!BrushSlots(cm, 3) || CocktailCount(cm) || LatestCocktailElem(cm)) return 399;
+        }
+        const UP owner = reinterpret_cast<UP>(&prev);
+        unsigned effects = 0, heals = 0, invalid = 0;
+        const auto record = [&](UP who, U32 id, const char*) noexcept {
+            if (who != owner) ++invalid;
+            if (id == 1262995u) ++effects;
+            else if (id == 1262996u) ++heals;
+            else ++invalid;
+        };
+        if (BrushAndRecover(owner, cm, 0, record) || BrushAndRecover(owner, 0, 3, record) ||
+            BrushAndRecover(owner, cm, 24, record) || heals || effects || invalid) return 400;
+        PushSlot(cm, 2);
+        if (BrushAndRecover(owner, cm, 1, record) || heals || effects || invalid || CocktailCount(cm) != 1) return 401;
+        if (!BrushAndRecover(owner, cm, 0, record) || heals != 1 || effects != 1 || invalid || CocktailCount(cm)) return 402;
+        if (BrushAndRecover(owner, cm, 0, record) || heals != 1 || effects != 1 || invalid) return 403;
+        if (!BrushAndRecover(owner, cm, 12, record) || heals != 2 || effects != 2 || invalid ||
+            ReadSlot(cm, 0) != 1 || ReadSlot(cm, 1) != 2 || ReadSlot(cm, 2)) return 404;
+        if (!BrushSlots(cm, 3)) return 405;
+        puts("RECLUSE_BRUSH_SELFTEST_PASS|edge|last_3_2_1|append|virtual_16|latest|empty|owner_only|fx_recovery_once|reject_no_reward");
+    }
+    PushSlot(cm, 2);
+    PushOverflow(cm, 2, 1);
+    PushOverflow(cm, 2, 0);
+    PushOverflow(cm, 4, 0);
+    if (ReadSlot(cm, 0) != 2 || ReadSlot(cm, 1) != 3 || ReadSlot(cm, 2) != 1) return 406;
+    if (!BrushSlots(cm, 3)) return 407;
     PushSlot(cm, 2); // Fire
     if (CocktailCount(cm) != 1 || LatestCocktailElem(cm) != 2) return 302;
     FillEmptyHetero(cm); // Should add Holy(4) and Magic(1)
@@ -2490,7 +2693,8 @@ inline int Fixtures() {
         WriteSlot(cm, 0, 1); WriteSlot(cm, 1, 2); WriteSlot(cm, 2, 4);
         g_mirrorWinCocktail = true; g_mirrorWinEdgeMs = 5000u;
         if (!MirrorInCocktail(cm, 5440u) || MirrorInCocktail(cm, 6001u)) return 370;
-        WriteSlot(cm, 2, 0);
+        if (!MirrorCasts(true, false) || MirrorCasts(true, true) || MirrorCasts(false, false)) return 463;
+        if (PopOneSlot(cm) != 4u || CocktailCount(cm) != 2 || ReadSlot(cm, 0) != 1 || ReadSlot(cm, 1) != 2) return 464;   // 止水
         if (MirrorInCocktail(cm, 5100u)) return 371;
         WriteSlot(cm, 2, 4); g_mirrorWinCocktail = false;
         if (MirrorInCocktail(cm, 5100u)) return 372;
@@ -2546,6 +2750,15 @@ inline int Fixtures() {
         if (dstPod[i] != want) return 319;
     }
     static_assert(PC::kChrAsmPod1Off + PC::kChrAsmPod1Len == 0x1Cu && PC::kChrAsmPod2Off == 0x9Cu);
+    // the phantom keeps the technique weapon and the armor, but none of the owner's five talismans
+    {
+        U8 worn[0x130];
+        memset(worn, 0x11, sizeof worn);
+        PC::CloneHands(worn, 0);
+        for (std::size_t i = 0xB4u; i < 0x130u; ++i)
+            if (worn[i] != (i >= 0xF0u && i < 0x104u ? 0xFFu : 0x11u)) return 389;
+        static_assert(PC::kTalismanOff + 4u * PC::kTalismanSlots <= PC::kChrAsmPod2Off + PC::kChrAsmPod2Len);
+    }
     static_assert(sizeof(PeerMsg) == 48 && kCloneNpcParam == 1263500u && kCloneThinkParam == 1263500u && kCloneProtectSp == 1263641u);
     // Script runner: steps fire once each, in time; done only after the last step and the fade time (no owner = no effect).
     {
@@ -2615,11 +2828,82 @@ inline int Fixtures() {
     }
     // the reward guard only dedupes one trigger (window 340 ms + grace 180 ms apart from the next skill start)
     static_assert(kMirrorDedupeMs >= 200u && kMirrorDedupeMs <= 600u, "mirror reward guard is a dedupe, not a cooldown");
-    // 鲜血咏唱 35% / 3 HP per FP; 连咏 2 s idle then 1 layer per s; 碎镜余波 rows (reg/make_ops.py)
-    static_assert(kBloodChantEndPct == 35 && kBloodChantHpPerFp == 3 && kBloodChantHpPerStamina == 2 && kBloodChantStaminaFloor == 1 && kFeatherIdleMs == 2000u && kFeatherDecayStepMs == 1000u);
-    static_assert(kMirrorElemBurst[0] == 1263507u && kMirrorElemBurst[3] == 1263514u && kMirrorBurstAtk0 == 1263510u);
+    static_assert(!CanRewardMirror(0, 0, 1000, 0) && !CanRewardMirror(2, 1, 1000, 0));
+    static_assert(CanRewardMirror(1, 1, 1000, 0) && !CanRewardMirror(1, 1, 1016, 1000 + kMirrorDedupeMs)
+                  && CanRewardMirror(1, 1, 1000 + kMirrorDedupeMs, 1000 + kMirrorDedupeMs));
+    static_assert(kBloodChantEndPct == 35 && kBloodChantHpPerFp == 3 && kBloodChantHpPerStamina == 2 && kBloodChantStaminaFloor == 1);
+    static_assert(kFeatherIdleMs == 3000u && kFeatherSkillCdMs == 3000u && kFeatherDecayStepMs == 2000u && kFeatherSkillSig == 1263523u);
+    {
+        State fs{};
+        auto advance = [&](std::uint64_t ms, U32 sig = 0, bool enabled = true, bool chase = true) {
+            return StepFeather(fs, ms, enabled, chase, sig == kFeatherAdd1Sig, sig == kFeatherAdd2Sig,
+                               sig == kFeatherRefreshSig, sig == kFeatherSkillSig);
+        };
+        if (advance(0, kFeatherRefreshSig).dirty || fs.featherStacks) return 421;
+        if (advance(100, kFeatherAdd1Sig).wantChase4 || fs.featherStacks != 1) return 422;
+        auto result = advance(3000, kFeatherSkillSig);
+        if (result.spellChase || result.cocktailChase || fs.featherStacks != 2 || fs.featherUntilMs != 6000) return 423;
+        if (advance(3100, kFeatherSkillSig).dirty || fs.featherStacks != 2 || fs.featherUntilMs != 6000) return 424;
+        // HKS keeps the previous sorcery across a skill, so this incantation sends +2.
+        result = advance(3500, kFeatherAdd2Sig);
+        if (!result.spellChase || !result.wantChase4 || fs.featherStacks != 4) return 425;
+        if (advance(5500, kFeatherSkillSig).dirty || fs.featherUntilMs != 6500 || fs.featherSkillReadyMs != 6000) return 426;
+        advance(5800);
+        result = advance(6000, kFeatherSkillSig);
+        if (!result.dirty || !result.wantChase4 || result.spellChase || result.cocktailChase ||
+            fs.featherStacks != 4 || fs.featherUntilMs != 9000 || fs.featherSkillReadyMs != 9000) return 427;
+        if (!advance(8500,kFeatherRefreshSig).dirty || fs.featherStacks != 4 || fs.featherUntilMs != 11500) return 428;
+        fs.chaseCocktailElem = 3;
+        result = advance(9000, kFeatherSkillSig);
+        if (result.spellChase || result.cocktailChase != 3 || advance(9010).cocktailChase) return 429;
+        if (!advance(11999,kFeatherRefreshSig).dirty || fs.featherStacks != 4 || fs.featherUntilMs != 14999) return 430;
+        for (int n = 0; n < 4; ++n) {
+            const auto due = 14999u + static_cast<U32>(n) * 2000u;
+            if (advance(due - 1).dirty || fs.featherStacks != 4 - n) return 431;
+            result = advance(due);
+            if (!result.dirty || result.wantChase4 || fs.featherStacks != 3 - n) return 432;
+        }
+        if (fs.featherUntilMs || advance(22000, kFeatherRefreshSig).dirty) return 433;
+        if (advance(23000, kFeatherSkillSig).spellChase || fs.featherStacks != 1) return 434;
+        if (!advance(24000, 0, false).dirty || fs.featherStacks || fs.featherUntilMs || fs.featherSkillReadyMs) return 435;
+        if (advance(25000, kFeatherSkillSig, false).dirty || fs.featherStacks || fs.featherSkillReadyMs) return 436;
+        advance(26000, kFeatherAdd2Sig);
+        advance(27000, kFeatherAdd1Sig);
+        result = advance(28000, kFeatherSkillSig);
+        if (!result.wantChase4 || result.spellChase || result.cocktailChase || fs.featherStacks != 4) return 437;
+        if (advance(29000,kFeatherAdd1Sig,true,false).spellChase || fs.featherStacks != 4) return 438;
+        advance(30000, 0, false);
+        advance(31000, kFeatherSkillSig);
+        advance(31500);
+        if (advance(32000,kFeatherSkillSig).dirty || fs.featherStacks != 1 || fs.featherUntilMs != 34000) return 439;
+        if (!advance(32500,kFeatherRefreshSig).dirty || fs.featherStacks != 1 ||
+            fs.featherUntilMs != 35500 || fs.featherSkillReadyMs != 34000) return 440;
+        if (advance(33999,kFeatherSkillSig).dirty || fs.featherUntilMs != 35500 || fs.featherStacks != 1) return 441;
+        if (advance(34000,kFeatherSkillSig).dirty || fs.featherStacks != 1) return 442;
+        advance(34300);
+        if (!advance(34500,kFeatherSkillSig).dirty || fs.featherStacks != 2 || fs.featherUntilMs != 37500) return 443;
+        advance(35000);
+        if (!advance(37500,kFeatherSkillSig).dirty || fs.featherStacks != 3 || fs.featherUntilMs != 40500) return 444;
+        advance(38000);
+        if (!StepFeather(fs,39000,true,true,false,false,true,true).dirty || fs.featherStacks != 3 ||
+            fs.featherUntilMs != 42000 || fs.featherSkillReadyMs != 40500) return 445;
+        if (advance(41999).dirty || !advance(42000).dirty || fs.featherStacks != 2) return 446;
+        puts("RECLUSE_FEATHER_SELFTEST_PASS|spell_skill_alt=1+1+2|cap_refresh|no_skill_chase|cocktail_once|collect_only_refresh|decay=3000,5000,7000,9000|node_off|skill_cd_2999_3000|held_no_retrigger|refresh_during_cd");
+    }
+    static_assert(kMirrorElemBurst == std::array<U32, 4>{1263507u, 1263508u, 1263509u, 1263514u} && kMirrorBurstAtk0 == 1263510u);
+    static_assert(kMirrorBurstStaminaPulse == 1263515u && kMirrorBurstHealPulse == 1263518u);
     static_assert(kMirrorBurstCleansePulse == 1263529u && kMirrorBurstStaminaBuff == 1263521u && kChaseFireMag == 1263510u);
     static_assert(kAddStaminaJmpRva == 0x4261D0u + 6u && kFnAddStaminaBytes[6] == 0xE9);
+    static_assert(kCastCheckRet == kFpCheckSites[0].rva + 5u);
+    {
+        using namespace recluse_chase;
+        NoteCost(24, 100000);
+        if (NoteShot(2u, true, 100016) != 24 || HitFp(AtkFire, 100900) != 24 || HitFp(1263510u, 100900) != 0) return 460;
+        if (NoteShot(3u, false, 103100) != 0 || HitFp(AtkThunder, 104000) != 0) return 461;
+        if (NoteShot(1u, true, 106200) != 0) return 462;   // a stale cost is not reused
+        shots = {}; castFp = 0; castAt = 0;
+        puts("RECLUSE_CHASE_FP_SELFTEST_PASS|permille_per_fp=20|no_cap|cocktail_plain|blade_overlap|stale_cost");
+    }
     static_assert(kHitGuardStaminaRet == 0x43C56Fu + 5u && kMirrorCocktailHoldMs >= 600u && kPhantomClearSig == 1262952u);
 
     puts("RECLUSE_TREE_SELFTEST_PASS|slots|soulblood_25pct|residue_owner|ailment_mp_refund|r21v2_corrupt_phantom|r21v6_clone_kit_scripts|r21v7_shot_source_fade|r21v8_magic_shots|r21v9_holy_flame_volleys|r21v10_mirror_dedupe|r21v11_chant_stamina_burst|1212_mirror_cocktail_stamina|r4_fire_aim|r4_remaining_cast|r4_agony");

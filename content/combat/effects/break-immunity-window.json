@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"SpEffectVfxParam","id":9797000,"copy":8515,"set":{"midstSfxId":4250,"midstDmyId":905,"existEffectForLarge":1,"playCategory":0,"playPriority":0},"name":"[Break Immunity] window mist"},
+    {"table":"SpEffectParam","id":9797000,"copy":1550,"set":{"effectEndurance":8.0,"vfxId":9797000,"vfxId1":503808,"isDisableNetSync":0,"spCategory":0},"name":"[Break Immunity] window visual"}
+  ]
+}

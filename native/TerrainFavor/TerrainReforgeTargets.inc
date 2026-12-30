@@ -20,28 +20,30 @@ bool NativeReinforceable(U32 weapon) noexcept {
  }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
 }
 
-struct ReforgeTarget {U32 oldWeapon{},newWeapon{};U8 displayGrade{},baseGrade{};};
+struct ReforgeTarget {U32 oldWeapon{},newWeapon{};U8 displayGrade{},baseGrade{};bool fate{};};
+enum class Forge:U8 {None,Map,Fate}; // the annotated menu an item belongs to; None = every native menu
 
-bool MapForgeMenuContext() noexcept {
- if(!active.load(std::memory_order_acquire))return false;
+Forge MenuContext() noexcept {
+ if(!active.load(std::memory_order_acquire))return Forge::None;
  const UP player=LocalPlayer(),data=LocalData();
- if(!player||!data)return false;
+ if(!player||!data)return Forge::None;
  // List construction can run inside the native Open, before its token is returned.
- if(openingSource.serial&&openingSource.player==player&&openingSource.data==data)return true;
+ if(openingSource.serial&&openingSource.player==player&&openingSource.data==data)return openingSource.fate?Forge::Fate:Forge::Map;
  const Token live=LiveToken();
- AcquireSRWLockShared(&sourceLock);const bool ok=SameToken(source,live);ReleaseSRWLockShared(&sourceLock);
- return ok;
+ AcquireSRWLockShared(&sourceLock);const bool ok=SameToken(source,live),fate=source.fate;ReleaseSRWLockShared(&sourceLock);
+ return !ok?Forge::None:fate?Forge::Fate:Forge::Map;
 }
-bool BoundReforgeContext(UP item) noexcept {
- if(!active.load(std::memory_order_acquire)||!item)return false;
+Forge BoundContext(UP item) noexcept {
+ if(!active.load(std::memory_order_acquire)||!item)return Forge::None;
  AcquireSRWLockShared(&bindingLock);const Bound bound=bindings.Peek(item);ReleaseSRWLockShared(&bindingLock);
- if(!bound.captured)return false;
+ if(!bound.captured)return Forge::None;
  const UP player=LocalPlayer(),data=LocalData();
  const U32 slot=Read<U32>(item+0x50,0xffffffffu),weapon=Read<U32>(item+0x54,0xffffffffu);
  U32 handle{};
- return player&&data&&SelectedHandle(data,slot,handle)&&BoundOwner(bound,player,data,slot,weapon,handle);
+ if(!player||!data||!SelectedHandle(data,slot,handle)||!BoundOwner(bound,player,data,slot,weapon,handle))return Forge::None;
+ return bound.origin.fate?Forge::Fate:Forge::Map;
 }
-bool ProposeReforgeTarget(UP item,ReforgeTarget& proposal) noexcept {
+bool ProposeReforgeTarget(UP item,ReforgeTarget& proposal,bool fate=false) noexcept {
  // Native displayed red (9) is NOT a reinforcement level. 6A4C00 returns the
  // underlying quality from the exact weapon ID without consulting curse flags.
  // Native ordinary forge computes target = oldID + (3 - underlyingQuality).
@@ -51,12 +53,13 @@ bool ProposeReforgeTarget(UP item,ReforgeTarget& proposal) noexcept {
  if(!Weapon(oldWeapon))return false;
  __try {
   const U8 display=originalDisplayGrade(reinterpret_cast<const void*>(item));
-  if(display!=3u&&display!=9u)return false;
+  if(display!=9u&&(fate?display>3u:display!=3u))return false; // 命运武器 takes every quality
   U8 underlying=0xffu;
   if(!originalBaseGrade(&underlying,&oldWeapon)||underlying>3u)return false;
   // Preserve the native reinforceability check for red lower-grade weapons.
   // Gold reforge is the intentional exception: no higher level is requested.
   if(underlying<3u&&(!originalReinforceable||!originalReinforceable(oldWeapon)))return false;
+  if(fate){proposal={oldWeapon,oldWeapon,display,underlying,true};return true;} // same weapon, same quality
   const U32 target=oldWeapon+3u-underlying;
   if(target<oldWeapon||target-target%100u!=oldWeapon-oldWeapon%100u||!Weapon(target))return false;
   U8 finalGrade=0xffu;
@@ -67,12 +70,13 @@ bool ProposeReforgeTarget(UP item,ReforgeTarget& proposal) noexcept {
 bool __fastcall EligibilityHook(const void* item) {
  // Keep all native base/item filters and ordinary upgrade behavior. Only the
  // exact annotated map-forge view may reforge already-gold or cursed weapons.
- const bool normal=originalEligibility(item);
- if(normal||!MapForgeMenuContext())return normal;
+ const bool normal=originalEligibility(item);const Forge context=MenuContext();
+ // The card's menu lists exactly what its commit can handle: anything else would come out as a plain native upgrade.
+ if(context==Forge::None||(normal&&context==Forge::Map))return normal;
  ReforgeTarget target{};
- const bool extra=ProposeReforgeTarget(reinterpret_cast<UP>(item),target);
+ const bool extra=ProposeReforgeTarget(reinterpret_cast<UP>(item),target,context==Forge::Fate);
  if(extra){static std::atomic<unsigned> reports{};
-  if(reports.fetch_add(1)<24)Log("FORGE_TARGET_ALLOWED|old=%u|target=%u|display=%u|base=%u|map_forge_only=1",target.oldWeapon,target.newWeapon,target.displayGrade,target.baseGrade);
+  if(reports.fetch_add(1)<24)Log("FORGE_TARGET_ALLOWED|old=%u|target=%u|display=%u|base=%u|fate=%u|annotated_forge_only=1",target.oldWeapon,target.newWeapon,target.displayGrade,target.baseGrade,static_cast<U32>(target.fate));
  }
  return extra;
 }
@@ -84,11 +88,13 @@ bool UpdateReforgePreview(UP destination,const ReforgeTarget& target) noexcept {
  if(!destination)return false;
  __try {
   const U32 current=Read<U32>(destination+0x54,0xffffffffu);
-  if(current!=target.oldWeapon&&current!=target.newWeapon)return false;
+  // 命运武器: the native generator already wrote the gold ID into the copy of a white, blue or purple weapon; put its own back.
+  const auto ours=[&](U32 id){return id==target.oldWeapon||id==target.newWeapon||(target.fate&&id==target.oldWeapon+3u-target.baseGrade);};
+  if(!ours(current))return false;
   const U32 cached=Read<U32>(destination+0xb0,0xffffffffu);
-  if(cached==target.oldWeapon||cached==target.newWeapon){
+  if(ours(cached)){
    *reinterpret_cast<U32*>(destination+0xb0)=target.newWeapon;
-   *reinterpret_cast<U8*>(destination+0xce)=static_cast<U8>(Read<U8>(destination+0xce)&~3u);
+   if(!target.fate)*reinterpret_cast<U8*>(destination+0xce)=static_cast<U8>(Read<U8>(destination+0xce)&~3u);
   }
   *reinterpret_cast<U32*>(destination+0x54)=target.newWeapon;
   return true;
@@ -97,7 +103,8 @@ bool UpdateReforgePreview(UP destination,const ReforgeTarget& target) noexcept {
 UP __fastcall GenerateHook(const void* item,void* out) {
  const UP input=reinterpret_cast<UP>(item),output=reinterpret_cast<UP>(out);
  ReforgeTarget target{};
- const bool extra=input!=output&&(MapForgeMenuContext()||BoundReforgeContext(input))&&ProposeReforgeTarget(input,target);
+ Forge context=MenuContext();if(context==Forge::None)context=BoundContext(input);
+ const bool extra=input!=output&&context!=Forge::None&&ProposeReforgeTarget(input,target,context==Forge::Fate);
  const UP result=originalGenerate(item,out); // Native construction/copy exactly once.
  if(extra){
   const bool updated=result==output&&UpdateReforgePreview(output,target);

@@ -1,5 +1,6 @@
 #include "core.hpp"
 #include "transport_diag.hpp"
+#include "steam_lan_route.hpp"
 #include "session_loss_trace.hpp"
 #include "ui_dispatch_guard.hpp"
 #include "session_guards.hpp"
@@ -621,7 +622,8 @@ void LoadConfig() {
           L"holdAuthorizedExpeditionBLeave",
           1,
           config_path) != 0;
-  g_config.enable_logging = GetPrivateProfileIntW(L"Logging", L"enabled", 0, config_path) == 1;
+  g_config.enable_logging = GetPrivateProfileIntW(L"Logging", L"enabled", 0, config_path) == 1 ||
+      SteamLanActive();   // test: which route Steam used is only in this log
   g_config.show_detailed_logs =
       GetPrivateProfileIntW(
           L"Debug",
@@ -1883,6 +1885,7 @@ DWORD WINAPI WorkerThread(void*) {
       }
     }
     InstallMenuStatusCalcHooks();
+    InstallSixPlayerUiHooks();
   } else {
     Log("Skipped player map/marker patches by config");
   }

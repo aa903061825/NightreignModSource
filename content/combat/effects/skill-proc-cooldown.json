@@ -1,0 +1,24 @@
+{
+  "hks": [
+    {"kind":"hunk","name":"RoguelikeV56SkillHitArmUpdate/skill-proc-1","lines":8,"match":"a431d8514a224bbb2a72c8f6fe4fae24cbf04003df849a0b3d791a19ceddaf2c","edits":[[1,4,[]]]},
+    {"kind":"hunk","name":"RoguelikeV56SkillHitArmUpdate/skill-proc-2","lines":6,"match":"f1b60856026a8a2a1683ab4adf8d0cbbbe8bd225d8710e15e7e3bb086ffddc51","edits":[[3,1,[]]]},
+    {"kind":"hunk","name":"RoguelikeV56BeginRecluseRelease/skill-proc-3","lines":4,"match":"681076478cfc6adb7ada20c0a8af98de275eee7fda5fde0e3ab44969a47e6f5f","edits":[[0,3,["RoguelikeV56BeginRecluseRelease(mix)","","    -- near, like every skill without damage. The others strike through their own hits.","    local holy, other = false, nil","    for i = 1, 3 do","        if mix[i] == 4 then holy = true","        elseif other == nil then other = mix[i]","        elseif other ~= mix[i] then return end","    end","    if holy then RoguelikeAbilityRequestSelfOrNearby() end"]]]},
+    {"kind":"hunk","name":"EldenNRRecluseReleaseMix/skill-proc-4","lines":11,"match":"dd2ff117f392f60ad608a34b3370b24544011fa158cb8a21c3872d58fb5ed762","edits":[[10,0,["        RoguelikeV56BeginRecluseRelease(q3)"]],[7,1,["            local cast = ExecCreateMagic(QUICKTYPE_NORMAL, ALLBODY, FALSE)","            if cast == TRUE then RoguelikeV56BeginRecluseRelease(q3) end","            return cast"]],[6,0,["            RoguelikeV56BeginRecluseRelease(q3)"]],[0,1,[]]]},
+    {"kind":"hunk","name":"EldenNRRecluseMirrorSpend/skill-proc-5","lines":4,"match":"d021011a2842b5989eef83af5a08fe665b894ce7a635013698a47b1265fc7966","edits":[[1,1,[]]]}
+  ],
+  "params": [
+    {"table":"AtkParam_Npc","id":89727000,"set":{"atkMag":100}},
+    {"table":"AtkParam_Npc","id":89727001,"set":{"atkMag":36}},
+    {"table":"AtkParam_Pc","id":89727000,"set":{"atkMag":100}},
+    {"table":"AtkParam_Pc","id":89727001,"set":{"atkMag":36}},
+    {"table":"AtkParam_Pc","id":89727300,"set":{"atkThun":160}},
+    {"table":"SpEffectParam","id":8972860,"set":{"magParamChange":1}},
+    {"table":"SpEffectParam","id":8972861,"set":{"magParamChange":1}},
+    {"table":"SpEffectParam","id":8972864,"set":{"magParamChange":1}},
+    {"table":"SpEffectParam","id":8972865,"set":{"magParamChange":1}},
+    {"table":"SpEffectParam","id":8972870,"set":{"dmypolyId":900}},
+    {"table":"SpEffectParam","id":8972871,"set":{"dmypolyId":900}},
+    {"table":"SpEffectParam","id":8972874,"set":{"changeHpPoint":160}},
+    {"table":"SpEffectParam","id":8972875,"set":{"effectEndurance":0.1,"motionInterval":0.2,"changeHpPoint":65}}
+  ]
+}

@@ -68,6 +68,14 @@ inline View Inspect(UP world) noexcept {
  v.valid=true;return v;
 }
 inline bool Free(const View& v,U32 slot) noexcept {return v.valid&&slot<Slots&&(slot<64?(v.freeLow>>slot)&1:(v.freeHigh>>(slot-64))&1);}
+// Characters in the group that carry a shared alias: the sinners and co-op 灵体布莱泽 of a room. Everything else in it is this
+// PC's own (solo 灵体布莱泽, 风暴鹰, the player clones of 隐士／执行者, training enemies): id low -1, never matched by Scope or by the native route 0x519380.
+inline U32 Shared(const View& v) noexcept {
+ U32 n=0;if(v.valid)for(U32 i=0;i<Slots;++i){const UP chr=Read<UP>(v.table+i*16);if(chr&&AliasShape(Read<U32>(chr+0x78)))++n;}return n;
+}
+// This PC's own characters take the low slots, sinners the high ones. The native sync addresses a character by group and slot
+// alone, so an own character here and a sinner's copy on a teammate's PC in the same slot would share one sync record.
+inline constexpr U32 LocalSlots=40;
 // ---- slot selection + identity during our own construction (game thread)
 struct Construction {UP world{},descriptor{},table{};U32 slot{},alias{},group{};bool active{},idBound{},solo{};};   // solo: a sinner of no team (SoloCreate)
 inline thread_local Construction construction{};
@@ -154,16 +162,17 @@ inline U8 __fastcall NetNpc(UP chr) noexcept {
 inline void Unbind() noexcept {identity.store(0,std::memory_order_release);liveWorld.store(0);liveManager.store(0);reservedLow.store(0);reservedHigh.store(0);}
 // ---- per-world state (game thread)
 struct Runtime {UP world{},table{},manager{};U32 group{},alias{};bool host{},attached{},refused{},faulted{};U64 usedLow{},usedHigh{};U32 made{};
- U32 lastUse[Slots]{},clock{};U32 rebinds{},busyAlias{};bool busyHost{};};   // lastUse: clock of the slot's last sinner in this world (0 = never)
+ U32 lastUse[Slots]{},clock{};U32 rebinds{},busyAlias{};bool busyHost{};};   // lastUse: clock of the slot's last character in this world (0 = never); used*: sinners only
 inline Runtime rt{};
 inline bool Used(U32 slot) noexcept {return slot<64?(rt.usedLow>>slot)&1:slot<Slots?(rt.usedHigh>>(slot-64))&1:true;}
-inline void Mark(U32 slot) noexcept {if(slot>=Slots)return;if(slot<64)rt.usedLow|=U64{1}<<slot;else rt.usedHigh|=U64{1}<<(slot-64);rt.lastUse[slot]=++rt.clock;}
+inline void Touch(U32 slot) noexcept {if(slot<Slots)rt.lastUse[slot]=++rt.clock;}
+inline void Mark(U32 slot) noexcept {if(slot>=Slots)return;if(slot<64)rt.usedLow|=U64{1}<<slot;else rt.usedHigh|=U64{1}<<(slot-64);Touch(slot);}
 inline void Use(U32 slot) noexcept {Mark(slot);Reserve(slot);}
 // The free slot whose last sinner is the oldest: never used first, the highest index on a tie (the native creator fills
 // from the low end).
-inline U32 OldestFree(const View& v,const U32* lastUse) noexcept {
+inline U32 OldestFree(const View& v,const U32* lastUse,U32 limit=Slots) noexcept {
  U32 best=NoSlot,at=0xffffffffu;
- for(U32 i=Slots;i-->0;)if(Free(v,i)&&lastUse[i]<at){best=i;at=lastUse[i];}
+ for(U32 i=limit;i-->0;)if(Free(v,i)&&lastUse[i]<at){best=i;at=lastUse[i];}
  return best;
 }
 // A new world (or the first one): forget everything; the old world's characters went with it.
@@ -196,20 +205,20 @@ inline bool Adapter(const View& v) noexcept {
 // The room owner changed in this world (the host dropped and a teammate became the room owner). Its group
 // was attached as a copy holder (host=0), so the sinners it then made were not its own to the game: no AI, nothing driving
 // them, they stood still on both PCs. The group stays registered; only our identity (alias + owned bit) is re-keyed, and
-// only while the group is empty, so no character ever changes owner under the native update.
+// only while no sinner is in the group, so no character ever changes owner under the native update.
 enum class Bind:U8 {Same,Rebind,Busy};
-inline Bind BindChange(U32 alias,bool host,U32 haveAlias,bool haveHost,U32 occupied) noexcept {
+inline Bind BindChange(U32 alias,bool host,U32 haveAlias,bool haveHost,U32 sinners) noexcept {
  if(alias==haveAlias&&host==haveHost)return Bind::Same;
- return occupied?Bind::Busy:Bind::Rebind;
+ return sinners?Bind::Busy:Bind::Rebind;
 }
 inline bool Rebind(U32 alias,bool host) noexcept {
  const auto v=Inspect(rt.world);
  const bool same=v.valid&&v.table==rt.table&&v.group==rt.group&&v.manager==rt.manager;
- const Bind b=same?BindChange(alias,host,rt.alias,rt.host,v.occupied):Bind::Busy;
+ const U32 sinners=Shared(v);const Bind b=same?BindChange(alias,host,rt.alias,rt.host,sinners):Bind::Busy;
  if(b==Bind::Same)return true;
  if(b==Bind::Busy){
   if(rt.busyAlias!=alias||rt.busyHost!=host){rt.busyAlias=alias;rt.busyHost=host;
-   Log("SINNER_SHARE_REBIND|ok=0|why=%s|occupied=%u|alias=%08x->%08x|host=%u->%u",same?"group_not_empty":"group_changed",v.occupied,rt.alias,alias,unsigned(rt.host),unsigned(host));}
+   Log("SINNER_SHARE_REBIND|ok=0|why=%s|sinners=%u|occupied=%u|alias=%08x->%08x|host=%u->%u",same?"sinners_left":"group_changed",sinners,v.occupied,rt.alias,alias,unsigned(rt.host),unsigned(host));}
   return false;
  }
  const U32 was=rt.alias;const bool wasHost=rt.host;
@@ -218,8 +227,10 @@ inline bool Rebind(U32 alias,bool host) noexcept {
  Log("SINNER_SHARE_REBIND|ok=1|alias=%08x->%08x|host=%u->%u|group=%u|made=%u|rebinds=%u",was,alias,unsigned(wasHost),unsigned(host),rt.group,rt.made,rt.rebinds);
  return true;
 }
-// Registers the debug group with the character sync once per world. Only an empty debug group: anything already in it
-// would start syncing under ids nobody else has.
+// Registers the debug group with the character sync once per world. This PC's own characters may already be in it : the
+// registration (0x4eaa70 -> 0x4e4080 -> 0x4e6230) only makes blank per-slot records and never looks at who is there, so it is the
+// same as making them after it, which always happened. Until then the two parked clones of an 执行者 with 影切 refused it for the
+// whole run: no sinner on the owner's PC (2.8.2 beta7, 17 reports), invisible sinners on a teammate's.
 inline bool Attach(U32 alias,bool host) noexcept {
  if(!Ready()||!AliasShape(alias))return false;
  if(rt.attached)return (rt.alias==alias&&rt.host==host)||Rebind(alias,host);
@@ -229,7 +240,10 @@ inline bool Attach(U32 alias,bool host) noexcept {
  if(!v.valid||!v.manager)return refuse("no_debug_group");
  if(Read<U32>(v.manager+8)<=v.group)return refuse("manager_too_small");
  if(Read<UP>(v.manager+0x10+v.group*8))return refuse("adapter_already_there");
- if(v.occupied)return refuse("debug_group_not_empty");
+ if(const U32 sinners=Shared(v)){   // not ours yet, so another tool's: try again later
+  if(rt.busyAlias!=alias){rt.busyAlias=alias;Log("SINNER_SHARE_ATTACH|ok=0|why=sinners_there|group=%u|sinners=%u|occupied=%u|alias=%08x|host=%u",v.group,sinners,v.occupied,alias,unsigned(host));}
+  return false;
+ }
  rt.table=v.table;rt.manager=v.manager;rt.group=v.group;rt.alias=alias;rt.host=host;
  liveWorld.store(rt.world);liveManager.store(v.manager);
  identity.store(static_cast<U64>(alias)|(static_cast<U64>(v.group)<<32)|(host?(U64{1}<<40):0),std::memory_order_release);
@@ -237,7 +251,7 @@ inline bool Attach(U32 alias,bool host) noexcept {
  __try{Fn<void(__fastcall*)(UP,int,UP)>(RegisterRva)(v.manager,static_cast<int>(v.group),rt.world+GroupOffset);}__except(EXCEPTION_EXECUTE_HANDLER){fault=true;}
  if(fault||!Adapter(v)){Unbind();return refuse(fault?"register_fault":"adapter_missing");}
  rt.attached=true;
- Log("SINNER_SHARE_ATTACH|ok=1|group=%u|alias=%08x|host=%u|manager=%p",v.group,alias,unsigned(host),reinterpret_cast<void*>(v.manager));
+ rt.busyAlias=0;Log("SINNER_SHARE_ATTACH|ok=1|group=%u|alias=%08x|host=%u|manager=%p|locals=%u",v.group,alias,unsigned(host),reinterpret_cast<void*>(v.manager),v.occupied);
  return true;
 }
 // Where the EntityId landed in the actor (diagnostic only; -1 = not within 0x800 bytes).
@@ -389,16 +403,18 @@ inline UP Construct(const U8* init,U32 slot,U32 number,EnemyDelete enemyDelete=n
 // newest record with the same handle and owner: a later sinner's choices went into an earlier sinner's orb (only
 // the first sinners dropped an orb, two orbs merged). So a solo sinner takes the oldest free slot as well; no alias, so
 // Identity leaves the native id alone. Without the hooks, or with no free slot, the native pick as before.
-inline UP SoloCreate(UP world,const U8* init,U32 number) noexcept {
+// Not a sinner : a low slot, and it stays free for sinners. Each 风暴鹰 used to spend one of the 76 for good, and after
+// that the owner's PC made no more sinners (SINNER_COOP_HOST_OFF why=slots_used_up).
+inline UP SoloCreate(UP world,const U8* init,U32 number,bool sinner=false) noexcept {
  View v{};U32 asked=NoSlot;
- if(Ready()&&world){Follow(world);v=Inspect(rt.world);if(v.valid)asked=OldestFree(v,rt.lastUse);}
+ if(Ready()&&world){Follow(world);v=Inspect(rt.world);if(v.valid){if(!sinner)asked=OldestFree(v,rt.lastUse,LocalSlots);if(asked==NoSlot)asked=OldestFree(v,rt.lastUse);}}
  if(asked!=NoSlot)construction={rt.world,reinterpret_cast<UP>(init),v.table,asked,0,v.group,true,false,true};
  UP actor{};
  __try{actor=sinner_native::Create(world,init);}__finally{construction={};}
  U32 slot=NoSlot;
- if(actor&&v.valid)for(U32 i=0;i<Slots;++i)if(Read<UP>(v.table+i*16)==actor){slot=i;Mark(i);break;}
- Log("SINNER_SOLO_SLOT|n=%u|asked=%u|slot=%u|chr=%p|handle=%llx",number,asked,slot,reinterpret_cast<void*>(actor),
-  static_cast<unsigned long long>(actor?Read<std::uint64_t>(actor+8):0));
+ if(actor&&v.valid)for(U32 i=0;i<Slots;++i)if(Read<UP>(v.table+i*16)==actor){slot=i;if(sinner)Mark(i);else Touch(i);break;}
+ Log("SINNER_SOLO_SLOT|n=%u|asked=%u|slot=%u|chr=%p|handle=%llx|sinner=%u",number,asked,slot,reinterpret_cast<void*>(actor),
+  static_cast<unsigned long long>(actor?Read<std::uint64_t>(actor+8):0),unsigned(sinner));
  return actor;
 }
 // Owner: push this character's current transform, action and HP to everyone (late view: a teammate just made its copy).

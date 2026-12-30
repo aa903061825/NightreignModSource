@@ -1,0 +1,21 @@
+{
+  "hks": [
+    {"kind":"insert","name":"TDBWallAngleIndex","anchor":"","source":"function TDBWallAngleIndex(angle, left, right)\n    if angle > -45 and angle < 45 then\n        return 0\n    elseif angle > 135 or angle < -135 then\n        return 1\n    elseif angle < 0 then\n        return left\n    end\n    return right\nend"},
+    {"kind":"insert","name":"ExecWallJump_TDB","anchor":"","source":"function ExecWallJump_TDB()\n    -- EldenNR 天赋树 踢墙跳跃: 1262541 is put on the beast by Core; the states and animations are vanilla, vanilla never fires them\n    if TDB_WALLJUMP_READY ~= TRUE or env(1116, 1262541) == FALSE or env(1106, ACTION_ARM_CHANGE_STYLE) == FALSE or env(2012) == FALSE or env(1116, 102200) == FALSE then\n        return FALSE\n    end\n    TDB_WALLJUMP_READY = FALSE\n    SetVariable(\"Selector_WallContactType\", TDBWallAngleIndex(hkbGetVariable(\"ContactWallAngle\"), 2, 3))\n    ExecEvent(\"W_WallJumpReady_TDB\")\n    return TRUE\nend"},
+    {"kind":"insert","name":"WallJumpReady_TDB_onActivate","anchor":"","source":"function WallJumpReady_TDB_onActivate()\n    act(4002)\n    SetAIActionState()\nend"},
+    {"kind":"insert","name":"WallJumpReady_TDB_onUpdate","anchor":"","source":"function WallJumpReady_TDB_onUpdate()\n    act(4002)\n    SetAIActionState()\n    if env(1116, 102210) == TRUE then\n        if GetVariable(\"MoveSpeedLevel\") <= 0 then\n            SetVariable(\"Selector_WallJumpType\", 0)\n        else\n            local stick = hkbGetVariable(\"TurnAngle\")\n            if GetVariable(\"IsLockon\") == true then\n                stick = hkbGetVariable(\"MoveAngle\")\n            end\n            SetVariable(\"Selector_WallJumpType\", 1 + TDBWallAngleIndex(stick, 2, 3))\n        end\n        ExecEvent(\"W_WallJumpStart_TDB\")\n        return\n    end\n    if JumpCommonFunction_TDB(1) == TRUE then\n        return\n    end\nend"},
+    {"kind":"insert","name":"WallJumpReady_TDB_onDeactivate","anchor":"","source":"function WallJumpReady_TDB_onDeactivate()\n    act(129, FALSE)\nend"},
+    {"kind":"hunk","name":"JumpCommonFunction_TDB/beast-wall-jump","lines":4,"match":"d7fcdb3df17bc3f4a25863fa679e4896539fb3ac2a7895125f5890fcff89367d","edits":[[3,0,["    if ExecWallJump_TDB() == TRUE then","        return TRUE","    end"]]]},
+    {"kind":"hunk","name":"ExecJump_TDB/beast-wall-jump","lines":4,"match":"62700aab047c7a7291419b1c0fe8f79ad4c9f00b6f8537520a74ef5c7be6915b","edits":[[3,0,["    TDB_WALLJUMP_READY = TRUE"]]]}
+  ],
+  "text": [
+    ["msg/zhocn/menu_dlc01.msgbnd.dcx",98988650,0,"坐到背上",[504]],
+    ["msg/zhotw/menu_dlc01.msgbnd.dcx",98988650,0,"坐到背上",[504]],
+    ["msg/engus/menu_dlc01.msgbnd.dcx",98988650,0,"Climb on",[504]],
+    ["msg/jpnjp/menu_dlc01.msgbnd.dcx",98988650,0,"背中に乗る",[504]]
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":1262540,"copy":1262594,"sourceMatch":{"stateInfo":0,"effectEndurance":-1},"afterGroup":true,"set":{},"name":"夜咒 执行者树 兽背同行"},
+    {"table":"SpEffectParam","id":1262541,"copy":1262504,"sourceMatch":{"stateInfo":0,"effectEndurance":-1},"afterGroup":true,"set":{},"name":"夜咒 执行者树 踢墙跳跃________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________"}
+  ]
+}

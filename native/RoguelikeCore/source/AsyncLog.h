@@ -64,7 +64,7 @@ inline bool Observation(const char* format) noexcept {
   "NATIVE_REWARD_RECORD", "NATIVE_REWARD_RECORDS", "PERSONAL_TIER_PREVIEW",
   "GLINT_PASS_RELEASE", "IRONEYE_CHARGED_NATIVE_ROUTE", "IRONEYE_MARKING_ROUTE",
   "IRONEYE_POISON_NATIVE_ARMED", "IRONEYE_POISON_NATIVE_HP_PULSE", "IRONEYE_POISON_BOLTS_REQUESTED",
-  "IRONEYE_TRIPLE_SEQUENTIAL_DAMAGE", "SKILL_PROC_PLAYER_SOURCE"
+  "IRONEYE_TRIPLE_SEQUENTIAL_DAMAGE", "SKILL_PROC_PLAYER_SOURCE", "SKILL_PROC_COOLDOWN", "GLINT_PASS_FALL"
   // F6 rescue/storm events now come from the separate workbench DLL, not the Core.
  };
  const auto* end=strchr(format,'|');const auto length=end?static_cast<std::size_t>(end-format):strlen(format);

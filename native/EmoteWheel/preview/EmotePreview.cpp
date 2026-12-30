@@ -7,7 +7,7 @@
 //   EmotePreview.exe                      interactive
 //   EmotePreview.exe --shot <dir>         scripted run, saves PNG keyframes
 //   --root <dir>  sticker/settings root (default: exe directory)   --size WxH
-//   --sortie <png>  the 出击 screen (a screenshot of it) with the 「联机大厅」 entry over it; hover and click it.
+//   --sortie <png>  the 出击 screen  with the 「联机大厅」 entry over it; hover and click it.
 //                   With --shot: idle and hover keyframes of the entry instead of the wheel run.
 #include "EmoteConfig.h"
 #include "EmoteGpu.h"
@@ -385,7 +385,7 @@ struct App {
         const std::string text = ew::chat::Clean(raw.data(), raw.size());
         if (text.empty()) return;
         if (now < chatCooldownUntil) { renderer.Toast(T("发送太快了，请稍后再试"), now, true); return; }
-        chatCooldownUntil = now + ew::chat::SendIntervalMs;
+        chatCooldownUntil = now + ew::protocol::ChatIntervalMs;
         AddLine(1, text, now);
     }
     void Send(int pageIndex, int slot, U64 now) {
@@ -394,7 +394,7 @@ struct App {
         if (!item.used) return;
         if (!item.phrase.empty()) { renderer.NotifySent(pageIndex, slot, now); SendChat(item.phrase, now); return; }
         if (now < cooldownUntil) { renderer.Toast(T("发送冷却中，请稍后再试"), now, true); return; }
-        cooldownUntil = now + 500;
+        cooldownUntil = now + 1500;
         renderer.NotifySent(pageIndex, slot, now);
         Emit(mock, 1, item.sticker ? -1 : item.gesture, item.sticker ? &item.hash : nullptr, now);
     }
@@ -447,7 +447,7 @@ struct App {
         DrawScene(bg, mock, display.x, display.y, regular);
         ew::ui::Frame f; f.nowMs = now; f.display = display; f.scale = std::clamp(display.y / 1080.0f, 0.7f, 1.6f);
         f.wheel = &wheel; f.pages = &mock.pages; f.members = &mock.members; f.popups = &mock.popups; f.hud = mock.hud; f.showHudMarkers = markers;
-        f.cooldown = now < cooldownUntil ? (cooldownUntil - now) / 500.0f : 0.0f;
+        f.cooldown = now < cooldownUntil ? (cooldownUntil - now) / 1500.0f : 0.0f;
         f.lookup = [this, now](const ew::ui::Hash& h) { return Lookup(h, now); };
         f.chat = &chatLines; f.chatExpanded = wheel.open || chatInput.IsOpen();
         if (chatInput.IsOpen()) {

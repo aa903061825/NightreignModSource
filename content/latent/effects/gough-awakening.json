@@ -1,0 +1,43 @@
+{
+  "text": [
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8974130,0,"盲眼戈夫的觉悟",[10,44,51,409,411,419]],
+    ["msg/zhocn/item_dlc01.msgbnd.dcx",8974130,0,"攻击时，攻击偶尔会掠过目标\n掠过目标的机率越高，攻击力提升越多",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8974130,0,"盲眼戈夫的覺悟",[10,44,51,409,411,419]],
+    ["msg/zhotw/item_dlc01.msgbnd.dcx",8974130,0,"攻擊時，攻擊偶爾會掠過目標\n掠過目標的機率越高，攻擊力提升越多",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8974130,0,"Blind Gough's Resolve",[10,44,51,409,411,419]],
+    ["msg/engus/item_dlc01.msgbnd.dcx",8974130,0,"Attacks are impaired on occasion\nThe more likely this is, the higher your attack power",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8974130,0,"盲目のゴーの覚悟",[10,44,51,409,411,419]],
+    ["msg/jpnjp/item_dlc01.msgbnd.dcx",8974130,0,"攻撃時、稀に攻撃がかすめる\nかすめる確率が高いほど、攻撃力が高まる",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/korkr/item_dlc01.msgbnd.dcx",8974130,0,"눈먼 고프의 각오",[10,44,51,409,411,419]],
+    ["msg/korkr/item_dlc01.msgbnd.dcx",8974130,0,"공격 시 드물게 공격이 빗맞는다\n빗맞을 확률이 높을수록 공격력이 증가한다",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/deude/item_dlc01.msgbnd.dcx",8974130,0,"Entschlossenheit des blinden Gough",[10,44,51,409,411,419]],
+    ["msg/deude/item_dlc01.msgbnd.dcx",8974130,0,"Angriffe werden gelegentlich geschwächt\nJe höher die Wahrscheinlichkeit dafür, desto höher die Angriffskraft",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/frafr/item_dlc01.msgbnd.dcx",8974130,0,"Résolution de Gough l'aveugle",[10,44,51,409,411,419]],
+    ["msg/frafr/item_dlc01.msgbnd.dcx",8974130,0,"Les attaques sont parfois réduites\nPlus ce risque est élevé, plus la puissance d'attaque augmente",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/itait/item_dlc01.msgbnd.dcx",8974130,0,"Determinazione di Gough il Cieco",[10,44,51,409,411,419]],
+    ["msg/itait/item_dlc01.msgbnd.dcx",8974130,0,"Gli attacchi sono talvolta ridotti\nPiù è alta la probabilità, maggiore è la potenza d'attacco",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/polpl/item_dlc01.msgbnd.dcx",8974130,0,"Determinacja ślepego Gougha",[10,44,51,409,411,419]],
+    ["msg/polpl/item_dlc01.msgbnd.dcx",8974130,0,"Ataki są czasami osłabiane\nIm większa na to szansa, tym większa siła ataku",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/porbr/item_dlc01.msgbnd.dcx",8974130,0,"Determinação de Gough, o Cego",[10,44,51,409,411,419]],
+    ["msg/porbr/item_dlc01.msgbnd.dcx",8974130,0,"Os ataques são reduzidos ocasionalmente\nQuanto maior essa chance, maior o poder de ataque",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/rusru/item_dlc01.msgbnd.dcx",8974130,0,"Решимость слепого Гоу",[10,44,51,409,411,419]],
+    ["msg/rusru/item_dlc01.msgbnd.dcx",8974130,0,"Атаки изредка ослабляются\nЧем выше вероятность этого, тем больше сила атаки",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/spaar/item_dlc01.msgbnd.dcx",8974130,0,"Determinación de Gough, el ciego",[10,44,51,409,411,419]],
+    ["msg/spaar/item_dlc01.msgbnd.dcx",8974130,0,"A veces los ataques se reducen\nCuanto mayor es la probabilidad, mayor es el poder de ataque",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/spaes/item_dlc01.msgbnd.dcx",8974130,0,"Determinación de Gough el Ciego",[10,44,51,409,411,419]],
+    ["msg/spaes/item_dlc01.msgbnd.dcx",8974130,0,"Los ataques se reducen ocasionalmente\nCuanto mayor es la probabilidad, mayor es el poder de ataque",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/thath/item_dlc01.msgbnd.dcx",8974130,0,"ปณิธานของกอฟผู้ตาบอด",[10,44,51,409,411,419]],
+    ["msg/thath/item_dlc01.msgbnd.dcx",8974130,0,"นานๆ ครั้งการโจมตีจะพลาดเป้า\nยิ่งมีโอกาสพลาดเป้าสูง พลังโจมตียิ่งเพิ่มขึ้น",[20,24,50,52,53,410,412,414,420,421]],
+    ["msg/araae/item_dlc01.msgbnd.dcx",8974130,0,"ﻋﺰﻳﻤﺔ ﻏﻮﻑ ﺍﻟﺄﻋﻤﻰ",[10,44,51,409,411,419]],
+    ["msg/araae/item_dlc01.msgbnd.dcx",8974130,0,"ﺗﻀﻌﻒ ﺍﻟﻬﺠﻤﺎﺕ ﻓﻲ ﺑﻌﺾ ﺍﻟﺄﺣﻴﺎﻥ\nﻛﻠﻤﺎ ﺯﺍﺩ ﺍﺣﺘﻤﺎﻝ ﺫﻟﻚ، ﺯﺍﺩﺕ ﻗﻮﺓ ﺍﻟﻬﺠﻮﻡ",[20,24,50,52,53,410,412,414,420,421]]
+  ],
+  "params": [
+    {"table":"EquipParamGoods","id":8974130,"copy":8974014,"set":{"vagrantItemLotId":8974130},"name":"[Permanent Buff (R)] 盲眼戈夫的觉悟"},
+    {"table":"PermanentBuffParam","id":8974130,"copy":8974014,"set":{"spEffectId":8974130},"name":"[Ability] 盲眼戈夫的觉悟"},
+    {"table":"AttachEffectParam","id":8974130,"copy":8974014,"set":{"passiveSpEffectId_1":8974130,"attachTextId":8974130,"overrideBaseEffectId":8974130,"overrideEffectId":8974130},"name":"[Ability] 盲眼戈夫的觉悟"},
+    {"table":"SpEffectParam","id":8974130,"copy":8974014,"set":{"spEffectTextId_1":8974130,"poisonInflictRate":1.0,"diseaseInflictRate":1.0,"frostInflictRate":1.0,"sleepInflictRate":1.0,"madnessInflictRate":1.0,"registPoizonChangeRate":1.0,"registDiseaseChangeRate":1.0,"registBloodChangeRate":1.0,"registCurseChangeRate":1.0,"bloodInflictRate":1.0,"curseInflictRate":1.0,"registFreezeChangeRate":1.0,"registSleepChangeRate":1.0,"registMadnessChangeRate":1.0,"physicsAttackRate":1.35,"magicAttackRate":1.35,"fireAttackRate":1.35,"thunderAttackRate":1.35,"darkAttackRate":1.35},"name":"[Ability] 盲眼戈夫的觉悟________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________"},
+    {"table":"SpEffectParam","id":8974131,"copy":8821000,"set":{"randomChanceValue":10,"spCategory":20},"name":"盲眼戈夫的觉悟 掠过 10%"},
+    {"table":"ItemTableParam","id":4200600,"copy":4200600,"sourceMatch":{"itemId":8976200},"set":{"itemId":8974130,"eventFlagId":19532400},"name":"[Ability] 盲眼戈夫的觉悟"},
+    {"table":"ItemTableParam","id":16511002,"copy":16511002,"sourceMatch":{"itemId":8976200},"set":{"itemId":8974130,"eventFlagId":19532400},"name":"[Ability] 盲眼戈夫的觉悟"}
+  ]
+}

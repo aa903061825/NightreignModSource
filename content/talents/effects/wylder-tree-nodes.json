@@ -1,0 +1,6 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":1264106,"copy":9778500,"sourceMatch":{"stateInfo":0,"isDisableNetSync":0,"effectEndurance":-1},"afterGroup":true,"set":{"isDisableNetSync":1},"name":"夜咒 追踪者树 破衡重桩"},
+    {"table":"SpEffectParam","id":1264107,"copy":9778500,"sourceMatch":{"stateInfo":0,"isDisableNetSync":0,"effectEndurance":-1},"afterGroup":true,"set":{"isDisableNetSync":1},"name":"夜咒 追踪者树 绝处逢生"}
+  ]
+}

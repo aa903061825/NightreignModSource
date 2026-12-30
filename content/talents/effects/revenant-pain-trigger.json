@@ -1,0 +1,10 @@
+{
+  "hks": [
+    {"kind":"insert","name":"RoguelikeRevenantPainUpdate","anchor":"ROGUE_REV_ULT_ACTIVE = 0","source":"\n-- 玩家两个版本都报没效果（断在哪一步没查到）。改由这里在不死行军 705010 期间挂受击待命 7220303\n-- （受伤即删 -> 7220304 -> 7220305 攻击力、7220306 专注值），挨打后隔 0.2 秒再挂；\n-- 705010 一结束就 ClearSpEffect（原生删除不接 replace，不会白给）。只本机。\nfunction RoguelikeRevenantPainUpdate()\n    if (NRFC_ROLE or env(9901)) ~= 1 then return end\n    if type(ROGUE_REV_PAIN_REARM) ~= \"number\" then ROGUE_REV_PAIN_REARM = 0 end\n    local armed = env(GetSpEffectID, 7220303) == TRUE\n    if env(GetSpEffectID, 705010) == TRUE and env(GetSpEffectID, 7220300) == TRUE and env(GetHP) > 0 then\n        if armed then\n            ROGUE_REV_PAIN_REARM = 0.2\n            return\n        end\n        ROGUE_REV_PAIN_REARM = ROGUE_REV_PAIN_REARM - GetDeltaTime()\n        if ROGUE_REV_PAIN_REARM <= 0 then\n            act(AddSpEffect, 7220303)\n            ROGUE_REV_PAIN_REARM = 0.2\n        end\n        return\n    end\n    ROGUE_REV_PAIN_REARM = 0\n    if armed then\n        act(ClearSpEffect, 7220303)\n    end\nend"},
+    {"kind":"hunk","name":"Update/revenant-pain-call","lines":2,"match":"5a024d51fe54307f08e0629c7fdeafc35c7106f6ec212f1570b903ab828deeca","edits":[[2,0,["    RoguelikeRevenantPainUpdate()"]]]}
+  ],
+  "params": [
+    {"table":"SpEffectParam","id":7220302,"set":{"cycleOccurrenceSpEffectId":-1}},
+    {"table":"SpEffectParam","id":7220303,"set":{"invocationConditionsStateChange1":0,"isWaitModeDelete":0}}
+  ]
+}

@@ -31,3 +31,16 @@
 dotnet build belurat/trim/Inspect.csproj -c Release "-p:Lib=$env:SMITHBOX_BIN"
 dotnet belurat/trim/bin/Release/net10.0/Inspect.dll $env:NR_OVERLAY $env:MAP_OUT $env:SMITHBOX_BIN
 ```
+
+## 塔之镇地图调整
+
+[authoring](authoring/) 的四个项目使用 .NET 10。先构建 [地图编辑工具](../../tools/EldenNR-MapEnemyPlacementTool/)，也可用 `-p:MapToolsDir=目录` 指向包含 Andre.SoulsFormats 和 Oodle 的依赖目录。分别在子目录执行 `dotnet build -c Release`。地图来自 Belurat Tower Settlement（Nexus Mods 979），经原作者许可。
+
+| 目录 | 用途与本地输入 |
+| --- | --- |
+| `belurat-approach` | 用 `msbtool msbedit msb-ops.tsv 输入目录 输出目录` 调整商人和毒池水面碰撞。 |
+| `belurat-shadowlod-assetcost` | `Town` 读取地图目录和 `rows.txt` 中的绘制行号，检查面组和阴影层级。 |
+| `tower-void` | `Separate` 从 `out5` 和 `build6/head` 的地图生成分离后的模型及检查结果。 |
+| `belurat-jar-wedge` | `Small` 读取 `head` 下的地图。另备 HKLib.CLI 及其 Res 目录，用 `-p:HkDir=目录` 指定。`py -3 final.py` 读取碰撞三角形、部件表和上下两层刚体列表，生成裁剪清单。需 NumPy。 |
+
+运行时的近景切换见 [BeluratFarLoad](../../native/BeluratFarLoad/)。

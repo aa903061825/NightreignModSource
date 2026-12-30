@@ -1,0 +1,8 @@
+{
+  "actions": [
+    {"path":"chr/c0000.anibnd.dcx","member":5000267,"ids":[32500,32505]}
+  ],
+  "params": [
+    {"table":"BehaviorParam_PC","id":916800768,"set":{"refId":16800110,"stamina":0}}
+  ]
+}

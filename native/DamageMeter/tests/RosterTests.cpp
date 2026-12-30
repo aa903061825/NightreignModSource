@@ -152,7 +152,35 @@ void StableAndLeave() {
     CHECK(fresh.memberCount==1 && r::Assess(fresh,Base,70001,fixture.memory).Ready());
 }
 }
+static void LinkGaps() {
+    r::LinkTrace trace;
+    unsigned rows=0;
+    auto sink=[&](const char* fmt,auto... values) {
+        char line[320]{};
+        std::snprintf(line,sizeof line,fmt,values...);
+        ++rows;
+        if (rows==1) CHECK(std::strstr(line,"ROSTER_GAP active=1 ms=5000 native=6 authenticated=6 unresolved=0 pending=2 remote=62 actorMask=14 seen=62 fresh=62"));
+        if (rows==2) CHECK(std::strstr(line,"fresh=30"));
+        if (rows==3) CHECK(std::strstr(line,"active=0"));
+    };
+    r::LinkSample sample{6,6,0,0,62,62,62,62};
+    for (unsigned t=200;t<=60000;t+=200) trace.Observe(t,sample,sink);
+    CHECK(rows==0);
+    sample.actor=14; sample.pending=2;
+    for (unsigned t=60200;t<=80000;t+=200) trace.Observe(t,sample,sink);
+    CHECK(rows==1);
+    sample.fresh=30;
+    trace.Observe(80200,sample,sink);
+    CHECK(rows==2);
+    sample.fresh=sample.actor=62; sample.pending=0;
+    trace.Observe(80400,sample,sink);
+    CHECK(rows==3);
+    sample.authenticated=4; sample.unresolved=2;
+    trace.Observe(80600,sample,sink); trace.Observe(90000,sample,sink);
+    CHECK(rows==3); // a long loading gap is not five continuous seconds of evidence
+}
 int main() {
+    LinkGaps();
     SourceAndWorldLoss(); NativeRosterMembershipFence(); ReadRaceFences(); SnapshotShape(); DirectPartyList(); StableAndLeave();
     std::printf("RESULT RosterTests pass=%u fail=%u\n",checks-failures,failures);
     return failures?1:0;

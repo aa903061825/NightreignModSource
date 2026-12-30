@@ -12,7 +12,10 @@ add_library(RevenantFix SHARED
   src/session_guards.cpp
   src/log.cpp
   src/transport_diag.cpp
+  src/abyss_transport.cpp
+  src/pair_relink.cpp
   src/session_loss_trace.cpp
+  src/stale_match.cpp
   src/expedition_solo.cpp
   src/buddy_fix.cpp
   src/reward_fix.cpp
@@ -21,12 +24,15 @@ add_library(RevenantFix SHARED
   src/peer_session/PeerSessionRuntime.cpp
   src/dllmain.cpp
   src/lan_party.cpp
+  src/steam_lan_route.cpp
   src/reconnect_maintenance.cpp
   src/menu_status_calc.cpp
-  src/abyss_transport.cpp
+  src/six_player_ui.cpp
+  src/rejoin_number.cpp
   src/coop_guard.cpp
 )
-set_source_files_properties(src/coop_guard.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+set_source_files_properties(src/pair_relink.cpp src/coop_guard.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+set_source_files_properties(src/steam_lan_route.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 
 set_target_properties(RevenantFix PROPERTIES
   UNITY_BUILD ON
@@ -87,6 +93,8 @@ if(ELDENNR_BUILD_RECONNECT_MAINTENANCE_TESTS)
 endif()
 
 add_executable(WorldReadinessTests tests/world_readiness_tests.cpp)
+add_executable(SteamLanRouteTests tests/steam_lan_route_tests.cpp)
+target_compile_options(SteamLanRouteTests PRIVATE /utf-8 /W4 /EHsc)
 
 # Session recovery is compiled into RevenantFix, never a second shipping DLL.
 set_source_files_properties(src/peer_session/PeerSessionRuntime.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
@@ -104,13 +112,22 @@ if(TARGET ReconnectMaintenanceTests)
   add_test(NAME ExpeditionSoloLoggingOff COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --solo-logging-off)
   add_test(NAME ExpeditionSoloTestLoggingOff COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --solo-test-logging-off)
   add_test(NAME ExpeditionSoloRotation COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --solo-rotation)
+  add_test(NAME NativePairRelink COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --pair-relink)
+  set(ELDENNR_GAME_EXE "" CACHE FILEPATH "Mapped, never started")
+  if(EXISTS "${ELDENNR_GAME_EXE}")
+    add_test(NAME RejoinNumber COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --rejoin-number "${ELDENNR_GAME_EXE}")
+  endif()
   add_test(NAME SessionLossTrace COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --session-loss)
+  add_test(NAME StaleMatch COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --stale-match)
   add_test(NAME ReconnectRestoreRetry
     COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --restore-retry)
+  add_test(NAME ReconnectTitleReturnRecords
+    COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --title-return)
   add_test(NAME ReconnectTransportDiagnostics
     COMMAND ReconnectMaintenanceTests "${CMAKE_CURRENT_BINARY_DIR}" --transport-diag)
 endif()
 add_test(NAME EmbeddedPeerPolicyAndRuntime COMMAND PeerSessionTests)
+add_test(NAME SteamLanRoute COMMAND SteamLanRouteTests)
 add_test(NAME EmbeddedPeerNegativeControl COMMAND PeerSessionTests --negative-control)
 add_executable(PeerSessionHostTests src/peer_session/PeerSessionHostTests.cpp src/peer_session/PeerSessionRuntime.cpp)
 target_compile_definitions(PeerSessionHostTests PRIVATE PEER_SESSION_FIXTURE=1 WIN32_LEAN_AND_MEAN NOMINMAX)
@@ -158,6 +175,8 @@ add_executable(LanJoinReadinessTests tests/lan_join_readiness_tests.cpp)
 add_executable(LanJoinDispatchTests tests/lan_join_dispatch_tests.cpp)
 add_executable(LanHallWatchTests tests/lan_hall_watch_tests.cpp)
 add_test(NAME LanHallGhostWatch COMMAND LanHallWatchTests)
+add_executable(LanGuestHallTests tests/lan_guest_hall_tests.cpp)
+add_test(NAME LanGuestHall COMMAND LanGuestHallTests)
 
 foreach(test LanPartyProtocolTests WorldReadinessTests LanJoinReadinessTests LanJoinDispatchTests)
   target_compile_options(${test} PRIVATE /utf-8)

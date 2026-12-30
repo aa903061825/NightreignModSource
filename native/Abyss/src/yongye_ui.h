@@ -3,8 +3,10 @@
 // tree and keeps its own 预设. Same canvas, sprites and palette as AbyssUI; the old
 // 永夜 screen stays untouched.
 #pragma once
+#include <algorithm>
 #include <functional>
 #include <string>
+#include <vector>
 #include "imgui.h"
 #include "abyss_ui.h"
 #include "yongye_model.h"
@@ -46,7 +48,7 @@ public:
     void ShowResult(int stage);
     // 预设: per hero, its whole tree
     static constexpr int kPresets = yongye::kPresets;
-    struct Preset { bool used = false; yongye::Build build; };
+    struct Preset { bool used = false; yongye::Build build; bool deckSet = false; std::vector<uint32_t> deck; };   //  deck: its 潜在能力卡池; not deckSet (older, imported) = using it leaves the pool alone
     Preset presets[yongye::kHeroCount][kPresets];
     //the 查看 panel (relic_ui) draws a
     // build's nodes and cards as this page does, and at 选角 makes a preset hero h's build.
@@ -73,7 +75,8 @@ public:
     static const char* PresetDefault(int i);   // 预设一 … 预设五
     void RenamePreset(int h, int i, const std::string& n);
     void RenameVessel(int h, int v, const std::string& n);
-    bool UseBuild(int h, const yongye::Build& b);
+    static bool SameDeck(std::vector<uint32_t> a, std::vector<uint32_t> b) { std::sort(a.begin(), a.end()); std::sort(b.begin(), b.end()); return a == b; }   // in any order
+    bool UseBuild(int h, const yongye::Build& b, const std::vector<uint32_t>* deck = nullptr);
     //  导入: a 方案码's 天赋 (Ctrl+V, the 预设 window's 导入) into the build in
     // use or over a 预设; the page turns to the plan's hero first
     void ImportText(const std::string& text);
@@ -124,13 +127,16 @@ public:
     void DebugTextStep(int s) { textStep = std::clamp(s, 0, kTextSteps - 1); }
     void DebugHero(int h);   // with that hero's own start view, as ViewHero gives it
     void DebugFly(int kind, int target, int row) { OpenFly(kind, target, true); flyRow_ = row; flyT_ = 1; }
+    void DebugDeck(int tab, int card) { DeckShow(tab); if (card >= 0) { deckRow_ = card; deckKeys_ = true; } }   // 潜在能力卡池: that tab, on that card
+    std::vector<uint32_t> deckOut[yongye::kHeroCount];   //  潜在能力卡池: the 潜在能力 each hero has taken out (goods)
 
     // kFlyDetail = a node's window (target = slot), kFlyDir = a direction's window (target = its index);
     // kFlyStats = the 属性 window off the map's middle
-    enum { kFlyNone = 0, kFlyChoice = 1, kFlyPreset = 2, kFlyDetail = 3, kFlyDir = 4, kFlyStats = 5 };
+    enum { kFlyNone = 0, kFlyChoice = 1, kFlyPreset = 2, kFlyDetail = 3, kFlyDir = 4, kFlyStats = 5, kFlyDeck = 6 };   //  kFlyDeck = 潜在能力卡池
     enum { kDialogSortie = 0, kDialogReset = 1, kDialogSwitch = 2 };
 
 private:
+    friend struct DeckFixture;   // tools/deck_test.cpp
     enum { kTabSetup = 0, kTabHero = 1, kTabAch = 2, kTabs = 3 };
 
     void Load(); void Save(); void Emit(AbyssUiCue c) { if (onCue) onCue(c); }
@@ -174,6 +180,21 @@ private:
     FlyGeo FlyLayout() const;
     bool FlyOwnerHit(ImVec2 m) const;
     void DrawFly(float a);
+    //  潜在能力卡池 (yongye_deck.inc): tabs on the left, the tab's cards on the right (columns read downwards), one press
+    // takes a card out of this hero's orbs or puts it back; the card under the cursor is described below them
+    static constexpr int kDeckMax = 128;
+    bool DeckNode(int id) const;                                // the node that opens it
+    static int DeckTabCount();
+    bool DeckOut(uint32_t goods) const { for (uint32_t g : deckOut[heroView_]) if (g == goods) return true; return false; }
+    int DeckLeft(int gold) const;                               // how many more may go: 0 purple orbs, 1 gold orbs
+    int DeckCards(int tab, int* out) const;                     // indices into yongye_deck::kCards
+    void DeckShow(int row);
+    void DeckToggle(uint32_t goods);
+    ImVec4 DeckCell(const FlyGeo& L, int k, int n) const;       // where card k of n sits (x, y, w, h)
+    ImVec4 DeckAll(const FlyGeo& L) const;                      // the 全部放回 button
+    float DeckHeight() const;
+    bool InputDeck(const UiInput&, ImVec2 m, ImVec2 mo, const FlyGeo& L, bool inside);
+    void DrawDeck(float a);
     void SavePreset(int i);
     void LoadPreset(int i);
     std::string PresetSummary(const Preset& p) const { return PresetSummaryOf(heroView_, p); }
@@ -220,7 +241,7 @@ private:
     // changes. CanAdd / CanChoose recount the whole build each call; the map asked them for ~100 nodes twice a frame (~90 ms).
     struct NodeMemo { int8_t state = -1, afford = -1, blocked = -1; };
     mutable NodeMemo memo_[yongye::kSlotTotal];
-    mutable yongye::Build memoBuild_{}; mutable int memoHero_ = -1, memoLevel_ = -1;
+    mutable yongye::Build memoBuild_{}; mutable int memoHero_ = -1, memoBest_ = -1; mutable long long memoEmbers_ = -1; mutable uint32_t memoAch_ = 0; mutable bool memoHeld_ = false;
     void MemoCheck() const;
     int NodeStateOf(int id) const;
     bool AffordableOf(int id) const;
@@ -322,6 +343,8 @@ private:
     int fly_ = kFlyNone, flyTarget_ = -1, flyRow_ = 0, flyCol_ = 0, flyHover_ = -1, flyHoverCol_ = -1;
     bool flyKeys_ = false; float flyT_ = 0, flyGrace_ = 0, flyFx_ = 9; int flyFxRow_ = -1;
     mutable float flyCardH_ = 0, flyPaneH_ = -1;   // the card heights of a node's window / a picker's pane (measured when drawn)
+    int deckRow_ = 0, deckFullSide_ = 0; bool deckKeys_ = false, deckHot_ = false, deckAllHot_ = false; float deckFull_ = 9;   // the card described; the keys / the mouse are on the cards; it just said no
+    std::vector<int> deckGone_; mutable int deckLines_ = 1;   // 已移出 as it was when opened; the longest text
     // 成就
     int achFocus_ = 0;
     // 结算

@@ -18,7 +18,26 @@ constexpr std::uint32_t Capabilities = 0x0B; // native gesture sender + sticker 
 constexpr std::uint32_t RequestEcho = 4;
 constexpr U64 HandshakeMs = 5000, HelloMs = 1000, RetryMs = 300, RetryLifetimeMs = 1800;
 constexpr std::uint32_t DurationMs = 3000, MinimumDurationMs = 1000, MaximumDurationMs = 10000;
-constexpr U64 SendCooldownMs = 500;
+// Teammates show a little more than that, so an honest line is never lost, and drop the rest:
+// an older DLL allowed an emote every 0.5 s without end.
+constexpr U64 SendIntervalMs = 500, ChatIntervalMs = 600, ShowIntervalMs = 250, WindowMs = 10000, MinuteMs = 60000;
+constexpr unsigned SendInWindow = 4, SendInMinute = 15, ShowInWindow = 6, ShowInMinute = 20;
+template<U64 Interval, unsigned InWindow, unsigned InMinute> class Pace {
+    std::array<U64, InMinute> times_{}; std::size_t next_ = 0;
+public:
+    bool Ready(U64 now) const noexcept {
+        unsigned window = 0, minute = 0;
+        for (const U64 t : times_) if (t && now >= t) {
+            if (now - t < Interval) return false;
+            window += now - t < WindowMs ? 1U : 0U; minute += now - t < MinuteMs ? 1U : 0U;
+        }
+        return window < InWindow && minute < InMinute;
+    }
+    void Note(U64 now) noexcept { times_[next_++ % times_.size()] = now; }
+};
+using SendPace = Pace<SendIntervalMs, SendInWindow, SendInMinute>;
+using ChatPace = Pace<ChatIntervalMs, SendInWindow, SendInMinute>;
+using ShowPace = Pace<ShowIntervalMs, ShowInWindow, ShowInMinute>;
 enum class Kind : std::uint16_t { Hello = 1, Event = 2, Ack = 3 };
 enum class Lane : unsigned { None = 0, Messages = 1, Legacy = 2, Both = 3 };
 enum class Rejection : unsigned {
@@ -99,15 +118,17 @@ struct Peer {
     Lane lane = Lane::None;
     std::array<U64, 16> retired{}; std::size_t retiredNext = 0;
     std::array<U64, 8> recentSequences{}; std::size_t sequenceNext = 0;
+    ShowPace shown{};
     std::array<Pending, 8> pending{};
 };
-struct ReceiveResult { bool accepted = false, event = false, duplicate = false, acknowledgement = false; Rejection reason = Rejection::None; };
+// excess: acknowledged like any event, but over what one person may show (no popup).
+struct ReceiveResult { bool accepted = false, event = false, duplicate = false, acknowledgement = false; Rejection reason = Rejection::None; bool excess = false; };
 
 class Protocol {
 public:
     U64 self = 0, nonce = 0, context = 0, sequence = 0;
     U64 localEvents = 0, remoteEvents = 0, acknowledgements = 0, rejected = 0, retransmissions = 0, dropped = 0;
-    U64 lastSubmitAt = 0; bool submitted = false, rosterReady = false;
+    SendPace pace{}; bool rosterReady = false;
     Rejection lastReject = Rejection::None;
     std::array<Peer, MaximumMembers> peers{};
     std::array<Popup, MaximumMembers> popups{};
@@ -141,7 +162,7 @@ public:
         for (std::size_t i = 0; !changed && i < count; ++i) { const auto* old = Find(members[i].id); if (!old || !SameBinding(old->member, members[i])) changed = true; }
         if (changed) {
             peers = {}; popups = {}; ClearOutbox();
-            self = local; nonce = newNonce; context = newContext; sequence = 0; submitted = false; rosterReady = true;
+            self = local; nonce = newNonce; context = newContext; sequence = 0; rosterReady = true;
             for (std::size_t i = 0; i < count; ++i) peers[i].member = members[i];
         } else for (std::size_t i = 0; i < count; ++i) if (auto* p = Find(members[i].id)) p->member = members[i];
         rosterReady = true;
@@ -159,7 +180,7 @@ public:
         }
     }
     void ClearRoster() noexcept {
-        peers = {}; popups = {}; ClearOutbox(); rosterReady = false; self = nonce = context = sequence = 0; submitted = false;
+        peers = {}; popups = {}; ClearOutbox(); rosterReady = false; self = nonce = context = sequence = 0;
     }
     void Expire(U64 now) noexcept {
         for (auto& popup : popups) if (popup.member.id && (now < popup.receivedAt || now >= popup.expiresAt)) popup = {};
@@ -184,12 +205,11 @@ public:
         }
     }
     bool CanSubmit(const Choice& choice, U64 now) const noexcept {
-        return rosterReady && self && nonce && ValidChoice(choice) && sequence != (std::numeric_limits<U64>::max)() &&
-            (!submitted || (now >= lastSubmitAt && now - lastSubmitAt >= SendCooldownMs));
+        return rosterReady && self && nonce && ValidChoice(choice) && sequence != (std::numeric_limits<U64>::max)() && pace.Ready(now);
     }
     bool Submit(const Choice& choice, U64 now) noexcept {
         Expire(now); if (!CanSubmit(choice, now)) return false;
-        ++sequence; lastSubmitAt = now; submitted = true; ++localEvents;
+        ++sequence; pace.Note(now); ++localEvents;
         if (const auto* local = Find(self)) Show(local->member, choice, sequence, now, false);
         for (auto& p : peers) if (Compatible(p, now)) {
             Frame f; f.kind = Kind::Event; f.flags = 0; f.sender = self; f.nonce = nonce; f.receiverNonce = p.nonce; f.sequence = sequence; f.choice = choice;
@@ -238,14 +258,15 @@ public:
         }
         const bool duplicate = std::find(p->recentSequences.begin(), p->recentSequences.end(), f.sequence) != p->recentSequences.end();
         if (!duplicate && f.sequence <= p->highestSequence) return Reject(Rejection::Sequence);
-        if (!duplicate && p->receivedEvent && (now < p->lastEventAt || now - p->lastEventAt < 250)) return Reject(Rejection::RateLimited);
+        if (!duplicate && p->receivedEvent && (now < p->lastEventAt || now - p->lastEventAt < ShowIntervalMs)) return Reject(Rejection::RateLimited);
         Frame ack; ack.kind = Kind::Ack; ack.flags = 0; ack.sender = self; ack.nonce = nonce; ack.receiverNonce = p->nonce;
         ack.ack = f.sequence; ack.choice.durationMs = 0; Enqueue(p->member.id, ack, lane);
         if (duplicate) return {true, false, true, false, Rejection::None};
         p->highestSequence = f.sequence; p->recentSequences[p->sequenceNext++ % p->recentSequences.size()] = f.sequence;
         p->lastEventAt = now; p->receivedEvent = true; ++remoteEvents;
-        Show(p->member, f.choice, f.sequence, now, true);
-        return {true, true, false, false, Rejection::None};
+        const bool excess = !p->shown.Ready(now);
+        if (!excess) { p->shown.Note(now); Show(p->member, f.choice, f.sequence, now, true); }
+        return {true, true, false, false, Rejection::None, excess};
     }
     bool Pop(Directed& out) noexcept {
         if (!outCount_) return false; out = outbox_[outRead_]; outRead_ = (outRead_ + 1) % outbox_.size(); --outCount_; return true;
