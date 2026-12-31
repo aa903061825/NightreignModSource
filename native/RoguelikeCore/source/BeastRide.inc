@@ -382,8 +382,8 @@ inline bool Protected(UP me) noexcept {
     for (UP n = Read<UP>(mgr + 8); n && ++guard <= 4096; n = Read<UP>(n + 0x38)) {
         if (Read<U32>(n + 8) != kGuard || (Read<U32>(n + 0x68, ~0u) & 0x800c0003u)) continue;
         const UP row = Read<UP>(n); if (!row) return false;
-        // A Core-only update with the old parameter must not send nine times a full-damage tick.
-        for (int at : {0x147,0x15e,0x258,0x3dc,0x3dd}) if (Read<U8>(row + at) != 10) return false;
+        // A Core-only update with the old parameter must not send nineteen times a full-damage tick.
+        for (int at : {0x147,0x15e,0x258,0x3dc,0x3dd}) if (Read<U8>(row + at) != 5) return false;
         return true;
     }
     return false;
@@ -843,7 +843,7 @@ inline Order Theirs(const Wire& w, UP beast) noexcept {
 }
 // ---- 兽背庇护. Direct hits here, periodic ailment loss in ailment::Tick. No rain or falls.
 inline U32 HitBefore(UP module) noexcept {
-    const UP me = sheltered.load(std::memory_order_acquire); if (!me || !module || Read<UP>(module + 8) != me || !SN::HasEffect(me, kGuard)) return 0;
+    const UP me = sheltered.load(std::memory_order_acquire); if (!me || !module || Read<UP>(module + 8) != me || !ailment::Protected(me)) return 0;
     const UP mods = Read<UP>(me + 0x1b8), battle = mods ? Read<UP>(mods) : 0; return battle ? Read<U32>(battle + 0x140) : 0;
 }
 inline void HitAfter(UP module, U32 was) noexcept {
@@ -1012,7 +1012,7 @@ inline void Step() noexcept {
             Release(s.rig,world,Name(s.rider.why));
         }
     }
-    Guard(beast && s.rider.Riding() && s.rig.chr && Shelters(s.rider.beast), now);
+    Guard(beast && s.rider.Riding() && s.rig.chr && s.rider.Covered(Shelters(s.rider.beast)), now);
     if (s.rider.kind != s.said) { Log("BEAST_RIDE_STATE|%u->%u|why=%s|stop=%s|seat=%u|beast=%llx|serial=%u", unsigned(s.said), unsigned(s.rider.kind), Name(s.rider.why), stop ? stop : "-", unsigned(s.rider.seat), s.rider.beast, s.rider.serial); s.said = s.rider.kind; }
     const bool shoots = body::shotOn && beast && s.rider.Riding() && s.rig.fight.on;
     if (shoots) { body::shots.feet = SN::CurrentPoint(beast).y; body::shots.level = std::fabs(s.rig.lean) < .3f; }
@@ -1083,7 +1083,7 @@ bool PeerTake(std::uint64_t from, const U8* buf, int n) noexcept {
         }
         s.own.Take(from, m.w, s.self, s.open, now); if (s.beast) s.ledger.Seat(s.own); return true;
     }
-    if (h.type == 20 && n == int(sizeof(GrantMsg))) { GrantMsg m; memcpy(&m, buf, sizeof m); if (Mate* x = MateOf(from, true)) x->openAt = now; s.rider.Take(from, m.g, s.self, now); return true; }
+    if (h.type == 20 && n == int(sizeof(GrantMsg))) { GrantMsg m; memcpy(&m, buf, sizeof m); if (Mate* x = MateOf(from, true)) x->openAt = now; s.rider.Take(from, m.g, s.self, now, h.pad[0], h.seq); return true; }
     if (h.type == 25 && n == int(sizeof(CarryMsg))) { CarryMsg m; memcpy(&m, buf, sizeof m); if (!carry::Valid(m.w)) return false; if (Mate* x = MateOf(from, true)) x->told.Take(m.w, now, h.seq); return true; }
     if (h.type == 24 && n == int(sizeof(BurdenMsg))) {
         BurdenMsg m; memcpy(&m, buf, sizeof m); if (!shelter::Valid(m.b)) return false;
@@ -1103,6 +1103,7 @@ void PeerTick(const sinner_invasion::coop::PartyV1& p, ULONGLONG) noexcept {
     }
     if (s.own.dirty || (s.open && now - s.grantAt >= BeatMs)) {                          // also with both seats free: it says that the beast takes riders
         GrantMsg m{}; m.h = relic_sys::peers::Make(static_cast<relic_sys::peers::Type>(20), p, ++s.seq); m.g = s.own.List();
+        m.h.pad[0] = s.shelter ? 1 : 2; // type 20 only, no size change; type 24 still feeds legacy clients and gauges
         relic_sys::peers::SendAll(p, &m, sizeof m); s.own.dirty = false; s.grantAt = now;
     }
     const auto burden = [&](const shelter::Burden& b) { BurdenMsg m{}; m.h = relic_sys::peers::Make(static_cast<relic_sys::peers::Type>(24), p, ++s.seq); m.b = b; relic_sys::peers::SendAll(p, &m, sizeof m); };

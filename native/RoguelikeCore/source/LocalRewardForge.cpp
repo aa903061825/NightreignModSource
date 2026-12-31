@@ -641,6 +641,7 @@ inline bool PlayerSinner(UP actor,Victim& v,U32& npc) noexcept {
 #include "KillStackRecovery.h"
 #include "AbilityKeep.h"   // abilities past the 50th save slot across a reconnect
 #include "TickGuardLocks.inc"   // every lock the tick can take
+#include "HoldLockDowned.inc"
 DWORD WINAPI Install(void*) {
  abyss_core_health::InstallScope abyssInstallHealth;
  imageBase=reinterpret_cast<UP>(GetModuleHandleW(nullptr));const auto dos=reinterpret_cast<IMAGE_DOS_HEADER*>(imageBase);
@@ -739,11 +740,13 @@ DWORD WINAPI Install(void*) {
  const UP teamDtorGuard=team_ai::Prepare(patches);
  const UP rideCameraGuard=beast_ride::Prepare(patches);   // optional: a guard miss keeps the native camera
  const bool killStackPrepared=kill_stack::Prepare(patches);
+ hold_downed::InstallPlan downedLock; downedLock.Prepare(patches);
  // two patches over the same bytes silently drop one feature (技艺雷击 lost its callsite to 毒爆 this way).
  for(std::size_t i=0;i<patches.size();++i)for(std::size_t j=i+1;j<patches.size();++j)
   if(patches[i].address<patches[j].address+patches[j].before.size()&&patches[j].address<patches[i].address+patches[i].before.size())
    Log("INSTALL_PATCH_OVERLAP|first=%zu|second=%zu|rva=%llX|rva2=%llX",i,j,static_cast<unsigned long long>(patches[i].address-imageBase),static_cast<unsigned long long>(patches[j].address-imageBase));
 #include "AbyssCoreInstallLoop.inc"
+ downedLock.Report();
  team_ai::Report(teamDtorGuard,ok);
  beast_ride::Report(rideCameraGuard,ok);
  Log("KILL_STACK_INSTALL|guard=%u|installed=%u",unsigned(killStackPrepared),
@@ -826,6 +829,7 @@ int main(){
  if(const int crit=catalyst_crit::SelfTest()){printf("CATALYST_CRIT_FIXTURE_FAIL|%d\n",crit);return 209;}
  if(const int wait=skill_proc_cooldown::SelfTest()){printf("SKILL_PROC_COOLDOWN_FAIL|%d\n",wait);return 219;}
  if(const int helen=helen_exec::SelfTest()){printf("HELEN_EXEC_FIXTURE_FAIL|%d\n",helen);return 210;}
+ if(!hold_downed::Fixtures()){puts("HOLD_LOCK_FIXTURE_FAIL");return 220;}
  if(const int ride=beast_ride::Fixtures()){printf("BEAST_RIDE_FIXTURE_FAIL|%d\n",ride);return 109;}
 #if ELDENNR_COOP_TEST_BUILD
  if(sinner_share::fault_test::Fixtures()!=0)return 104;

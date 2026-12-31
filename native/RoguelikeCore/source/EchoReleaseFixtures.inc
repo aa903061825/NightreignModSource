@@ -475,6 +475,13 @@
         require(x::RankOf(chaseSelf.actor())==r && x::ChaseOwner(chaseSelf.actor(),r)==(r!=0 && claw) &&
             x::ChaseOwner(chasePeer.actor(),x::RankOf(chasePeer.actor()))!=claw,"chase_card_per_owner");
         const bool both=x::ChaseOwner(chaseSelf.actor(),x::RankOf(chaseSelf.actor()));
+        for(int clipId:{318500060,318500061,318500062,318500063,318500070,318500071}){
+            x::Watch plain{}; x::Entry ev{clipId,0.f}; plain.Sample(&ev,1,1000,0,both);
+            ev.at=1.2f;plain.Sample(&ev,1,2200,0,both);
+            require(!plain.n&&!x::Chase(U32(clipId))&&!x::Find(clipId),"jump_only_no_cue");
+        }
+        for(int waveId=600000073;waveId<=600000075;++waveId)
+            require(x::ChaseShot(waveId,both)<0,"jump_only_no_shot");
         for(const auto& c:x::kChases) {
             x::Watch w{}; x::Entry e[2]{{int(c.id),0.f},{int(c.id),0.f}};
             w.Sample(e,2,1000,0,both);
@@ -535,6 +542,16 @@
     x::Forget();x::gated=true;
     alignas(16) U8 hit[0x400]{};const UP h=reinterpret_cast<UP>(hit);
     auto tag=[&](U32 n){*reinterpret_cast<U32*>(hit+0x124+4*(n/32))|=1u<<(n%32);};
+    tag(122);tag(102);
+    for(int part:{0,1}){
+        if(part){tag(127);tag(130);}
+        const U32 first=part?1267300u:1267160u;
+        for(U32 flipRow=first;flipRow<first+(part?22u:3u);++flipRow)for(int kind:{1,2,12}){
+            hit[0x122]=U8(kind);
+            require(x::Tag(h,102)&&!x::Tag(h,100)&&!x::Counts(h,flipRow,16)&&!x::WaveAtk(flipRow)&&!x::FlipBlade(flipRow),"jump_only_no_strike");
+        }
+    }
+    puts("WY_FLIP_ECHO_PASS|zero_cues_shots_strikes|all_ranks|6_clips|25_rows");
     hit[0x122]=1;tag(122);tag(100);tag(102);tag(127);tag(130);
     require(x::Counts(h,1267208,16)&&x::Counts(h,1267200,3)&&x::Counts(h,8974278,16)&&!x::Counts(h,87200001,3),"chase_no_art_already_echoed_blades");
     for(U32 a=209836696;a<=209836761;++a)require(!x::Counts(h,a,16),"chase_no_recursion");

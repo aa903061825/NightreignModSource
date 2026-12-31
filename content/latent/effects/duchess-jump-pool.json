@@ -1,0 +1,11 @@
+{
+  "params": [
+    {"table":"ItemTableParam","id":4200200,"occurrence":80,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200220,"occurrence":67,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200300,"occurrence":79,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4200680,"occurrence":92,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4299030,"occurrence":73,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4299050,"occurrence":130,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":16511001,"occurrence":97,"set":{"chanceWeight":0}}
+  ]
+}

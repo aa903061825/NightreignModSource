@@ -134,9 +134,8 @@ inline int ShotFor(int behavior) noexcept {
     const auto* at = std::lower_bound(std::begin(kShots), std::end(kShots), U32(behavior), [](const ShotOf& c, U32 v) { return c.behavior < v; });
     return at != std::end(kShots) && at->behavior == U32(behavior) ? int(at->row) : -1;
 }
-// a318 follow-ups are charged only in the presence of both abilities. The blade
-// already uses Record() by tag 100, even without the claw card. Keep Find and
-// ShotFor unchanged for normal attacks and for anyone missing either card.
+// Only the charged a318 actions have chase cues. The jump-only variants
+// 500060..63/70/71 have no charge tag and must never schedule a second hit.
 inline constexpr U32 ClawCard=8974240u, AirSlash=318500030u, AirLand=318500031u;
 inline constexpr Clip kChases[] = {
     {318500020,733,1700}, {318500021,800,1767}, {318500022,900,1213}, {318500023,733,1700},
@@ -762,6 +761,7 @@ inline constexpr bool SlashCopy(U32 attack) noexcept { return attack >= 8974300u
 // Does this settled hit of the local player come from a charged heavy or a weapon skill of a melee weapon?
 // +0x122: 1 / 2 right / left hand, 12 weapon skill. Tags: 100 charged, 111 / 112 skills; 105, 113, 118 character skills and ultimates.
 inline bool Counts(UP hit, U32 attack, int weaponType) noexcept {
+    if ((attack>=1267300u && attack<=1267321u) || (attack>=1267160u && attack<=1267162u)) return false; // even for an art source (kind 12)
     if (attack == Strike || attack == 8975200u || CopiedShot(attack)) return false;    // ours, 影切, every copied projectile
     const U8 kind = Read<U8>(hit + 0x122); if (kind != 1 && kind != 2 && kind != 12) return false;
     if (Tag(hit, 105) || Tag(hit, 113) || Tag(hit, 118)) return false;

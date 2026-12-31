@@ -122,10 +122,16 @@ inline bool Swing(U32 attack,bool dane) noexcept {return !::ut_burst::Lookup(att
 // Reset on the next wind-up, not the passage of time: 500030 can become
 // FallLoop for seconds before 500031 releases the very same slash's wave.
 inline bool FlipPart(U32 id) noexcept {
-    return (id>=1267200&&id<=1267221)||(id>=1267060&&id<=1267062);
+    return (id>=1267200&&id<=1267221)||(id>=1267060&&id<=1267062)
+        ||(id>=1267300&&id<=1267321)||(id>=1267160&&id<=1267162);
+}
+// Both action sets use the same wind-up. Air landing continues the credit.
+inline bool FlipStartClip(int id) noexcept {
+    return (id>=318500020&&id<=318500023)||id==318500030
+        ||(id>=318500060&&id<=318500063)||id==318500070;
 }
 inline bool FlipWindup(int id,float t) noexcept {
-    return ((id>=318500020&&id<=318500023)||id==318500030)&&t>=0.f&&t<.5f;
+    return FlipStartClip(id)&&t>=0.f&&t<.5f;
 }
 inline std::atomic<Time> flipPaid{};
 // Same latest four layers as InRoll. 0 = no usable timeline, 1 = another
@@ -138,7 +144,7 @@ inline int FlipPhase(UP p) noexcept {
         const UP slot=ta+0x20+((w+10-back)%10)*0x14;
         const int id=Read<int>(slot,-1);
         if(FlipWindup(id,Read<float>(slot+8,-1.f)))return 3;
-        if((id>=318500020&&id<=318500023)||id==318500030||id==318500031)return 2;
+        if(FlipStartClip(id)||id==318500031||id==318500071)return 2;
     }
     return 1;
 }
@@ -491,6 +497,18 @@ inline bool Test() noexcept {
         ok=ok&&!FlipWindup(318500031,.1f)&&!FlipWindup(318500025,.1f)&&!FlipWindup(318500042,.1f);
         flipPaid=0;
         if(!ok)return false;
+        for(int clipId:{318500060,318500061,318500062,318500063,318500070}) {
+            if(!FlipWindup(clipId,.1f)||FlipWindup(clipId,.76f)||FlipWindup(318500071,.1f))return false;
+            const U32 wave=1267160u+(clipId==318500061?1u:clipId==318500062?2u:0u);
+            for(U32 blade=1267300u;blade<=1267321u;++blade){
+                flipPaid=0;
+                if(!CreditJump(blade,1000)||CreditJump(wave,clipId==318500070?8000:1210)||CreditJump(blade,8010))return false;
+                flipPaid=0;
+                if(!CreditJump(wave,9000)||CreditJump(blade,9001)||CreditJump(wave,9010))return false;
+            }
+        }
+        flipPaid=0;
+        puts("WY_FLIP_JUMP_PASS|22_blades|3_waves|wolf|air_landing|both_orders");
         puts("WY_14_PASS|blade_wave|wave_blade|multi_target|air_land|unrelated");
     }
     if(!TestNegate()||!TestBurst())return false;

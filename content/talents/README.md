@@ -44,3 +44,14 @@ pwsh -File authoring/wylder-chase.ps1 -Source a39.tae -Target a318.tae -SoulsFor
 ```powershell
 pwsh -File authoring/wylder-wolf.ps1 -Source chase.tae -SoulsFormatsDll Andre.SoulsFormats.dll -OutputFile wolf.tae
 ```
+
+## 连翻重斩与深渊投掷
+
+连翻重斩默认只算跳跃攻击，选了「【追踪者】技艺后的追击视为蓄力攻击」才同时算蓄力。六个只算跳跃的状态用动作 500060–500063、500070、500071，判定 6072–6075。深渊投掷的动作 a318_500050 以 1.25 倍速播放，241 个采样由 60 Hz 改为 75 Hz，动作期间改为霸体加 90% 减伤。对上一步生成的 `wolf.tae` 依次执行，用最后的输出替换成员 5000318。
+
+```powershell
+pwsh -File authoring/wylder-flip-jump.ps1 -Source wolf.tae -SoulsFormatsDll Andre.SoulsFormats.dll -OutputFile flip.tae
+pwsh -File authoring/wylder-toss-tune.ps1 -Source flip.tae -SoulsFormatsDll Andre.SoulsFormats.dll -OutputFile toss.tae
+```
+
+行为图放到 `authoring/wylder-flip-jump/beh/in.hkx`，a318_500020 至 500022、500030、500031 五个片段放到同级 `anim/`，再运行 `py -3 authoring/wylder-flip-jump/scripts/beh.py`。脚本片段和状态编号见 `effects/wylder-flip-jump.json`、`effects/wylder-toss-tune.json`。Core 中按动作秒数写的时刻要和动作一起换。

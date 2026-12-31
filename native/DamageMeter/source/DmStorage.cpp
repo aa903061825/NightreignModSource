@@ -21,7 +21,7 @@ void Clamp(ui::Settings& s) noexcept {
     s.popups = std::clamp(s.popups,0,1); s.statusPopups = std::clamp(s.statusPopups,0,1);
     s.popupSize = std::clamp(s.popupSize,0,2); s.popupMerge = std::clamp(s.popupMerge,0,3);
     s.settle = std::clamp(s.settle,0,2); s.settleStay = std::clamp(s.settleStay,0,3); s.idle = std::clamp(s.idle,0,2);
-    s.netStatus = std::clamp(s.netStatus,0,1); s.instantDodge = std::clamp(s.instantDodge,0,1);
+    s.netStatus = std::clamp(s.netStatus,0,1); s.instantDodge = std::clamp(s.instantDodge,0,1); s.holdLock = std::clamp(s.holdLock,0,1);
     s.shrinkAllow = std::clamp(s.shrinkAllow,0,1);
     s.mateHide = std::clamp(s.mateHide,0,2); s.selfHide = std::clamp(s.selfHide,0,2);
     s.mateFade = std::clamp(s.mateFade,0,4); s.selfFade = std::clamp(s.selfFade,0,4);
@@ -56,6 +56,7 @@ std::string EncodeSettings(const ui::Settings& input) {
         "PopupSize=%d\r\nPopupMerge=%d\r\nSettle=%d\r\nSettleStay=%d\r\nIdle=%d\r\n"
         "; NetStatus: teammate ping / packet loss beside their names in the game's left party panels (1 show, 0 hide).\r\nNetStatus=%d\r\n"
         "; InstantDodge: roll when the dodge button is pressed instead of when it is let go, done by GameplayFixes (0 off, 1 on).\r\nInstantDodge=%d\r\n"
+        "; HoldLockDowned: holding the lock-on button locks onto a downed teammate first (0 off, 1 on).\r\nHoldLockDowned=%d\r\n"
         "; Screen effects, done locally by GameplayFixes (enemy effects are never touched).\r\n"
         "; HideTeam / HideSelf: skip repeated effects to save performance. 0 off (default), 1 some, 2 heavy. Effects on the body and weapon trails are not skipped.\r\n"
         "HideTeam=%d\r\nHideSelf=%d\r\n"
@@ -65,7 +66,7 @@ std::string EncodeSettings(const ui::Settings& input) {
         "; AllowShrinkPause: 1 lets F7 pause the ring shrink and change its speed, 0 (default) blocks both. In co-op only the host's counts.\r\n"
         "AllowShrinkPause=%d\r\n",
         s.live,s.position,double(s.panelX),double(s.panelY),s.size,s.showDps,s.showTaken,s.poiseBars,s.poiseNumbers,
-        s.popups,s.statusPopups,s.popupSize,s.popupMerge,s.settle,s.settleStay,s.idle,s.netStatus,s.instantDodge,s.mateHide,s.selfHide,mate,self,s.shrinkAllow);
+        s.popups,s.statusPopups,s.popupSize,s.popupMerge,s.settle,s.settleStay,s.idle,s.netStatus,s.instantDodge,s.holdLock,s.mateHide,s.selfHide,mate,self,s.shrinkAllow);
     return text;
 }
 ui::Settings DecodeSettings(const std::string& text) {
@@ -100,7 +101,7 @@ ui::Settings DecodeSettings(const std::string& text) {
             {"ShowDps",&out.showDps},{"ShowTaken",&out.showTaken},{"PoiseBars",&out.poiseBars},{"PoiseNumbers",&out.poiseNumbers},
             {"Popups",&out.popups},{"StatusPopups",&out.statusPopups},{"PopupSize",&out.popupSize},
             {"PopupMerge",&out.popupMerge},{"Settle",&out.settle},{"SettleStay",&out.settleStay},{"Idle",&out.idle},
-            {"NetStatus",&out.netStatus},{"InstantDodge",&out.instantDodge},{"HideTeam",&out.mateHide},{"HideSelf",&out.selfHide},{"FadeTeam",&out.mateFade},{"FadeSelf",&out.selfFade},
+            {"NetStatus",&out.netStatus},{"InstantDodge",&out.instantDodge},{"HoldLockDowned",&out.holdLock},{"HideTeam",&out.mateHide},{"HideSelf",&out.selfHide},{"FadeTeam",&out.mateFade},{"FadeSelf",&out.selfFade},
             {"AllowShrinkPause",&out.shrinkAllow},{"HideSourcesTeam",&out.mateSources},{"HideSourcesSelf",&out.selfSources}
         };
         if (name == "Effects") { legacyEffects = static_cast<int>(number); continue; }

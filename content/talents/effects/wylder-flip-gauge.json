@@ -1,0 +1,26 @@
+{
+  "params": [
+    {"table":"AtkParam_Pc","id":1267200,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267201,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267202,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267203,"set":{"ultimateChargeCorrection":87}},
+    {"table":"AtkParam_Pc","id":1267204,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267205,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267206,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267207,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267208,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267209,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267210,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267211,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267212,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267213,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267214,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267215,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267216,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267217,"set":{"ultimateChargeCorrection":104}},
+    {"table":"AtkParam_Pc","id":1267218,"set":{"ultimateChargeCorrection":87}},
+    {"table":"AtkParam_Pc","id":1267219,"set":{"ultimateChargeCorrection":87}},
+    {"table":"AtkParam_Pc","id":1267220,"set":{"ultimateChargeCorrection":94}},
+    {"table":"AtkParam_Pc","id":1267221,"set":{"ultimateChargeCorrection":77}}
+  ]
+}

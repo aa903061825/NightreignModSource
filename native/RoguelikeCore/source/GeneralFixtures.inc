@@ -39,6 +39,17 @@ template<class Check> void Test(Check& check){
     U8 atk[0x200]{};const UP a=reinterpret_cast<UP>(atk);atk[0x1ca]=130;
     check(!Heavy(200000,a)&&Heavy(200100,a)&&Heavy(200305,a),"strong_hits");
     check(!Heavy(960320,a)&&Heavy(960325,a)&&!Heavy(960350,a)&&!Heavy(960355,a)&&Heavy(960360,a)&&Heavy(960365,a)&&!Heavy(960380,a),"running_jump_heavy");
+    {
+        U8 flip[0x200]{};const UP bladeRow=reinterpret_cast<UP>(flip);
+        flip[0x4e]=122;flip[0x4f]=102;
+        for(U32 n=0;n<3;++n)check(!Heavy(1267160u+n,bladeRow),"wylder_wave_not_blade");
+        flip[0x1c9]=127;flip[0x1ca]=130;
+        for(U32 n=0;n<22;++n)check(Heavy(1267300u+n,bladeRow),"wylder_jump_heavy");
+        const U32 mask=::style::RowMask(bladeRow);
+        check((mask&::style::B(::style::Jump))&&!(mask&::style::B(::style::Charge)),"wylder_jump_without_charge");
+        flip[0x1c8]=100;
+        check(::style::RowMask(bladeRow)==(mask|::style::B(::style::Charge)),"wylder_charged_jump");
+    }
     atk[0x4e]=112;check(Heavy(600000091,a),"weapon_art");
     atk[0x4e]=0;
     for(U32 i:{30300860u,30300862u,1612000u,6751900u,6751901u,6751902u,6751903u})check(Heavy(i,a),"art_source");

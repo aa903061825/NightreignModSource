@@ -69,6 +69,8 @@ extern "C" __declspec(dllexport) void __cdecl DamageMeterSettleOwnerV1(int on) n
 extern "C" __declspec(dllexport) int __cdecl DamageMeterTeamPauseState() noexcept { return dm::app::TeamPauseState(); }
 // 统计面板让位 1 = 别的 DLL 的局内面板开着，0 = 关了
 extern "C" __declspec(dllexport) void __cdecl DamageMeterYield(int on) noexcept { dm::app::YieldPanel(on); }
+// 长按优先锁定倒地队友（F7「战斗」）：Core 问，1 = 开，0 = 关
+extern "C" __declspec(dllexport) int __cdecl EldenNR_HoldLockDownedV1() noexcept { return dm::app::HoldLockDowned(); }
 // 一局结束、战绩写盘以后加一（给玩家自制的结算动画）：说明见 DmRuntime.h SettledRun
 extern "C" __declspec(dllexport) unsigned __cdecl DamageMeterSettledRunV1(wchar_t* path, unsigned capacity, int* outcome) noexcept { return dm::app::SettledRun(path,capacity,outcome); }
 

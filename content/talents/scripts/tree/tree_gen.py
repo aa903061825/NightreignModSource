@@ -711,7 +711,7 @@ struct StartFx {{ int16_t slot; uint8_t opt; int32_t sp; }};
 inline constexpr int kStartFxCount = {len(start_rows)};
 inline constexpr StartFx kStartFx[{max(1, len(start_rows))}] = {{
 {start_text}}};
-// v23 (feedback fd0b7182): the item-bar slots a carried option takes at counts 1..3 (stacks of its goods' maxNum; the pouch
+// the item-bar slots a carried option takes at counts 1..3 (stacks of its goods' maxNum; the pouch
 // takes none and opens one per count). scripts/tree/carry_slots.py.
 struct CarryUse {{ int16_t slot; uint8_t opt; uint8_t used[3]; uint8_t pouch; }};
 inline constexpr int kCarryCount = {len(carry_rows)};

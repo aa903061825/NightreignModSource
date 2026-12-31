@@ -61,6 +61,7 @@ int SettleTable(int op) noexcept;
 void SettleOwner(int on) noexcept;
 // 别的 DLL 的局内面板开着 统计面板先让开，跳字照常
 void YieldPanel(int on) noexcept;
+int HoldLockDowned() noexcept;   // 长按优先锁定倒地队友：1 开，0 关
 bool PanelYielded() noexcept;
 // 一局结束、战绩写盘以后（给玩家自制的结算动画用，导出 DamageMeterSettledRunV1）：
 // 返回本次游戏里已写盘的局数；path 收到最新那局 Records\run-*.json 的完整路径（capacity 按 wchar_t 计，放不下给空串），

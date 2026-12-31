@@ -47,6 +47,7 @@ for(unsigned attempt=1;attempt<=3;++attempt){
             const auto error=GetLastError();if(ThreadHandleHasExited(t))continue;
             quiesceError=error;quiesceThread=GetThreadId(t);quiesceStage="context_live_thread";quiesced=false;break;
         }
+        downedLock.ObserveIp(ctx.Rip);
         for(const auto& p:patches)if(ctx.Rip>=p.address&&ctx.Rip<p.address+p.before.size()){
             quiesced=false;ipWindow=true;quiesceThread=GetThreadId(t);quiesceStage="instruction_pointer_in_patch";break;
         }
@@ -63,6 +64,7 @@ for(unsigned attempt=1;attempt<=3;++attempt){
         if(ok){
             originalUpdate=reinterpret_cast<UpdateFn>(imageBase+abi::menuUpdateRva);
             sixPlayerNrscBase=nrsc;localSlotLimit.store(nrsc?6u:3u,std::memory_order_release);
+            downedLock.Commit();   // optional, after the main transaction, still quiesced
             installed.store(true,std::memory_order_release);
         }
         if(!committed.protectionRestored){faulted.store(true);ok=false;retry=false;}

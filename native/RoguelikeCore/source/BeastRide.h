@@ -78,6 +78,9 @@ struct Owner {
 struct Rider {
     Kind kind{Kind::None}; Id beast{}; U32 serial{}; U8 seat{}, side{}; Why why{Why::None}; Ms at{}, grantAt{}, freeAt{}; bool dirty{}, turned{};
     std::int8_t aim{}; std::int16_t face{}, faceSent{}; bool fight{};
+    // What the grant of this ride says of 兽背庇护: 1 yes, 2 no, 0 an older sender. Yes holds as long as the seat does; the marker and the offers (type 24) count as before.
+    U8 cover{}; U32 coverSeq{};
+    bool Covered(bool other) const noexcept { return cover == 1 || other; }
     bool Riding() const noexcept { return kind == Kind::On || kind == Kind::Seated; }
     void Go(Kind k, Ms now) noexcept { kind = k; at = now; dirty = true; if (!Riding()) { aim = 0; face = faceSent = 0; fight = false; } }
     // Where it faces and whether it fights: small steps wait for the next beat.
@@ -93,16 +96,23 @@ struct Rider {
     bool Ask(Id who, int wantSeat, int fromSide, Ms now) noexcept {
         if (kind != Kind::None || !who || now < freeAt) return false;
         if (!++serial) ++serial;
-        beast = who; seat = U8(wantSeat & 1); side = U8(fromSide & 1); why = Why::None; grantAt = 0; Go(Kind::Ask, now); return true;
+        beast = who; seat = U8(wantSeat & 1); side = U8(fromSide & 1); why = Why::None; grantAt = 0; cover = 0; coverSeq = 0; Go(Kind::Ask, now); return true;
     }
     void Leave(Why w, int toSide, Ms now) noexcept {
         if (kind == Kind::Ask) { why = w; beast = 0; freeAt = now + AgainMs; Go(Kind::None, now); }
         else if (Riding()) { why = w; side = U8(toSide & 1); Go(Kind::Off, now); }
     }
-    void Take(Id from, const Grant& g, Id self, Ms now) noexcept {
+    void Take(Id from, const Grant& g, Id self, Ms now, U8 back = 0, U32 seq = 0) noexcept {
         if (from != beast || (kind != Kind::Ask && !Riding())) return;
         int at_ = -1; for (int i = 0; i < Seats; ++i) if (g.rider[i] == self && g.serial[i] == serial) at_ = i;
-        if (at_ >= 0) { grantAt = now; if (kind == Kind::Ask) { seat = U8(at_); Go(Kind::On, now); } return; }
+        if (at_ >= 0) {
+            grantAt = now;
+            if (kind == Kind::Ask) { seat = U8(at_); Go(Kind::On, now); }
+            if ((back == 1 || back == 2) && (!cover || Newer(seq, coverSeq))) {
+                cover = back; coverSeq = seq;
+            }
+            return;
+        }
         if (kind == Kind::Ask) { bool full = true; for (int i = 0; i < Seats; ++i) full = full && g.rider[i] && g.rider[i] != self; if (full) Leave(Why::Refused, side, now); }
         else if (now - at > SilentMs) Leave(Why::BeastGone, side, now);           // the owner dropped us and it is not a packet in flight
     }

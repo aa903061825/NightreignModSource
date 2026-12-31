@@ -2,20 +2,24 @@
 // The Tracker pulls a downed teammate in with the grapple, presses the heavy attack, and does with it what Artorias does: the sword through it, the abyss
 // gathered, up and over the shoulder, once round and away. Every machine shows it on its own copies: the clip of its own copy of the Tracker is the clock, the
 // ally hangs on that copy's sword, and only this is sent: who it is, where it comes down, how long it flies, and where it would lie if it is flung back.
+// Not up yet after the blast, it is flung back to the Tracker; whether it is, the ally's own machine says, which alone knows its gauge.
+// Never over an edge: see AllyTossGround.h and AllyTossSafety.inc.
 #include "BeastCarry.h"
 #include "AllyTossPose.generated.h"
 #include <atomic>
 namespace beast_ride::toss {
 using pose::Q; using pose::V; using pose::Bone; using carry::Add; using carry::Sub; using carry::Mul; using carry::Len; using carry::Ramp;
 inline constexpr U32 kClip = 318500050u;
-inline constexpr float PinS = .25f, AimS = 2.85f, LetS = 191.f / 60, LandS = 211.f / 60, LungeS = .2f, TellS = 1.2f;   // seconds of the clip: the sword goes in, the aim is fixed, it lets go; LandS: of the table, where the ally touches the ground
+inline constexpr float PinS = 15.f / ClipHz, AimS = 171.f / ClipHz, LetS = 191.f / ClipHz, LandS = LetS + 20.f / PoseHz, LungeS = 12.f / ClipHz, TellS = 72.f / ClipHz;   // seconds of the clip: the sword goes in, the aim is fixed, it lets go; LandS: of the table, where the ally touches the ground
+inline constexpr float EndS = 240.f / ClipHz, TurnEndS = 183.f / ClipHz, HoldEndS = 186.f / ClipHz, JoinS = 9.f / ClipHz;
+inline constexpr float PoseFrame(float sec) noexcept { return sec < LetS ? sec * ClipHz : 191.f + (sec - LetS) * PoseHz; }
 inline constexpr float NearM = 4.5f, NearUpM = 1.5f, LungeM = 1.6f, BackM = .7f, WithoutM = 8.f, LeastM = 4.f, MostM = 14.f, ShortM = 1.5f, Pull = 24.f, LieM = .37f, BodyM = .35f, FarM = 6.f;   // WithoutM: how far without a lock; LieM: of the chest as it comes down
 inline constexpr float RiseS = .28f, OverS = .5f, QuietS = .3f; inline constexpr Ms WatchMs = 2500, HookMs = 1500, StaleMs = 1500, SayMs = 150;   // RiseS .. OverS: after the fall, from the last of the table to the pose of its own
 inline constexpr float DropM = 1.5f, DropPer = .25f, RiseM = 2.5f, RingM = .8f, RingDrop = 1.2f, AheadM = .45f, StepM = 1.2f;   // an edge: how far below the thrower it may come down (and more for every metre of the way), solid ground this far round it, and this far ahead of the thrower
 inline constexpr float StillS = 4.f / 60, SkidS = 26.f / 60, SkidM = .62f, NearestM = 1.f; inline constexpr Ms GraceMs = 5000, LateMs = 1200;   // flung back: pressed into the ground, sliding out; its seconds stand still as long after it; an answer later than that is not shown any more
-inline constexpr float MashGauge = 6; inline constexpr int MashMost = 10;
-inline constexpr float PullM = 1.1f, PullInS = .95f, PullOutS = .8f, PullTillS = 3.7f;             // the camera stands further back for both of them
-inline constexpr float StabS[] = {PinS, 70.f / 60}, StabGauge = 20, LandGauge = 80, SplashGauge = 30, BlastM = 4;      // Rescue gauge per stab, on landing and for nearby allies.
+inline constexpr float MashGauge = 3; inline constexpr int MashMost = 10;                         // on the sword the ally strikes for itself: of the gauge for each press, and how often
+inline constexpr float PullM = 1.1f, PullInS = .76f, PullOutS = .64f, PullTillS = 2.96f;             // the camera stands further back for both of them
+inline constexpr float StabS[] = {PinS, 70.f / ClipHz}, StabGauge = 15, LandGauge = 60, SplashGauge = 30, BlastM = 4;      // of the rescue gauge: each time the sword goes in, as it comes down for the ally, and for whoever else lies within the blast (90 total, up to 120 with 10 presses)
 inline constexpr int Stabs = 2;
 
 enum class Phase : U8 { None, Hold, Fly, Over, Cut };                                          // Over: it has come down and the blow is out; Cut: nothing came of it, no blow and no rescue
@@ -43,7 +47,7 @@ struct Clip {
     void Read(bool found, float at, U32 w, Ms now) noexcept {
         if (!found) { if (on && now - movedAt > 100) on = false; if (!on) seen = -1; write = w; return; }
         const bool moved = std::fabs(at - seen) > 1e-4f;
-        if (on) { if (moved && at < t - .25f) { ++count; spent = false; } if (moved || w == write) movedAt = now; else if (now - movedAt > 100) on = false; }
+        if (on) { if (moved && at < t - .2f) { ++count; spent = false; } if (moved || w == write) movedAt = now; else if (now - movedAt > 100) on = false; }
         else if (moved && (seen < 0 || at < seen)) { on = true; spent = false; ++count; movedAt = now; }
         if (on) t = at; seen = at; write = w;
     }
@@ -61,13 +65,14 @@ template <class R> inline bool Under(R&& ray, const V& p, float up, float down, 
     float f = 1; V n{}; const V top{p.x, p.y + up, p.z}; const int hit = ray(top, Sub(top, {0, up + down, 0}), f, n); if (hit < 0) { y = p.y; return true; }
     if (!hit || n.y < .5f || f < .01f) return false; y = top.y - (up + down) * f; return true;
 }
-template <class R> inline bool Firm(R&& ray, const V& p) noexcept {                                // solid all round this place on the ground. A wall on one side is as good: nobody falls through it
+template <class R> inline bool Firm(R&& ray, const V& p) noexcept {                                // coarse edge test only; ground::Test decides actual clearance and support
     for (int i = 0; i < 8; ++i) { const float a = float(i) * .78539816f; const V d{RingM * std::cos(a), 0, RingM * std::sin(a)}, from{p.x, p.y + .5f, p.z}; float f = 1, y{}; V n{}; if (ray(from, Add(from, d), f, n) > 0) continue; if (!Under(ray, Add(p, d), RingDrop, RingDrop, y)) return false; }
     return true;
 }
 inline V Stand(const float (&down)[3], float size, float heading) noexcept { return Out({-down[0] * size, 0, -down[2] * size}, heading); }   // from the chest of one that lies there to its own point
+#include "AllyTossGround.h"
 // Where it comes down: as far as wanted, or shorter until there is firm ground and nothing in the way; the first enemy on the way stops it.
-template <class R> inline Blow Aim(const V& feet, float yaw, float want, float size, const carry::Body* foes, int n, R&& ray) noexcept {
+template <class R> inline Blow Trajectory(const V& feet, float yaw, float want, float size, const carry::Body* foes, int n, R&& ray) noexcept {
     const V to{std::sin(yaw), 0, std::cos(yaw)}, from = Add(feet, Out(Mul({OffAt[0], OffAt[1], OffAt[2]}, size), yaw)), own = Stand(ChestDown, size, yaw + LayEnd); float f = 1, short_ = 1e9f; V up{};
     const auto floor_ = [&](float m, float& y) {
         const V c{feet.x + to.x * m, feet.y, feet.z + to.z * m}; if (!Under(ray, c, RiseM, DropM + DropPer * std::fabs(m), y)) return false;
@@ -97,7 +102,21 @@ template <class R> inline Blow Aim(const V& feet, float yaw, float want, float s
     }
     return close(ShortM);
 }
-inline float WalkAt(float sec) noexcept { const float x = std::clamp(sec * 10, 0.f, float(WalkN - 1) - .001f); const int i = int(x); return Walk[i] + (Walk[i + 1] - Walk[i]) * (x - float(i)); }
+// Preserve the old range, timing and enemy hit test. Only shorten a blocked throw.
+template <class R> inline Blow Aim(const V& feet, float yaw, float want, float size, const carry::Body* foes, int n, R&& ray, float allySize = 0) noexcept {
+    Blow b = Trajectory(feet, yaw, want, size, foes, n, ray);
+    const float scale = allySize > 0 ? allySize : size;
+    const V off = Stand(ChestDown, scale, yaw + LayEnd);
+    const auto r = ground::Find(ray, feet, Add(b.at, off), scale, off);
+    if (r.ok && r.changed) {
+        b.at = Sub(r.p, off);
+        b.metres = (b.at.x - feet.x) * std::sin(yaw) + (b.at.z - feet.z) * std::cos(yaw);
+        b.s = FlyS(b.metres);
+        if (b.kind != Foe) b.kind = Wall;
+    }
+    return b;
+}
+inline float WalkAt(float sec) noexcept { const float x = std::clamp(sec * WalkHz, 0.f, float(WalkN - 1) - .001f); const int i = int(x); return Walk[i] + (Walk[i + 1] - Walk[i]) * (x - float(i)); }
 
 // ---- flung back: over in one turn, down again, and it slides out in front of the Tracker
 inline float SkidOf(float way) noexcept { return SkidM * std::min(1.f, way / 2); }
@@ -125,6 +144,7 @@ template <class R> inline Spot Rest(const V& feet, float yaw, float walk, const 
         const V fall = Sub(p, Mul(way, SkidOf(m) / m)); if (!Under(ray, fall, .7f, .7f, g)) continue; float f = 1; V up{};
         if (const V a{me.x, me.y + 1, me.z}; ray(a, {p.x, p.y + 1, p.z}, f, up) > 0) continue;       // a wall between the two
         const Over_ h = Fling({from.x, from.y + LieM, from.z}, from.y, p, size); constexpr int parts = 10; V was = h.from; bool blocked = false; for (int i = 1; i <= parts && !blocked; ++i) { const V next = BackAt(h, h.s * float(i) / parts); blocked = ray(was, next, f, up) > 0 && up.y < .5f; was = next; } if (blocked) continue;
+        if (!ground::Test(ray, feet, at, size).ok || !ground::Test(ray, feet, Add(fall, own), size).ok) continue;
         bool taken = false; for (int k = 0; k < n; ++k) { const carry::Body& b = foes[k]; const float r = b.r + BodyM, x = p.x - b.at.x, z = p.z - b.at.z; taken |= x * x + z * z < r * r && p.y + 1 > b.at.y && p.y < b.at.y + b.h; }
         if (!taken) return {true, p}; if (!second.any) second = {true, p};
     }
@@ -156,17 +176,17 @@ inline int Unpaid(U8 stabs) noexcept { int n = 0; for (int i = 0; i < Stabs; ++i
 
 // ---- the ally on the sword
 inline float Look(const float* v, int n, float x) noexcept { x = x < 0 ? 0 : x > float(n - 1) ? float(n - 1) : x; int i = int(x); if (i > n - 2) i = n - 2; const float u = x - float(i); return v[i] + (v[i + 1] - v[i]) * u; }
-inline float AlongAt(float sec) noexcept { return Look(Along, AlongN, sec * PoseHz); }              // metres down the blade from the grip
-inline float Grip(float sec) noexcept { return Ramp(sec, .06f, PinS); }                            // 0 as it lies .. 1 on the sword
-inline float LayAt(float sec) noexcept { return LayStart + std::remainder(LayEnd - LayStart, 6.2831853f) * Ramp(sec, 1.2f, 2.8f); }   // the ally's heading against the thrower's; nothing of it shows, the pose turns the other way
-inline float SpinAt(float sec) noexcept { return 1 - Ramp(sec, .3f, 1.f); }                        // it is pinned down whichever way it lies, and turns about the blade on the way up
+inline float AlongAt(float sec) noexcept { return Look(Along, AlongN, sec * ClipHz); }              // metres down the blade from the grip
+inline float Grip(float sec) noexcept { return Ramp(sec, .048f, PinS); }                            // 0 as it lies .. 1 on the sword
+inline float LayAt(float sec) noexcept { return LayStart + std::remainder(LayEnd - LayStart, 6.2831853f) * Ramp(sec, TellS, 2.24f); }   // the ally's heading against the thrower's; nothing of it shows, the pose turns the other way
+inline float SpinAt(float sec) noexcept { return 1 - Ramp(sec, .24f, .8f); }                        // it is pinned down whichever way it lies, and turns about the blade on the way up
 inline V SlideAt(float u) noexcept { const float x = u * PoseHz; V v{}; float* const o[3] = {&v.x, &v.y, &v.z}; int i = int(x < 0 ? 0 : x); if (i > SlideN - 2) i = SlideN - 2; const float k = std::clamp(x - float(i), 0.f, 1.f); for (int a = 0; a < 3; ++a) *o[a] = Slide[i][a] + (Slide[i + 1][a] - Slide[i][a]) * k; return v; }
 inline float Fades(float u, bool risen) noexcept { return 1 - (risen ? Ramp(u, .08f, .35f) : Ramp(u, RiseS, OverS)); }   // how much of the table shows after the fall; risen: somebody got it up on the way, so it stands up at once
 inline V Down(const float (&v)[3], float size) noexcept { return {v[0] * size, v[1] * size, v[2] * size}; }
 
 struct Local_ { V t[pose::FirstExtra]; Q r[pose::FirstExtra]; };
 inline void Table(float sec, Local_& o) noexcept {
-    float x = sec * PoseHz; x = x < 0 ? 0 : x > float(PoseN - 1) ? float(PoseN - 1) : x; int i = int(x); if (i > PoseN - 2) i = PoseN - 2; const float u = x - float(i);
+    float x = PoseFrame(sec); x = x < 0 ? 0 : x > float(PoseN - 1) ? float(PoseN - 1) : x; int i = int(x); if (i > PoseN - 2) i = PoseN - 2; const float u = x - float(i);
     for (int k = 0; k < pose::FirstExtra; ++k) { const float* p = carry::Limp + k * 7; o.t[k] = {p[0], p[1], p[2]}; o.r[k] = {Still[k][0], Still[k][1], Still[k][2], Still[k][3]}; }
     const auto q = [&](int f, int k) { const std::int16_t* p = Pose[f] + k * 4; return pose::Unit({float(p[0]), float(p[1]), float(p[2]), float(p[3])}); };
     for (int k = 0; k < Turns; ++k) o.r[Turning[k]] = pose::Mix(q(i, k), q(i + 1, k), u);

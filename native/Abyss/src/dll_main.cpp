@@ -2565,6 +2565,7 @@ inline StartResult StartApply(uintptr_t player,uintptr_t image){
     AcquireSRWLockShared(&startLock);n=startCount;hero=startHero;if(n>0)memcpy(want,startIds,sizeof(int32_t)*size_t(n));ReleaseSRWLockShared(&startLock);
     r.want=n;
     if(n<0)return r;
+    const bool weaponRun=abyss_starter_stack::boundRun.load()&&!abyss_starter_stack::Rebuilt();   // a rebuilt loadout needs its roots for the tag
     using AddFn=void(*)(void*,int32_t,uint32_t);using RemoveFn=void(*)(void*,int32_t);
     const auto add=reinterpret_cast<AddFn>(image+kRvaAddEffect);
     const auto remove=reinterpret_cast<RemoveFn>(image+kRvaRemoveEffect);
@@ -2577,7 +2578,7 @@ inline StartResult StartApply(uintptr_t player,uintptr_t image){
         int32_t have[256];int h=0;
         for(uintptr_t node=*reinterpret_cast<const uintptr_t*>(mgr+8);node&&h<256;node=*reinterpret_cast<const uintptr_t*>(node+0x38)){
             const int32_t id=*reinterpret_cast<const int32_t*>(node+8);
-            if(abyss_starter_stack::boundRun.load() && abyss_starter_stack::Payload(id))continue;
+            if(weaponRun && abyss_starter_stack::Payload(id))continue;
             if(InStartBand(id))have[h++]=id;
         }
         r.had=h;
@@ -2588,7 +2589,7 @@ inline StartResult StartApply(uintptr_t player,uintptr_t image){
             if(!keep&&!seen){remove(reinterpret_cast<void*>(mgr),have[i]);++r.removed;}
         }
         for(int j=0;j<n;++j){
-            if(IsSchoolSp(want[j]) || (abyss_starter_stack::boundRun.load() && abyss_starter_stack::Bit(want[j])))continue;
+            if(IsSchoolSp(want[j]) || (weaponRun && abyss_starter_stack::Bit(want[j])))continue;
             bool present=false;
             for(int i=0;i<h;++i)if(have[i]==want[j])present=true;
             if(!present){add(reinterpret_cast<void*>(player),want[j],0x10);++r.added;}
@@ -2882,7 +2883,7 @@ static void StartBeforeCarry(void* actor,uintptr_t caller){
     if(!abyss_menu::Read(abyss_menu::ReadProcess,nullptr,reinterpret_cast<uintptr_t>(actor)+0x5a0,data)||!data)return;
     const bool same=abyss_menu::Read(abyss_menu::ReadProcess,nullptr,image+abyss_native_contract::managerRva,manager)&&manager&&
         abyss_menu::Read(abyss_menu::ReadProcess,nullptr,manager+abyss_native_contract::managerDataOffset,mine)&&mine==data;
-    const nc_tree::GearResult gr=nc_tree::GearApply(image,data,same&&!abyss_starter_stack::liveRun.load());
+    const nc_tree::GearResult gr=nc_tree::GearApply(image,data,same&&(!abyss_starter_stack::liveRun.load()||abyss_starter_stack::Rebuilt()));
     static int lastAction=-1,gearLogs=0;
     if(gr.action!=nc_tree::GearNone&&(gr.fault||gr.action!=nc_tree::GearSet||gr.action!=lastAction||gr.art<0||gr.magic<0||gearLogs<6)){++gearLogs;
         Log("ABYSS_NC_GEAR|action=%d|init=%d|slots=%d,%d,%d,%d,%d,%d|right=%d|extra=%d|art=%d:%d|magic=%d:%d|fault=%u",gr.action,gr.init,
@@ -4519,24 +4520,15 @@ static void StartWeaponDetour(void* actor){
     namespace stack=abyss_starter_stack;
     const uintptr_t caller=reinterpret_cast<uintptr_t>(_ReturnAddress());
     const uintptr_t base=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
-    // 670070 ends in a tail jump. Only actual initialization/re-equipping and
-    // the editable hub can create a new tag. A restore is never a new roll.
-    const bool opening=!stack::liveRun.load() && (caller==base+0x202d7f || caller==base+0x7fabb5 || AtHub());
+    // 670070 ends in a tail jump, so this is its caller. Only a handed-out opening loadout and
+    // the editable hub can create a new tag (stack::Before). A restore is never a new roll.
     uintptr_t keepData=0;
-    stack::Weapon kept[6]{};
-    if(!opening && stack::Ready()){
-        __try{
-            const uintptr_t pg=*reinterpret_cast<const uintptr_t*>(reinterpret_cast<uintptr_t>(actor)+0x5a0);
-            if(pg)for(int i=0;i<6;++i)kept[i]=stack::Slot(pg,i);
-            keepData=pg;
-        }__except(EXCEPTION_EXECUTE_HANDLER){}
-    }
+    (void)abyss_menu::Read(abyss_menu::ReadProcess,nullptr,reinterpret_cast<uintptr_t>(actor)+0x5a0,keepData);
+    const stack::Refresh refresh=stack::Before(keepData,caller-base,AtHub());
     oStartWeapon(actor);
-    if(keepData){
-        __try{
-            if(keepData==*reinterpret_cast<const uintptr_t*>(reinterpret_cast<uintptr_t>(actor)+0x5a0))
-                for(const auto& w:kept)stack::Restore(keepData,w);
-        }__except(EXCEPTION_EXECUTE_HANDLER){}
+    {
+        uintptr_t now=0;
+        if(keepData&&abyss_menu::Read(abyss_menu::ReadProcess,nullptr,reinterpret_cast<uintptr_t>(actor)+0x5a0,now)&&now==keepData)stack::After(keepData,refresh);
     }
     __try{
         const uintptr_t image=reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
@@ -4547,7 +4539,7 @@ static void StartWeaponDetour(void* actor){
         uint8_t id=0;
         if(!abyss_menu::Read(abyss_menu::ReadProcess,nullptr,data+0xc7,id)||id<1||id!=nc_tree::startHero+1)return;
         const nc_tree::GearResult gr=nc_tree::GearApply(image,data,false);
-        if(opening && gr.action==nc_tree::GearSet && !gr.fault && stack::Ready()) {
+        if(stack::MayStamp(refresh) && gr.action==nc_tree::GearSet && !gr.fault && stack::Ready()) {
             int32_t chosen[128];int n=0;
             AcquireSRWLockShared(&nc_tree::startLock);
             if(id==nc_tree::startHero+1 && nc_tree::startCount>0){
@@ -4556,6 +4548,16 @@ static void StartWeaponDetour(void* actor){
             }
             ReleaseSRWLockShared(&nc_tree::startLock);
             stack::Stamp(data,gr.slots[1],chosen,n);
+        }
+        // one line whenever the starter's tag, or the way it got here, changes
+        if(stack::Ready()){
+            static int32_t lastRow=-2,lastTag=-2;static unsigned lastWay=~0u;static int tagLogs=0;
+            const stack::Weapon w=stack::Slot(data,1);
+            const unsigned way=unsigned(refresh.fresh)|unsigned(refresh.opening)<<1|unsigned(stack::liveRun.load())<<2|unsigned(stack::boundRun.load())<<3;
+            if((w.row!=lastRow||w.tag!=lastTag||way!=lastWay)&&tagLogs<64){++tagLogs;lastRow=w.row;lastTag=w.tag;lastWay=way;
+                Log("ABYSS_STARTER_TAG|weapon=%d|tag=%d|mask=%d|before=%d|caller=%llx|rebuilt=%u|opening=%u|live=%u|bound=%u|gear=%d",w.row,w.tag,
+                    stack::Code(w.tag)?w.tag-stack::TagBase:-1,refresh.kept[1].tag,static_cast<unsigned long long>(caller-base),unsigned(refresh.fresh),
+                    unsigned(refresh.opening),unsigned(stack::liveRun.load()),unsigned(stack::boundRun.load()),gr.action);}
         }
         static int logs=0;
         if((gr.art||gr.magic||gr.fault)&&logs<12){++logs;

@@ -877,9 +877,9 @@ void Hud::DrawSettlement(const HudState& state) {
 // ================================================================ 设置（F7）：画面特效 / 伤害统计 / 按键 / 手柄 / 战斗 / 对局，Q / E 或点页签切换
 namespace {
 enum RowId { RLive, RPos, RSize, RDps, RTaken, RLockedPoise, RPoiseNum, RPopups, RPopupSize, RMerge, RStatus, RSettle, RStay, RIdle, RNet,
-             RHistory, EPreset, EMateHide, ESelfHide, EMateFade, ESelfFade, GPause, GShrink, GSpeed, GRule, FDual, FDodge, PQuick, PDrop, PRise, ESources, RCount };
+             RHistory, EPreset, EMateHide, ESelfHide, EMateFade, ESelfFade, GPause, GShrink, GSpeed, GRule, FDual, FDodge, FHold, PQuick, PDrop, PRise, ESources, RCount };
 constexpr const char* kRowLabel[RCount] = {TK("实时面板"), TK("面板位置"), TK("面板大小"), TK("秒伤"), TK("承伤"), TK("韧性条"), TK("韧性数值"), TK("伤害数字"), TK("伤害数字大小"), TK("伤害缓存"), TK("异常数字"), TK("结算面板"), TK("结算停留"), TK("打完判定"), TK("联机延迟"),
-    TK("本局结算"), TK("一键设置"), TK("精简队友特效"), TK("精简自己的特效"), TK("队友特效透明度"), TK("自己的特效透明度"), TK("暂停游戏"), TK("暂停缩圈"), TK("缩圈速度"), TK("允许调整缩圈"), TK("左手防御"), TK("按下即翻滚"),
+    TK("本局结算"), TK("一键设置"), TK("精简队友特效"), TK("精简自己的特效"), TK("队友特效透明度"), TK("自己的特效透明度"), TK("暂停游戏"), TK("暂停缩圈"), TK("缩圈速度"), TK("允许调整缩圈"), TK("左手防御"), TK("按下即翻滚"), TK("长按优先锁定倒地队友"),
     TK("扳机快速松开"), TK("回弹多少算松开"), TK("再压多少算按下"), TK("按类别调整")};
 constexpr const char* kRowHelp[RCount] = {
     TK("设定实时面板的显示方式。「战斗中显示」：战斗开始时显示，结束数秒后隐藏。"),
@@ -909,17 +909,18 @@ constexpr const char* kRowHelp[RCount] = {
     TK("由房主设置。"),
     TK("左手装备的不是圣印记或法杖时，按下防御键即进行防御。"),
     TK("按下按键时立即翻滚或后跃，无需松开。\n按住冲刺时，会先翻滚一次。"),
+    TK("多名队友倒地时，再次长按可切换。"),
     TK("LT、RT 无需完全松开即可再次输入，便于连续施放蓄力祷告与蓄力重击。"),
     TK("设定扳机回弹多少视为松开。数值越小越易连续输入；蓄力中途误放时请调大。"),
     TK("设定松开后再按下多少视为按下。扳机抖动造成误输入时请调大。"),
     nullptr};
-constexpr int kRowCount[RCount] = {3, 4, 3, 2, 2, 3, 2, 2, 3, 4, 2, 3, 4, 3, 2, 1, 4, 3, 3, 5, 5, 1, 1, 1, 2, 2, 2, 2, 4, 3, 1};   // 扳机两项的档位见 pad::kDropOptions / kRiseOptions
+constexpr int kRowCount[RCount] = {3, 4, 3, 2, 2, 3, 2, 2, 3, 4, 2, 3, 4, 3, 2, 1, 4, 3, 3, 5, 5, 1, 1, 1, 2, 2, 2, 2, 2, 4, 3, 1};   // 扳机两项的档位见 pad::kDropOptions / kRiseOptions
 struct Preset { int mateHide, selfHide, mateFx, selfFx; };   // 按类别调整那张表整列一个档位
 constexpr Preset kPresets[3] = {{0, 0, Settings::FxShow, Settings::FxShow}, {2, 1, Settings::FxShow, Settings::FxShow}, {0, 0, Settings::FxFaint, Settings::FxHalf}};   // 原版、省性能、不刺眼
 // 一页里的一行：kind 0 = 设置项，1 = 小标题（不能选中），2 = 设置项且上方加一条细线分组
 struct Item { int kind; int row; const char* text; };
 constexpr Item kGamePage[] = {{0, GPause, nullptr}, {0, GShrink, nullptr}, {0, GSpeed, nullptr}, {2, GRule, nullptr}};   // GRule 放最后：联机出征中少数一行就是隐藏它
-constexpr Item kFightPage[] = {{0, FDual, nullptr}, {0, FDodge, nullptr}};
+constexpr Item kFightPage[] = {{0, FDual, nullptr}, {0, FDodge, nullptr}, {0, FHold, nullptr}};
 constexpr Item kPadPage[] = {{0, PQuick, nullptr}, {0, PDrop, nullptr}, {0, PRise, nullptr}};
 constexpr Item kEffectsPage[] = {{0, EPreset, nullptr}, {2, EMateHide, nullptr}, {0, ESelfHide, nullptr}, {2, ESources, nullptr}};
 constexpr Item kMeterPage[] = {
@@ -1056,7 +1057,7 @@ const char* OptionText(int row, int v) {
     case RLive: return live[v]; case RPos: return pos[v]; case RSize: case RPopupSize: return size[v];
     case RDps: case RTaken: case RNet: return onoff[v]; case RLockedPoise: return poise[v]; case RPoiseNum: case RPopups: case RStatus: return sw[v];
     case RMerge: return merge[v]; case RSettle: return settle[v]; case RStay: return stay[v];
-    case RHistory: return TK("查看"); case GPause: case GShrink: return TK("暂停"); case EPreset: return preset[v]; case PQuick: case FDual: case FDodge: case GRule: return sw[v];
+    case RHistory: return TK("查看"); case GPause: case GShrink: return TK("暂停"); case EPreset: return preset[v]; case PQuick: case FDual: case FDodge: case FHold: case GRule: return sw[v];
     case EMateHide: case ESelfHide: return hide[v];
     default: return idle[v];
     }
@@ -1067,7 +1068,7 @@ int* Field(Settings& c, int row) {
     case RLockedPoise: return &c.poiseBars; case RPoiseNum: return &c.poiseNumbers; case RPopups: return &c.popups; case RPopupSize: return &c.popupSize;
     case RMerge: return &c.popupMerge; case RStatus: return &c.statusPopups; case RSettle: return &c.settle; case RStay: return &c.settleStay;
     case RIdle: return &c.idle; case RNet: return &c.netStatus;
-    case EMateHide: return &c.mateHide; case ESelfHide: return &c.selfHide; case FDodge: return &c.instantDodge;
+    case EMateHide: return &c.mateHide; case ESelfHide: return &c.selfHide; case FDodge: return &c.instantDodge; case FHold: return &c.holdLock;
     case GRule: return &c.shrinkAllow;
     default: return nullptr;
     }

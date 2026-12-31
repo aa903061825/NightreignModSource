@@ -18,6 +18,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "imgui_impl_dx12.h"
+#undef small
 #include "DmUi.h"
 #include "DxIcons.h"
 
@@ -501,6 +502,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
             {[&] { hud.dualGuard = 0; hud.dodgeReady = true; gIn.dn = true; }, 30, L"17p-战斗-按下即翻滚-关"},
             {[&] { gIn.right = true; }, 30, L"17q-战斗-按下即翻滚-开"},
             {[&] { hud.dodgeReady = false; }, 30, L"17r-战斗-按下即翻滚-不可用"},
+            {[&] { hud.dodgeReady = true; gIn.dn = true; }, 30, L"17w1-战斗-长按优先锁定倒地队友-关"},
+            {[&] { gIn.right = true; }, 30, L"17w2-战斗-长按优先锁定倒地队友-开"},
             {[&] { reset(Mock{3}); hud.ToggleSettings(); }, 30, L"18-F7-第一页画面特效"},
             {[&] { gIn.up = true; }, 30, L"18-0-按类别调整-入口-原样"},
             {[&] { gIn.confirm = true; }, 6, L"18-1a-按类别调整-进页动画"}, {[] {}, 30, L"18-1-按类别调整-默认"},

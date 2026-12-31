@@ -1,0 +1,13 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":1267098,"copy":1267010,"set":{"slashDamageCutRate":0.1,"blowDamageCutRate":0.1,"thrustDamageCutRate":0.1,"neutralDamageCutRate":0.1,"magicDamageCutRate":0.1,"fireDamageCutRate":0.1,"thunderDamageCutRate":0.1,"darkDamageCutRate":0.1,"isDisableNetSync":1,"effectTargetFriend":0,"effectTargetEnemy":0,"effectTargetAI":0,"effectTargetOpposeTarget":0,"effectTargetFriendlyTarget":0},"name":"追踪者 深渊投掷 动作减伤"}
+  ],
+  "hks": [
+    {"kind":"hunk","name":"WylderToss_onUpdate/toss-tune-1","lines":2,"match":"e8d23387cef81ea16762327e6db24e4f1ce6e4557f301072fcdb35dd4b9b3b7b","edits":[[0,2,["        if NRWylderTossTime >= 0.08 and NRWylderTossGone == 0 then NRWylderTossHas = true end","        if NRWylderTossTime >= 0.24 and NRWylderTossTime < 0.68 and NRWylderTossFrames >= 8 and (not NRWylderTossHas or NRWylderTossGone >= 4) then   -- got up or taken away in that very moment: nobody to throw"]]]},
+    {"kind":"hunk","name":"WylderToss_onUpdate/toss-tune-2","lines":1,"match":"a619cd94f8a42b3e8a7c42e3da894ac451472f3f441529dfa3c574080e11508f","edits":[[0,1,["        free = free and NRWylderTossTime >= 0.8"]]]},
+    {"kind":"append","name":"WylderToss_onDeactivate","source":"function WylderToss_onDeactivate()\n    act(ClearSpEffect, 1267098)\nend"}
+  ],
+  "actions": [
+    {"path":"chr/c0000.anibnd.dcx","member":5000318,"ids":[500050]}
+  ]
+}

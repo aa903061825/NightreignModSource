@@ -147,5 +147,12 @@
   "talents/effects/wolf-attacks.json",
   "talents/effects/wolf-burst.json",
   "combat/effects/attack-fixes.json",
-  "latent/effects/oath-weights.json"
+  "latent/effects/oath-weights.json",
+  "talents/effects/wylder-flip-jump.json",
+  "talents/effects/wylder-flip-gauge.json",
+  "talents/effects/wylder-toss-tune.json",
+  "talents/effects/wylder-flip-damage.json",
+  "talents/effects/beast-shelter-share.json",
+  "talents/effects/recluse-cocktail-bonus.json",
+  "latent/effects/duchess-jump-pool.json"
 ]

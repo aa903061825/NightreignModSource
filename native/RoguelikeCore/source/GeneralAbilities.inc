@@ -331,7 +331,7 @@ inline bool Heavy(U32 attack,UP row) noexcept {
     if(quest::SpellAttack(attack))return false;
     if(art)return true;
     if(!melee)return false;
-    if(heavy)return true;
+    if(heavy||(attack>=1267300u&&attack<=1267321u))return true; // jump-only Wylder heavy
     const U32 sub=attack%1000;
     return (sub>=100&&sub<120)||(sub>=300&&sub<320)||(sub>=125&&sub<130)||(sub>=325&&sub<330)
         ||(sub>=160&&sub<170)||(sub>=360&&sub<370);

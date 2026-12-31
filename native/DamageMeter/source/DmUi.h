@@ -42,6 +42,7 @@ struct Settings {
     int settleStay = 1;    // 0 8 秒，1 12 秒，2 20 秒，3 不自动关
     int idle = 1;          // 打完判定：0 6 秒，1 10 秒，2 15 秒没动静
     int instantDodge = 0;  // 按下即翻滚（GameplayFixes 执行）：0 关（默认），1 开
+    int holdLock = 0;      // 长按优先锁定倒地队友（Core 执行，问 EldenNR_HoldLockDownedV1）：0 关（默认），1 开
     int shrinkAllow = 0;   // 允许调整缩圈（暂停缩圈、缩圈速度）：0 关（默认），1 开。多人时只看房主的（DmPause.h RoomRule）
     int netStatus = 1;     // 联机延迟：在游戏左侧队友面板的名字旁边写延迟（丢包时也写丢包）
     // 画面特效（GameplayFixes 执行，只改本机画面，敌人的特效不动）。隐藏＝跳过创建，省性能；透明度＝照常创建、画淡，不省性能。

@@ -1,0 +1,7 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":1263876,"copy":9200006,"set":{"cycleOccurrenceSpEffectId":1263877,"saveCategory":-1},"name":"夜咒 节点 禁忌混成"},
+    {"table":"SpEffectParam","id":1263877,"copy":9200007,"set":{"cycleOccurrenceSpEffectId":1263878},"name":"夜咒 节点 禁忌混成 周期"},
+    {"table":"SpEffectParam","id":1263878,"copy":7034201,"set":{"physicsAttackRate":1.1,"magicAttackRate":1.1,"fireAttackRate":1.1,"thunderAttackRate":1.1,"darkAttackRate":1.1},"name":"夜咒 节点 禁忌混成 混合魔法攻击力 +10%"}
+  ]
+}

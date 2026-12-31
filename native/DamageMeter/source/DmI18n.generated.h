@@ -143,6 +143,8 @@ inline constexpr nri::Entry kDmEnglish[] = {
     {"左手装备的不是圣印记或法杖时，按下防御键即进行防御。", "When your left hand doesn't hold a seal or staff, the guard button guards.", "左手裝備的不是聖印記或法杖時，按下防禦鍵即進行防禦。", "左手が聖印や杖でないとき、ガードボタンでガードします。"},
     {"按下即翻滚", "Roll on press", "按下即翻滾", "押した瞬間にローリング"},
     {"按下按键时立即翻滚或后跃，无需松开。\n按住冲刺时，会先翻滚一次。", "Roll or backstep as soon as the button is pressed, without letting go.\nHolding it to dash rolls once first.", "按下按鍵時立即翻滾或後躍，無需鬆開。\n按住衝刺時，會先翻滾一次。", "ボタンを離さなくても、押した瞬間にローリングまたはバックステップします。\n長押しでダッシュするときは、先に一度ローリングします。"},
+    {"长按优先锁定倒地队友", "Hold lock-on: downed allies first", "長按優先鎖定倒地隊友", "長押しで瀕死の味方を優先ロックオン"},
+    {"多名队友倒地时，再次长按可切换。", "If several teammates are down, hold again to switch.", "多名隊友倒地時，再次長按可切換。", "複数の味方が瀕死の時は、もう一度長押しで切り替えます。"},
     {"LT、RT 无需完全松开即可再次输入，便于连续施放蓄力祷告与蓄力重击。", "LT and RT register again without a full release, for back-to-back charged incantations and charged heavy attacks.", "LT、RT 無需完全鬆開即可再次輸入，便於連續施放蓄力禱告與蓄力重擊。", "LT・RT を完全に離さなくても再入力でき、溜め祈祷や溜め強攻撃を続けて出しやすくなります。"},
     {"设定扳机回弹多少视为松开。数值越小越易连续输入；蓄力中途误放时请调大。", "How far the trigger must come back to count as released. Lower repeats more easily; raise it if charges release by mistake.", "設定扳機回彈多少視為鬆開。數值越小越易連續輸入；蓄力中途誤放時請調大。", "トリガーがどれだけ戻れば離したとみなすかを設定します。小さいほど連続入力しやすく、溜め中に誤って出るときは大きくしてください。"},
     {"设定松开后再按下多少视为按下。扳机抖动造成误输入时请调大。", "How far the trigger must go down again to count as pressed. Raise it if a shaky trigger causes extra inputs.", "設定鬆開後再按下多少視為按下。扳機抖動造成誤輸入時請調大。", "離したあと、どれだけ押し込めば押したとみなすかを設定します。トリガーの揺れで誤入力するときは大きくしてください。"},

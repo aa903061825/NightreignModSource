@@ -99,11 +99,47 @@ inline void Stamp(UP data,I32 right,const I32* picks,int n) noexcept {
 }
 inline void Restore(UP data,const Weapon& kept) noexcept {
     if(kept.slot<0)return;
+    // No tag before the refresh: only a run known to use weapon tags may take the native one off again (a found copy
+    // of the starter). Anywhere else the native single tag stays, i.e. the rules from before the weapon tags.
+    if(kept.tag<0 && !boundRun.load())return;
     const Weapon w=Slot(data,kept.slot);
     if(w.handle==kept.handle && w.row==kept.row && w.tag!=kept.tag &&
        (Code(kept.tag) || Code(w.tag) || Bit(w.tag) || Bit(kept.tag) || boundRun.load()))
         Write(data,w,kept.tag);
 }
+// 0x200AF0 / 0x201040 rebuild the opening loadout on the way
+// into a run and back to the table: new instances, no tag, and no player yet, so they only set GameDataMan+0xE6. Once she
+// exists 0xC389F5 runs the refresh 0x670070 and clears the byte after it. While it is set this is an opening, whatever
+// liveRun / boundRun still say about the run before. Weapons that already carry a tag there (a rejoin put them back) keep it.
+inline bool Rebuilt() noexcept {
+    if(!Ready())return false;
+    __try {
+        const UP manager=*reinterpret_cast<const UP*>(imageBase+0x3c078d0);
+        return manager && *reinterpret_cast<const U8*>(manager+0xe6)!=0;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+struct Refresh { bool ready{},fresh{},opening{}; Weapon kept[6]{}; };
+// caller = return address of 0x670070 as an RVA: 0x202AA0 (init with the player there) and 0x7FA120 (re-equip) also hand
+// out the opening loadout; at the table every refresh follows an edited talent tree.
+inline Refresh Before(UP data,UP caller,bool hub) noexcept {
+    Refresh r;
+    r.fresh=Rebuilt();
+    r.opening=r.fresh || (!liveRun.load() && (caller==0x202d7f || caller==0x7fabb5 || hub));
+    if((r.opening && !r.fresh) || !Ready() || !data)return r;
+    __try {
+        for(int i=0;i<6;++i)r.kept[i]=Slot(data,i);
+        r.ready=true;
+    } __except(EXCEPTION_EXECUTE_HANDLER) { r.ready=false; }
+    return r;
+}
+inline void After(UP data,const Refresh& r) noexcept {
+    if(!r.ready)return;
+    __try {
+        for(const auto& w:r.kept)if(!r.fresh || w.tag>=0)Restore(data,w);
+    } __except(EXCEPTION_EXECUTE_HANDLER) {}
+}
+// A new combination goes on the starter unless the weapon came in with a tag of its own.
+constexpr bool MayStamp(const Refresh& r) noexcept {return r.opening && !(r.fresh && r.kept[1].tag>=0);}
 // Local game-thread call from Core. No mask is copied between modules.
 // proof: -1 = at table, 0 = look for a versioned instance, 1 = same live run.
 inline int RunMode(UP data,int proof) noexcept {

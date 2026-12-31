@@ -1,11 +1,12 @@
 #pragma once
-// The rider's machine puts the guard row on its own player (every hit and the night rain at 10%, nothing staggers it) and adds up
-// what the hits still took; nine times that is the beast's part, less what the beast's own effects keep off it (Through). It sends the running total of the ride, never a single hit, so a
+// 兽背庇护：每名乘客 +10 秒；乘客受到伤害不再掉落；分摊乘客 95% 的伤害；黑夜雨伤害 -90%。这里只有规则，和 BeastRide.h 一样。
+// The rider's machine puts the guard row on its own player (every hit at 5%, the night rain at 10%, nothing staggers it) and adds up
+// what the hits still took; nineteen times that is the beast's part, less what the beast's own effects keep off it (Through). It sends the running total of the ride, never a single hit, so a
 // lost packet costs nothing. The beast's owner takes the difference off its own health.
 #include "BeastRide.h"
 #include <bit>
 namespace beast_ride::shelter {
-inline constexpr U32 Part = 9;                         // the guard row leaves the rider 1/10
+inline constexpr U32 Part = 19;                        // the guard row (1264119) leaves the rider 1/20: change both together
 inline constexpr int PerRiderS = 10, ToughS = 10;
 inline constexpr Ms GuardMs = 1500, SendMs = 100, LateMs = 1500;      // the guard row lasts 3 s
 #pragma pack(push, 1)

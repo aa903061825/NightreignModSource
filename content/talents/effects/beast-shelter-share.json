@@ -1,0 +1,5 @@
+{
+  "params": [
+    {"table":"SpEffectParam","id":1264119,"set":{"slashDamageCutRate":0.05,"blowDamageCutRate":0.05,"thrustDamageCutRate":0.05,"neutralDamageCutRate":0.05,"magicDamageCutRate":0.05,"fireDamageCutRate":0.05,"thunderDamageCutRate":0.05,"darkDamageCutRate":0.05,"bloodDamageRate":5,"freezeDamageRate":5,"madnessDamageRate":5,"poisonDamageRate":5,"diseaseDamageRate":5}}
+  ]
+}

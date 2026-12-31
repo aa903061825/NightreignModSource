@@ -233,16 +233,26 @@ inline int Hush(const UP* ctx, int id, UP lua) noexcept {
 // c9997 ExecUltEnd checks the owner (386), but IsDead / ExecLand_TDB also
 // treat the separate actor's immortality floor (1000 == 1) as a lethal hit.
 // Use the owner to disambiguate only that floor. Never set either health pool.
+// CSChrMajyuuModule stores ChrIns+0x78 EntityIds. Only ChrIns+8 uses SN::Resolve.
+inline UP BeastLink(UP world, UP src) noexcept {
+    Id key = Read<Id>(src, ~Id{});
+    if (!world || world != SN::World() || U32(key >> 32) == 0xffffffffu) return 0;
+    if (!ExactGuard(recluse_tree::kHitChrRva, recluse_tree::kHitChrBytes.data(),
+                    recluse_tree::kHitChrBytes.size())) return 0;
+    const Id wanted = key;
+    const UP chr = Fn<recluse_tree::HitChrFn>(recluse_tree::kHitChrRva)(world, &key);
+    return chr && Read<Id>(chr + 0x78, ~Id{}) == wanted ? chr : 0;
+}
 inline bool LivingOwner(UP* ctx) noexcept {
     __try {
         const UP dog = ctx ? *ctx : 0;
         if (!dog || Read<UP>(dog) != imageBase + SN::EnemyVtable || Read<U32>(dog + 0x68) != 100000u) return false;
         const UP module = Module(dog), world = SN::World();
         if (!module || !world) return false;
-        const UP owner = SN::Resolve(world,Read<Id>(module + 0x18));
+        const UP owner = BeastLink(world, module + 0x18);
         if (!owner || Read<UP>(owner) != imageBase + SN::PlayerVtable || !Changed(owner) || Read<U8>(owner + 0x710)) return false;
         const UP link = Module(owner);
-        if (!link || SN::Resolve(world,Read<Id>(link + 0x10)) != dog) return false;
+        if (!link || BeastLink(world, link + 0x10) != dog) return false;
         const UP mods = Read<UP>(owner + 0x1b8), battle = mods ? Read<UP>(mods) : 0;
         return battle && Read<UP>(battle + 8) == owner && Read<U32>(battle + 0x140) > 1;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }

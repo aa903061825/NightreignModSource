@@ -239,6 +239,8 @@ struct WorldPause {
         else if (held) { (void)set(0); held = false; }
     }
 };
+// 长按优先锁定倒地队友：F7 的开关，Core 每次按住锁定键时来问；设置读进来以前按默认关
+std::atomic<int> holdLockDowned{0};
 // 按下即翻滚：GameplayFixes 的 SetInstantDodge(0／1) 设，-1 问；返回现在的值，-1 = 还没装上
 int InstantDodge(int on) noexcept {
     using SetFn = int(*)(int);
@@ -406,6 +408,7 @@ int TeamPauseState() noexcept { return publicPause.load(std::memory_order_acquir
 U64 InvasionPause() noexcept { return invasionPause.load(std::memory_order_acquire); }
 std::atomic_bool panelYield{false};
 void YieldPanel(int on) noexcept { panelYield.store(on != 0,std::memory_order_release); }
+int HoldLockDowned() noexcept { return holdLockDowned.load(std::memory_order_acquire); }
 bool PanelYielded() noexcept { return panelYield.load(std::memory_order_acquire); }
 namespace {
 SRWLOCK settledLock = SRWLOCK_INIT;
@@ -658,6 +661,7 @@ DWORD WINAPI Worker(void* argument) {
                     Log("HOTKEY_SAVED ok=%d error=%lu bind=%d vk=%d value=%s",ok ? 1 : 0,ok ? 0UL : GetLastError(),keys[i][0],keys[i][1],hotkeys::Value(keys[i][0],keys[i][1]).c_str());
                 }
             }
+            if (holdLockDowned.exchange(settings.holdLock,std::memory_order_acq_rel) != settings.holdLock) Log("HOLD_LOCK_DOWNED on=%d",settings.holdLock);
             if (dodgeApplied != settings.instantDodge && now >= nextDodge) {
                 nextDodge = now + 2000;
                 if (InstantDodge(settings.instantDodge) == settings.instantDodge) { dodgeApplied = settings.instantDodge; Log("INSTANT_DODGE_APPLIED on=%d",dodgeApplied); }
