@@ -3,8 +3,8 @@
 //          calls for a real one; of the hit it reads the rescue amount (+0x150) and its multiplier (+0x258). It holds the near-death seconds, names the
 //          reviver and tells the room by itself. 指巫女 / 协力 / 嘉豪之路 hear of it as of any other blow (ab10::RescueBefore / RescueAfter)
 //   Mend   on the owner's machine: the health comes back on the beast and on its owner alike, as a hit on the beast takes it from both (0x51f31f)
+// Every beast does it. The card 【执行者】大狗嚼嚼嚼 8975107 is never offered any more (RewardEligibility.h); one still held does nothing.
 namespace carry {
-inline constexpr U32 kChewCard = 8975107u;                                            // 【执行者】大狗嚼嚼嚼
 inline constexpr UP kRescueRva = 0x66dec0, kGauge = 0x714;
 inline constexpr U8 kRescue[] = {0x48,0x8b,0xc4,0x48,0x89,0x58,0x10,0x48,0x89,0x68,0x20,0x56,0x57,0x41,0x56,0x48,0x81,0xec,0x90,0x00,0x00,0x00};
 inline bool chewDead{};

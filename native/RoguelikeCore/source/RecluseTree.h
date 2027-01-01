@@ -105,11 +105,10 @@ inline constexpr int kBloodChantEndPct = 35;
 inline constexpr int kBloodChantHpPerFp = 3;
 inline constexpr int kBloodChantHpPerStamina = 2;   // 精力不够的部分 x2 扣血
 inline constexpr int kBloodChantStaminaFloor = 1;   // 先扣到剩 1 点精力（0 精力时原生不让行动）
-inline constexpr float kBloodChantBrandMult = 0.1f;
+inline constexpr float kBloodChantBrandMult = 0.2f;   // -80%
 inline constexpr float kBrandEnhancedMult = 1.25f;
 //连咏 (选)
 inline constexpr std::uint64_t kFeatherIdleMs = 3000u;
-inline constexpr std::uint64_t kFeatherSkillCdMs = 3000u;
 inline constexpr std::uint64_t kFeatherDecayStepMs = 2000u;
 inline constexpr U32 kThornWaveFire = 1263675u;
 inline constexpr U32 kThornImpaleFire = 1263680u;
@@ -488,7 +487,6 @@ struct State {
     bool prevFeatherAdd2{};
     bool prevFeatherRefresh{};
     bool prevFeatherSkill{};
-    std::uint64_t featherSkillReadyMs{};
     bool prevSpellHitPulse{};
     std::uint64_t chaseCdUntil{};
     U8 chaseCocktailElem{};   // 混合魔法施放 (原生清槽) 时的末枚属性, 下一 Tick 发追击
@@ -1080,10 +1078,7 @@ inline FeatherStep StepFeather(State& st, std::uint64_t now, bool enabled, bool 
     const bool one = add1 && !st.prevFeatherAdd1;
     const bool two = add2 && !st.prevFeatherAdd2;
     const bool collect = refresh && !st.prevFeatherRefresh;
-    const bool useSkill = enabled && skill && !st.prevFeatherSkill && now >= st.featherSkillReadyMs;
-    // Track even a denied edge so a held pulse cannot become a new cast when the cooldown ends.
-    if (!enabled) st.featherSkillReadyMs = 0;
-    else if (useSkill) st.featherSkillReadyMs = now + kFeatherSkillCdMs;
+    const bool useSkill = enabled && skill && !st.prevFeatherSkill;   // every skill counts; a held pulse is one
     st.prevFeatherAdd1 = add1;
     st.prevFeatherAdd2 = add2;
     st.prevFeatherRefresh = refresh;
@@ -1193,7 +1188,7 @@ inline void __fastcall HookDeletePass(void* spEffectMgr, float dmg, U8 a, U8 b, 
 }
 
 // ---- 2. 深红烙印 (Node 12): +25% HP & FP recovery on enhanced brands ----
-// 鲜血咏唱代价: 选了 1262936 自己的鲜血烙印恢复 x0.1. 0x43D260 只在本机玩家打中带烙印 (stateInfo 0x260) 的敌人时
+// 鲜血咏唱代价: 选了 1262936 自己的鲜血烙印恢复 x0.2. 0x43D260 只在本机玩家打中带烙印 (stateInfo 0x260) 的敌人时
 //结算 (0x3D4180 守卫), 恢复加给攻击者 = 本机玩家, 所以这里看本机玩家的节点就是「仅自己」
 inline thread_local float tl_brandMult = 1.0f;
 inline thread_local std::array<U8, 0x140> tl_pcpCopy{};
@@ -2755,7 +2750,7 @@ inline int Fixtures() {
     memcpy(&gotHp, reinterpret_cast<const void*>(pv.row + 0x12C), 4);
     memcpy(&gotFp, reinterpret_cast<const void*>(pv.row + 0x130), 4);
     memcpy(&origHpAfter, fakePcp.data() + 0x12C, 4);
-    // 鲜血咏唱 picked -> x0.1 (stacked on the enhanced x1.25)
+    // 鲜血咏唱 picked -> x0.2 (stacked on the enhanced x1.25)
     ParamView pv2{};
     tl_brandMult = BrandRecoveryMult(true, true);
     HookBrandGetPcp(&pv2);
@@ -2768,7 +2763,7 @@ inline int Fixtures() {
     tl_brandMult = 1.0f;
     origGetPcp = savedGetPcp;
     if (std::fabs(gotHp - 50.0f) > 0.01f || std::fabs(gotFp - 10.0f) > 0.01f || std::fabs(origHpAfter - 40.0f) > 0.01f) return 307;
-    if (std::fabs(got2Hp - 5.0f) > 0.01f || std::fabs(got2Fp - 1.0f) > 0.01f || pv3.row != s_fakeRow) return 310;
+    if (std::fabs(got2Hp - 10.0f) > 0.01f || std::fabs(got2Fp - 2.0f) > 0.01f || pv3.row != s_fakeRow) return 310;
 
     // 3. Enemy residue ownership table
     RecordEnemyResidue(0x1001u, 2, ResOwner::Self, 5000u);
@@ -2984,7 +2979,7 @@ inline int Fixtures() {
     static_assert(CanRewardMirror(1, 1, 1000, 0) && !CanRewardMirror(1, 1, 1016, 1000 + kMirrorDedupeMs)
                   && CanRewardMirror(1, 1, 1000 + kMirrorDedupeMs, 1000 + kMirrorDedupeMs));
     static_assert(kBloodChantEndPct == 35 && kBloodChantHpPerFp == 3 && kBloodChantHpPerStamina == 2 && kBloodChantStaminaFloor == 1);
-    static_assert(kFeatherIdleMs == 3000u && kFeatherSkillCdMs == 3000u && kFeatherDecayStepMs == 2000u && kFeatherSkillSig == 1263523u);
+    static_assert(kFeatherIdleMs == 3000u && kFeatherDecayStepMs == 2000u && kFeatherSkillSig == 1263523u);
     {
         State fs{};
         auto advance = [&](std::uint64_t ms, U32 sig = 0, bool enabled = true, bool chase = true) {
@@ -2995,15 +2990,15 @@ inline int Fixtures() {
         if (advance(100, kFeatherAdd1Sig).wantChase4 || fs.featherStacks != 1) return 422;
         auto result = advance(3000, kFeatherSkillSig);
         if (result.spellChase || result.cocktailChase || fs.featherStacks != 2 || fs.featherUntilMs != 6000) return 423;
-        if (advance(3100, kFeatherSkillSig).dirty || fs.featherStacks != 2 || fs.featherUntilMs != 6000) return 424;
+        if (advance(3100, kFeatherSkillSig).dirty || fs.featherStacks != 2 || fs.featherUntilMs != 6000) return 424;   // the same pulse, still held
         // HKS keeps the previous sorcery across a skill, so this incantation sends +2.
         result = advance(3500, kFeatherAdd2Sig);
         if (!result.spellChase || !result.wantChase4 || fs.featherStacks != 4) return 425;
-        if (advance(5500, kFeatherSkillSig).dirty || fs.featherUntilMs != 6500 || fs.featherSkillReadyMs != 6000) return 426;
+        if (!advance(5500, kFeatherSkillSig).dirty || fs.featherStacks != 4 || fs.featherUntilMs != 8500) return 426;   // full: a skill starts the time again
         advance(5800);
         result = advance(6000, kFeatherSkillSig);
         if (!result.dirty || !result.wantChase4 || result.spellChase || result.cocktailChase ||
-            fs.featherStacks != 4 || fs.featherUntilMs != 9000 || fs.featherSkillReadyMs != 9000) return 427;
+            fs.featherStacks != 4 || fs.featherUntilMs != 9000) return 427;
         if (!advance(8500,kFeatherRefreshSig).dirty || fs.featherStacks != 4 || fs.featherUntilMs != 11500) return 428;
         fs.chaseCocktailElem = 3;
         result = advance(9000, kFeatherSkillSig);
@@ -3017,30 +3012,26 @@ inline int Fixtures() {
         }
         if (fs.featherUntilMs || advance(22000, kFeatherRefreshSig).dirty) return 433;
         if (advance(23000, kFeatherSkillSig).spellChase || fs.featherStacks != 1) return 434;
-        if (!advance(24000, 0, false).dirty || fs.featherStacks || fs.featherUntilMs || fs.featherSkillReadyMs) return 435;
-        if (advance(25000, kFeatherSkillSig, false).dirty || fs.featherStacks || fs.featherSkillReadyMs) return 436;
+        if (!advance(24000, 0, false).dirty || fs.featherStacks || fs.featherUntilMs) return 435;
+        if (advance(25000, kFeatherSkillSig, false).dirty || fs.featherStacks) return 436;
         advance(26000, kFeatherAdd2Sig);
         advance(27000, kFeatherAdd1Sig);
         result = advance(28000, kFeatherSkillSig);
         if (!result.wantChase4 || result.spellChase || result.cocktailChase || fs.featherStacks != 4) return 437;
         if (advance(29000,kFeatherAdd1Sig,true,false).spellChase || fs.featherStacks != 4) return 438;
         advance(30000, 0, false);
-        advance(31000, kFeatherSkillSig);
-        advance(31500);
-        if (advance(32000,kFeatherSkillSig).dirty || fs.featherStacks != 1 || fs.featherUntilMs != 34000) return 439;
-        if (!advance(32500,kFeatherRefreshSig).dirty || fs.featherStacks != 1 ||
-            fs.featherUntilMs != 35500 || fs.featherSkillReadyMs != 34000) return 440;
-        if (advance(33999,kFeatherSkillSig).dirty || fs.featherUntilMs != 35500 || fs.featherStacks != 1) return 441;
-        if (advance(34000,kFeatherSkillSig).dirty || fs.featherStacks != 1) return 442;
-        advance(34300);
-        if (!advance(34500,kFeatherSkillSig).dirty || fs.featherStacks != 2 || fs.featherUntilMs != 37500) return 443;
-        advance(35000);
-        if (!advance(37500,kFeatherSkillSig).dirty || fs.featherStacks != 3 || fs.featherUntilMs != 40500) return 444;
-        advance(38000);
-        if (!StepFeather(fs,39000,true,true,false,false,true,true).dirty || fs.featherStacks != 3 ||
-            fs.featherUntilMs != 42000 || fs.featherSkillReadyMs != 40500) return 445;
-        if (advance(41999).dirty || !advance(42000).dirty || fs.featherStacks != 2) return 446;
-        puts("RECLUSE_FEATHER_SELFTEST_PASS|spell_skill_alt=1+1+2|cap_refresh|no_skill_chase|cocktail_once|collect_only_refresh|decay=3000,5000,7000,9000|node_off|skill_cd_2999_3000|held_no_retrigger|refresh_during_cd");
+        for (int n = 0; n < 4; ++n) {   // four skills half a second apart: a stack each, the pulse of each held for 0.25 s
+            const auto at = 31000u + static_cast<U32>(n) * 500u;
+            if (!advance(at, kFeatherSkillSig).dirty || fs.featherStacks != n + 1 || fs.featherUntilMs != at + 3000u) return 439;
+            if (advance(at + 120, kFeatherSkillSig).dirty || advance(at + 249, kFeatherSkillSig).dirty || fs.featherStacks != n + 1 || fs.featherUntilMs != at + 3000u) return 440;
+            if (advance(at + 260).dirty) return 441;
+        }
+        if (advance(35499).dirty || !advance(35500).dirty || fs.featherStacks != 3 || fs.featherUntilMs != 37500) return 442;
+        if (!advance(36000, kFeatherSkillSig).dirty || fs.featherStacks != 4 || fs.featherUntilMs != 39000) return 443;
+        if (!advance(36100, kFeatherRefreshSig).dirty || fs.featherStacks != 4 || fs.featherUntilMs != 39100) return 444;
+        if (!StepFeather(fs, 37000, true, true, false, false, true, true).dirty || fs.featherStacks != 4 || fs.featherUntilMs != 40000) return 445;
+        if (advance(39999).dirty || !advance(40000).dirty || fs.featherStacks != 3) return 446;
+        puts("RECLUSE_FEATHER_SELFTEST_PASS|spell_skill_alt=1+1+2|cap_refresh|no_skill_chase|cocktail_once|collect_only_refresh|decay=3000,5000,7000,9000|node_off|every_skill|held_no_retrigger|refresh");
     }
     static_assert(kMirrorElemBurst == std::array<U32, 4>{1263507u, 1263508u, 1263509u, 1263514u} && kMirrorBurstAtk0 == 1263510u);
     static_assert(kMirrorBurstStaminaPulse == 1263515u && kMirrorBurstHealPulse == 1263518u);

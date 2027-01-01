@@ -7,7 +7,7 @@
 1. 用 Python 3.11 安装 numpy、Pillow，将 NotoSerifSC-Regular.ttf 放在 `inputs/`。图标按本副本深渊的 yongye_icons.h 核对，生成头文件无需菜单图。
 2. 复用附带的树可直接运行 `py -3 scripts/tree/tree_gen.py`，得到 `out/yongye_tree.h`。默认输入会再应用 `data/card_edits.json` 的卡片修订。`tree_v11_content.py` 定义节点和英雄信息，`tree_v11_gen.py` 排列分支并验证图标，`card_fit.py` 检查卡片宽度。生成的表由 [Abyss](../../native/Abyss/) 使用。
 3. 如果需要从设计脚本重新编辑，先运行 `py -3 scripts/tree/trees.py`。它调用 `tree_ut.py`，覆盖上述树、出击行与武器复制方案，再执行第 2 步。另备 `inputs/EquipParamWeapon.jsonl`（每行 id 和 cells）、`inputs/hero-relic-lines.md`、`inputs/scripts/hero_trees_v12.json`（旧树原生绝招）、`inputs/data/` 下的 `nr-zhocn-item-fmg.json`、`skill-weapon-compat.json`、`r25-gear-view.json`、`r27-carry-icons.json`、`r34-relic-gear.json`，以及 `data/v32-gear.json`、`data/pots-v44.json`、`data/inv/hero-status{,-malenia}.json`。这些文件分别提供装备、兼容性、图标、遗物、壶和角色基准值。
-4. 可选的 `py -3 scripts/tree/tree_remap.py` 将新头与自备的 `data/yongye_tree.t46-shipped.h` 以及 `t51` 到 `t71` 的同名头文件按角色、同名节点次序对齐，输出 `out/yongye_tree_prev.h`。
+4. 可选的 `py -3 scripts/tree/tree_remap.py` 将新头与自备的 `data/yongye_tree.t46-shipped.h` 以及 `t51` 到 `t72` 的同名头文件按角色、同名节点次序对齐，输出 `out/yongye_tree_prev.h`。
 
 ## 出击与合并
 
@@ -37,7 +37,7 @@ pwsh -File authoring/wylder-chase.ps1 -Source a39.tae -Target a318.tae -SoulsFor
 
 ## 潜在能力倾向与狼袭
 
-天赋树 72 恢复手选倾向，按旧节点迁移方案。大狗嚼嚼嚼在执行者的倾向选项中。分类和权重见[倾向生成器](../latent/focus/)。
+天赋树 72 恢复手选倾向，按旧节点迁移方案。分类和权重见[倾向生成器](../latent/focus/)。
 
 按[效果顺序](../order.json)应用狼袭和残影的攻击修正，再恢复爆发时的硬直。连翻重斩和狼袭的脚本片段及标记见[战斗修正](../combat/effects/attack-fixes.json)。对上一步生成的 `chase.tae` 执行下列命令，用输出替换成员 5000318。
 

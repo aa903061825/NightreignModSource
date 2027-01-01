@@ -15,7 +15,7 @@ inline constexpr U32 kUpClip = 303100u, kDownClip = 303101u;
 // 4.1 m in 0.55 s is 11.2 m/s at the most, just under its run (11.4): further off it would slide.
 inline constexpr float ReachM = 4.f, ReachUpM = 2.5f, ChestM = .2f, NoseM = 1.3f, StepBackM = 1.3f, StepOnM = 4.1f, MouthLow = 1.62f, MouthHigh = 1.95f;
 #pragma pack(push, 1)
-struct Word { Id who; U32 serial; U8 phase, side, why, has; std::uint16_t ms; U8 chew, aim; };   // beast owner -> everyone; has: Blade | Hide; ms: into the phase, or into the stage of a launch; chew: bit 0 大狗嚼嚼嚼 held (not in has: an older Core drops a word with a bit there it does not know), 1-2 Stage, 3-7 how far it was charged; aim: where it was let go to, 256 steps a turn. An older Core reads bit 0 alone
+struct Word { Id who; U32 serial; U8 phase, side, why, has; std::uint16_t ms; U8 chew, aim; };   // beast owner -> everyone; has: Blade | Hide; ms: into the phase, or into the stage of a launch; chew: bit 0 it chews: always (not in has: an older Core drops a word with a bit there it does not know), 1-2 Stage, 3-7 how far it was charged; aim: where it was let go to, 256 steps a turn. An older Core reads bit 0 alone
 enum : U8 { Blade = 1, Hide = 2 };                             // 衔剑, 坚韧兽躯
 #pragma pack(pop)
 static_assert(sizeof(Word) == 20);
@@ -87,7 +87,7 @@ inline Course At(Phase p, float t) noexcept {
     return {0, 0, 0, 0, 1};
 }
 // of the head, over and over while the ally is held. Every machine works it out from the time into the hold, so nothing more is sent. The same
-inline constexpr Ms ChewMs = 1900, BiteAt[3] = {260, 560, 860}; inline constexpr float BiteGauge = 10, BiteHealth = .03f;   // a downed ally's gauge is 40 / 90 / 240: 4 / 9 / 24 bites, 2 / 5 / 15 s
+inline constexpr Ms ChewMs = 1900, BiteAt[3] = {260, 560, 860}; inline constexpr float BiteGauge = 15, BiteHealth = .03f;   // a downed ally's gauge is 40 / 90 / 240: 3 / 6 / 16 bites, 1 / 3 / 10 s
 struct Chew { float jaw{}, nod{}, shake{}, roll{}, slip{}; };   // degrees; slip: metres the ally goes down the throat
 inline int Bites(Ms t) noexcept { int n = int(t / ChewMs) * 3; for (const Ms b : BiteAt) n += t % ChewMs >= b; return n; }     // closed so far
 inline Chew Chewing(Ms into) noexcept {
@@ -126,8 +126,8 @@ inline Rear Rearing(float tense, float ms) noexcept {
 inline float Shiver(float tense, float ms) noexcept { const float q = Smooth(tense); return q * q * 2.4f * std::sin(6.2831853f * .011f * ms); }   // degrees
 struct Shot { float ahead, up; };
 inline Shot Spit(float power) noexcept { const float p = power < 0 ? 0 : power > 1 ? 1 : power; return {9 + 7.5f * p, 3.6f + p}; }   // metres a second: about 6 m .. 15 m on flat ground
-inline constexpr float SpitPull = 15, WaistLow = .32f, BodyM = .35f, SlideM = 1.9f, DropM = 15, FlatMs = 600; inline constexpr int BlastBites = 12;   // 12 bites = 120 of the rescue gauge
-inline U32 Worth(U32 hp, float grown) noexcept { const double v = double(hp) * .18 / (grown > .01f ? double(grown) : 1.) + .5; return v < 1 ? 1u : v > 65535 ? 65535u : U32(v); }
+inline constexpr float SpitPull = 15, WaistLow = .32f, BodyM = .35f, SlideM = 1.9f, DropM = 15, FlatMs = 600; inline constexpr float BlastGauge = 4000;   // more than any gauge holds, whatever the game makes of it for a party of two: thrown is rescued
+inline U32 Worth(U32 hp, float grown) noexcept { const double v = double(hp) * .18 / (grown > .01f ? double(grown) : 1.) + .5; return v < 1 ? 1u : v > 65535 ? 65535u : U32(v); }   // 18% of the player's whole health as a beast, before what the beast's level adds
 // How far the beast steps so that its jaws come down on the ally: metres along the way to it.
 inline float Step(float metres) noexcept { const float d = metres - BiteAhead; return d < -StepBackM ? -StepBackM : d > StepOnM ? StepOnM : d; }
 // How far the ally is from the stretch between the chest and the jaws: only one that lies in front of the beast can be taken, so it

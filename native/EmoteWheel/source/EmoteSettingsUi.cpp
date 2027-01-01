@@ -844,6 +844,7 @@ void Panel::BindingsTab(const Host& host, U64 now, const PadInput& pad) {
     ImGui::SetNextItemWidth(300 * ui);
     if (ImGui::SliderFloat(T("表情显示时间"), &seconds, 1.0f, 8.0f, T("%.1f 秒"))) settings.durationMs = static_cast<std::uint32_t>(seconds * 10.0f + 0.5f) * 100;
     if (ImGui::IsItemDeactivatedAfterEdit()) SettingsChanged(host, now);
+    if (host.modEmotes && ImGui::Checkbox(T("MOD 自动表情"), &settings.modEmotes)) SettingsChanged(host, now);
     ImGui::Spacing();
     ImGui::TextColored(kMutedV, T("改动立即保存并生效。"));
     ImGui::End(); ImGui::PopStyleVar(2);

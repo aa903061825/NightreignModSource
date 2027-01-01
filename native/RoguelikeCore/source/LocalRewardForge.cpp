@@ -502,7 +502,7 @@ template<class F> void Guarded(std::uint64_t t,F tick) noexcept {
  }
 }
 void TickSafe() noexcept {Guarded(GetTickCount64(),&TickImpl);}
-namespace beast_ride {void Frame() noexcept;bool Together() noexcept;}   // 队友骑大狗: every frame (TickImpl skips some above 64 fps)
+namespace beast_ride {void Frame() noexcept;}   // 队友骑大狗: every frame (TickImpl skips some above 64 fps)
 #include "PackRuntime.h"
 void __fastcall UpdateHook(void* task){originalUpdate(task);static std::atomic<bool> seen{};if(!seen.exchange(true))Log("UPDATE_CALLBACK_ACTIVE|game_update_seen|no_inventory_replay");TickSafe();beast_ride::Frame();TickSinnerInvasion();core_services::Dispatch();if(pack_v1::active.load())pack_v1::Tick();}
 // Small exact-byte trampolines. Every stolen instruction here is position independent.
@@ -635,6 +635,7 @@ inline bool PlayerSinner(UP actor,Victim& v,U32& npc) noexcept {
 #include "BeastRide.inc"   // 队友骑执行者大狗
 #include "FateWeapon.h"   // 命运武器
 #include "RunRecord.inc"   // 记录 : what the run gave and took, for Abyss
+#include "FateRerollText.inc"   // 命运武器
 #include "RunCounts.h"   // what is alive, once a minute
 #include "OrbMarkerVisibility.h"
 #include "AbyssCoreHealth.h"

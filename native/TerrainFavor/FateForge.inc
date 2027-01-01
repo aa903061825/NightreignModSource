@@ -12,9 +12,18 @@ U32 AffixQuality(U32 grade,bool red) noexcept {return red?(std::max)(grade,2u):g
 void ArmFate(Selection& plan,void* oldItem,void* newItem) noexcept;
 Raw FateResult(Selection& s,const Raw& before) noexcept {
  s.red=(before[0x1e]&3u)!=0;
+ if(s.single){ // one normal slot rolls again, everything else stays
+  const std::size_t n=s.single-1u;const U32 quality=AffixQuality(s.grade,s.red);std::array<Effect,3> scratch{};Kept3 kept{};
+  for(std::size_t i=0;i<3;++i){memcpy(&s.effects[i],before.data()+NormalSlots+4*i,4);memcpy(&s.deep[i],before.data()+DeepSlots+4*i,4);
+   if(i!=n&&!EmptySlot(s.effects[i])&&!IsCurse(s.effects[i]))kept[i]=Semantics(s.effects[i],scratch[i]);}
+  const bool had=!EmptySlot(s.effects[n])&&!IsCurse(s.effects[n]);const Effect* old=had?Semantics(s.effects[n],scratch[n]):nullptr;
+  std::array<U32,3> picked{};s.filled=Choose(*s.base,s.seed,picked,kept,quality<3u&&!s.red,1u<<n,old);
+  if(s.filled){s.effects[n]=TierFor(picked[n],quality);s.rolled=1u<<n;}
+  return Retrait(before,s.effects,s.deep);
+ }
  if(!s.promote){
   const U32 quality=AffixQuality(s.grade,s.red);
-  const Upgrade u=PlanUpgrade(*s.base,s.seed,before.data(),quality,quality<3u&&!s.red);
+  const Upgrade u=PlanUpgrade(*s.base,s.seed,before.data(),quality,quality<3u&&!s.red,s.all);
   s.effects=u.effects;s.deep=NoDeep;s.upgraded=u.upgraded;s.moved=u.moved;s.rolled=u.rolled;s.curses=u.curses;s.reroll=u.reroll;s.filled=u.filled;
   return Retrait(before,s.effects,s.deep); // the red marker stays: the quality does not change
  }

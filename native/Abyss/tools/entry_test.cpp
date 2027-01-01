@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <array>
 #include <thread>
+#include <functional>
 #include <memory>
 // Only the rejoin fixture supplies a private session for the guarded lord getters.
 static HMODULE rejoinLordImage{};
@@ -193,6 +194,7 @@ static SortieState NativeList(){SortieState s;s.visible=true;s.nighterReady=true
 #include "failed_departure_test.inc"
 #include "lord_repeat_test.inc"
 #include "rejoin_gap_test.inc"
+#include "boss_refill_test.inc"
 static void TestCommittedNativeEncounter(const std::filesystem::path& raw){
     using namespace abyss;
     std::array<std::unique_ptr<Block>,kManagedParamCount> tables{};
@@ -268,8 +270,9 @@ int wmain(int argc,wchar_t** argv){
         if(argc==3&&(!wcscmp(argv[1],L"--rejoin-gap")||!wcscmp(argv[1],L"--rejoin-quit"))){
             TestRejoinGap(argv[2],!wcscmp(argv[1],L"--rejoin-gap"));return 0;
         }
-        if(argc==3&&wcscmp(argv[1],L"--guest-suspend")==0){TestGuestSuspendTables(argv[2]);return 0;}
-        if(argc==3&&wcscmp(argv[1],L"--member-ready")==0){
+        if(argc==4&&wcscmp(argv[1],L"--boss-refill")==0){TestBossRefill(argv[2],_wtoi(argv[3]));return 0;}   // part 0-3: owner*2+shenyuan, 4-7 the same through RunPoll, 8 solo
+        if(argc==3&&wcscmp(argv[1],L"--guest-suspend")==0){TestGuestSuspendTables(argv[2]);return 0;}   // alone
+        if(argc==3&&wcscmp(argv[1],L"--member-ready")==0){   // alone, the full run fails earlier (bridged guest)
             const std::filesystem::path raw=argv[2];
             const auto spBytes=Load(raw/L"SpEffectParam.param"),correctBytes=Load(raw/L"ChaosMatchingCorrectParam.param");Block sp(spBytes.size()),correct(correctBytes.size());
             memcpy(sp.p,spBytes.data(),spBytes.size());memcpy(correct.p,correctBytes.data(),correctBytes.size());Check(gPatcher.AttachForTest(sp.Span(),correct.Span()),"co-op private PARAM attach");

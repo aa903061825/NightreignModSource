@@ -27,6 +27,7 @@ struct Host {
     std::function<bool(std::string&)> takeNotice;   // one-shot result text of async work (picker)
     std::function<void(const std::wstring&)> recycleCustom; // custom sticker file -> Recycle Bin, asynchronously
     std::vector<PartyMember> party;            // for 屏蔽队友; empty outside a party
+    bool modEmotes = false;                    // a mod uses emotes this run: show its switch
     bool canSave = true;
 };
 enum class Tab { Layout, Bindings, Mutes };

@@ -11,6 +11,7 @@ static std::atomic<bool> gSelectMapKey{false};
 static std::atomic<bool> gKeyHintUp{false};
 //  潜在能力 刷新's control is up (reroll_ui.h): the mouse is read for its hover and click; the game still gets it all.
 static std::atomic<bool> gRerollUp{false};
+static std::atomic<bool> gForgeUp{false};   // the forge menu's 重随已有词条 switch is up (forge_ui.h; gRerollUp is set with it): 4 / L3 are read
 static std::atomic<bool> gTossUp{false};   // 深渊投掷's hint is up (toss_hint.h): the pad is read for whose key it shows
 //   (RT = 重击 and 地图放大): RB / RT as the game
 // got them from our hooks. One held for 20 s while no screen of ours owns input is logged once (ABYSS_PAD_HELD), with what
@@ -500,6 +501,7 @@ static void PollInput(UiInput& in) {
     const bool hotkeys=!(key_capture::Active()&&!gKeyHold.Mine());
     in.invite=hotkeys&&edge(gInviteVk);gPadChord=false;
     in.lanPanel=hotkeys&&gLanRunning&&edge(gLanPanelVk);
+    in.forgeKey=hotkeys&&gForgeUp&&edge('4');
     // until Core has the save's relics (the first time a character is in the world) these pages have nothing to
     // show, and at the title J K L ～ are letters of the save's name being typed: the press goes to the game alone.
     const bool pages=hotkeys&&(gCore.rl.CoreLoaded()||gCore.rl.Visible());
@@ -584,6 +586,7 @@ static void PollInput(UiInput& in) {
     if(pressed(XINPUT_GAMEPAD_B))gLastBackAt=GetTickCount64();
     constexpr WORD sticks=XINPUT_GAMEPAD_LEFT_THUMB|XINPUT_GAMEPAD_RIGHT_THUMB;   // L3+R3: the invitation key on a pad
     if((now&sticks)==sticks&&(prior&sticks)!=sticks)in.invite=gPadChord=true;
+    if(gForgeUp&&pressed(XINPUT_GAMEPAD_LEFT_THUMB)&&!(now&XINPUT_GAMEPAD_RIGHT_THUMB))in.forgePad=true;
     if((now&&now!=prior)||(lt&&!priorLT)||(rt&&!priorRT))gInvitePadHints=in.padUsed=true;
     if(selectKey&&pressed(XINPUT_GAMEPAD_BACK))in.relicPanel=in.padActive=true;   // View: the panel opens with pad hints
     if(gUiVisible||gSortieVisible||gLanOwnsInput||gLotteryOwnsInput||gRunOwnsInput||gCreditsOwnsInput){

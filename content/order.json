@@ -154,5 +154,9 @@
   "talents/effects/wylder-flip-damage.json",
   "talents/effects/beast-shelter-share.json",
   "talents/effects/recluse-cocktail-bonus.json",
-  "latent/effects/duchess-jump-pool.json"
+  "latent/effects/duchess-jump-pool.json",
+  "latent/effects/beast-chew-innate.json",
+  "weapons/effects/rellana-gladius-charge.json",
+  "latent/effects/fate-weapon-reroll.json",
+  "relics/effects/ailment-affix-deep-night.json"
 ]

@@ -190,12 +190,13 @@ void AbyssUI::QuestToastPush(const QuestView& q, int tier, bool failed) {
     QuestToast& t = questToast_[questToastN_++];
     t = QuestToast{};
     t.id = q.id; t.tier = tier; t.tiers = q.tiers; t.last = tier + 1 >= q.tiers; t.dropped = q.tier[tier].dropped;
+    strncpy_s(t.note, t.dropped ? "背包已满，已放在脚边" : q.tier[tier].note, _TRUNCATE);
     strncpy_s(t.name, q.name, _TRUNCATE); strncpy_s(t.reward, q.tier[tier].reward, _TRUNCATE); t.look = q.tier[tier].look;
     for (int s = 0; s < std::clamp(q.tiers, 0, 4); ++s) t.looks[s] = q.tier[s].look;
     t.goal = q.tier[tier].goal; t.level = q.level; t.clock = q.clock && !q.staged; t.plain = q.tier[tier].plain;
     if (failed) {   // 任务失败, what it took; the stages paid stay filled
-        t.failed = true; t.last = false; t.dropped = false; t.tier = q.done - 1; t.reward[0] = 0;
-        if (q.lost > 0) sprintf_s(t.text, "潜在能力或装备 -%d", q.lost);   //  night: each banked one pays either
+        t.failed = true; t.last = false; t.dropped = false; t.note[0] = 0; t.tier = q.done - 1; t.reward[0] = 0;
+        if (q.lost > 0) sprintf_s(t.text, "潜在能力或装备 -%d", q.lost);   // each banked one pays either
     } else if (q.bank) sprintf_s(t.text, "潜在能力或装备 ×%d", q.paid);
     if (questToastN_ == 1) questToastT_ = -1;   // starts (with its sound) on the next frame that runs
 }
@@ -408,7 +409,7 @@ void AbyssUI::DrawQuestToast(float a) {
         Streak(cx, cy - 4, len, 2, 236, 214, 170, .85f * fa * k);
         const float rule = 320 * Ease(Clamp01((T - .1f) / .6f));
         Streak(cx, cy - 58, rule, 1.2f, 204, 182, 128, .55f * k);
-        Streak(cx, cy + 58 + (t.dropped ? 18.f : 0.f), rule, 1.2f, 204, 182, 128, .55f * k);
+        Streak(cx, cy + 58 + (t.note[0] ? 18.f : 0.f), rule, 1.2f, 204, 182, 128, .55f * k);
     }
     // caption, then the stage marks (paid ones filled), centred together
     const char* cap = t.failed ? "任务失败" : t.last ? "任务完成" : "阶段完成";
@@ -439,7 +440,7 @@ void AbyssUI::DrawQuestToast(float a) {
     if (rq > 0 && !t.failed) SoftDot(cx, ry, 220, QuestCol(t.look, .22f * (1 - Smooth((T - .35f) / 1.4f)) * k));
     if (glyph > 0) QuestGlyph(t.look, rx - 16, ry - 1, 21, t.failed ? .6f * ra : ra);
     TextMid(bold_, 21, rx, ry, t.failed ? Alpha(C_COST, ra) : QuestCol(t.look, ra), reward);
-    if (t.dropped) TextMid(body_, 16, cx, ry + 26, Alpha(C_DIM, ra), "背包已满，已放在脚边", .5f);
+    if (t.note[0]) TextMid(body_, 16, cx, ry + 26, Alpha(C_DIM, ra), t.note, .5f);
 }
 
 void AbyssUI::DrawQuestPanel(const QuestBoard& board, float a) {

@@ -29,6 +29,9 @@ std::uint64_t GesturesDispatched() noexcept;
 void Trace(const char* stage,const char* format,...) noexcept;
 void NetworkTick() noexcept;
 bool NetworkSubmit(const Choice& choice) noexcept;
+// A sticker a mod triggered (EmoteMods.cpp, which also keeps its rate). Wait: try again shortly. `mod` = its cleaned name.
+enum class ModSubmit { Sent, Wait, NoParty, Unavailable, Muted };
+ModSubmit NetworkSubmitMod(const Choice& choice, const char* mod) noexcept;
 void NetworkSnapshot(Snapshot& output) noexcept;
 // Cheap per-frame check: is any party popup showing (the overlay idles otherwise)?
 bool NetworkPopupActive() noexcept;

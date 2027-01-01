@@ -1300,19 +1300,34 @@ struct SaveFixture {
         }
         std::printf("slots moved %d dropped %d\n", moved, dropped); Check(dropped == 1 + 12 + 11, "gone: 踢墙跳跃 (69, 70), the ten 卡池 and 大狗嚼嚼嚼 (70, 71)");
     }
-    static void Leans() {   // what a player of tree 69 has picked stays picked, 执行者's own option too
+    static void Leans() {   // what a player of an older tree has picked stays picked, but for 执行者's own option
         Put(L"Tree", L"69"); Put(L"Embers", L"1000000000"); Put(L"Best", L"99"); uint64_t want[10]{};
         for (const Was& w : kWas) if (w.tree == 69 && !strcmp(w.name, "潜在能力倾向")) {
-            want[w.hero] = w.hero == 7 ? 0xE1 : 0x43; wchar_t k[16], v[64]; swprintf_s(k, L"Build%d", w.hero); swprintf_s(v, L"%d:%llX,", w.slot, want[w.hero]); Put(k, v); swprintf_s(k, L"Preset%d_1", w.hero); Put(k, v);
+            want[w.hero] = w.hero == 7 ? 0x61 : 0x43; wchar_t k[16], v[64]; swprintf_s(k, L"Build%d", w.hero); swprintf_s(v, L"%d:%llX,", w.slot, w.hero == 7 ? 0xE1ull : want[w.hero]); Put(k, v); swprintf_s(k, L"Preset%d_1", w.hero); Put(k, v);
         }
         auto y = Fresh();
         for (int h = 0; h < 10; ++h) {
             const int s = At(h, "潜在能力倾向"); Check(want[h] && s >= 0 && yongye::kDefs[s].cost == 0, "every hero has it, free");
-            for (const yongye::Build& b : {y->progress.build[h], y->presets[h][0].build}) { Check(b.v[s] == want[h] && yongye::BuildSpent(h, b) == 0, "tree 69 -> 72: the picks stay"); for (int i = yongye::HeroFrom(h); i < yongye::HeroTo(h); ++i) Check(i == s || !b.v[i], "and nothing else is lit"); }
+            for (const yongye::Build& b : {y->progress.build[h], y->presets[h][0].build}) { Check(b.v[s] == want[h] && yongye::BuildSpent(h, b) == 0, "tree 69 -> 73: the picks stay"); for (int i = yongye::HeroFrom(h); i < yongye::HeroTo(h); ++i) Check(i == s || !b.v[i], "and nothing else is lit"); }
             Check(yongye::Valid(y->progress, h), "a valid build");
         }
-        Check(y->PutPreset(0, 1, y->progress.build[0]), "saves"); Check(Get(L"Tree") == L"72", "saved as tree 72"); auto z = Fresh(); for (int h = 0; h < 10; ++h) Check(z->progress.build[h].v[At(h, "潜在能力倾向")] == want[h], "and read back");
+        Check(y->PutPreset(0, 1, y->progress.build[0]), "saves"); Check(Get(L"Tree") == L"73", "saved as tree 73"); auto z = Fresh(); for (int h = 0; h < 10; ++h) Check(z->progress.build[h].v[At(h, "潜在能力倾向")] == want[h], "and read back");
         for (int h = 0; h < 10; ++h) { wchar_t k[16]; swprintf_s(k, L"Build%d", h); Put(k, nullptr); swprintf_s(k, L"Preset%d_1", h); Put(k, nullptr); } Put(L"Preset0_2", nullptr); Put(L"Tree", nullptr);
+    }
+    static void Own() {   // tree 72 -> 73: 执行者's own option (大狗嚼嚼嚼, the 7th of 8) goes, 跳跃攻击 behind it moves up a place; nobody else's picks move
+        const auto now = [](uint64_t v) { return (v & 0x3F) | ((v >> 7 & 1) << 6); };
+        for (uint64_t all = 0; all < 256; ++all) {
+            Put(L"Tree", L"72"); Put(L"Embers", L"1000000000"); Put(L"Best", L"99"); const uint64_t other = all & 0x7F;
+            for (int h = 0; h < 10; ++h) { wchar_t k[16], v[64]; swprintf_s(v, L"%d:%llX,", At(h, "潜在能力倾向"), h == 7 ? all : other); swprintf_s(k, L"Build%d", h); Put(k, v); swprintf_s(k, L"Preset%d_1", h); Put(k, v); }
+            auto y = Fresh();
+            for (int h = 0; h < 10; ++h) { const int s = At(h, "潜在能力倾向"); for (const yongye::Build& b : {y->progress.build[h], y->presets[h][0].build}) { Check(b.v[s] == (h == 7 ? now(all) : other), "tree 72 -> 73: the picks stay"); for (int i = yongye::HeroFrom(h); i < yongye::HeroTo(h); ++i) Check(i == s || !b.v[i], "and nothing else is lit"); } }
+            if (all % 37 == 0) { Check(y->PutPreset(0, 1, y->progress.build[0]), "saves"); auto z = Fresh(); Check(Get(L"Tree") == L"73" && z->progress.build[7].v[At(7, "潜在能力倾向")] == now(all), "saved as tree 73 and read back, not moved twice"); }
+            for (int h = 0; h < 10; ++h) { wchar_t k[16]; swprintf_s(k, L"Build%d", h); Put(k, nullptr); swprintf_s(k, L"Preset%d_1", h); Put(k, nullptr); } Put(L"Preset0_2", nullptr); Put(L"Tree", nullptr);
+        }
+        const int s = At(7, "潜在能力倾向"); const auto* c = yongye::ChoiceIn(yongye::kDefs[s]); Check(c && c->count == 7, "seven options"); for (int k = 0; k < c->count; ++k) Check(strcmp(c->opts[k].name, "大狗嚼嚼嚼") != 0, "the option is gone"); Check(!strcmp(c->opts[6].name, "跳跃攻击"), "跳跃攻击 is the 7th");
+    }
+    static void Every() {   // tree 72 -> 73: every slot of it keeps what it had
+        for (int h = 0; h < 10; ++h) for (int i = yongye::HeroFrom(h); i < yongye::HeroTo(h); ++i) Check(yongye::kFrom72[i] == i, "the nodes are the same");
     }
     static void Wall(int tree) {   // 踢墙跳跃 gives its point back, 兽口衔剑 behind it stays lit and is free
         std::wstring b; const char* const on[] = {"兽背同行", "兽背庇护", "踢墙跳跃", "兽口衔剑", "坚韧兽躯"};
@@ -1331,7 +1346,7 @@ int main() {
         ImGui::CreateContext(); auto& io = ImGui::GetIO(); io.IniFilename = nullptr; io.LogFilename = nullptr; io.DisplaySize = {1920, 1080}; io.DeltaTime = 1.f / 60;
         SaveFixture::font = io.Fonts->AddFontDefault(); unsigned char* px = nullptr; int w = 0, h = 0; io.Fonts->GetTexDataAsRGBA32(&px, &w, &h); io.Fonts->SetTexID(1);
         wchar_t dir[MAX_PATH]{}, path[MAX_PATH]{}; Check(GetTempPathW(MAX_PATH, dir) && GetTempFileNameW(dir, L"yyt", 0, path), "temporary ini"); SaveFixture::ini = path;
-        SaveFixture::Map(); SaveFixture::Leans(); SaveFixture::Wall(69); SaveFixture::Wall(70);
+        SaveFixture::Map(); SaveFixture::Leans(); SaveFixture::Own(); SaveFixture::Every(); SaveFixture::Wall(69); SaveFixture::Wall(70);
         DeleteFileW(path); std::printf("TREE_SAVE_TESTS_PASS checks=%d\n", checks); return 0;
     } catch (const std::exception& e) { std::printf("TREE_SAVE_TESTS_FAIL %s (after %d)\n", e.what(), checks); return 1; }
 }

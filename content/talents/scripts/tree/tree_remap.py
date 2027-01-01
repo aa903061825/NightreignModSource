@@ -59,6 +59,7 @@ r53,n53,up53=remap(W / 'data/yongye_tree.t53-shipped.h',53)
 r54,n54,up54=remap(W / 'data/yongye_tree.t54-shipped.h',54)
 r55,n55,up55=remap(W / 'data/yongye_tree.t55-shipped.h',55)
 r56,n56,up56=remap(W / 'data/yongye_tree.t56-shipped.h',56)
+r72,n72,up72=remap(W / 'data/yongye_tree.t72-shipped.h',72)
 r71,n71,up71=remap(W / 'data/yongye_tree.t71-shipped.h',71)
 r70,n70,up70=remap(W / 'data/yongye_tree.t70-shipped.h',70)
 r69,n69,up69=remap(W / 'data/yongye_tree.t69-shipped.h',69)
@@ -75,6 +76,7 @@ r59,n59,up59=remap(W / 'data/yongye_tree.t59-shipped.h',59)
 r58,n58,up58=remap(W / 'data/yongye_tree.t58-shipped.h',58)
 r57,n57,up57=remap(W / 'data/yongye_tree.t57-shipped.h',57)
 kept=lambda v: [d['i'] for d in defs(W / f'data/yongye_tree.t{v}-shipped.h')[0] if d['name'] not in ('潜在能力卡池', '大狗嚼嚼嚼', '踢墙跳跃')]
+assert n72==n_new and up72==[-1] and r72==list(range(n_new))   # same nodes, one option less
 assert n_new==419 and n71==420 and up71==[-1] and [i for i in r71 if i>=0]==kept(71) and [new[i]['name'] for i in range(n_new) if r71[i]<0]==['潜在能力倾向']*10
 assert n70==421 and up70==[-1] and [i for i in r70 if i>=0]==kept(70) and [new[i]['name'] for i in range(n_new) if r70[i]<0]==['潜在能力倾向']*10
 assert n69==420 and up69==[-1] and [i for i in r69 if i>=0]==kept(69) and sorted(new[i]['name'] for i in range(n_new) if r69[i]<0)==sorted([])
@@ -130,4 +132,5 @@ hdr=hdr.replace('}  // namespace yongye',f'inline constexpr int kTree68 = 68, kS
 hdr=hdr.replace('}  // namespace yongye',f'inline constexpr int kTree69 = 69, kSlots69 = {n69};\ninline constexpr int16_t kFrom69[{n_new}] = {{{row(r69)}}};\n}}  // namespace yongye')
 hdr=hdr.replace('}  // namespace yongye',f'inline constexpr int kTree70 = 70, kSlots70 = {n70};\ninline constexpr int16_t kFrom70[{n_new}] = {{{row(r70)}}};\n}}  // namespace yongye')
 hdr=hdr.replace('}  // namespace yongye',f'inline constexpr int kTree71 = 71, kSlots71 = {n71};\ninline constexpr int16_t kFrom71[{n_new}] = {{{row(r71)}}};\n}}  // namespace yongye')
+hdr=hdr.replace('}  // namespace yongye',f'inline constexpr int kTree72 = 72, kSlots72 = {n72};\ninline constexpr int16_t kFrom72[{n_new}] = {{{row(r72)}}};\n}}  // namespace yongye')
 OUT.write_bytes(hdr.encode('utf-8'))

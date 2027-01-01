@@ -1,0 +1,9 @@
+{
+  "params": [
+    {"table":"ItemTableParam","id":4200600,"occurrence":34,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4299040,"occurrence":28,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":4299050,"occurrence":119,"set":{"chanceWeight":0}},
+    {"table":"ItemTableParam","id":16511002,"occurrence":31,"set":{"chanceWeight":0}},
+    {"table":"AtkParam_Pc","id":1263505,"set":{"reviveDamage":10.4}}
+  ]
+}

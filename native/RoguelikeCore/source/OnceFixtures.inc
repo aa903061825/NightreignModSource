@@ -287,8 +287,8 @@ template<class Require>void Run(Require& require,UP d,UP p){
   Put(d+0xC7,U8(1));
   printf("HERO_A_ONCE_PASS|%u|%u|%u\n",card,flag,unsigned(hero));
  }
- const auto roomWas=sinner_invasion::coop::party;sinner_invasion::coop::party={};sinner_invasion::coop::party.count=2;   // 大狗嚼嚼嚼 is offered only in a party
- for(U32 ix:{0u,2u,6u,7u}){
+ const auto roomWas=sinner_invasion::coop::party;sinner_invasion::coop::party={};sinner_invasion::coop::party.count=2;   // 大狗嚼嚼嚼 (7) is offered to nobody, in a party neither
+ for(U32 ix:{0u,2u,6u}){
   const U32 card=8975100u+ix,flag=19531300u+ix;
   const U8 hero=re::heroPlayerClass[ix],other=hero==4?3:4;
   Put(d+0xC7,hero);
@@ -323,6 +323,8 @@ template<class Require>void Run(Require& require,UP d,UP p){
   printf("PLAYER_HERO_ONCE_PASS|flag=%u|item=%u|hero=%u|enemy|object|skip_current|foreign|held|late\n",flag,card,hero);
   Put(d+0xC7,U8(1));
  }
+ {const U8 hero=re::heroPlayerClass[7];Put(d+0xC7,hero);Row chew{0,1,8975107,100,1,hero,19531307};
+  require(!route::Allowed(reinterpret_cast<UP>(&chew),hero,nullptr),"beast_chew_card_never_offered");Put(d+0xC7,U8(1));}
  sinner_invasion::coop::party=roomWas;
  {
   constexpr U32 card=8975700u,flag=19531800u;

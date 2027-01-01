@@ -571,7 +571,7 @@ inline void Nodes(UP me, Ms now) noexcept {
     if (wall != SN::HasEffect(s.beast, kWallNode)) { if (wall) SN::ApplyHere(s.beast, kWallNode); else (void)SN::RemoveEffect(s.beast, kWallNode); }
     if (first || open != s.open || wall != s.wall || shelter != s.shelter) Log("BEAST_RIDE_NODES|ride=%u|wall=%u|shelter=%u|on_beast=%u", unsigned(open), unsigned(wall), unsigned(shelter), unsigned(SN::HasEffect(s.beast, kWallNode)));
     s.open = open; s.wall = wall; s.shelter = shelter;
-    const bool sword = SN::HasEffect(me, carry::kSwordNode), tough = SN::HasEffect(me, carry::kToughNode), chew = SN::HasEffect(me, carry::kChewCard); if (first || sword != s.sword || tough != s.tough || chew != s.chew) Log("BEAST_CARRY_NODES|sword=%u|tough=%u|chew=%u", unsigned(sword), unsigned(tough), unsigned(chew));
+    const bool sword = SN::HasEffect(me, carry::kSwordNode), tough = SN::HasEffect(me, carry::kToughNode), chew = true; if (first || sword != s.sword || tough != s.tough || chew != s.chew) Log("BEAST_CARRY_NODES|sword=%u|tough=%u|chew=%u", unsigned(sword), unsigned(tough), unsigned(chew));
     s.sword = sword; s.tough = tough; s.chew = chew; Depth(now);
 }
 // 衔剑 on every beast this machine shows; a full mouth takes no sword.
@@ -1039,9 +1039,6 @@ inline void Step() noexcept {
     const UP jaws = Hauls(world, now); toss::Frame(r, world, now);
     if (cam.hooked && (jaws || s.rider.Riding() || cam.on)) Follow(jaws ? jaws : beast, jaws || s.rider.Riding(), dt);
 }
-bool Together() noexcept {   // somebody else is in this run: in the room, or standing in this world
-    if (::sinner_invasion::coop::party.count >= 2) return true; const UP world = SN::World(); UP mate[1]{}; return world && SN::Teammates(world, mate, 1) > 0;
-}
 void Frame() noexcept {
     __try {
         if (dead) { safety::RetryAll(SN::World()); return; }
@@ -1163,6 +1160,7 @@ inline int Fixtures() noexcept {
     {   // 大狗嚼嚼嚼: every bite counts once however long a frame is, and nothing jumps from one round to the next
         int n = 0; for (Ms t = 0; t < 60000; t += 7) { const int b = carry::Bites(t); if (b < n || b > n + 1) return 15; n = b; const auto a = carry::Chewing(t), z = carry::Chewing(t + 7); if (std::fabs(a.shake - z.shake) > 6 || std::fabs(a.jaw - z.jaw) > 9 || std::fabs(a.slip - z.slip) > .03f) return 16; }
         if (carry::Bites(259) != 0 || carry::Bites(260) != 1 || carry::Bites(1899) != 3 || carry::Bites(2160) != 4 || carry::Fed(100, 1000, 1) != 130 || carry::Fed(990, 1000, 1) != 1000 || carry::Fed(0, 1000, 3) != 0) return 17;
+        static_assert(carry::BiteGauge * 2 < 40 && carry::BiteGauge * 3 >= 40 && carry::BiteGauge * 6 == 90 && carry::BiteGauge * 16 == 240 && carry::BlastGauge >= 240 * 10);   // 3 / 6 / 16 bites; the throw empties the fullest gauge
         carry::Keeper k; if (!k.Take(9, 0, 100)) return 18; const auto w = k.Message(3, 200, true); if (!carry::Valid(w) || w.chew != 1 || w.has != 3 || k.Message(0, 200).chew) return 18;
     }
     {   // 蓄力发射: the word carries the stage, how far and where to; an older Core reads the same word as a hold; the key

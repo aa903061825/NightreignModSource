@@ -124,6 +124,42 @@ int Run(){
   QuotaHook(nullptr,&otherFlag,true,nullptr,true,false);if(quotas!=1)return 199;
   // A weapon the catalog does not know is not offered in the card's menu.
   Put(Address(env->initial.data())+0x54,U32(999999901u));if(!Eligible(env->initial.data())||EligibilityHook(env->initial.data()))return 200;++cases;}
+ {// the odds (a greatsword, free slots only), and the same at every quality.
+  const auto* sword=Weapon(3000000u);if(!sword)return 210;Raw raw{};memset(raw.data(),0xff,raw.size());
+  constexpr U32 N=300000;U32 any=0,three[4]{};
+  for(U32 i=0;i<N;++i){const Upgrade u=PlanUpgrade(*sword,0x51ed2701ull*i+7u,raw.data(),i&3u,(i&3u)<3u);if(!u.filled||!Distinct(u.effects))return 211;
+   const Trigger a=TriggerOf(u.effects[0]),b=TriggerOf(u.effects[1]),c=TriggerOf(u.effects[2]);
+   any+=a!=Trigger::None||b!=Trigger::None||c!=Trigger::None;if(a!=Trigger::None&&a==b&&b==c)++three[static_cast<U32>(a)];}
+  const auto pct=[&](U32 n){return 100.0*n/N;};
+  printf("TERRAIN_LEAN|any=%.2f|charge3=%.3f|walk3=%.3f|kill3=%.3f\n",pct(any),pct(three[1]),pct(three[2]),pct(three[3]));
+  if(pct(any)<38.0||pct(any)>41.5||pct(three[1])<.12||pct(three[1])>.21||pct(three[2])<.53||pct(three[2])>.72||pct(three[3])<.06||pct(three[3])>.15)return 212;
+  // One walk trigger there already: the second and third roll follow it about every second time.
+  Raw walk=raw;const U32 w=8460100u;memcpy(walk.data()+NormalSlots,&w,4);U32 full=0;
+  for(U32 i=0;i<40000u;++i){const Upgrade u=PlanUpgrade(*sword,0x9e3701ull*i+3u,walk.data(),2u,true);if(u.effects[0]!=w)return 213;full+=TriggerOf(u.effects[1])==Trigger::Walk&&TriggerOf(u.effects[2])==Trigger::Walk;}
+  if(full<8800u||full>11800u)return 214;++cases;}
+ {// The switch: off by default and only for the menu it was set in; on, a white weapon's full three affixes roll again at white.
+  const std::array<U32,3> own{8100100u,8200100u,8880000u};U32 serial{};forge_switch_abi::View v{};
+  Wire(41750000u,false,own,{E,E,E});if(SwitchPoll(v))return 220;
+  {std::array<UP,4> state{};serial=FateOpen(state.data());if(!serial||!SwitchPoll(v)||v.serial!=serial||v.on||!v.fate)return 221;
+   if(SwitchSet(serial+1u,true)||!SwitchSet(serial,true)||!SwitchPoll(v)||!v.on||!SwitchSet(serial,false)||!SwitchPoll(v)||v.on)return 222;
+   if(!SwitchSet(serial,true))return 223;serial=FateOpen(state.data());if(!SwitchPoll(v)||v.serial!=serial||v.on)return 224;}
+  U32 moved=0;for(unsigned round=0;round<16;++round){Wire(41750000u,false,own,{E,E,E});std::array<UP,4> state{};serial=FateOpen(state.data());
+   if(!SwitchSet(serial,true))return 225;GenerateHook(env->initial.data(),env->upgraded.data());MakeChain();GenerateHook(env->items[2].data(),env->upgraded.data());CommitHook(env->items[2].data(),env->upgraded.data());
+   if(env->changes!=1||WeaponNow()!=41750000u||!Distinct(Normal()))return 226;for(const U32 id:Normal())if(!At(id,0))return 227;
+   for(U32 i=0;i<3;++i)moved+=Normal()[i]!=own[i];}
+  if(moved<40u)return 228;++cases;}
+ {// One affix again: never the same one, its neighbours untouched, the weapon ID, red marker and every other byte too.
+  for(U32 q=0;q<4;++q)for(U32 red=0;red<2;++red)for(U32 slot=0;slot<3;++slot)for(unsigned round=0;round<12;++round){
+   Wire(41750000u+q,red!=0,{E,E,E},{E,E,E});U32 serial{};if(const int n=Forge1(q,red!=0,serial))return 230+n;
+   fate_forge::View v{};v.serial=serial;if(FateForged(v)!=fate_forge::Ok)return 246;
+   const auto was=Normal();const auto whole=env->instance;env->changes=env->removes=env->applies=0;replaces=0;
+   if(FateReroll(v,slot)!=fate_forge::Ok||replaces!=1||env->changes!=1||env->removes!=1||env->applies!=1)return 247;
+   const auto now=Normal();for(U32 i=0;i<3;++i)if((now[i]!=was[i])!=(i==slot)||v.affix[i]!=now[i])return 248;
+   if(!Distinct(now)||!At(now[slot],AffixQuality(q,red!=0))||WeaponNow()!=41750000u+q||RedNow()!=(red!=0)||v.grade!=q)return 249;
+   for(std::size_t n=0;n<env->preimage.size();++n)if(!(n>=8&&n<20)&&env->instance[0x18+n]!=whole[0x18+n])return 250;
+   fate_forge::View again{};again.serial=serial;if(FateForged(again)!=fate_forge::Ok||memcmp(again.affix,was.data(),12))return 251; // the forging's record stays the forging's
+  }
+  fate_forge::View v{};if(FateReroll(v,3u)!=fate_forge::Unavailable)return 252;++cases;}
  printf("TERRAIN_FATE_PASS|cases=%u|same_quality_forge=4|red_keeps_marker=1|promotions=1|quota_title_scoped=1|handle_recovery=1|NOT_GAMEPLAY\n",cases);
  return 0;
 }

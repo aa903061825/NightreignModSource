@@ -267,5 +267,6 @@ inline constexpr nri::Entry kEmoteEnglish[] = {
     {"正在打开联机大厅…", "Opening the lobby…", "正在開啟連線大廳…", "ロビーを開いています…"},
     {"联机大厅", "Lobby", "連線大廳", "ロビー"},
     {"（这里会打开联机大厅，和按 F3 一样）", "(This opens the lobby, same as pressing F3)", "（這裡會開啟連線大廳，和按 F3 一樣）", "（ここでロビーが開きます。F3 と同じ）"},
+    {"MOD 自动表情", "Mod emotes", "MOD 自動表情", "MODの自動スタンプ"},
     {nullptr, nullptr},
 };

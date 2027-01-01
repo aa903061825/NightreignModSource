@@ -38,6 +38,12 @@ bool OverlayCore::Init(HWND hwnd, ID3D12Device* dev, ID3D12CommandQueue* queue, 
             if (sprites.Load(settle, dev, queue, heap)) { initialUploadMs += sprites.uploadMs; initialFenceWaitMs += sprites.fenceWaitMs; }
             else sprites.error.clear();
         }
+        const std::wstring forgeArt = dataDir + L"\\abyss_forge.pak";   // forge_ui.h's (its panel and switch still work without it)
+        if (GetFileAttributesW(forgeArt.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            if (sprites.Load(forgeArt, dev, queue, heap)) { initialUploadMs += sprites.uploadMs; initialFenceWaitMs += sprites.fenceWaitMs; }
+            else sprites.error.clear();
+        }
+        weaponArt.Open(dataDir + L"\\abyss_weapons.pak");   // one picture is read when its panel opens (dll_main.cpp ForgeArt)
     }
 
     IMGUI_CHECKVERSION();
@@ -282,6 +288,12 @@ bool OverlayCore::BuildFrame(const UiInput& inRaw, bool drawMouseCursor, ImVec2 
         rl.onCue(AbyssUiCue::Navigate);
     const bool cornerHover = cornerOver || cornerDrag_;
     if (!cornerOn) cornerA_ = 0;
+    // 命运武器's pick panel: while it is up nothing below sees the input; a screen of ours that is open first keeps it away
+    const ImVec2 mouse = in.mouse;
+    const bool pickOn = pick.Update(pickView, pickFresh, cornerOn || credits.Active() || ui.LotteryOwnsInput() || ui.LanPanelOpen() || sy.RunViewOwnsInput() ||
+                                    ui.DepartActive() || ui.ResultActive() || rl.IntroOn(), in, cornerScreen);
+    if (bool cued = false; true) { const AbyssUiCue c = pick.TakeCue(cued); if (cued && ui.onCue) ui.onCue(c); }
+    if (pick.Owns()) in = UiInput{};
     if (credits.Active()) {
         if (displaySize.x <= 0 || displaySize.y <= 0) {
             ImGui_ImplWin32_NewFrame();
@@ -386,7 +398,9 @@ bool OverlayCore::BuildFrame(const UiInput& inRaw, bool drawMouseCursor, ImVec2 
                                         ui.LanPanelOpen() || sy.RunViewOwnsInput() || ui.DepartActive(), in,
                                         displaySize.x > 0 && displaySize.y > 0 ? displaySize : ImGui::GetIO().DisplaySize);
     const bool tossOn = toss.Update(tossView, tossFresh, rlOn || ui.Visible() || sy.Visible() || ui.LotteryOwnsInput() || ui.LanPanelOpen() || sy.RunViewOwnsInput() || ui.DepartActive(), in);   // 深渊投掷
-    if (!tipsOn && !rerollOn && !tossOn && !rlOn && !keyHint && !ui.Visible() && !sy.Visible() && !sortieOn && !hudOn && !inviteOn && !lanOn && !questOn && !runOn && !ui.DepartActive() && !ui.ResultActive() && !ui.LotteryActive() && !rl.IntroOn()) {
+    const bool forgeOn = forge.Update(forgeView, forgeFresh, rlOn || ui.Visible() || sy.Visible() || ui.LotteryOwnsInput() || ui.LanPanelOpen() || sy.RunViewOwnsInput() || ui.DepartActive(), in,
+                                      displaySize.x > 0 && displaySize.y > 0 ? displaySize : ImGui::GetIO().DisplaySize);
+    if (!pickOn && !forgeOn && !tipsOn && !rerollOn && !tossOn && !rlOn && !keyHint && !ui.Visible() && !sy.Visible() && !sortieOn && !hudOn && !inviteOn && !lanOn && !questOn && !runOn && !ui.DepartActive() && !ui.ResultActive() && !ui.LotteryActive() && !rl.IntroOn()) {
         if (sortie) ui.FrameSortie(*sortie, in, 0, nullptr, {});  // resets the entry's focus; draws nothing
         if (hud && hud->lan) ui.FrameLan(*hud->lan, lanIn, 0, nullptr, {});   // the list key opens it for the next frame
         if (hud) ui.FrameInvite(hud->invite, lanIn, 0, nullptr, {}); // follows the owner's screen; draws nothing
@@ -399,8 +413,8 @@ bool OverlayCore::BuildFrame(const UiInput& inRaw, bool drawMouseCursor, ImVec2 
     if (idle_) io.DeltaTime = 1.f / 60;   //  (as above)
     idle_ = false;
     if (displaySize.x > 0) io.DisplaySize = displaySize;  // render-target size (client rect may be DPI-virtualised)
-    io.MouseDrawCursor = drawMouseCursor;
-    if (in.mouse.x >= 0) io.AddMousePosEvent(in.mouse.x, in.mouse.y);
+    io.MouseDrawCursor = drawMouseCursor || pick.Owns();
+    if (mouse.x >= 0) io.AddMousePosEvent(mouse.x, mouse.y);
     ImGui::NewFrame();
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     if (backdrop) {
@@ -409,6 +423,7 @@ bool OverlayCore::BuildFrame(const UiInput& inRaw, bool drawMouseCursor, ImVec2 
     }
     if (tipsOn) tips.Draw(dl, &sprites, io.DisplaySize, body_, bold_);   // under all of ours
     if (rerollOn) reroll.Draw(dl, &sprites, io.DisplaySize, body_, bold_);
+    if (forgeOn) forge.Draw(dl, &sprites, io.DisplaySize, body_, bold_);
     if (tossOn) toss.Draw(dl, &sprites, io.DisplaySize, body_);
     bool wasOpen = ui.Visible(), syWasOpen = sy.Visible();
     // The open LAN list owns the keys; the expedition list behind it gets none.
@@ -444,6 +459,7 @@ bool OverlayCore::BuildFrame(const UiInput& inRaw, bool drawMouseCursor, ImVec2 
         cornerA_ = std::min(1.f, cornerA_ + io.DeltaTime * 5);
         textcorner::Draw(dl, &sprites, io.DisplaySize, body_, bold_, cornerHover, cornerA_);
     }
+    if (pickOn) pick.Draw(dl, &sprites, io.DisplaySize, body_, bold_);
     ui.FrameDepart(sortie ? *sortie : SortieState{}, io.DeltaTime, dl, io.DisplaySize);  // above everything
     rl.FrameMvpIntro(io.DeltaTime, dl, io.DisplaySize);                                  //  镜头叠字
     if (const int sp = rl.SettlePage(); sp == 0) ui.HoldResult(); else if (sp == 1) ui.EndResult();   //  远征结算

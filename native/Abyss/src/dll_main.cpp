@@ -71,6 +71,8 @@ static bool gMenuAbiChecked=false,gMenuAbiReady=false;
 #include "abyss_quest_api.h"
 #include "abyss_record_api.h"
 #include "ability_reroll_abi.h"
+#include "fate_reroll_abi.h"
+#include "forge_switch_abi.h"
 #include "record_names.h"
 #include "abyss_reward_api.h"
 #include "abyss_lottery_sfx.h"
@@ -961,6 +963,45 @@ static void PollReroll(){
         Log("ABYSS_REROLL_SHOWN|dialog=%08X|left=%u|cards=%u|rolls=%u",v.dialog,v.left,v.cards,v.rolls);
     }
 }
+// the forge menu's 重随已有词条 switch (NightreignTerrainFavor.dll) and 命运武器's pick panel (Core): forge_ui.h.
+static forge_switch_abi::Set gForgeSet=nullptr;
+static fate_reroll_abi::Pick gFatePick=nullptr;
+static void PollForge(){
+    static forge_switch_abi::Poll sw=nullptr;static fate_reroll_abi::Poll pick=nullptr;static ULONGLONG retryAt=0;
+    if((!sw||!pick)&&GetTickCount64()>=retryAt){
+        retryAt=GetTickCount64()+2000;
+        const auto get=[](const wchar_t* dll,const char* a,const char* b,FARPROC& x,FARPROC& y){
+            const auto m=GetModuleHandleW(dll);if(!m)return false;
+            x=GetProcAddress(m,a);y=GetProcAddress(m,b);return x&&y;   // an older one: no control
+        };
+        FARPROC x=nullptr,y=nullptr;
+        if(!sw&&get(L"NightreignTerrainFavor.dll",forge_switch_abi::PollName,forge_switch_abi::SetName,x,y)){
+            gForgeSet=reinterpret_cast<forge_switch_abi::Set>(y);sw=reinterpret_cast<forge_switch_abi::Poll>(x);Log("ABYSS_FORGE_SWITCH_ABI|ready=1");}
+        if(!pick&&get(L"NightreignRoguelikeCore.dll",fate_reroll_abi::PollName,fate_reroll_abi::PickName,x,y)){
+            gFatePick=reinterpret_cast<fate_reroll_abi::Pick>(y);pick=reinterpret_cast<fate_reroll_abi::Poll>(x);Log("ABYSS_FATE_PICK_ABI|ready=1");}
+    }
+    forge_switch_abi::View s{};const bool was=gCore.forgeFresh;
+    gCore.forgeFresh=sw&&sw(&s)!=0;if(gCore.forgeFresh)gCore.forgeView=s;
+    if(gCore.forgeFresh&&!was){static unsigned lines=0;if(++lines<=200)Log("ABYSS_FORGE_SWITCH|serial=%u|on=%u|fate=%u",s.serial,s.on,s.fate);}
+    fate_reroll_abi::View p{};
+    gCore.pickFresh=pick&&pick(&p)!=0;if(gCore.pickFresh)gCore.pickView=p;
+}
+// After the frame: the switch pressed, an affix picked.
+static void ForgeAnswers(){
+    std::uint32_t on=0,slot=0;
+    if(const std::uint32_t serial=gCore.forge.TakeFlip(on)){
+        const std::uint32_t taken=gForgeSet?gForgeSet(serial,on):0;
+        if(taken&&gCore.ui.onCue)gCore.ui.onCue(AbyssUiCue::Navigate);
+        Log("ABYSS_FORGE_SWITCH_SET|serial=%u|on=%u|taken=%u",serial,on,taken);
+    }
+    if(const std::uint32_t serial=gCore.pick.TakePick(slot)){
+        const std::uint32_t queued=gFatePick?gFatePick(serial,slot):0;
+        Log("ABYSS_FATE_PICK|serial=%u|slot=%u|queued=%u",serial,slot,queued);
+    }
+    gForgeUp=gCore.forge.Up();
+    static bool shown=false;
+    if(gCore.pick.Owns()!=shown){shown=!shown;Log("ABYSS_FATE_PANEL|open=%u|serial=%u|left=%u|rolls=%u",unsigned(shown),gCore.pickView.serial,gCore.pickView.left,gCore.pickView.rolls);}
+}
 // 深渊投掷: Core says whether this player hangs on the Tracker's sword, and how many of its presses counted (toss_hint.h).
 static void PollToss(){
     namespace T=ally_toss_abi;
@@ -1130,7 +1171,7 @@ static void RecordNames(){
 // 任务 (render thread, once per frame): Core's quest state -> the tracker lines and the list. Names, rules and
 // rewards are fixed here; counts, stages paid and goals come from Core. While no quest is held the board is empty
 // (count 0), so the lines and notices of the last expedition clear; null only while Core's export is missing.
-static const QuestBoard* PollQuests(){
+static const QuestBoard* PollQuests(bool atHub){
     namespace Q=abyss_quest_abi;
     static Q::Poll poll=nullptr;static ULONGLONG retryAt=0;
     static std::uint32_t seenHeld=0,seenDone[Q::QuestCount]{},seenFails=0;
@@ -1225,7 +1266,8 @@ static const QuestBoard* PollQuests(){
             for(int t=0;t<x.tiers&&t<5;++t){x.tier[t].reward=r[t];x.tier[t].brief=b[t];x.tier[t].look=QuestLook::Boost;}
         }else if(q==Q::Fate){
             // the forged weapon in hand; every stage raises it one quality, the last one is gold (Core FateWeapon.h).
-            FillFateQuest(x,v.lost[q]==Q::FateUnforged,v.lost[q]==Q::FateAway,v.lost[q]==Q::FateLost);
+            FillFateQuest(x,v.lost[q]==Q::FateUnforged,v.lost[q]==Q::FateAway,v.lost[q]==Q::FateLost,
+                v.risk[q],atHub);   // risk: rerolls waiting
         }else if(q>=Q::RelicFirst){
             // the 据点 lines and 升级补给. Core counts the layers /
             // the level; reaching a stage pays nothing more than the line already does.
@@ -2015,6 +2057,22 @@ static ULONGLONG gRelicNameRetryAt=0;
 static bool gRelicNameFull=false;
 static std::string RelicNameKey(const std::string& n){std::uint64_t h=1469598103934665603ull;for(unsigned char c:n)h=(h^c)*1099511628211ull;
     char k[40];sprintf_s(k,"RELIC_NAME_%016llX",static_cast<unsigned long long>(h));return std::string(k);}
+// the picture of the weapon 命运武器's panel shows (abyss_weapons.pak): read as the panel opens, sent like the names below
+// without waiting, kept until another weapon's takes its place.
+static void ForgeArt(){
+    static std::uint32_t have=0,bad=0;static ULONGLONG retryAt=0;
+    const std::uint32_t want=gCore.pickFresh?gCore.pickView.icon:0;
+    if(!want||want==bad||!gCore.ready||gOverlaySubmissionUnfenced||GetTickCount64()<retryAt)return;
+    const auto loaded=[](std::uint32_t icon){return bool(gCore.sprites.Get(weapon_art::Key(icon).c_str()));};
+    if(loaded(want)){have=want;return;}
+    if(have&&loaded(have)&&!gCore.sprites.Retire(weapon_art::Key(have),gFenceVal))return;   // a batch is still copying
+    have=0;
+    std::vector<unsigned char> px;
+    if(!gCore.weaponArt.Read(want,px)){bad=want;Log("ABYSS_WEAPON_ART_MISSING|icon=%u|pictures=%zu",want,gCore.weaponArt.Count());return;}
+    if(gCore.sprites.AddRgbaAsync({{weapon_art::Key(want),weapon_art::kSize,weapon_art::kSize,px.data()}},gDevice,gQueue,gCore.heap)){have=want;Log("ABYSS_WEAPON_ART|icon=%u",want);return;}
+    if(gCore.sprites.error.empty())return;   // the previous batch is still copying: next frame
+    retryAt=GetTickCount64()+1000;Log("ABYSS_WEAPON_ART_FAILED|icon=%u|error=%s",want,gCore.sprites.error.c_str());
+}
 static void RelicNameUpload(){
     for(auto& n:gCore.rl.TakeStaleNames(120)){
         std::erase_if(gRelicNames,[&](const auto& e){return e.first==n;});
@@ -2461,7 +2519,7 @@ static_assert(InStartBand(1262000)&&InStartBand(1263147)&&!InStartBand(1262500)&
 constexpr int32_t kSchoolBand0=1263200,kSchoolBand1=1263215;
 // Power-only picks also belong to Core. Only their primaries cross OpTree.
 // 潜在能力倾向: 1263240 + option are no rows, only what Core reads (StyleLean.h PickBit); never added here.
-constexpr bool IsLeanPick(int32_t id){return id>=1263240&&id<1263248;}   // 1263246: 执行者's 大狗嚼嚼嚼; 1263247: 跳跃攻击
+constexpr bool IsLeanPick(int32_t id){return id>=1263240&&id<1263248;}   // 1263246 is free; 1263247: 跳跃攻击
 constexpr bool IsSchoolSp(int32_t id){return (id>=kSchoolBand0&&id<kSchoolBand1)||id==1263222||id==1263223||IsLeanPick(id);}
 static_assert(IsSchoolSp(1263222)&&IsSchoolSp(1263223)&&!IsSchoolSp(1263221)&&!IsSchoolSp(1263224));
 static_assert(IsSchoolSp(1263240)&&IsSchoolSp(1263247)&&!IsSchoolSp(1263239)&&!IsSchoolSp(1263248)&&!InStartBand(1263240));
@@ -3548,6 +3606,7 @@ static void OnPresent(IDXGISwapChain3* sc) {
     PartyRoomFrame(presentationParty,atHub);
     LanFrame(atHub);
     RelicNameUpload();
+    ForgeArt();
     gCore.ui.deferCommitVeil=true;
     const auto presentationNow=GetTickCount64();
     abyss_presentation::runtime.Refresh(gClient?gRemoteSessionToken.load():gHostSessionToken.load(),
@@ -3629,9 +3688,10 @@ static void OnPresent(IDXGISwapChain3* sc) {
     }
     PollLottery();
     PollReroll();
+    PollForge();
     PollToss();
     training::SyncPacks();
-    hud.quests=PollQuests();
+    hud.quests=PollQuests(atHub);
     power_record::Tick(atHub);   // battle records, including when the panel is closed
     hud.record=PollRecord(in.recordPanel||gCore.rl.Visible());   // 记录: 遗物 查看's 记录 page (Core copies only when it moved)
     RecordNames();
@@ -3746,7 +3806,8 @@ static void OnPresent(IDXGISwapChain3* sc) {
         const std::uint32_t queued=gRerollPress?gRerollPress(d):0;
         Log("ABYSS_REROLL_CLICK|dialog=%08X|queued=%u",d,queued);
     }
-    gRerollUp=gCore.reroll.Up();
+    ForgeAnswers();
+    gRerollUp=gCore.reroll.Up()||gForgeUp;
     gTossUp=gCore.toss.Up();
     if(const bool lot=gCore.ui.LotteryOwnsInput();lot!=gLotteryOwnsInput){   // the panel takes the keys and frees the mouse
         if(lot){gWindowInput.DiscardPresses();if(oClipCursor)oClipCursor(nullptr);}
@@ -3755,7 +3816,7 @@ static void OnPresent(IDXGISwapChain3* sc) {
     }
     {static bool relicShown=false;if(gCore.rl.Visible()!=relicShown){relicShown=gCore.rl.Visible();
         Log("ABYSS_RELIC_PAGE|open=%u|bound=%u|loaded=%u|relics=%d",unsigned(relicShown),unsigned(gCore.rl.Bound()),unsigned(gCore.rl.CoreLoaded()),gCore.rl.Count());}}
-    if(const bool own=gCore.sy.RunViewOwnsInput()||gCore.rl.Visible();own!=gRunOwnsInput){   // 本局诅咒 / 遗物 / 记录 take the keys and free the mouse
+    if(const bool own=gCore.sy.RunViewOwnsInput()||gCore.rl.Visible()||gCore.pick.Owns();own!=gRunOwnsInput){   // 本局诅咒 / 遗物 / 记录 take the keys and free the mouse
         if(own){gWindowInput.DiscardPresses();if(oClipCursor)oClipCursor(nullptr);}
         gRunOwnsInput=own;
         Log("ABYSS_RUN_CURSES|open=%u|relic=%u|record=%u|coop=%u|pause=%d|curses=%d|brave=%u",unsigned(own),unsigned(gCore.rl.Visible()),unsigned(gCore.rl.RecordShown()),unsigned(hud.run.coop),hud.run.pause,

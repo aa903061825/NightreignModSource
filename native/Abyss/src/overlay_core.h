@@ -13,6 +13,7 @@
 #include "training_ui.h"
 #include "loading_tips.h"
 #include "reroll_ui.h"
+#include "forge_ui.h"
 #include "toss_hint.h"
 
 struct OverlayRenderTiming {
@@ -60,6 +61,14 @@ public:
     rerollui::State reroll;
     ability_reroll_abi::View rerollView{};
     bool rerollFresh = false;
+    // the forge menu's 重随已有词条 switch and 命运武器's pick panel (forge_ui.h); dll_main feeds both views each frame
+    forgeui::Switch forge;
+    forge_switch_abi::View forgeView{};
+    bool forgeFresh = false;
+    forgeui::Pick pick;
+    fate_reroll_abi::View pickView{};
+    bool pickFresh = false;
+    weapon_art::Pack weaponArt;
     // 深渊投掷: the ally on the sword is told to press (toss_hint.h); dll_main feeds Core's view each frame
     tossui::State toss;
     ally_toss_abi::View tossView{};

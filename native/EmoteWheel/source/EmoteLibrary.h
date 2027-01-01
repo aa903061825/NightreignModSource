@@ -11,7 +11,8 @@
 // background thread; every public call is thread-safe and never blocks on it.
 namespace ew::library {
 using Hash = gif::Hash;
-enum class Origin { Builtin, Custom, Received };
+// Order = who names a picture that is in several places. Mod: registered by a mod (EmoteMods.cpp), never on the wheel.
+enum class Origin { Builtin, Custom, Mod, Received };
 enum class State { Pending, Ready, Failed };
 struct Info {
     Hash hash{}; std::string label; Origin origin = Origin::Builtin; State state = State::Pending;
@@ -32,6 +33,10 @@ bool Has(const Hash& hash, bool* builtin = nullptr);
 void Request(const Hash& hash);
 // Drop decoded pixels once uploaded to the GPU (keeps size/timing metadata).
 void ReleasePixels(const Hash& hash);
+// Mod pictures: registered by path, read by the next scan. ModFile gives the content hash once it is read and not broken.
+void AddModFile(const std::wstring& path);
+bool ModFile(const std::wstring& path, Hash& hash);
+std::vector<Info> ModStickers();
 std::uint64_t Version();
 std::wstring CustomDirectory();
 // Stickers received from teammates that are not in the player's own folders, newest first.
@@ -48,6 +53,6 @@ void RequestScan();
 // Moves a custom sticker file to the Recycle Bin (slow: call off the render thread).
 bool RecycleCustom(const std::wstring& file);
 transfer::Store& Store();
-struct Counters { unsigned builtin = 0, custom = 0, received = 0, failed = 0, skippedLarge = 0; };
+struct Counters { unsigned builtin = 0, custom = 0, mods = 0, received = 0, failed = 0, skippedLarge = 0; };
 Counters Count();
 }

@@ -338,11 +338,10 @@ U32 ReadRewardInclusion(void* manager,U32 flag) {
  // Only gate the class here. Use the common pending set, which excludes the group being opened.
  if(flag==heroAFlag&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=heroAClass[flag-heroAFlag]))return 0u;
  if(HeroPlayerFlag(flag)&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=heroPlayerClass[flag-heroPlayerFlag]))return 0u;
- if(flag==beastChewFlag&&!::beast_ride::Together())return 0u;   // 大狗嚼嚼嚼: alone there is nobody to take in the mouth
+ if(flag==beastChewFlag)return 0u;   // 大狗嚼嚼嚼: every beast does it, the card is never offered
  if(flag==steleFlag&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=5))return 0u;   // 8974037: 无赖 only
  if(flag==duchessFlag&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=4))return 0u;   // 8974039: 女爵 only
  if(flag==clawFlag&&(!valid||Read<U8>(Read<UP>(actor+0x5A0)+0xC7)!=1||!(Has(actor,7020000u)||Has(actor,1267001u))))return 0u;   // 【追踪者】技艺后的追击视为蓄力攻击: 追踪者 with 火焰追斩 or 连翻重斩, the two attacks it is about
- if(flag==beastChewFlag&&Has(actor,1262501u))return 0u;   // 大狗嚼嚼嚼: with 玛莲妮亚's 水鸟回旋 as the ultimate there is no beast
  if(flag==hawkFlag&&(!valid||U32(Read<U8>(Read<UP>(actor+0x5A0)+0xC7))-1u>=10u))return 0u;
  if(flag==hpSkillFlag&&(!valid||!SkillRoute(actor)))return 0u;
  // Once-only rows (owned effect = the item itself) also count an unopened local reward offering it. Tier and

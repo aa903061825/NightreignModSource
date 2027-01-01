@@ -576,7 +576,7 @@ std::wstring BuildOut(const Build& b) {
 }
 // an ini build is read at the largest layout it may come from (tree 37 had more slots than now), then moved by
 // FromPrev / FromLast or copied; reading straight into a Build dropped the slots past kSlotTotal (送葬者's, the last hero)
-inline constexpr int kReadSlots = std::max({kSlotTotal, kLastSlotTotal, kPrevSlotTotal, kSlots52, kSlots53, kSlots54, kSlots55, kSlots56, kSlots57, kSlots58, kSlots59, kSlots60, kSlots61, kSlots62, kSlots63, kSlots64, kSlots65, kSlots66, kSlots67, kSlots68, kSlots69, kSlots70, kSlots71});
+inline constexpr int kReadSlots = std::max({kSlotTotal, kLastSlotTotal, kPrevSlotTotal, kSlots52, kSlots53, kSlots54, kSlots55, kSlots56, kSlots57, kSlots58, kSlots59, kSlots60, kSlots61, kSlots62, kSlots63, kSlots64, kSlots65, kSlots66, kSlots67, kSlots68, kSlots69, kSlots70, kSlots71, kSlots72});
 struct RawBuild { Rank v[kReadSlots]{}; };
 void BuildIn(const wchar_t* p, RawBuild& b) {
     b = RawBuild{};
@@ -618,12 +618,19 @@ void FromSame(const RawBuild& old, Build& b) {
     b = Build{};
     for (int j = 0; j < kSlotTotal; ++j) b.v[j] = old.v[j];
 }
+// Tree 73: 执行者's own option of 潜在能力倾向 (大狗嚼嚼嚼, the 7th) is gone; 跳跃攻击, the 8th until then, is the 7th now. Before 跳跃攻击 came there was no 8th.
+void MoveLean(Build& b, int h) {
+    if (h != 7) return;
+    for (int j = HeroFrom(h); j < HeroTo(h); ++j)
+        if (!strcmp(kDefs[j].name, "潜在能力倾向")) b.v[j] = (b.v[j] & 0x3F) | ((b.v[j] >> 7 & 1) << 6);
+}
 void ReadBuild(const wchar_t* text, Build& b, int h, int level, bool moved, const int16_t* last) {
     RawBuild raw;
     BuildIn(text, raw);
     if (moved) FromPrev(raw, b, h, level);
     else if (last) FromLast(raw, b, last);
     else FromSame(raw, b);
+    if (moved || last) MoveLean(b, h);
     FitPicks(b, h);
     FitCarryLevel(b, h, level);
 }
@@ -791,7 +798,7 @@ void YongyeUI::Load() {
     // builds only count when they were saved for this tree layout, and never past what the level allows
     const int savedTree = int(GetPrivateProfileIntW(sec, L"Tree", 0, f));
     const bool moved = savedTree == kPrevTreeVersion;   // the slots moved (kFromPrev)
-    const int16_t* last = savedTree == kTree71 ? kFrom71 : savedTree == kTree70 ? kFrom70 : savedTree == kTree69 ? kFrom69 : savedTree == kTree68 ? kFrom68 : savedTree == kTree67 ? kFrom67 : savedTree == kTree66 ? kFrom66 : savedTree == kTree65 ? kFrom65 : savedTree == kTree64 ? kFrom64 : savedTree == kTree63 ? kFrom63 : savedTree == kTree62 ? kFrom62 : savedTree == kTree61 ? kFrom61 : savedTree == kTree60 ? kFrom60 : savedTree == kTree59 ? kFrom59 : savedTree == kTree58 ? kFrom58 : savedTree == kTree57 ? kFrom57 : savedTree == kTree56 ? kFrom56 : savedTree == kTree55 ? kFrom55 : savedTree == kTree54 ? kFrom54 : savedTree == kTree53 ? kFrom53 : savedTree == kTree52 ? kFrom52 : savedTree == kLastTreeVersion ? kFromLast : nullptr;
+    const int16_t* last = savedTree == kTree72 ? kFrom72 : savedTree == kTree71 ? kFrom71 : savedTree == kTree70 ? kFrom70 : savedTree == kTree69 ? kFrom69 : savedTree == kTree68 ? kFrom68 : savedTree == kTree67 ? kFrom67 : savedTree == kTree66 ? kFrom66 : savedTree == kTree65 ? kFrom65 : savedTree == kTree64 ? kFrom64 : savedTree == kTree63 ? kFrom63 : savedTree == kTree62 ? kFrom62 : savedTree == kTree61 ? kFrom61 : savedTree == kTree60 ? kFrom60 : savedTree == kTree59 ? kFrom59 : savedTree == kTree58 ? kFrom58 : savedTree == kTree57 ? kFrom57 : savedTree == kTree56 ? kFrom56 : savedTree == kTree55 ? kFrom55 : savedTree == kTree54 ? kFrom54 : savedTree == kTree53 ? kFrom53 : savedTree == kTree52 ? kFrom52 : savedTree == kLastTreeVersion ? kFromLast : nullptr;
     const bool same = savedTree == kTreeVersion || moved || last;
     if (!same) {   // an older layout: its allocations mean nothing here
         WritePrivateProfileStringW(sec, L"Alloc", nullptr, f);

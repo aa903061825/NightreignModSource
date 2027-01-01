@@ -41,6 +41,12 @@
 
 [gladius-charge-lost](authoring/gladius-charge-lost/) 需要原始 a267.tae 和对应的事件 JSON。在该目录运行 `py -3 tae_edit.py 导出文件.json`，用 [精确事件编辑器](../../tools/TaeExactEventEditTool/) 应用生成的 `tae-work/plan.json`。
 
+[rellana-gladius-charge](authoring/rellana-gladius-charge/) 处理蕾拉娜双剑的战技连段，并让连翻重斩带上蕾拉娜双剑的蓄力爆炸。输入是同版动作包中的 a630 和按[追踪者动作](../talents/)处理过的 a318，输出替换成员 5000630 和 5000318。参数与脚本片段见 `effects/rellana-gladius-charge.json`。
+
+```powershell
+pwsh -File authoring/rellana-gladius-charge/tae.ps1 -Blade a630.tae -Leap a318.tae -SoulsFormatsDll Andre.SoulsFormats.dll -OutputDirectory out
+```
+
 ## 猎龙大盾和武器音效
 
 [WeaponActions](authoring/WeaponActions/) 使用 .NET 8、SoulsFormats 和 HKLib。许可与依赖见[工具说明](../../tools/README.md)。`Lib` 指向 SoulsFormats 及其依赖目录，`HK` 指向 HKLib、HKLib.Reflection、HKLib.Serialization 和 `Res` 注册表所在目录，需包含默认表和 Nightreign 表。

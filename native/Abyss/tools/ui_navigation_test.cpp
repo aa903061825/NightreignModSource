@@ -1,10 +1,14 @@
 // Offline production UI: actual Frame input routing and draw-list generation.
 // No game, input hooks, window, save path, or GPU device is created.
+#include <cstring>
+#include <fstream>
+#include <vector>
 #include <windows.h>
 #include <iostream>
 #include <stdexcept>
 #include <cmath>
 #include <algorithm>
+#include "../src/forge_ui.h"
 #include "gfx_dx12.h"
 #include "abyss_ui.h"
 #include "abyss_rank.h"
@@ -25,12 +29,72 @@ struct AbyssUiFixtureAccess {
 };
 static int checks=0;
 static void Check(bool p,const char* text){++checks;if(!p)throw std::runtime_error(text);}
+// The forge menu's switch and 命运武器's pick panel (forge_ui.h)
+static void TestForgeUi() {
+    const ImVec2 screen{1920, 1080}; UiInput none{};
+    {
+        forgeui::Switch s; forge_switch_abi::View v{}; v.serial = 5; std::uint32_t on = 9;
+        const auto run = [&](const UiInput& in, bool fresh = true, bool blocked = false) { Sleep(20); return s.Update(v, fresh, blocked, in, screen); };
+        for (int i = 0; i < 12; ++i) run(none);
+        Check(s.Up() && !s.TakeFlip(on), "forge switch quiet");
+        UiInput key{}; key.forgeKey = true; run(key); Check(s.TakeFlip(on) == 5 && on == 1 && !s.TakeFlip(on), "forge switch key on");
+        v.on = 1; run(none); UiInput pad{}; pad.forgePad = pad.padUsed = true; run(pad); Check(s.TakeFlip(on) == 5 && on == 0, "forge switch pad off");
+        UiInput click{}; click.click = true; click.mouse = {220, 800}; run(click); Check(s.TakeFlip(on) == 5, "forge switch click");
+        click.mouse = {220, 700}; run(click); Check(!s.TakeFlip(on), "forge switch click on the grid");
+        for (int i = 0; i < 12; ++i) run(key, true, true); Check(!s.Up() && !s.TakeFlip(on), "forge switch under a screen");
+        for (int i = 0; i < 3; ++i) run(key, false); Check(!s.Up() && !s.TakeFlip(on), "forge switch menu gone");
+    }
+    {
+        forgeui::Pick p; fate_reroll_abi::View v{}; v.serial = 3; v.version = 1; v.shown = 1; v.left = 2; std::uint32_t slot = 9;
+        for (int i = 0; i < 3; ++i) { v.affix[i] = 8100102u + 100u * unsigned(i); strcpy_s(v.name[i], "x"); }
+        const auto run = [&](const UiInput& in, bool fresh = true, bool blocked = false) { Sleep(20); return p.Update(v, fresh, blocked, in, screen); };
+        UiInput ok{}, down{}, up{}, back{}; ok.confirm = down.down = up.up = back.back = true;
+        run(ok); Check(p.Owns() && !p.TakePick(slot), "pick: a held press does not roll");
+        for (int i = 0; i < 20; ++i) run(none);
+        run(down); run(down); Check(p.Selected() == 2, "pick down"); run(down); Check(p.Selected() == forgeui::Pick::kGiveUp, "pick down to give up"); run(down); Check(p.Selected() == 0, "pick wraps"); run(up); run(up); Check(p.Selected() == 2, "pick up");
+        UiInput f{}; f.commit = true; run(f); Check(p.TakePick(slot) == 3 && slot == 2 && !p.TakePick(slot), "pick sent once by F"); run(ok); Check(!p.TakePick(slot), "pick waits for the answer");
+        v.version = 2; v.rolls = 1; v.rolled = 3; v.left = 1; run(none); Check(!p.Done() && p.Selected() == 2, "pick one more");
+        UiInput mouse{}; mouse.click = mouse.mouseMoved = true; mouse.mouse = {960, forgeui::Pick::kTop + forgeui::Pick::kStep + 30}; run(mouse); Check(p.TakePick(slot) == 3 && slot == 1, "pick click");
+        v.version = 3; v.rolls = 2; v.rolled = 2; v.left = 0; run(none); Check(p.Done(), "pick last"); run(ok); Check(p.TakePick(slot) == 3 && slot == fate_reroll_abi::Back, "result closed");
+        run(none, false); Check(!p.Owns(), "pick gone");
+        v = fate_reroll_abi::View{}; v.serial = 4; v.version = 9; v.shown = v.left = 1; v.locked = 1; for (int i = 0; i < 20; ++i) run(none); Check(p.Selected() == 1, "locked slot skipped");
+        run(up); Check(p.Selected() == forgeui::Pick::kGiveUp, "up from the first open slot"); run(down); Check(p.Selected() == 1, "locked slot stepped over"); mouse.mouse = {960, forgeui::Pick::kTop + 30}; run(mouse); Check(!p.TakePick(slot), "locked slot click");
+        run(none, true, true); Check(!p.Owns(), "pick under a screen"); run(back, true, true); Check(!p.TakePick(slot), "covered pick takes nothing");
+        for (int i = 0; i < 24; ++i) run(none); run(back); Check(p.TakePick(slot) == 4 && slot == fate_reroll_abi::Back, "pick back");
+        const auto reopen = [&](std::uint32_t serial, std::uint32_t locked) { v.serial = serial; ++v.version; v.locked = locked; for (int i = 0; i < 24; ++i) run(none); };
+        v.left = 2; reopen(5, 0); run(up); run(ok); Check(p.TakePick(slot) == 5 && slot == fate_reroll_abi::Skip, "give up by key");
+        reopen(6, 0); mouse.mouse = {960, forgeui::Pick::kBtnY + 20}; run(mouse); Check(p.TakePick(slot) == 6 && slot == fate_reroll_abi::Skip, "give up by click");
+        ++v.version; v.left = 1; run(none); Check(!p.Done() && p.Owns(), "one given up, one to go"); run(ok); Check(p.TakePick(slot) == 6 && slot == fate_reroll_abi::Skip, "the answer frees the next press");
+        reopen(9, 0); mouse.mouse = {forgeui::Pick::kL + 20, forgeui::Pick::kBtnY + 20}; run(mouse); Check(!p.TakePick(slot), "beside the button");
+        reopen(7, 7); Check(p.Selected() == forgeui::Pick::kGiveUp, "all locked: give up"); run(back); Check(p.TakePick(slot) == 7 && slot == fate_reroll_abi::Back, "all locked closes");
+        reopen(8, 0); mouse.mouse = {960, forgeui::Pick::kKeysCy}; run(mouse); Check(!p.TakePick(slot), "key guide not drawn yet");
+    }
+    {   // the weapon pictures: a pack of two, then the same one damaged
+        const auto write = [](const std::vector<unsigned char>& d) { std::ofstream f(L"weapons-test.pak", std::ios::binary); f.write(reinterpret_cast<const char*>(d.data()), std::streamsize(d.size())); };
+        std::vector<unsigned char> body(1024, 0); const unsigned char red[4] = {200, 10, 20, 255}; memcpy(&body[7 * 4], red, 4);
+        for (unsigned y = 0; y < weapon_art::kSize; ++y) { body.push_back(y == 5 ? 30 : 0); body.push_back(y == 5 ? 3 : 0); if (y == 5) body.insert(body.end(), 3, 7); }
+        const auto pack = [&](std::uint32_t first, std::uint32_t second, std::uint32_t size) {
+            std::vector<unsigned char> d{'A', 'W', 'P', 'I'}; const auto u = [&](std::uint32_t v) { for (int k = 0; k < 4; ++k) d.push_back((unsigned char)(v >> (8 * k))); };
+            u(1); u(2); u(weapon_art::kSize); u(first); u(40); u(size); u(second); u(40 + std::uint32_t(body.size())); u(size); d.insert(d.end(), body.begin(), body.end()); d.insert(d.end(), body.begin(), body.end()); return d; };
+        const auto size = std::uint32_t(body.size()); weapon_art::Pack w; std::vector<unsigned char> px;
+        write(pack(10, 20, size)); Check(w.Open(L"weapons-test.pak") && w.Count() == 2 && w.Has(20) && !w.Has(15), "weapon pictures open");
+        const size_t at = (5 * weapon_art::kSize + 30) * 4;
+        Check(w.Read(20, px) && px.size() == weapon_art::kSize * weapon_art::kSize * 4 && !memcmp(&px[at], red, 4) && !memcmp(&px[at + 8], red, 4) && !px[at + 12 + 3] && !px[3], "weapon picture pixels");
+        Check(!w.Read(15, px), "weapon picture unknown");
+        write(pack(20, 10, size)); Check(!w.Open(L"weapons-test.pak") && !w.Count(), "weapon pictures out of order");
+        write(pack(10, 20, size + 1)); Check(!w.Open(L"weapons-test.pak"), "weapon pictures past the end");
+        auto cut = pack(10, 20, size); cut[40 + 1024 + 10] = 159; write(cut); Check(w.Open(L"weapons-test.pak") && !w.Read(10, px) && w.Read(20, px), "weapon picture row past the edge");
+        DeleteFileW(L"weapons-test.pak"); Check(!w.Open(L"weapons-test.pak"), "weapon pictures absent");
+    }
+    for (size_t i = 1; i < std::size(forgeui::kAffixNames); ++i) Check(forgeui::kAffixNames[i - 1].id < forgeui::kAffixNames[i].id, "affix names sorted");
+}
 int main(int argc,char** argv){
  try {
     ImGui::CreateContext();auto& io=ImGui::GetIO();io.IniFilename=nullptr;io.LogFilename=nullptr;
     io.DisplaySize={1920,1080};io.DeltaTime=1.f/60;ImFont* f=io.Fonts->AddFontDefault();
     unsigned char* pixels=nullptr;int width=0,height=0;io.Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);io.Fonts->SetTexID(1);
     SpriteBank empty;AbyssUI u;int commits=0;abyss::Layers submitted{};
+    TestForgeUi();
     HudState card{};
     card.vote.stage=1;card.vote.reasons=eldennr::coop_guard_abi::Reserved6;
     UiInput noInput{};

@@ -22,6 +22,10 @@ constexpr std::uint32_t DurationMs = 3000, MinimumDurationMs = 1000, MaximumDura
 // an older DLL allowed an emote every 0.5 s without end.
 constexpr U64 SendIntervalMs = 500, ChatIntervalMs = 600, ShowIntervalMs = 250, WindowMs = 10000, MinuteMs = 60000;
 constexpr unsigned SendInWindow = 4, SendInMinute = 15, ShowInWindow = 6, ShowInMinute = 20;
+// What mods send by themselves (EmoteMods.cpp) is counted apart and never uses up the player's own. Together the two are
+// exactly what teammates show, older DLLs included.
+constexpr U64 ModIntervalMs = 1000; constexpr unsigned ModInWindow = 2, ModInMinute = 5;
+static_assert(SendInWindow + ModInWindow <= ShowInWindow && SendInMinute + ModInMinute <= ShowInMinute);
 template<U64 Interval, unsigned InWindow, unsigned InMinute> class Pace {
     std::array<U64, InMinute> times_{}; std::size_t next_ = 0;
 public:
@@ -38,6 +42,7 @@ public:
 using SendPace = Pace<SendIntervalMs, SendInWindow, SendInMinute>;
 using ChatPace = Pace<ChatIntervalMs, SendInWindow, SendInMinute>;
 using ShowPace = Pace<ShowIntervalMs, ShowInWindow, ShowInMinute>;
+using ModPace = Pace<ModIntervalMs, ModInWindow, ModInMinute>;
 enum class Kind : std::uint16_t { Hello = 1, Event = 2, Ack = 3 };
 enum class Lane : unsigned { None = 0, Messages = 1, Legacy = 2, Both = 3 };
 enum class Rejection : unsigned {
@@ -129,6 +134,7 @@ public:
     U64 self = 0, nonce = 0, context = 0, sequence = 0;
     U64 localEvents = 0, remoteEvents = 0, acknowledgements = 0, rejected = 0, retransmissions = 0, dropped = 0;
     SendPace pace{}; bool rosterReady = false;
+    U64 localEventAt = 0; bool localFromMod = false; // the last emote sent from here
     Rejection lastReject = Rejection::None;
     std::array<Peer, MaximumMembers> peers{};
     std::array<Popup, MaximumMembers> popups{};
@@ -204,12 +210,20 @@ public:
             }
         }
     }
-    bool CanSubmit(const Choice& choice, U64 now) const noexcept {
-        return rosterReady && self && nonce && ValidChoice(choice) && sequence != (std::numeric_limits<U64>::max)() && pace.Ready(now);
+    bool Sendable(const Choice& choice) const noexcept {
+        return rosterReady && self && nonce && ValidChoice(choice) && sequence != (std::numeric_limits<U64>::max)();
     }
-    bool Submit(const Choice& choice, U64 now) noexcept {
-        Expire(now); if (!CanSubmit(choice, now)) return false;
-        ++sequence; pace.Note(now); ++localEvents;
+    bool CanSubmit(const Choice& choice, U64 now) const noexcept { return Sendable(choice) && pace.Ready(now); }
+    // A mod's emote waits its turn: not right after another one (teammates would refuse it), and not over one the player
+    // picked that is still showing.
+    bool CanSubmitMod(const Choice& choice, U64 now) const noexcept {
+        if (!Sendable(choice) || (localEventAt && now >= localEventAt && now - localEventAt < SendIntervalMs)) return false;
+        if (!localFromMod) for (const auto& popup : popups) if (popup.member.id == self && now < popup.expiresAt) return false;
+        return true;
+    }
+    bool Submit(const Choice& choice, U64 now, bool mod = false) noexcept {
+        Expire(now); if (mod ? !CanSubmitMod(choice, now) : !CanSubmit(choice, now)) return false;
+        ++sequence; if (!mod) pace.Note(now); ++localEvents; localEventAt = now; localFromMod = mod;
         if (const auto* local = Find(self)) Show(local->member, choice, sequence, now, false);
         for (auto& p : peers) if (Compatible(p, now)) {
             Frame f; f.kind = Kind::Event; f.flags = 0; f.sender = self; f.nonce = nonce; f.receiverNonce = p.nonce; f.sequence = sequence; f.choice = choice;

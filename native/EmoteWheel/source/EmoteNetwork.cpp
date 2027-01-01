@@ -13,6 +13,7 @@
 #include "EmoteMute.h"
 #include "EmoteWords.h"
 #include "EmoteSilence.h"
+#include "EmoteModNote.h"
 #include "../../common/CombatTelemetry/PeerNetworkIdentity.h"
 #include "../../common/CombatTelemetry/NrarSnapshotAbi.h"
 #include "../../common/CombatTelemetry/RoomPeerIdentity.h"
@@ -133,6 +134,12 @@ chat::Chat chatState;    // party chat; same authorization as emote events
 Transport transport;
 transfer::Manager* transfers = nullptr; // created on first tick (library store must exist)
 U64 nextOffer = 0;
+// Emotes a mod triggered: what goes out with ours, and what teammates said about theirs (EmoteModNote.h).
+std::array<note::Note, 16> sentNotes{}, heardNotes{}; std::size_t sentNote = 0, heardNote = 0;
+const char* HeardMod(U64 sender, U64 nonce, U64 sequence) noexcept {
+    for (const auto& n : heardNotes) if (n.sequence == sequence && n.sender == sender && n.nonce == nonce) return n.name;
+    return nullptr;
+}
 // Published for the render thread; the manager itself stays worker-owned.
 SRWLOCK progressLock = SRWLOCK_INIT;
 struct Progress { Hash hash{}; int status = 0; float progress = 0; };
@@ -333,10 +340,17 @@ void ConsumeChat(U64 sender, const void* data, std::size_t size, U64 now, Lane l
     }
     if (result.text) Trace("CHAT_RX", "peer=%llu|seq=%llu|text_bytes=%u|phrase=%u|lane=%u", sender, header.sequence, header.length, (header.flags & chat::FlagPhrase) ? 1U : 0U, static_cast<unsigned>(lane));
 }
+void ConsumeNote(U64 sender, const void* data, std::size_t size, U64 now) noexcept {
+    note::Note n; const auto* peer = state.Find(sender);
+    if (!note::Decode(data, size, n) || !state.rosterReady || !peer || peer->member.local || n.sender != sender ||
+        !state.Compatible(*peer, now) || n.nonce != peer->nonce || n.receiverNonce != state.nonce) { ++transport.malformed; return; }
+    if (!HeardMod(sender, n.nonce, n.sequence)) heardNotes[heardNote++ % heardNotes.size()] = n;
+}
 void Consume(U64 sender, const void* data, std::size_t size, U64 now, Lane lane) noexcept {
     ++transport.received; if (lane == Lane::Messages) ++transport.messagesRx; else ++transport.legacyRx;
     if (chat::IsChat(data, size)) { ConsumeChat(sender, data, size, now, lane); return; }
     if (transfer::IsTransfer(data, size)) { ConsumeTransfer(sender, data, size, now, lane); return; }
+    if (note::Is(data, size)) { ConsumeNote(sender, data, size, now); return; }
     protocol::Frame frame;
     const bool decoded = protocol::Decode(data, size, frame);
     const auto result = decoded ? state.Receive(sender, frame, now, lane) : state.Receive(sender, data, size, now, lane);
@@ -360,8 +374,9 @@ void Consume(U64 sender, const void* data, std::size_t size, U64 now, Lane lane)
         // An unknown sticker is fetched from the sender right away (urgent).
         if (!muted && sticker && !have && transfers) { try { transfers->Need(frame.choice.sticker, sender, 0, true, now); } catch (...) {} }
         if (!muted && sticker && have) library::Request(frame.choice.sticker);
-        Trace("EVENT_RX", "peer=%llu|seq=%llu|gesture=%d|sticker=%.16s|sticker_cached=%u|ttl_ms=%u|lane=%u|remote_gesture_call=0|muted=%u|excess=%u", sender, frame.sequence, frame.choice.gesture,
-            hex.c_str(), have ? 1U : 0U, frame.choice.durationMs, static_cast<unsigned>(lane), muted ? 1U : 0U, result.excess ? 1U : 0U);
+        const auto* heardFrom = HeardMod(sender, frame.nonce, frame.sequence);
+        Trace("EVENT_RX", "peer=%llu|seq=%llu|gesture=%d|sticker=%.16s|sticker_cached=%u|ttl_ms=%u|lane=%u|remote_gesture_call=0|muted=%u|excess=%u|mod=%s", sender, frame.sequence, frame.choice.gesture,
+            hex.c_str(), have ? 1U : 0U, frame.choice.durationMs, static_cast<unsigned>(lane), muted ? 1U : 0U, result.excess ? 1U : 0U, heardFrom ? heardFrom : "-");
     }
 }
 bool AcceptableSize(std::int64_t n) noexcept {
@@ -407,6 +422,10 @@ void Flush() noexcept {
         for (const auto lane : {Lane::Messages, Lane::Legacy}) {
             if (outbound.lane != Lane::Both && outbound.lane != lane) continue;
             if ((lane == Lane::Messages && !transport.Modern()) || (lane == Lane::Legacy && !transport.Legacy())) continue;
+            if (outbound.frame.kind == protocol::Kind::Event) for (note::Note n : sentNotes) if (n.sequence == outbound.frame.sequence && n.nonce == outbound.frame.nonce) {
+                n.receiverNonce = outbound.frame.receiverNonce; const auto mark = note::Encode(n);
+                (void)transport.Send(outbound.peer, mark.data(), mark.size(), lane);
+            }
             const bool ok = transport.Send(outbound.peer, bytes, lane);
             if (!ok) {
                 static std::array<logging::RepeatState, 3> failures{};
@@ -430,9 +449,12 @@ void Transfers(U64 now) noexcept {
             // Prefetch: announce custom stickers so teammates have them before use.
             if (now >= nextOffer) {
                 nextOffer = now + 5000;
-                const auto wheel = library::Wheel();
+                const auto wheel = library::Wheel(), modStickers = library::ModStickers();
                 for (const auto& p : state.peers) if (p.member.id && !p.member.local && state.Compatible(p, now))
+                {
                     for (const auto& info : wheel) if (info.origin == library::Origin::Custom && info.bytes) transfers->Offer(p.member.id, info.hash, info.bytes, now);
+                    for (const auto& info : modStickers) if (info.bytes) transfers->Offer(p.member.id, info.hash, info.bytes, now);
+                }
             }
         }
         transfers->Tick(now);
@@ -510,6 +532,27 @@ void NetworkTick() noexcept {
         if (transfers) Trace("TRANSFER_STATE", "bytes_tx=%llu|bytes_rx=%llu|completed=%llu|failed=%llu|rejected=%llu|incoming=%u|streams=%u", transfers->bytesSent, transfers->bytesReceived, transfers->completed, transfers->failed, transfers->rejected, static_cast<unsigned>(transfers->IncomingCount()), static_cast<unsigned>(transfers->StreamCount()));
     }
 }
+namespace {
+bool PartyFresh(U64 now) noexcept { return state.rosterReady && lastRosterAt && now >= lastRosterAt && now - lastRosterAt <= 1000; }
+// After Submit took it: the picture marked as in use.
+void Submitted(const Choice& choice, U64 now, const char* mod) noexcept {
+    const bool sticker = protocol::HasSticker(choice.sticker);
+    const auto hex = sticker ? gif::HashHex(choice.sticker) : "-";
+    if (sticker && transfers) { try { transfers->Used(choice.sticker, now); } catch (...) {} }
+    Trace("EVENT_LOCAL", "seq=%llu|gesture=%d|sticker=%.16s|compatible_peers=%u|native_gesture_queued=%u|mod=%s", state.sequence, choice.gesture, hex.c_str(), state.CompatibleCount(now), choice.gesture >= 0 ? 1U : 0U, mod ? mod : "-");
+    // Steam calls remain worker-owned. The worker drains this bounded queue.
+}
+}
+ModSubmit NetworkSubmitMod(const Choice& choice, const char* mod) noexcept {
+    if (choice.gesture >= 0 || !protocol::HasSticker(choice.sticker) || !library::Has(choice.sticker)) return ModSubmit::Unavailable;
+    if (silence::Active()) return ModSubmit::Muted;
+    Exclusive lock; const U64 now = GetTickCount64();
+    if (!PartyFresh(now)) return ModSubmit::NoParty;
+    if (!state.Submit(choice, now, true)) return ModSubmit::Wait;
+    auto& n = sentNotes[sentNote++ % sentNotes.size()]; n = {}; n.sender = state.self; n.nonce = state.nonce; n.sequence = state.sequence; strncpy_s(n.name, mod, _TRUNCATE);
+    Submitted(choice, now, n.name);
+    return ModSubmit::Sent;
+}
 bool NetworkSubmit(const Choice& choice) noexcept {
     const bool sticker = protocol::HasSticker(choice.sticker);
     bool builtin = false;
@@ -517,7 +560,7 @@ bool NetworkSubmit(const Choice& choice) noexcept {
     Exclusive lock; const U64 now = GetTickCount64(); const protocol::Choice request = choice;
     lastSubmitFailure = SubmitFailure::None;
     if (sticker && silence::Active()) lastSubmitFailure = SubmitFailure::Muted;
-    else if (!state.rosterReady || !lastRosterAt || now < lastRosterAt || now - lastRosterAt > 1000) lastSubmitFailure = SubmitFailure::RosterUnavailable;
+    else if (!PartyFresh(now)) lastSubmitFailure = SubmitFailure::RosterUnavailable;
     else if (!protocol::ValidChoice(request)) lastSubmitFailure = SubmitFailure::InvalidChoice;
     else if (!owned) lastSubmitFailure = SubmitFailure::StickerUnavailable;
     else if (!state.CanSubmit(request, now)) lastSubmitFailure = SubmitFailure::Cooldown;
@@ -526,10 +569,7 @@ bool NetworkSubmit(const Choice& choice) noexcept {
     }
     if (choice.gesture >= 0 && !QueueGesture(choice.gesture)) { lastSubmitFailure = SubmitFailure::GestureUnavailable; Trace("SUBMIT_REJECTED", "gesture=%d|reason=native_gesture_queue_not_ready", choice.gesture); return false; }
     if (!state.Submit(request, now)) return false;
-    const auto hex = sticker ? gif::HashHex(choice.sticker) : "-";
-    if (sticker && transfers) { try { transfers->Used(choice.sticker, now); } catch (...) {} }
-    Trace("EVENT_LOCAL", "seq=%llu|gesture=%d|sticker=%.16s|compatible_peers=%u|native_gesture_queued=%u", state.sequence, choice.gesture, hex.c_str(), state.CompatibleCount(now), choice.gesture >= 0 ? 1U : 0U);
-    // Steam calls remain worker-owned. The worker drains this bounded queue.
+    Submitted(choice, now, nullptr);
     return true;
 }
 void NetworkSnapshot(Snapshot& output) noexcept {

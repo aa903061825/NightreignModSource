@@ -100,6 +100,30 @@ U32 FatePromote(fate_forge::View& v) noexcept {
  if(!plan.written){Log("FATE_REJECT|promote|handle=%u|old=%u|new=%u",plan.handle,plan.oldWeapon,plan.newWeapon);return fate_forge::Rejected;}
  return FateInspect(v,false)==fate_forge::Ok&&v.grade==want&&!v.red?fate_forge::Ok:fate_forge::Rejected;
 }
+U32 FateReroll(fate_forge::View& v,U32 slot) noexcept {
+ if(!active.load(std::memory_order_acquire)||selected||!nativeReplace||slot>2u)return fate_forge::Unavailable;
+ fate_forge::View now=v;if(const U32 seen=FateInspect(now,false);seen!=fate_forge::Ok)return seen;
+ if(KeptAffix(now.affix[slot]))return fate_forge::Locked;
+ Selection plan{};plan.fate=true;plan.single=slot+1u;plan.player=LocalPlayer();plan.data=LocalData();plan.serial=v.serial;
+ plan.handle=now.handle;plan.oldWeapon=plan.newWeapon=now.weapon;plan.grade=now.grade;plan.base=Weapon(now.weapon);
+ plan.armed=plan.player&&plan.data&&plan.base&&BCryptGenRandom(nullptr,reinterpret_cast<PUCHAR>(&plan.seed),sizeof plan.seed,BCRYPT_USE_SYSTEM_PREFERRED_RNG)>=0;
+ if(!plan.armed)return fate_forge::Unavailable;
+ {Scope scope(&plan);nativeReplace(reinterpret_cast<void*>(plan.data+0x1d8),now.slot,plan.newWeapon);} // the promotion's path, same weapon ID
+ if(!plan.written||!plan.filled){Log("FATE_REJECT|reroll|handle=%u|weapon=%u|slot=%u|fill_ok=%u",plan.handle,plan.oldWeapon,slot,static_cast<U32>(plan.filled));return fate_forge::Rejected;}
+ const U32 was=now.affix[slot];
+ return FateInspect(v,false)==fate_forge::Ok&&v.affix[slot]!=was?fate_forge::Ok:fate_forge::Rejected;
+}
+U32 SwitchPoll(forge_switch_abi::View& v) noexcept {
+ const Forge context=MenuContext();if(context==Forge::None)return 0;
+ AcquireSRWLockShared(&sourceLock);const U64 serial=source.serial;ReleaseSRWLockShared(&sourceLock);
+ if(!serial)return 0;v.serial=static_cast<U32>(serial);v.on=SwitchOn(serial)?1u:0u;v.fate=context==Forge::Fate?1u:0u;return 1;
+}
+U32 SwitchSet(U32 serial,bool on) noexcept {
+ forge_switch_abi::View v{};if(!SwitchPoll(v)||v.serial!=serial)return 0;
+ AcquireSRWLockShared(&sourceLock);const U64 full=source.serial;ReleaseSRWLockShared(&sourceLock);
+ if(static_cast<U32>(full)!=serial)return 0;
+ switchedOn.store(on?full:0,std::memory_order_release);Log("FORGE_SWITCH|serial=%llu|on=%u",full,static_cast<U32>(on));return 1;
+}
 U32 FateForged(fate_forge::View& v) noexcept {
  AcquireSRWLockShared(&fateLock);const FateRecord r=fateForged;ReleaseSRWLockShared(&fateLock);
  if(!r.serial||static_cast<U32>(r.serial)!=static_cast<U32>(v.serial))return fate_forge::NotFound;

@@ -4,8 +4,8 @@
 #include <cstdint>
 namespace yongye_lean {
 struct Card { uint32_t goods; uint16_t heroes; uint8_t rarity, cats; };   // heroes: bit = hero 0..9 who can draw it; rarity: 3 gold, 2 purple, 9 red; cats: bit = option
-inline constexpr int kCats = 8, kShared = 7, kGeneral = 191;   // bit 64 is 执行者 only: 大狗嚼嚼嚼; bit 128 跳跃攻击, the last option of everybody
-inline constexpr int CatOf(int option, int options) { return option == 6 && options < kCats ? 7 : option; }   // an option of the list -> its bit: only 执行者 has the one before the last
+inline constexpr int kCats = 8, kShared = 7, kGeneral = 191;   // bit 64 is free; bit 128 跳跃攻击, the last option of everybody
+inline constexpr int CatOf(int option, int options) { return option == 6 && options < kCats ? 7 : option; }   // an option of the list -> its bit: the 7th is 跳跃攻击
 // the stat cards go with every category at x1.5 (kGeneral), so none of the lists names them.
 inline constexpr Card kCards[] = {
     {8972120u, 0x3FF, 3, 32},   // 终极形态
@@ -19,7 +19,6 @@ inline constexpr Card kCards[] = {
     {8974035u, 0x3FF, 3, 128},   // 葛孚雷的盟誓
     {8974038u, 0x3FF, 3, 128},   // 神鸟战士的盟誓
     {8974102u, 0x001, 3, 17},   // 【追踪者】使出致命一击或打倒数名敌人时，可重新恢复“第六感”
-    {8975107u, 0x080, 3, 68},   // 【执行者】大狗嚼嚼嚼
     {8975300u, 0x3FF, 3, 32},   // 恶兆王的盟誓
     {8976000u, 0x3FF, 3, 4},   // 终极刷新
     {8979030u, 0x39F, 3, 4},   // 荷莱·露的赐福

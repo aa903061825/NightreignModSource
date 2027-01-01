@@ -68,12 +68,14 @@ inline void Leave(Haul& h, UP world, const Position& mouth, const Position& feet
     if (now - at < 600) Cry(h.beast, true);
     Log("BEAST_LAUNCH_FLY|ally=%p|lead=%u|own=%u|power=%.2f|yaw=%.0f|up=%.2f|late_ms=%u|foes=%d|trail=%u", reinterpret_cast<void*>(h.ally), unsigned(h.lead), unsigned(h.own), double(let.power), double(let.yaw * 57.2958f), double(h.air.p.y - feet.y), unsigned(now - at), h.foeCount, unsigned(h.trail != 0));
 }
+// Thrown is rescued, whichever way it comes down: on the ally's own machine.
+inline void Rescue(Haul& h, UP lord) noexcept { if (h.own) GnawBy(h.ally, lord, BlastGauge); }
 // It has struck: the blow on the owner's machine, the rescue on the ally's own.
 inline void Strike(Haul& h, UP world, const char* why) noexcept {
     h.blown = true; const Air& a = h.air; const UP lord = h.lord && SN::Resolve(world, h.lordId) == h.lord ? h.lord : 0;
     Log("BEAST_LAUNCH_STRIKE|ally=%p|why=%s|after_s=%.2f|m=%.1f|down=%.1f|speed=%.1f", reinterpret_cast<void*>(h.ally), why, double(a.t), double(Flat({a.p.x, 0, a.p.z, 1}, h.home)), double(a.top - a.p.y), double(a.fast));
     if (h.lead && SN::Resolve(world, h.beastId) == h.beast) Blast(world, h.beast, lord, a.p);
-    if (h.own) Gnaw(h.ally, lord, BlastBites);
+    Rescue(h, lord);
 }
 inline void Flight(Haul& h, UP world, const SN::Reading& ally, Ms now) noexcept {
     Air& a = h.air; const float since = now > h.leftAt ? float(now - h.leftAt) / 1000.f : 0.f;
@@ -83,7 +85,7 @@ inline void Flight(Haul& h, UP world, const SN::Reading& ally, Ms now) noexcept 
     if (!a.down && !a.lost) {
         Body foes[kFoes]; const int n = Bodies(world, h.foes, h.foeCount, foes);
         for (int i = 0; i < 600 && !a.down && !a.lost && since - a.t > 1e-4f; ++i) { Step(a, std::min(1 / 60.f, since - a.t), foes, n, Probe); if (a.hit && !h.blown) { Strike(h, world, "foe"); TrailEnd(h.trail, true); } }
-        if (a.lost) { TrailEnd(h.trail, true); Log("BEAST_LAUNCH_LOST|ally=%p|after_s=%.2f", reinterpret_cast<void*>(h.ally), double(a.t)); h.yaw = h.goYaw; Hold(h, ally.identity, {h.home.x, h.home.y + .1f, h.home.z, 1.f}); Land(h, h.home, now); return; }   // no ground there: back to where it was thrown from
+        if (a.lost) { TrailEnd(h.trail, true); Log("BEAST_LAUNCH_LOST|ally=%p|after_s=%.2f", reinterpret_cast<void*>(h.ally), double(a.t)); h.yaw = h.goYaw; Hold(h, ally.identity, {h.home.x, h.home.y + .1f, h.home.z, 1.f}); Land(h, h.home, now); Rescue(h, h.lord && SN::Resolve(world, h.lordId) == h.lord ? h.lord : 0); return; }   // no ground there: back to where it was thrown from
         if (a.down) { h.downAt = h.leftAt + Ms(a.t * 1000); if (!h.blown) Strike(h, world, "ground"); TrailEnd(h.trail, true); Dust({a.p.x, a.floor, a.p.z}, h.goYaw); }
     }
     const float turn = Ramp(since, 0, .13f), u = a.down && now > h.downAt ? float(now - h.downAt) / 1000.f : 0.f; if (a.down) Slide(a, u, Probe);

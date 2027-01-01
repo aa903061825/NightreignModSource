@@ -39,6 +39,7 @@ Counters counters;
 struct Seen { std::uint64_t size = 0, writeTime = 0; Hash hash{}; bool ok = false; };
 std::map<std::wstring, Seen> seen; // path -> last scan identity
 std::atomic<bool> scanRequested{false};
+std::map<std::wstring, Hash> modFiles; // path -> content (all zero: not read yet, or unreadable); under `lock`
 std::mutex importLock; // one import or keep at a time (name picking)
 
 std::string Utf8(const std::wstring& w) {
@@ -106,7 +107,7 @@ DWORD WINAPI DecodeWorker(void*) {
         if (!ok) reason = "read_failed";
         Hash actual{};
         if (ok && (!gif::Sha256(bytes.data(), bytes.size(), actual) || actual != hash)) { ok = false; reason = "content_changed"; }
-        // A teammate's WebP never reaches a decoder; one in the custom folder is swapped for a GIF/PNG copy (next scan shows it).
+        // A teammate's (or a mod's) WebP never reaches a decoder; one in the custom folder is swapped for a GIF/PNG copy (next scan shows it).
         if (ok && origin != Origin::Builtin && gif::IsWebp(bytes.data(), bytes.size())) {
             ok = false; reason = "webp_from_peer";
             if (origin == Origin::Custom) converted = ReplaceWebp(path, bytes, reason);
@@ -154,7 +155,7 @@ void Consider(const std::wstring& path, Origin origin, std::uint64_t size, std::
         e.info.label = origin == Origin::Received ? std::string() : LabelFor(Stem(slash == std::wstring::npos ? path : path.substr(slash + 1)));
     }
     e.info.hash = s.hash; e.info.bytes = static_cast<std::uint32_t>(bytes.size());
-    if (fresh) { e.info.state = State::Pending; if (origin != Origin::Received) QueueDecodeLocked(e); }
+    if (fresh) { e.info.state = State::Pending; if (origin < Origin::Mod) QueueDecodeLocked(e); } // the others when first shown
 }
 void ScanDirectory(const std::wstring& dir, Origin origin, std::map<std::wstring, Seen>& next, unsigned limit) {
     WIN32_FIND_DATAW data{}; HANDLE find = FindFirstFileW((dir + L"\\*").c_str(), &data);
@@ -173,6 +174,19 @@ void ScanDirectory(const std::wstring& dir, Origin origin, std::map<std::wstring
         const std::uint64_t size = (static_cast<std::uint64_t>(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
         const std::uint64_t time = (static_cast<std::uint64_t>(d.ftLastWriteTime.dwHighDateTime) << 32) | d.ftLastWriteTime.dwLowDateTime;
         Consider(dir + L"\\" + name, origin, size, time, next);
+    }
+}
+void ScanModFiles(std::map<std::wstring, Seen>& next) {
+    std::vector<std::wstring> files;
+    { std::lock_guard<std::mutex> guard(lock); for (const auto& [path, hash] : modFiles) files.push_back(path); }
+    for (const auto& path : files) {
+        WIN32_FILE_ATTRIBUTE_DATA a{}; Hash hash{};
+        if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a) && !(a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            Consider(path, Origin::Mod, (static_cast<std::uint64_t>(a.nFileSizeHigh) << 32) | a.nFileSizeLow,
+                (static_cast<std::uint64_t>(a.ftLastWriteTime.dwHighDateTime) << 32) | a.ftLastWriteTime.dwLowDateTime, next);
+            if (const auto it = next.find(path); it != next.end() && it->second.ok) hash = it->second.hash;
+        }
+        std::lock_guard<std::mutex> guard(lock); modFiles[path] = hash;
     }
 }
 void TrimCache() {
@@ -276,7 +290,7 @@ std::wstring FreeName(const std::wstring& stem, const std::wstring& ext) {
 }
 bool OwnCopy(const Hash& hash) {
     std::lock_guard<std::mutex> guard(lock);
-    auto e = entries.find(hash); return e != entries.end() && e->second.info.origin != Origin::Received;
+    auto e = entries.find(hash); return e != entries.end() && e->second.info.origin < Origin::Mod;
 }
 // The player's own WebP (dropped into the folder, or imported before ) gets a "<name>.gif/.png" copy, and the
 // original moves into "WebP 原图" beside it, out of the scan.
@@ -317,6 +331,7 @@ bool Scan() {
     counters.skippedLarge = 0;
     ScanDirectory(builtinDir, Origin::Builtin, next, 64);
     ScanDirectory(customDir, Origin::Custom, next, MaximumCustom);
+    ScanModFiles(next);
     ScanDirectory(cacheDir, Origin::Received, next, 512);
     bool changed = next.size() != seen.size();
     if (!changed) for (const auto& [path, s] : next) { auto it = seen.find(path); if (it == seen.end() || it->second.hash != s.hash) { changed = true; break; } }
@@ -328,21 +343,21 @@ bool Scan() {
             bool present = false; for (const auto& [path, s] : next) if (s.ok && s.hash == it->first && path == it->second.path) { present = true; break; }
             if (!present) {
                 bool elsewhere = false; std::wstring alt; Origin origin = Origin::Received;
-                for (const auto& [path, s] : next) if (s.ok && s.hash == it->first) { elsewhere = true; alt = path; origin = path.rfind(builtinDir, 0) == 0 ? Origin::Builtin : path.rfind(customDir, 0) == 0 ? Origin::Custom : Origin::Received; break; }
+                for (const auto& [path, s] : next) if (s.ok && s.hash == it->first) { elsewhere = true; alt = path; origin = path.rfind(builtinDir, 0) == 0 ? Origin::Builtin : path.rfind(customDir, 0) == 0 ? Origin::Custom : modFiles.contains(path) ? Origin::Mod : Origin::Received; break; }
                 if (!elsewhere) { it = entries.erase(it); continue; }
                 it->second.path = alt; it->second.info.origin = origin;
                 { const auto cut = alt.find_last_of(L"\\/"); it->second.info.file = origin == Origin::Received ? std::wstring() : alt.substr(cut + 1); }
             }
             ++it;
         }
-        counters.builtin = counters.custom = counters.received = 0;
+        counters.builtin = counters.custom = counters.mods = counters.received = 0;
         for (const auto& [h, e] : entries) {
-            if (e.info.origin == Origin::Builtin) ++counters.builtin; else if (e.info.origin == Origin::Custom) ++counters.custom; else ++counters.received;
+            if (e.info.origin == Origin::Builtin) ++counters.builtin; else if (e.info.origin == Origin::Custom) ++counters.custom; else if (e.info.origin == Origin::Mod) ++counters.mods; else ++counters.received;
         }
     }
     seen.swap(next);
     version.fetch_add(1);
-    Trace("STICKER_LIBRARY", "builtin=%u|custom=%u|received=%u|skipped_large=%u|custom_dir_ok=%u", counters.builtin, counters.custom, counters.received, counters.skippedLarge,
+    Trace("STICKER_LIBRARY", "builtin=%u|custom=%u|mods=%u|received=%u|skipped_large=%u|custom_dir_ok=%u", counters.builtin, counters.custom, counters.mods, counters.received, counters.skippedLarge,
         GetFileAttributesW(customDir.c_str()) != INVALID_FILE_ATTRIBUTES ? 1U : 0U);
     return true;
 }
@@ -350,7 +365,7 @@ std::vector<Info> Wheel() {
     std::vector<std::pair<std::wstring, Info>> list;
     {
         std::lock_guard<std::mutex> guard(lock);
-        for (const auto& [h, e] : entries) if (e.info.origin != Origin::Received && e.info.state != State::Failed) list.push_back({e.path, e.info});
+        for (const auto& [h, e] : entries) if (e.info.origin < Origin::Mod && e.info.state != State::Failed) list.push_back({e.path, e.info});
     }
     std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) {
         if (a.second.origin != b.second.origin) return static_cast<int>(a.second.origin) < static_cast<int>(b.second.origin);
@@ -388,6 +403,21 @@ void ReleasePixels(const Hash& hash) {
     slim->width = full.width; slim->height = full.height; slim->sourceWidth = full.sourceWidth; slim->sourceHeight = full.sourceHeight;
     slim->sourceFrames = full.sourceFrames; slim->delaysMs = full.delaysMs; slim->totalMs = full.totalMs;
     e->second.info.animation = slim;
+}
+void AddModFile(const std::wstring& path) {
+    { std::lock_guard<std::mutex> guard(lock); modFiles.try_emplace(path); }
+    scanRequested = true;
+}
+bool ModFile(const std::wstring& path, Hash& hash) {
+    std::lock_guard<std::mutex> guard(lock);
+    const auto file = modFiles.find(path); if (file == modFiles.end()) return false;
+    const auto e = entries.find(file->second); if (e == entries.end() || e->second.info.state == State::Failed) return false;
+    hash = file->second; return true;
+}
+std::vector<Info> ModStickers() {
+    std::lock_guard<std::mutex> guard(lock); std::vector<Info> out;
+    for (const auto& [h, e] : entries) if (e.info.origin == Origin::Mod && e.info.state != State::Failed) out.push_back(e.info);
+    return out;
 }
 std::uint64_t Version() { return version.load(); }
 std::vector<Info> Received() {

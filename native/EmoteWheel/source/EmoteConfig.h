@@ -66,6 +66,7 @@ struct Settings {
     float maxHeadDistance = 90.0f;
     int mirror = -1;              // -1 auto (calibrated from native name tags), 0/1 forced
     std::uint32_t durationMs = 3000;
+    bool modEmotes = true;        // emotes mods send by themselves (EmoteMods.cpp)
     float hudX = 0.35f, hudY = 0.165f, hudSpacing = 0.052f;
 };
 
@@ -178,6 +179,7 @@ inline Settings Load(const std::wstring& path) {
     s.gamepad = integer("Gamepad", 1, 0, 1) != 0;
     if (auto it = v.find("GamepadWheel"); it != v.end()) { PadCombo c; if (ParsePadCombo(it->second, c)) s.padWheel = c; }
     s.padWheel.holdMs = static_cast<std::uint32_t>(integer("GamepadHoldMs", 300, 0, 2000));
+    s.modEmotes = integer("ModEmotes", 1, 0, 1) != 0;
     s.triggerQuick = integer("GamepadTriggerQuickRelease", 1, 0, 1) != 0;
     s.triggerDropPct = integer("GamepadTriggerReleaseDrop", 30, 10, 90);
     s.triggerRisePct = integer("GamepadTriggerPressRise", 10, 5, 50);
@@ -208,6 +210,7 @@ inline bool SaveBindings(const std::wstring& path, const Settings& s) {
     put("GamepadHoldMs", std::to_string(s.padWheel.holdMs));
     std::snprintf(buffer, sizeof(buffer), "%.2f", s.sensitivity); put("MouseSensitivity", buffer);
     std::snprintf(buffer, sizeof(buffer), "%g", s.durationMs / 1000.0); put("DurationSeconds", buffer);
+    put("ModEmotes", s.modEmotes ? "1" : "0");
     std::string text; (void)ReadText(path, text);
     if (text.find("[EmoteWheel]") == std::string::npos) text = "[EmoteWheel]\r\n" + text;
     std::vector<bool> done(owned.size());

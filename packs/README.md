@@ -62,6 +62,36 @@ EldenNRContentMerge update GAME PACKAGE my-pack my-pack-new 1.1
 - 回调返回负数或出错，这个包在本局停用。
 - 你自己挂在游戏上的钩子，游戏更新后要自己复核。
 
+## 表情
+
+让 MOD 替玩家发一张图片表情，比如放完大招弹一张图。队友没装这个 MOD 也看得到，图会自动传过去。需要 2.8.2 Beta17 或更新的版本。
+
+**不写 DLL**：在 `content` 文件夹旁边放一个 `emotes` 文件夹，里面是图片和 `emotes.json`。玩家身上出现哪个效果，就发哪张图。
+
+```json
+{
+  "api": 1,
+  "emotes": [
+    { "effect": 8998809, "image": "cheer.gif" }
+  ]
+}
+```
+
+- 效果由动作、道具或法术挂上，持续 0.1 秒以上。效果消失后再次出现，才会再发一次。
+- 刚进地图、刚复活的 2 秒内不发。
+- 只认自己做的内容包（带 `eldennr-pack.json`），内容包没生效时表情也不发。
+- 一个效果只能对应一张图，几个包用了同一个效果时先加载的算数。
+
+**自己写 DLL**：用 [EldenNR_EmoteApiV1.h](../native/EmoteWheel/api/EldenNR_EmoteApiV1.h)，自己判断什么时候发。示例见 [example/Emote.c](example/Emote.c)。不需要同时做内容包。
+
+两种用法都一样的：
+
+- 图片用 gif、png 或 jpg，不超过 4 MB，长宽不超过 2048。每个 MOD 最多 32 张，全部 MOD 合计 64 张。
+- 全部 MOD 合计 10 秒最多 2 次、一分钟最多 5 次，超过的直接丢掉。不占玩家自己发表情的次数，也不会盖掉玩家刚发的那张。
+- 玩家能在表情设置里关掉「MOD 自动表情」。被禁言时不发，队友屏蔽了这位玩家的表情时看不到。
+- 举报记录里会写明是哪个 MOD 发的。
+- 没发出去时，看 `Launcher\App\Data\Runtime\Native\EmoteWheel\EmoteSync.log` 里 `MOD_EMOTE` 开头的行。
+
 ## 联机
 
 队友装了同一份包（`key` 和 `content` 都相同），才会抽到这个包的词条。改了词条或联机规则，把 `content` 加一。

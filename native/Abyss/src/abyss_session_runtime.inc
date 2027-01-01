@@ -202,7 +202,9 @@ static void PollSessionPermission(const abyss::ExpeditionObservation& observatio
     if(previous!=allowed)Log("ABYSS_SESSION_GATE|allowed=%u|role=%u|token=%u|fresh_sequence=%u|core_lease_ms=1800",unsigned(allowed),owner.role,token?token:remoteToken,unsigned(remoteSequence));
     // A rejoiner's world-generation tables stay until its room poll re-arms the run (bounded).
     if(!allowed&&gPatcher.Applied()&&(!token||gRun.active)&&!WorldGenerationHold(now)){
-        gPatcher.Restore();gAppliedLater=false;gRewardPacketStable=0;
+        // The lease lapsed, the fight may not have: rows stay under living enemies (RunRowsStay, abyss_coop_v6.h).
+        if(!RunInPlay(observation)){gPatcher.Restore();gAppliedLater=false;}
+        gRewardPacketStable=0;
         (void)gFlags.SetDiscovery(false);
         if(gRewardContextApi)gRewardContextApi(std::uint32_t(abyss_reward_abi::ContextAction::Suspend),gSeedRunToken,0);
     }

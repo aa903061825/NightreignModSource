@@ -170,7 +170,10 @@ static bool gLoadingSim=false;
 //  --reroll N [--reroll-cards K] [--reroll-pad xbox|ps]: 潜在能力 刷新's control with N charges under K cards
 static int gTossHint=-1,gTossPad=0;   // --toss-hint N [--toss-pad xbox|ps]: 深渊投掷's hint after N presses
 static int gReroll=0,gRerollCards=3,gRerollPad=0;static unsigned gRerollPrice=0;   // --reroll-price N [--reroll-poor]: 一掷千金, no charges left
-static int gLoadingTipSize=loadtips::kSizeDefault;   //  --loading-tip-size N: 字号 percent
+// --forge-switch 0|1: the forge menu's 重随已有词条; --fate-pick N: 命运武器's panel (0 to choose, 1 the last one rolled, 2 one rolled and one
+// left, 3 a locked slot, an empty one and a long name, 4 a language without glyphs); --reroll-pad for the pad's keys
+static int gForgeShot=-1,gPickShot=-1; static bool gPickCancel=false;
+static int gLoadingTipSize=loadtips::kSizeDefault;   // --loading-tip-size N: 字号 percent
 static std::string gTrainingSpec, gTrainingQuery, gTrainingToast;
 //  --guide STEP[:SOLD:MURK]: 新手引导 on --relic / --tree at that step, settled (STEP -1: as a first opening, it comes
 // up after the page is in); SOLD / MURK: the 旧遗物 sale this save had (0: none, no 遗物已改版 step)
@@ -300,7 +303,7 @@ static void Fill(float t) {
         fate.id = 17; fate.tiers = n;
         for (int k = 0; k < n; ++k) fate.tier[k].goal = 180 * (k + 1);
         fate.count = gQuestFate == 3 ? 0 : gQuestFate == 4 ? 47 + int(t) : 180 * paid + 179 + std::min(int(t), 1 + (paid < 2 ? int(t) : 0)); fate.done = std::min(n, fate.count / 180);
-        FillFateQuest(fate, gQuestFate == 3, false, false);
+        FillFateQuest(fate, gQuestFate == 3, false, false, unsigned(fate.done), false);
     }
     if (gQuestFate) { board.quests = &fate; board.count = 1; board.key = "J"; return; }
     board.quests = gQuestThin ? views + 7 : gQuestNew ? views + 8 : views; board.count = gQuestThin ? 1 : gQuestNew ? 1 : 9; board.key = "J";
@@ -623,6 +626,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         if (a == "--toss-hint") { gTossHint = atoi(next().c_str()); continue; }
         if (a == "--toss-pad") { gTossPad = next() == "ps" ? 2 : 1; continue; }
         if (a == "--reroll") { gReroll = atoi(next().c_str()); continue; }
+        if (a == "--forge-switch") { gForgeShot = atoi(next().c_str()); continue; }
+        if (a == "--fate-pick") { gPickShot = atoi(next().c_str()); if (gPickShot == 5) { gPickShot = 0; gPickCancel = true; } continue; }
         if (a == "--reroll-price") { gReroll = 1; gRerollPrice |= unsigned(atoi(next().c_str())); continue; }
         if (a == "--reroll-poor") { gRerollPrice |= ability_reroll_abi::kPoor; continue; }
         if (a == "--reroll-cards") { gRerollCards = atoi(next().c_str()); continue; }
@@ -1353,7 +1358,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
         core.yy.vesselName[9][0] = "速攻流"; core.yy.vesselName[9][2] = "Tanky";
     }
     if (gNames & 2) { core.yy.DebugNaming(1, "夜王速"); core.rl.DebugVesselNaming("速攻"); }
-    if (gTossHint < 0 && gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && syRun.empty() && !syRunBrave && !resultPreview && !gLottery && !credits && relicKind.empty() && !gTreePreview) core.ui.Open();
+    if (gForgeShot < 0 && gPickShot < 0 && gTossHint < 0 && gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && syRun.empty() && !syRunBrave && !resultPreview && !gLottery && !credits && relicKind.empty() && !gTreePreview) core.ui.Open();
     if(haveLayers)core.ui.layers=requestedLayers;
     core.ui.DebugSetFocus(focus);
     if (!shot.empty()) core.ui.DebugSkipIntro();
@@ -1716,7 +1721,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
                 stepped = syOpenedAt; core.sy.DebugStep(gSyStep);
             } else if (gSyLoop > 0 && nowSy - syOpenedAt >= ULONGLONG(gSyLoop * 1000)) core.sy.Close();
         }
-        if (gTossHint < 0 && gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && activeScene<0 && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && !runSpec.on && !resultPreview && !partyBusy && !gInvitePreview && !gLanPreview && !gLottery && !credits && !gSelectPreview && !gTreePreview && !core.ui.Visible()) core.ui.Open();
+        if (gForgeShot < 0 && gPickShot < 0 && gTossHint < 0 && gReroll <= 0 && gLoadingTip < 0 && !gLoadingSim && !gShenyuanPage && activeScene<0 && !gQuestBoard && !gRecordBoard && !sortie && !hudPreview && !runSpec.on && !resultPreview && !partyBusy && !gInvitePreview && !gLanPreview && !gLottery && !credits && !gSelectPreview && !gTreePreview && !core.ui.Visible()) core.ui.Open();
 
         UINT bi = gSwap->GetCurrentBackBufferIndex();
         WaitFence(gFrameFence[bi]);
@@ -1859,6 +1864,24 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
             core.rerollFresh = true;
             if (gRerollPad) { gIn.padUsed = true; gIn.padSony = gRerollPad == 2; }
         }
+        if (gForgeShot >= 0) { core.forgeView = {sizeof(forge_switch_abi::View), 7, unsigned(gForgeShot & 1), 1}; core.forgeFresh = true; }
+        if (gPickShot >= 0) {
+            auto& v = core.pickView; v = {}; v.version = 1; v.serial = 1; v.shown = 1; v.left = gPickShot == 1 ? 0 : gPickShot == 2 ? 1 : 1; v.grade = gPickShot == 3 ? 4 : 2;
+            const char* n[3] = {"蓄力攻击时，刮起冰风暴", "蓄力攻击时，喷洒黑焰", gPickShot == 1 || gPickShot == 2 ? "蓄力攻击时，释放雷电" : "提升物理攻击力"};
+            const std::uint32_t id[3] = {8880000, 8880200, gPickShot == 1 || gPickShot == 2 ? frame > 12 ? 8882100u : 8100000u : 8100000u};
+            for (int i = 0; i < 3; ++i) { v.affix[i] = id[i]; strcpy_s(v.name[i], n[i]); }
+            if ((gPickShot == 1 || gPickShot == 2) && frame > 12) { v.version = 2; v.rolled = 3; v.rolls = 1; }
+            else if (gPickShot == 1 || gPickShot == 2) { ++v.left; strcpy_s(v.name[2], "提升物理攻击力"); }
+            if (gPickShot == 3) { v.locked = 1; v.affix[1] = 0; v.name[1][0] = 0; strcpy_s(v.name[2], "Successive attacks grant powerful holy damage bonus and a small amount of status recovery for allies"); v.left = 3; }
+            if (gPickShot == 4) for (auto& s : v.name) strcpy_s(s, "\xEB\xAC\xBC\xEB\xA6\xAC");
+            const bool dagger = gPickShot >= 3; v.weapon = dagger ? 5750000 : 2040000; v.icon = dagger ? 10167 : 10057; v.grade = gPickShot == 3 ? 4 : gPickShot == 4 ? 3 : 2;
+            strcpy_s(v.weaponName, gPickShot == 3 ? "Scholar's Thrusting Sword" : gPickShot == 4 ? "\xEB\xAC\xBC" : "卡利亚骑士剑");
+            core.pickFresh = true;
+            if (std::vector<unsigned char> px; !core.sprites.Get(weapon_art::Key(v.icon).c_str()) && core.weaponArt.Read(v.icon, px))
+                core.sprites.AddRgba(weapon_art::Key(v.icon).c_str(), weapon_art::kSize, weapon_art::kSize, px.data(), gDev, gQueue, core.heap);
+        }
+        if (gPickCancel && core.pick.Selected() != forgeui::Pick::kGiveUp) gIn.up = true;
+        if ((gForgeShot >= 0 || gPickShot >= 0) && gRerollPad) { gIn.padUsed = true; gIn.padSony = gRerollPad == 2; }
         nametext::TakeFrame();   // last frame's field (the game's host turns the IME on by it; here the window always has one)
         const bool built = core.BuildFrame(gIn, false, ImVec2(float(W), float(H)), sortie || party ? &sortieState : nullptr, &hudState);
         if (gPerf) { QueryPerformanceCounter(&pf1); QueryPerformanceFrequency(&pff); printf("perf %d %.3f\n", frame, 1000.0 * double(pf1.QuadPart - pf0.QuadPart) / double(pff.QuadPart)); fflush(stdout); }

@@ -9,7 +9,7 @@ struct NativeFlagsFixture {
     Block storage{4096},relocated{4096};
     abyss_flag_abi::Snapshot snapshot{};
     abyss_flag_abi::Lease lease{};
-    bool available=true,failWrite=false,failImport=false;
+    bool available=true,failWrite=false,failImport=false,runView=false; // runView: the owner playing its own run
     abyss_flag_abi::NetworkView imported{};bool remoteEngaged=false;
     unsigned reads=0,writes=0,leases=0;
     static inline NativeFlagsFixture* active=nullptr;
@@ -45,6 +45,11 @@ struct NativeFlagsFixture {
             uint32_t effectiveToken=0;for(int i=0;i<32;++i)effectiveToken|=uint32_t(f->Effective(NetworkFlag(TokenFirst+i)))<<i;
             if(q.network&&(!f->Effective(7970)||!f->Effective(7813)||effectiveToken!=q.token))return 0;
             f->lease=q;return 1;
+        }
+        if(f->runView&&action==uint32_t(Action::RunView)&&output&&size==sizeof(NetworkView)){
+            const auto q=*static_cast<NetworkView*>(output);
+            if(!f->available||q.owner!=q.self||q.role!=f->snapshot.role)return 0;
+            f->imported=q;f->remoteEngaged=true;return 1;
         }
         if(action==uint32_t(Action::NetworkView)&&output&&size==sizeof(NetworkView)){
             const auto q=*static_cast<NetworkView*>(output);

@@ -4,6 +4,7 @@
 #include "EmoteConfig.h"
 #include "EmoteGpu.h"
 #include "EmoteLibrary.h"
+#include "EmoteMods.h"
 #include "EmoteMute.h"
 #include "EmotePages.h"
 #include "EmotePicker.h"
@@ -1221,6 +1222,7 @@ void ApplySettings(const config::Settings& c) noexcept {
     g_settings.gamepad = c.gamepad; g_settings.padWheel = c.padWheel;
     g_settings.sensitivity = c.sensitivity; g_settings.headHeight = c.headHeight; g_settings.maxHeadDistance = c.maxHeadDistance;
     g_settings.mirror = c.mirror; g_settings.durationMs = c.durationMs;
+    mods::Configure(c.modEmotes, c.durationMs);
     g_settings.hud.x = c.hudX; g_settings.hud.y = c.hudY; g_settings.hud.spacing = c.hudSpacing;
     for (auto& pad : g_pads) pad.Configure(g_settings.padWheel, g_settings.gamepad);
     g_padEnabled.store(g_settings.gamepad, std::memory_order_relaxed);
@@ -1858,6 +1860,7 @@ void MergePopups(const Snapshot& snapshot, UINT64 now, std::vector<ui::Popup>& o
         live.popup.receivedAtMs = source.receivedAt; live.popup.expiresAtMs = source.expiresAt; live.popup.remote = source.remote;
         if (it != g_live.end()) *it = live; else g_live.push_back(live);
     }
+    if (Choice choice; mods::TakeLocal(choice, now)) ShowOffline(choice, now);
     if (snapshot.rosterReady) g_offline.clear();
     for (auto& live : g_offline) {
         auto it = std::find_if(g_live.begin(), g_live.end(), [&](const LivePopup& p) { return p.popup.memberId == live.popup.memberId; });
@@ -2302,6 +2305,7 @@ settings::Host PanelHost() {
     host.pickImages = [] { picker::Open(g_window); };
     host.takeNotice = [](std::string& text) { return picker::TakeNotice(text); };
     host.recycleCustom = [](const std::wstring& file) { picker::Recycle(file); };
+    host.modEmotes = mods::Any();
     return host;
 }
 // Mouse, wheel and typed text for the panel, fed before ImGui starts the frame.
@@ -2392,7 +2396,7 @@ bool WaitFence(UINT64 value, DWORD ms) noexcept {
 }
 // Anything on screen this frame? When not, the overlay records and submits nothing.
 bool NeedsFrame(UINT64 now) {
-    return g_wheel.open || g_panel.Visible(now) || g_lobbyOpen.load(std::memory_order_relaxed) || g_sortieAppear > 0.0f || g_settings.diagnostics || !g_live.empty() || !g_offline.empty() || g_renderer.Active(now) || NetworkPopupActive() ||
+    return g_wheel.open || g_panel.Visible(now) || g_lobbyOpen.load(std::memory_order_relaxed) || g_sortieAppear > 0.0f || g_settings.diagnostics || !g_live.empty() || !g_offline.empty() || mods::LocalWaiting() || g_renderer.Active(now) || NetworkPopupActive() ||
         g_chatInput.Visible(now) || now < g_chatPendingUntil || ChatSerial() != g_chatSeen || (!g_chatLines.empty() && now < g_chatLines.back().atMs + ui::ChatLineMs);
 }
 // Uploads wheel stickers ahead of time (normally during the title screen), one

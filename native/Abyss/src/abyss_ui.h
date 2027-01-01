@@ -38,6 +38,7 @@ struct QuestTierView { int goal=0; const char* reward=""; QuestLook look=QuestLo
     const char* brief="";     // short form for the list's stage row ("" = reward)
     bool plain=false;         // no reward glyph: the words in the look's colour (命运武器: a quality, not an orb)
     bool dropped=false;       // paid to the ground instead of the inventory (item bar full)
+    const char* note="";      // a second line on its notice (命运武器: a reroll waits at the next grace), "" none
 };
 struct QuestView {
     uint32_t id=0;            // one per quest kind; an id not seen before = just taken
@@ -61,15 +62,16 @@ struct QuestView {
     QuestTierView tier[kQuestMaxTiers]{};
 };
 // 命运武器 (quest 16): its words, shared by the DLL and the preview. The goals are set already.
-inline void FillFateQuest(QuestView& x, bool unforged, bool away, bool gone) {
+// rerolls: stages paid whose affix is still to be picked; hub: the training ground, where the panel comes by itself
+inline void FillFateQuest(QuestView& x, bool unforged, bool away, bool gone, unsigned rerolls = 0, bool hub = false) {
     static const char* const r[3]={"品质提升至蓝色","品质提升至紫色","品质提升至金色"};
     static const char* const b[3]={"蓝色","紫色","金色"};
     static const QuestLook look[3]={QuestLook::Blue,QuestLook::Purple,QuestLook::Gold};
     x.name="命运武器"; x.measure="战斗时间"; x.clock=x.staged=true; x.fails=x.lost=x.paid=0;
     x.rule=unforged?"前往赐福锻造":"使用锻造的武器战斗，每3分钟提升一档品质";
-    x.state=unforged?"未锻造":""; x.hint=unforged?"未锻造，前往赐福锻造":""; x.tag=away?"未装备":gone?"未持有":"";
+    x.state=unforged?"未锻造":""; x.hint=unforged?"未锻造，前往赐福锻造":""; x.tag=away?"未装备":gone?"未持有":rerolls&&!unforged?"可重随词条":"";
     x.compact=unforged;
-    for(int t=0;t<x.tiers&&t<3;++t){const int k=3-x.tiers+t; if(k<0)break; x.tier[t].reward=r[k]; x.tier[t].brief=b[k]; x.tier[t].look=look[k]; x.tier[t].plain=true;}   // the last stage is gold
+    for(int t=0;t<x.tiers&&t<3;++t){const int k=3-x.tiers+t; if(k<0)break; x.tier[t].reward=r[k]; x.tier[t].brief=b[k]; x.tier[t].look=look[k]; x.tier[t].plain=true; x.tier[t].note=rerolls&&!hub?"前往赐福重随词条":"";}   // the last stage is gold
 }
 // avoid: a box another overlay keeps, in the 1920×1080 canvas (right <= left = none). Meant for the damage
 // meter's live panel at its size for the whole party, so the tracker doesn't move when a fight starts.
@@ -118,6 +120,7 @@ struct UiInput {
     // bare Enter / Esc / Backspace while typing, F2 rename, X / pad X overwrite, Del / pad Y delete.
     bool aux=false, rclick=false, textBack=false, keyEnter=false, keyEsc=false, rename=false, overwrite=false, del=false;
     bool info=false;                     // 遗物: I / pad R3 = 说明; 天赋树: 属性
+    bool forgeKey=false, forgePad=false; // 4 / pad L3 while the forge menu's 重随已有词条 switch is up (forge_ui.h)
     bool stickL=false;                   // pad L3 alone (遗物: 清理非常规)
     int keyDown=0;                      // 遗物 设置: a key pressed this frame (VK), while the page is up
     unsigned short padDown=0;           // 遗物 设置: pad buttons first pressed this frame, as wired (XINPUT_GAMEPAD_* bits)
@@ -508,6 +511,7 @@ private:
     // A stage paid: a short notice at the top centre, one after another.
     struct QuestToast { uint32_t id=0; int tier=0, tiers=0; bool last=false, dropped=false, failed=false;
         char name[160]{}, reward[192]{}; QuestLook look=QuestLook::Item;
+        char note[64]{};             // a second line under the reward
         char text[32]{};             // the reward line made here (潜在能力 ×5 / 潜在能力 -3), over `reward`
         QuestLook looks[4]{};        // the stage marks (up to four stages)
         int goal=0; bool level=false, clock=false, plain=false; };   // more than four stages: "Lv n" (or n / m) instead of marks; clock: "10:00"

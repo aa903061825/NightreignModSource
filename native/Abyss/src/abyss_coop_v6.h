@@ -43,6 +43,20 @@ inline bool ResumeProof(const Packet& p,const Party& party,const abyss_reconnect
   p.master==t.savedMaster&&p.expedition&&p.expedition==t.expedition&&(!t.master||t.master==p.master)&&
   (party.lobby==p.master||party.lobby==p.expedition);
 }
+// May the PARAM rows of the run being played stay while its room can't vouch for it? Living enemies read
+// the HP multiplier straight from the row, and the game scales current HP up when a maximum rises: rows
+// taken off and put back mid-fight hand a nearly dead boss its full bar (three times in one
+// fight). So a stale, empty or unproven room read is no
+// reason to let go. While the game itself is in the run's day, only positive evidence is: another run or
+// config, another player or native expedition, an ended run, a different build.
+// Rows only. It grants no permission, ACK or world proof.
+inline bool RunRowsStay(const Packet& run,const State& s,std::uint32_t previous,bool playing,bool bridged,const abyss_reconnect::Snapshot& t){
+ if(!playing||!run.token||!run.run||previous!=run.token||s.terminal||s.buildMismatch)return false;
+ if(s.packet.token&&!SameConfig(run,s.packet))return false;
+ if(!bridged||!t.nativeLive)return true; // no answer names no other expedition
+ const Id expedition=run.expedition?run.expedition:s.packet.expedition;
+ return (!s.party.self||t.self==s.party.self)&&t.savedMaster==run.master&&(!expedition||t.expedition==expedition);
+}
 // The same question at the moment the native world setup runs (abyss_world_generation.h), before
 // this player's room poll has re-read anything. Either RevenantFix's live native B is this run's B,
 // or (restart path: the world is generated about 6 s before RevenantFix commits B) the player is

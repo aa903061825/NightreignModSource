@@ -11,7 +11,7 @@ struct View {
  std::uint64_t serial{};                   // the menu this weapon was forged in
 };
 static_assert(sizeof(View)==48);
-enum Result:std::uint32_t {Unavailable=0,Ok=1,NotFound=2,AlreadyGold=3,NotReinforceable=4,Rejected=5};
+enum Result:std::uint32_t {Unavailable=0,Ok=1,NotFound=2,AlreadyGold=3,NotReinforceable=4,Rejected=5,Locked=6};
 // state: the 32-byte native menu state. Returns the menu's serial, 0 when it did not open.
 using OpenFn=std::uint32_t(__cdecl*)(void* state);
 // Ok once the menu `serial` committed a weapon.
@@ -20,4 +20,7 @@ using ResultFn=std::uint32_t(__cdecl*)(View* view);
 using InspectFn=std::uint32_t(__cdecl*)(View* view,std::uint32_t find);
 // One quality up (red: straight to gold), affixes with it.
 using PromoteFn=std::uint32_t(__cdecl*)(View* view);
+// EldenNR_FateRerollV1: roll one affix (slot 0..2) again at the weapon's quality, never the same one; the other two
+// stay. Locked = the weapon's identity affix (skin gloves). view as from InspectFn; Ok = the affixes as they are now.
+using RerollFn=std::uint32_t(__cdecl*)(View* view,std::uint32_t slot);
 }

@@ -16,7 +16,7 @@ $fixture = Join-Path $out 'fixtures'
 $imgui = Join-Path $thirdParty 'imgui'
 $minhook = Join-Path $thirdParty 'minhook'
 $sourceRoot = Join-Path $toolRoot 'source'
-$ownedSources = @('EmoteMain.cpp','EmoteGesture.cpp','EmoteProjection.cpp','EmoteNetwork.cpp','EmoteOverlay.cpp','EmoteUi.cpp','EmoteGpu.cpp','EmoteLibrary.cpp','EmoteGif.cpp','EmoteSettingsUi.cpp','EmotePicker.cpp','EmoteTsf.cpp','EmoteSortie.cpp') |
+$ownedSources = @('EmoteMain.cpp','EmoteGesture.cpp','EmoteProjection.cpp','EmoteNetwork.cpp','EmoteOverlay.cpp','EmoteUi.cpp','EmoteGpu.cpp','EmoteLibrary.cpp','EmoteGif.cpp','EmoteSettingsUi.cpp','EmotePicker.cpp','EmoteTsf.cpp','EmoteSortie.cpp','EmoteMods.cpp') |
     ForEach-Object { Join-Path $sourceRoot $_ }
 $vendorCpp = @('imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp','backends/imgui_impl_dx12.cpp','backends/imgui_impl_win32.cpp') |
     ForEach-Object { Join-Path $imgui $_ }

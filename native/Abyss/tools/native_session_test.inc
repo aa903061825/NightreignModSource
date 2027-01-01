@@ -32,7 +32,9 @@ static void TestArmingRetry(const std::filesystem::path& raw){
             flags.snapshot.bank=reinterpret_cast<uintptr_t>(flags.relocated.p);memset(flags.relocated.p,0,4096);flags.Outside();flags.Attach();
             testNow+=501;RunPoll(true);bool mode=false;abyss::Layers back{};
             Check(gFlags.ReadLocal(mode,back)&&mode&&back==layers,"relocated native bank did not receive fresh L packet");
-            Check(!gSessionAllowed&&!gPatcher.Applied(),"unpublished relocated bank retained gameplay permission");
+            Check(!gSessionAllowed,"unpublished relocated bank retained gameplay permission");
+            // The run is still being fought: its rows stay (RunRowsStay, abyss_coop_v6.h), only the permission goes.
+            Check(gPatcher.Applied(),"relocated native bank swapped the rows under a live run");
             flags.Publish();testNow+=501;RunPoll(true);
             Check(gSessionAllowed&&gPatcher.Applied(),"relocated native bank did not resume after exact N publication");
         }
@@ -55,9 +57,10 @@ static void TestArmingRetry(const std::filesystem::path& raw){
     Check(gSessionAllowed&&gRun.active&&gRun.confirmed&&gPatcher.Applied(),"fresh host sequence did not activate client");
     // Previously the final unconditional confirmed-run Apply undid this revocation.
     flags.Remote(layers,0x12345678,42,false);testNow+=501;RunPoll(true);
-    Check(!gSessionAllowed&&!gPatcher.Applied()&&buffers==before,"denied client was reapplied later in the same production poll");
+    Check(!gSessionAllowed&&!gRemoteSessionToken.load(),"denied client kept its permission in the same production poll");
+    Check(gPatcher.Applied()&&gRun.active,"a lapsed lease swapped the rows under a live run"); // RunRowsStay
     flags.snapshot.data+=0x100;flags.Remote(layers,0x12345678,43);flags.Attach();testNow+=501;RunPoll(true);
-    Check(!gSessionAllowed&&!gPatcher.Applied()&&!gRun.active,"joining another room reused the old client run");++sessionFenceCases;
+    Check(!gSessionAllowed&&!gPatcher.Applied()&&!gRun.active&&buffers==before,"joining another room reused the old client run");++sessionFenceCases;
     // Fresh process fencing over the same persisted publication, sequence wrap and timeout.
     using namespace abyss_session_fence;Owner owner{1,2,3,2},foreign{1,22,3,2};RemoteFence fence;
     Check(!fence.Observe(owner,true,true,99,65535,true,false,1000),"first persisted packet authorized client");

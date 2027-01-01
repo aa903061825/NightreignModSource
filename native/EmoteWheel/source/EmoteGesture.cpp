@@ -1,4 +1,5 @@
 #include "EmoteApi.h"
+#include "EmoteMods.h"
 #include "NativeContract.generated.h"
 #include <atomic>
 #include <mutex>
@@ -48,7 +49,9 @@ void ProcessGesture() noexcept {
     if(ok)dispatched.fetch_add(1);
     Trace(ok?"GESTURE_DISPATCHED":"GESTURE_FAILED","id=%d|actor=0x%llX|handle=0x%llX|path=menu_gesture_command|anim=a000_%06d",p.gesture,current.actor,current.handle,80000+p.gesture*10);
 }
-void __fastcall Update(void* task){previousUpdate(task);ProcessGesture();}
+// Mods' effect triggers (EmoteMods.cpp): the same moment and the same body as a gesture would use.
+void ProcessEffects() noexcept {Target t{};if(mods::WantsEffects()&&TargetNow(t))mods::Effects(t.actor,t.handle,GetTickCount64());}
+void __fastcall Update(void* task){previousUpdate(task);ProcessGesture();ProcessEffects();}
 U64 firstHookCheck=0;
 }
 bool InitializeGesture() noexcept {

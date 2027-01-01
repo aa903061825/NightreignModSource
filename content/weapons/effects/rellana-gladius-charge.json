@@ -1,0 +1,35 @@
+{
+  "params": [
+    {"table":"Bullet","id":8974370,"copy":16800110,"set":{"HitBulletID":8974371},"name":"[Claw] 8974370 16800110"},
+    {"table":"Bullet","id":8974371,"copy":16800111,"set":{"HitBulletID":8974372,"intervalCreateBulletId":8974375},"name":"[Claw] 8974371 16800111"},
+    {"table":"Bullet","id":8974372,"copy":16800112,"set":{"HitBulletID":8974373},"name":"[Claw] 8974372 16800112"},
+    {"table":"Bullet","id":8974373,"copy":16800113,"set":{"HitBulletID":8974374},"name":"[Claw] 8974373 16800113"},
+    {"table":"Bullet","id":8974374,"copy":16800114,"set":{"atkId_Bullet":8974371},"name":"[Claw] 8974374 16800114"},
+    {"table":"Bullet","id":8974375,"copy":16800107,"set":{"HitBulletID":8974376},"name":"[Claw] 8974375 16800107"},
+    {"table":"Bullet","id":8974376,"copy":16800108,"set":{"HitBulletID":8974377},"name":"[Claw] 8974376 16800108"},
+    {"table":"Bullet","id":8974377,"copy":16800109,"set":{"atkId_Bullet":8974370},"name":"[Claw] 8974377 16800109"},
+    {"table":"Bullet","id":8974378,"copy":89841034,"set":{"HitBulletID":8974379},"name":"[Claw] 8974378 89841034"},
+    {"table":"Bullet","id":8974379,"copy":89841032,"set":{"HitBulletID":8974380},"name":"[Claw] 8974379 89841032"},
+    {"table":"Bullet","id":8974380,"copy":89841033,"set":{"atkId_Bullet":8974372,"dmgHitRecordLifeTime":99.0},"name":"[Claw] 8974380 89841033"},
+    {"table":"Bullet","id":8974381,"copy":89841034,"set":{"HitBulletID":8974382},"name":"[Claw] 8974381 89841034"},
+    {"table":"Bullet","id":8974382,"copy":89841032,"set":{"HitBulletID":8974383},"name":"[Claw] 8974382 89841032"},
+    {"table":"Bullet","id":8974383,"copy":89841033,"set":{"atkId_Bullet":8974373,"dmgHitRecordLifeTime":99.0},"name":"[Claw] 8974383 89841033"},
+    {"table":"AtkParam_Pc","id":8974370,"copy":16801073,"set":{"atkSuperArmorCorrection":0,"atkSuperArmor":0},"name":"[Claw] 8974370 16801073"},
+    {"table":"AtkParam_Pc","id":8974371,"copy":16801074,"set":{"atkSuperArmorCorrection":0,"atkSuperArmor":0},"name":"[Claw] 8974371 16801074"},
+    {"table":"AtkParam_Pc","id":8974372,"copy":89841022,"set":{},"name":"[Claw] 8974372 89841022"},
+    {"table":"AtkParam_Pc","id":8974373,"copy":89841022,"set":{"atkSuperArmorCorrection":0},"name":"[Claw] 8974373 89841022"},
+    {"table":"BehaviorParam_PC","id":616800021,"copy":916800768,"set":{"behaviorJudgeId":21},"name":"[Claw] 616800021 916800768"},
+    {"table":"BehaviorParam_PC","id":616800038,"copy":916800768,"set":{"behaviorJudgeId":38,"refId":8974370},"name":"[Claw] 616800038 916800768"},
+    {"table":"BehaviorParam_PC","id":606701033,"copy":106701855,"set":{"behaviorJudgeId":33,"refId":8974378},"name":"[Claw] 606701033 106701855"},
+    {"table":"BehaviorParam_PC","id":606701034,"copy":106701855,"set":{"behaviorJudgeId":34,"refId":8974381},"name":"[Claw] 606701034 106701855"},
+    {"table":"SpEffectParam","id":8000525,"set":{"spCategory":20}},
+    {"table":"SpEffectParam","id":8000526,"set":{"spCategory":20}}
+  ],
+  "hks": [
+    {"kind":"hunk","name":"ExecAttack/rellana-gladius-1","lines":4,"match":"1336269d3ce8393b684c3c803c844d56f36093fd054425728f569f472f8a2535","edits":[[1,0,["            if env(ActionRequest, ACTION_ARM_R1) == TRUE then","                if env(HasEnoughArtsPoints, ACTION_ARM_R1, c_SwordArtsHand) == TRUE then","                    SetVariable(\"IsEnoughArtPointsL2\", 0)","                else","                    SetVariable(\"IsEnoughArtPointsL2\", 1)","                end","            end"]]]}
+  ],
+  "actions": [
+    {"path":"chr/c0000.anibnd.dcx","member":5000630,"ids":[40000,40005,40060,40065]},
+    {"path":"chr/c0000.anibnd.dcx","member":5000318,"ids":[500020,500021,500022,500023,500025,500026,500027,500031]}
+  ]
+}

@@ -105,6 +105,15 @@ static bool CoopResumeLive(const abyss_coop::State& s){
 // (VirtualQuery + directory compare); per poll on a member in a room without the owner's proposal
 // that was the guest 4 Hz hitch. With nothing
 // applied there is nothing to put back, and Apply revalidates the tables before it writes.
+// Every real removal and every hold of a live run gets a line (first 60): the edge line in
+// SuspendCoopClient stays silent from the second time on in one run.
+static unsigned gRowsLogs=0;static ULONGLONG gRowsHeldAt=0;
+static void LogRows(const char* op,const abyss_coop::State& s,ULONGLONG now,unsigned long long ms){
+ if(gRowsLogs>=60)return;++gRowsLogs;
+ Log("ABYSS_RUN_ROWS|op=%s|run_token=%u|token=%u|stage=%u|fresh=%u|retained=%u|native_live=%u|aged=%u|age_ms=%llu|terminal=%u|build_mismatch=%u|members=%d|ms=%llu",
+  op,gRunKey.token,s.packet.token,unsigned(s.packet.stage),unsigned(s.fresh),unsigned(s.retained),unsigned(s.nativeLive),unsigned(s.agedNativeRun),
+  now>=s.capturedAt?now-s.capturedAt:0ull,unsigned(s.terminal),unsigned(s.buildMismatch),s.party.count,ms);
+}
 static void RestoreSuspendedTables(){
  gAppliedLater=false;
  if(!gPatcher.Applied()){abyss_slow::NoteSuspend(false,0);return;}
@@ -126,7 +135,10 @@ static void SuspendCoopClient(const abyss_coop::State& s,bool resumeLive,ULONGLO
  if(logged!=int(keep)||loggedToken!=s.packet.token){logged=int(keep);loggedToken=s.packet.token;
   Log("ABYSS_COOP_CLIENT_TABLES|edge=%s|run=%llu|token=%u|resume_live=%u|world_generation_hold=%u|params=%u|session_suspended=1|rows_applied=%u|hold_run_rows=%u",
    keep?"kept":"restored",s.packet.run,s.packet.token,unsigned(resumeLive),unsigned(keep&&!resumeLive&&!holdRunRows),unsigned(keep&&gPatcher.Applied()),unsigned(gPatcher.Applied()),unsigned(holdRunRows));}
+ if(holdRunRows){if(!gRowsHeldAt){gRowsHeldAt=now?now:1;LogRows("held",s,now,0);}}
+ else gRowsHeldAt=0;
  if(keep)return;
+ if(gPatcher.Applied())LogRows("off",s,now,0);
  RestoreSuspendedTables();
 }
 //  (four players on EasyTier relays): the game gave up a co-op departure
@@ -238,13 +250,10 @@ static bool PollCoopClient(const abyss_coop::State& s,const abyss::ExpeditionObs
  }
  if(!returned&&!gAwaitRestore&&!changed&&!s.terminal&&!allowed){
   // Suspend permissions without settling, blocking, or destroying the run.
-  // A temporary drop in the HP multiplier can heal active enemies when the rows return.
-  // Recheck the native expedition now. A stale room observation alone proves nothing.
-  abyss_reconnect::Snapshot live{};
-  const bool hold=s.agedNativeRun&&day&&!o.won&&!o.lost&&gRun.active&&gRun.confirmed&&
-   !gRun.win&&!gRun.defeat&&gRun.curse.on&&gPatcher.Applied()&&previous==s.packet.token&&
-   abyss_coop::SameConfig(gRunKey,s.packet)&&abyss_coop::runtime.TransportNow(live)&&
-   abyss_coop::ResumeProof(s.packet,s.party,live);
+  // The rows are another matter: RunRowsStay (abyss_coop_v6.h).
+  abyss_reconnect::Snapshot live{};const bool playing=RunInPlay(o)&&gPatcher.Applied();
+  const bool bridged=playing&&abyss_coop::runtime.TransportNow(live);
+  const bool hold=abyss_coop::RunRowsStay(gRunKey,s,previous,playing,bridged,live);
   SuspendCoopClient(s,false,now,hold);return true;
  }
  if(returned||gAwaitRestore||changed||s.terminal){
@@ -256,8 +265,9 @@ static bool PollCoopClient(const abyss_coop::State& s,const abyss::ExpeditionObs
   }
   RestoreAbyss(returned?"co-op expedition returned to hub":changed?"co-op new run":"co-op explicit off or unverified session",false);
   gRun={};gRunActive=false;gRemoteSessionToken=0;gHostSessionToken=0;gCoopClientArmedToken=0;gCoopClientSawDay=false;gCoopClientLobby=gCoopClientOwner=0;
-  gCoopRejoinResumedSerial=0;gCoopRejoinHeldAt=0;return true;
+  gCoopRejoinResumedSerial=0;gCoopRejoinHeldAt=0;gRowsHeldAt=0;return true;
  }
+ if(gRowsHeldAt){LogRows("resumed",s,now,now-gRowsHeldAt);gRowsHeldAt=0;}
  if(!CoopProposalReachable(s)){
   // Neither armed nor acknowledged: the owner's native ready check waits for the hub.
   static std::uint32_t logged=0;

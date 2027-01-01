@@ -108,6 +108,10 @@ static bool BindProgressIdentity(bool force=false) {
 }
 static void LoadRank(){BindProgressIdentity(true);}
 static bool LocalAuthority(){return gFlags.LocalHost();}
+// This game stands in its confirmed run's day (nightlord arenas included) and nothing has ended it.
+static bool RunInPlay(const abyss::ExpeditionObservation& o){
+    return o.known&&!o.hub&&(o.day1||o.day2||o.day3)&&!o.won&&!o.lost&&gRun.active&&gRun.confirmed&&!gRun.win&&!gRun.defeat;
+}
 static void RestoreAbyss(const char* reason,bool clearLocal=true) {
     // Restoring gameplay parameters must not revoke a legitimate native result award.
     // Positive cancellation/ordinary/new-run transitions still clear the old lease.
@@ -258,7 +262,9 @@ static void RunPoll(bool force) {
             gNetworkPacketSeen=true;gNetworkModePrevious=mode;gNetworkPrevious=remote;
             if(gNetworkStable>=2){
                 gRuntimeLayers=remote;
-                {const auto proposal=abyss_coop::runtime.Read().packet;SetRuntimeCurse(abyss_curse::Matches(remote,proposal.curse)?proposal.curse:abyss_curse::Spec{});}
+                // An empty room read is no verdict on the running fight's curse: off and on again would
+                // swap the rows under living enemies (RunRowsStay, abyss_coop_v6.h).
+                {const auto proposal=abyss_coop::runtime.Read().packet;if(proposal.token||!RunInPlay(o))SetRuntimeCurse(abyss_curse::Matches(remote,proposal.curse)?proposal.curse:abyss_curse::Spec{});}
                 if(mode&&o.known&&!o.hub&&(o.day1||o.day2||o.day3)){
                     if(!gRun.active&&!gAwaitRestore&&!o.won&&!o.lost){gArmedLayers=remote;RunBegin();}
                     if(gRun.active&&(gRun.layers!=remote||!(gRun.curse==RuntimeCurse()))){gRun.layers=remote;gRun.curse=RuntimeCurse();gPatcher.Restore();gAppliedLater=false;}

@@ -336,7 +336,7 @@ struct App {
     }
     ew::settings::Host Host() {
         ew::settings::Host host;
-        host.root = root; host.canSave = canSave;
+        host.root = root; host.canSave = canSave; host.modEmotes = true;
         host.lookup = [this](const ew::ui::Hash& h) { return Lookup(h, lookupNow); };
         host.keyDown = [](int vk) { return (vk == VK_ESCAPE && g_escDown) || (GetForegroundWindow() == g_window && (GetAsyncKeyState(vk) & 0x8000) != 0); };
         host.openCustomFolder = [] { ShellExecuteW(nullptr, L"open", ew::library::CustomDirectory().c_str(), nullptr, nullptr, SW_SHOWNORMAL); };
